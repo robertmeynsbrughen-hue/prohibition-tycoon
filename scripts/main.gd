@@ -4930,6 +4930,8 @@ func _build_ui() -> void:
 	panel.offset_left = -350
 	panel.offset_right = -12
 	panel.offset_top = 12
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.clip_contents = true
 	ui["bar_panel"] = panel
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 6)
@@ -4941,6 +4943,10 @@ func _build_ui() -> void:
 	vb.add_child(ui["stock"])
 	ui["sat"] = _lbl("", 15)
 	vb.add_child(ui["sat"])
+	# les textes longs passent à la ligne au lieu d'élargir le panneau hors de l'écran
+	for key in ["state", "stock", "sat"]:
+		ui[key].autowrap_mode = TextServer.AUTOWRAP_WORD
+		ui[key].custom_minimum_size = Vector2(310, 0)
 	vb.add_child(_btn("Ouvrir / Fermer le bar", func(): is_open = not is_open))
 	vb.add_child(HSeparator.new())
 	vb.add_child(_lbl("Prix du verre", 16, GOLD))

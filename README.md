@@ -190,6 +190,10 @@ Chaque speakeasy ouvert dans un quartier conquis a sa propre rue en 3D : une sal
 - **L'équipement** : chaque homme de main a un emplacement d'arme et un de protection. Les armes augmentent la force au combat, les protections réduisent le risque de mourir. Le bouton « Équiper automatiquement » distribue l'armurerie aux hommes.
 - **Le boss part en mission** : il peut accompagner une attaque de quartier ou un braquage de camion. Sa Cadillac quitte alors sa place devant Joe's et y revient après la fusillade. Le boss ne meurt jamais, mais il peut être **blessé** et rester alité 2 à 4 jours. Il a lui aussi une arme et une protection.
 
+### Agrandissements (Bureau → Catalogue → Immobilier)
+- **Agrandir la salle (120 $)** : Joe's rachète la mercerie Klein, sa voisine de gauche. La salle gagne six mètres, avec des piliers, des miroirs, deux lampes et +2 de prestige. On y installe de nouvelles tables en mode construction.
+- **Cave voûtée (350 $, après l'agrandissement de la salle)** : le sous-sol s'étend sous l'ancienne mercerie. Il y a de la place pour d'autres alambics et cuves, et la réserve gagne +30 places.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

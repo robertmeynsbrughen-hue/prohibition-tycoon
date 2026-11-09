@@ -95,6 +95,13 @@ static var launch_new := false
 var save_path := "user://sauvegarde_1.json"
 var in_title := false
 var options := {}
+var bar_ext := false                 # salle agrandie (ancienne mercerie)
+var cave_ext := false                # cave voûtée sous la mercerie
+var bar_left_wall: MeshInstance3D
+var cave_left_wall: MeshInstance3D
+var neighbor_node: Node3D
+var bar_ext_node: Node3D
+var cave_ext_node: Node3D
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
 var cam_bounds := Rect2(-45.0, -42.0, 90.0, 60.0)
@@ -228,6 +235,7 @@ func _ready() -> void:
 		_new_game_defaults()
 	_build_site()
 	_build_annex()
+	_build_extensions()
 	_rebuild_seats()
 	_update_staff()
 	_update_prestige()
@@ -364,7 +372,7 @@ func _build_street() -> void:
 		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
 	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var main_excl := [[-6.5, 6.5], [8.5, 19.5], [cx - 5.0, cx + 5.0]]
+	var main_excl := [[-12.4, 6.5], [8.5, 19.5], [cx - 5.0, cx + 5.0]]
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
 	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0]]):
@@ -782,7 +790,7 @@ func _build_bar() -> void:
 	var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
 	P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
 	P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)
-	P.box(g, Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
+	bar_left_wall = P.box(g, Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
 	P.box(g, Vector3(0.3, 0.6, 12), Vector3(6, 0.3, -7), low)
 	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(-3.4, 0.3, -1), low)
 	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(3.4, 0.3, -1), low)
@@ -850,7 +858,7 @@ func _build_basement() -> void:
 	for i in 6:
 		P.box(g, Vector3(12.2, 0.01, 0.03), Vector3(0, y + 0.005, -12 + i * 2.0), P.mat(Color(0.15, 0.15, 0.15)))
 	P.box(g, Vector3(12.4, 3.6, 0.4), Vector3(0, y + 1.8, -13.2), stone)
-	P.box(g, Vector3(0.4, 3.6, 12.4), Vector3(-6.2, y + 1.8, -7), stone)
+	cave_left_wall = P.box(g, Vector3(0.4, 3.6, 12.4), Vector3(-6.2, y + 1.8, -7), stone)
 	P.box(g, Vector3(0.4, 0.5, 12.4), Vector3(6.2, y + 0.25, -7), stone_low)
 	P.box(g, Vector3(12.4, 0.5, 0.4), Vector3(0, y + 0.25, -0.8), stone_low)
 	for px in [-1.5, 2.5]:
@@ -1004,7 +1012,7 @@ func _center(type: String, loc: String, cell: Vector2i, rot: int) -> Vector3:
 
 
 func _cell_blocked(loc: String, c: Vector2i) -> bool:
-	var g: Array = D.LOC_GRID[loc]
+	var g: Array = loc_grid(loc)
 	if c.x < g[0] or c.x >= g[1] or c.y < g[2] or c.y >= g[3]:
 		return true
 	for r in D.LOC_BLOCKED[loc]:
@@ -1140,7 +1148,7 @@ func _rebuild_seats() -> void:
 
 
 func _update_prestige() -> void:
-	prestige = 0
+	prestige = 2 if bar_ext else 0
 	for o in placed:
 		prestige += int(D.PLACEABLES[o["type"]].get("prestige", 0))
 
@@ -1154,6 +1162,8 @@ func _has_jukebox() -> bool:
 
 func _capacity(loc: String) -> int:
 	var c := D.BASE_CAPACITY
+	if loc == "cave" and cave_ext:
+		c += D.CAVE_EXT_CAPACITY
 	for o in placed:
 		if o["type"] == "etagere" and o["loc"] == loc:
 			c += D.SHELF_CAPACITY
@@ -1527,7 +1537,7 @@ func _pan(v: Vector2) -> void:
 	fwd = fwd.normalized()
 	cam_pivot.position += right * v.x - fwd * v.y
 	if view_level == 1:
-		cam_pivot.position.x = clampf(cam_pivot.position.x, -8.0, 8.0)
+		cam_pivot.position.x = clampf(cam_pivot.position.x, -14.0 if cave_ext else -8.0, 8.0)
 		cam_pivot.position.z = clampf(cam_pivot.position.z, -14.0, 1.0)
 	else:
 		cam_pivot.position.x = clampf(cam_pivot.position.x, cam_bounds.position.x, cam_bounds.end.x)
@@ -1611,7 +1621,7 @@ func _mouse_loc_cell() -> void:
 	var cell := Vector2i(int(floor(hp.x)), int(floor(hp.z)))
 	var locs := ["cave"] if view_level == 1 else ["bar", "entrepot"]
 	for loc in locs:
-		var g: Array = D.LOC_GRID[loc]
+		var g: Array = loc_grid(loc)
 		if cell.x >= g[0] - 2 and cell.x < g[1] + 1 and cell.y >= g[2] - 1 and cell.y < g[3] + 2:
 			hover_loc = loc
 			hover_cell = cell
@@ -4146,6 +4156,105 @@ func cycle_speakeasy() -> void:
 
 
 
+# ================================================================== AGRANDISSEMENTS (salle et sous-sol)
+
+func loc_grid(loc: String) -> Array:
+	var g: Array = D.LOC_GRID[loc].duplicate()
+	if (loc == "bar" and bar_ext) or (loc == "cave" and cave_ext):
+		g[0] = -12
+	return g
+
+
+func _build_extensions() -> void:
+	for n in [neighbor_node, bar_ext_node, cave_ext_node]:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	neighbor_node = null
+	bar_ext_node = null
+	cave_ext_node = null
+	bar_left_wall.visible = not bar_ext
+	cave_left_wall.visible = not cave_ext
+	if not bar_ext:
+		# la mercerie voisine, que l'on peut racheter pour agrandir la salle
+		neighbor_node = Node3D.new()
+		level0.add_child(neighbor_node)
+		var n := neighbor_node
+		P.box(n, Vector3(5.6, 4.4, 10), Vector3(-9.4, 2.2, -6.2), P.tmat(Color(0.55, 0.45, 0.36), "brique"))
+		P.box(n, Vector3(5.9, 0.3, 10.3), Vector3(-9.4, 4.5, -6.2), P.mat(Color(0.3, 0.24, 0.2)))
+		P.box(n, Vector3(3.6, 1.5, 0.06), Vector3(-9.6, 1.0, -1.17), window_dark_mat)
+		P.box(n, Vector3(0.9, 2.1, 0.06), Vector3(-7.2, 1.05, -1.17), P.mat(Color(0.25, 0.15, 0.08)))
+		_awning(Vector3(-9.4, 1.95, -1.2), 5.0)
+		var l := P.label(n, "MERCERIE KLEIN\nÀ VENDRE · %s" % _usd(D.BAR_EXT_PRICE), Vector3(-9.4, 3.4, -1.0), 34, Color(0.95, 0.9, 0.75))
+		l.pixel_size = 0.008
+		_click_area(n, Vector3(-9.4, 2.0, -1.5), Vector3(5.4, 3.5, 1.0), func(): open_office("catalogue"))
+	else:
+		bar_ext_node = Node3D.new()
+		level0.add_child(bar_ext_node)
+		var b := bar_ext_node
+		var wall := P.tmat(Color(0.62, 0.33, 0.25), "brique")
+		var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
+		P.box(b, Vector3(6, 0.1, 12), Vector3(-9, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
+		P.box(b, Vector3(6, 4, 0.3), Vector3(-9, 2, -13), wall)
+		P.box(b, Vector3(0.3, 4, 12), Vector3(-12, 2, -7), wall)
+		P.box(b, Vector3(6, 0.6, 0.3), Vector3(-9, 0.3, -1), low)
+		for pz in [-12.6, -7.0, -1.4]:
+			P.box(b, Vector3(0.4, 3.6, 0.4), Vector3(-6, 1.8, pz), low)
+		P.box(b, Vector3(0.45, 0.4, 12), Vector3(-6, 3.6, -7), P.tmat(Color(0.35, 0.22, 0.12), "planche", 1.0))
+		for lp in [Vector3(-9, 3.2, -4), Vector3(-9, 3.2, -10)]:
+			P.light(b, lp, 6.5, Color(1.0, 0.7, 0.4), 1.2)
+			P.cyl(b, 0.25, 0.15, lp + Vector3(0, 0.2, 0), P.emissive(Color(1, 0.75, 0.4), 2.0))
+		# grands miroirs et banquette murale
+		P.box(b, Vector3(0.05, 1.4, 3.0), Vector3(-11.83, 2.2, -7), P.metal(Color(0.75, 0.78, 0.8), 0.05))
+		P.box(b, Vector3(0.05, 1.4, 3.0), Vector3(-11.83, 2.2, -3.2), P.metal(Color(0.75, 0.78, 0.8), 0.05))
+	if cave_ext:
+		cave_ext_node = Node3D.new()
+		level1.add_child(cave_ext_node)
+		var c := cave_ext_node
+		var y := D.BASE_Y
+		var stone := P.tmat(Color(0.45, 0.43, 0.4), "pierre", 2.0)
+		var stone_low := P.tmat(Color(0.36, 0.34, 0.32), "pierre", 2.0)
+		P.box(c, Vector3(6.2, 0.2, 12.4), Vector3(-9.1, y - 0.1, -7), P.tmat(Color(0.3, 0.29, 0.28), "dalle", 2.0, 0.95))
+		P.box(c, Vector3(6.2, 3.6, 0.4), Vector3(-9.1, y + 1.8, -13.2), stone)
+		P.box(c, Vector3(0.4, 3.6, 12.4), Vector3(-12.2, y + 1.8, -7), stone)
+		P.box(c, Vector3(6.2, 0.5, 0.4), Vector3(-9.1, y + 0.25, -0.8), stone_low)
+		for pz2 in [-11.0, -7.0, -3.0]:
+			P.box(c, Vector3(0.5, 3.6, 0.5), Vector3(-6.2, y + 1.8, pz2), P.mat(Color(0.4, 0.38, 0.35)))
+			P.box(c, Vector3(6.0, 0.25, 0.3), Vector3(-9.1, y + 3.5, pz2), P.mat(Color(0.3, 0.2, 0.12)))
+		P.light(c, Vector3(-9, y + 2.8, -7), 8.0, Color(1.0, 0.75, 0.45), 1.5)
+		P.label(c, "CAVE VOÛTÉE", Vector3(-9, y + 3.0, -10), 40, Color(1, 0.85, 0.5))
+		for i in 4:
+			P.cyl(c, 0.4, 0.9, Vector3(-11.4, y + 0.45, -12.2 + i * 0.95), P.tmat(Color(0.42, 0.3, 0.2), "planche", 1.0))
+
+
+func buy_bar_ext() -> void:
+	if bar_ext or money < D.BAR_EXT_PRICE:
+		return
+	money -= D.BAR_EXT_PRICE
+	bar_ext = true
+	xp_gain("investissement")
+	_build_extensions()
+	_update_prestige()
+	set_level(0)
+	cam_pivot.position = Vector3(-4, 0, -6)
+	show_banner("La mercerie voisine est à toi : Joe's s'agrandit ! Installe de nouvelles tables en mode construction (B).")
+	_refresh_office()
+
+
+func buy_cave_ext() -> void:
+	if cave_ext or not bar_ext or money < D.CAVE_EXT_PRICE:
+		return
+	money -= D.CAVE_EXT_PRICE
+	cave_ext = true
+	xp_gain("investissement")
+	_build_extensions()
+	storage_dirty = true
+	set_level(1)
+	cam_pivot.position.x = -4.0
+	show_banner("Une cave voûtée est creusée sous l'ancienne mercerie : plus de place pour les alambics et +%d places de réserve." % D.CAVE_EXT_CAPACITY)
+	_refresh_office()
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -4270,7 +4379,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4320,6 +4429,8 @@ func load_game() -> bool:
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
 	daily_news_on = bool(d.get("news_on", true))
+	bar_ext = bool(d.get("bar_ext", false))
+	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
 	stats = {}
 	var stats_d: Dictionary = d.get("stats", {})
 	for sk_name in stats_d:
@@ -4886,6 +4997,20 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		wb.disabled = money < D.WAREHOUSE_PRICE
 		box.add_child(wb)
 		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
+	if not bar_ext:
+		var xb := _btn("Agrandir la salle de Joe's (racheter la mercerie voisine) · %s" % _usd(D.BAR_EXT_PRICE), buy_bar_ext, 16)
+		xb.disabled = money < D.BAR_EXT_PRICE
+		box.add_child(xb)
+		box.add_child(_wrap("Six mètres de salle en plus côté gauche pour installer de nouvelles tables, et +2 de prestige.", 12, MUTED))
+	else:
+		box.add_child(_lbl("Salle agrandie : l'ancienne mercerie fait partie de Joe's.", 15))
+		if not cave_ext:
+			var cxb := _btn("Creuser une cave voûtée sous la mercerie · %s" % _usd(D.CAVE_EXT_PRICE), buy_cave_ext, 16)
+			cxb.disabled = money < D.CAVE_EXT_PRICE
+			box.add_child(cxb)
+			box.add_child(_wrap("Agrandit le sous-sol de six mètres : de la place pour d'autres alambics et cuves, et +%d places de réserve." % D.CAVE_EXT_CAPACITY, 12, MUTED))
+		else:
+			box.add_child(_lbl("Cave voûtée : creusée (+%d places de réserve)." % D.CAVE_EXT_CAPACITY, 15))
 	if annex_level == 0:
 		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
 		ab.disabled = money < D.ANNEX_PRICE

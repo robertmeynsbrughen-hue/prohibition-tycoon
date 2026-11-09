@@ -310,3 +310,8 @@ const TRAITS := {
 }
 const STAFF_NAMES_M := ["Eddie", "Walt", "Gus", "Harold", "Frank", "Lenny", "Otis", "Clarence", "Mort", "Ray", "Stan", "Archie"]
 const STAFF_NAMES_F := ["Dolores", "Ruby", "Mabel", "Lillian", "Opal", "Hazel", "Peggy", "Vera", "Ida", "Rosie", "Gloria", "June"]
+
+# ------------------------------------------------------------------ agrandissements
+const BAR_EXT_PRICE := 120.0        # racheter la mercerie voisine : salle agrandie
+const CAVE_EXT_PRICE := 350.0       # creuser une cave voûtée dessous
+const CAVE_EXT_CAPACITY := 30

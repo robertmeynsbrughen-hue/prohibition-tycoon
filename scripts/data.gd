@@ -178,6 +178,7 @@ const SALON_HEAT := 0.8             # pression ajoutée par visite
 const CROSS_X := -17.0              # Maxwell Street (perpendiculaire)
 const BACK_Z := -28.0               # la ruelle derrière le bar
 const ANNEX_Z := -18.5              # centre de l'arrière-cour
+const STAND_TIR_PRICE := 400.0      # stand de tir dans la cour
 const TRIPOT_PRICE := 700.0         # tripot clandestin dans la cour
 const TRIPOT_RAKE := 1.3            # part de la maison par joueur et par heure (1930)
 

@@ -28,6 +28,7 @@ void fragment() {
 const AUDIO := preload("res://scripts/audio.gd")
 const ED := preload("res://scripts/empire_data.gd")
 const POL := preload("res://scripts/politics.gd")
+const MG := preload("res://scripts/minigames.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -110,6 +111,8 @@ var deco_nodes := {}
 var bar_lights: Array = []
 var decor_extra: Node3D
 var cabaret := false
+var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
+var mg                               # mini-jeux (minigames.gd)
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
 var performers: Array = []
@@ -249,6 +252,9 @@ func _ready() -> void:
 	add_child(pol)
 	pol.setup(self, empire)
 	empire.pol = pol
+	mg = MG.new()
+	add_child(mg)
+	mg.setup(self)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -4893,6 +4899,17 @@ func buy_tripot() -> void:
 	_refresh_office()
 
 
+func buy_stand_tir() -> void:
+	if stand_tir or annex_level < 1 or money < D.STAND_TIR_PRICE:
+		return
+	money -= D.STAND_TIR_PRICE
+	stand_tir = true
+	play_sfx("cash")
+	xp_gain("investissement")
+	show_banner("Un stand de tir s'installe au fond de la cour : entraîne tes hommes depuis le Bureau (onglet de l'arrière-cour).")
+	_refresh_office()
+
+
 func tripot_open() -> bool:
 	if not tripot or closed_until > 0.0:
 		return false
@@ -4940,7 +4957,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4989,6 +5006,7 @@ func load_game() -> bool:
 	licensed = bool(d.get("licensed", false))
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
+	stand_tir = bool(d.get("stand_tir", false)) and annex_level >= 1
 	daily_news_on = bool(d.get("news_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
@@ -5624,6 +5642,20 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			tpb.disabled = money < D.TRIPOT_PRICE
 			box.add_child(tpb)
 			box.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))
+		var games := HBoxContainer.new()
+		games.add_theme_constant_override("separation", 8)
+		if tripot:
+			games.add_child(_btn("♠ Jouer au poker", func(): mg.open("poker"), 15))
+			games.add_child(_btn("🥊 Paris sur la boxe", func(): mg.open("boxe"), 15))
+		if stand_tir:
+			games.add_child(_btn("🎯 Stand de tir", func(): mg.open("tir"), 15))
+		if games.get_child_count() > 0:
+			box.add_child(games)
+		if not stand_tir:
+			var stb := _btn("Installer un stand de tir dans la cour · %s" % _usd(D.STAND_TIR_PRICE), buy_stand_tir, 16)
+			stb.disabled = money < D.STAND_TIR_PRICE
+			box.add_child(stb)
+			box.add_child(_wrap("Des bouteilles vides sur des tonneaux : tes hommes s'y entraînent (mini-jeu) pour gagner des points de combat.", 12, MUTED))
 	box.add_child(_btn("Voir l'arrière-cour", _view_annex))
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE

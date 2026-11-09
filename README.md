@@ -238,6 +238,28 @@ Le garage vend les voitures du boss. La voiture choisie est garée devant Joe's 
 
 L'attaque s'ajoute aux chances de réussite. La protection réduit les blessures du boss et les pertes de ses hommes.
 
+### Hôpital et prison
+Un homme tombé au combat n'est plus forcément mort : il peut finir à l'hôpital (2 à 5 jours, 5 $ par jour) ou être arrêté (6 à 12 jours de prison). Depuis Famille → Missions, tu peux payer la caution ou envoyer un avocat. Attention, un homme qui reste trop longtemps derrière les barreaux finit parfois par parler. Tant qu'il est à l'hôpital ou en prison, on ne peut ni le licencier ni lui donner un autre poste.
+
+### Ambiance sonore et radio
+Le brouhaha du bar suit l'affluence, la rue a sa propre ambiance et les voitures ont un bruit de moteur. Chaque matin, la radio lit les titres du journal avec la voix de synthèse de l'ordinateur (il faut une voix française installée dans le système). Tout se coupe dans les Options.
+
+### Livraisons aux speakeasies
+Chaque jour, un camion part de l'entrepôt vers chaque speakeasy. Il peut se faire attaquer en route. S'il arrive, la recette est encaissée et on le voit se garer devant le speakeasy.
+
+### Décoration de Joe's (Bureau → Décoration)
+Tu choisis les murs, le sol, l'éclairage et le comptoir. Chaque style attire sa propre clientèle. Les lustres et l'acajou attirent les clients chics de Gold Coast et donnent du prestige. Le velours et les néons plaisent aux gangsters. Les lanternes tamisées font moins monter la pression.
+
+### Le flic et le Salon Rouge
+Quand le flic de patrouille vient réclamer son enveloppe, tu peux lui offrir une soirée gratuite au Salon Rouge à la place. La pression retombe alors à 0. Cette offre n'est possible qu'une fois tous les 5 jours, et seulement quand le Salon est aménagé.
+
+### Mini-jeux (Bureau → Catalogue → Immobilier, section arrière-cour)
+- **Poker** (une fois le tripot installé) : tu joues au poker à cinq cartes contre le croupier. Tu mises, tu choisis les cartes à changer, puis tu abats. À partir du brelan, la main gagnante rapporte un bonus.
+- **Paris sur la boxe** (une fois le tripot installé) : tu paries sur l'un des deux boxeurs, selon sa cote. Tu peux aussi « arranger » le combat pour 30 $, mais une rumeur risque alors de faire monter la pression.
+- **Stand de tir** (400 $) : un homme libre s'entraîne pendant 20 secondes, et il faut cliquer sur les cibles. S'il en touche 12 ou plus, il gagne +1 en combat (jusqu'à 10 maximum). Chaque homme ne peut s'entraîner qu'une fois par jour.
+
+Le jeu se met en pause pendant les mini-jeux.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

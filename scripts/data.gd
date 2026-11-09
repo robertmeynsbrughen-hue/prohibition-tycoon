@@ -251,3 +251,47 @@ const OBJECTIVES := [
 	{"id": "quartiers6", "nom": "La moitié de Chicago", "stat": "quartiers", "but": 6, "argent": 500, "xp": 200, "aide": "Affaiblis les familles rivales : braquages, attaques, garnisons solides."},
 	{"id": "chicago", "nom": "Le maître de Chicago", "stat": "quartiers", "but": 12, "argent": 2000, "xp": 500, "aide": "Prends les douze quartiers de la ville. Plus personne ne te résistera.", "final": true},
 ]
+
+# ------------------------------------------------------------------ traits du personnel (un par employé, tiré à l'embauche)
+# effets moyennés sur le personnel du même métier : service (temps), pourboire, vol, patience, marche,
+# piano, vitesse (distillation), ruine (chance de rater une fournée), salon (prix), discretion (pression du salon)
+const TRAITS := {
+	"barman": {
+		"rapide":   {"nom": "Rapide", "info": "sert 30 % plus vite", "effets": {"service": 0.7}},
+		"lent":     {"nom": "Lent", "info": "sert 25 % moins vite", "effets": {"service": 1.25}},
+		"charmeur": {"nom": "Charmeur", "info": "pourboires +30 %", "effets": {"pourboire": 1.3}},
+		"filou":    {"nom": "Filou", "info": "pique 6 % de la recette, mais sert vite", "effets": {"vol": 0.06, "service": 0.85}},
+		"honnete":  {"nom": "Honnête", "info": "rien à signaler", "effets": {}},
+	},
+	"serveuse": {
+		"rapide":    {"nom": "Vive", "info": "marche 30 % plus vite", "effets": {"marche": 1.3}},
+		"bavarde":   {"nom": "Bavarde", "info": "les clients patientent 25 % plus, mais elle traîne", "effets": {"patience": 1.25, "marche": 0.85}},
+		"efficace":  {"nom": "Efficace", "info": "clients plus patients et service rapide", "effets": {"patience": 1.1, "marche": 1.15}},
+		"maladroite": {"nom": "Maladroite", "info": "renverse parfois un verre (pourboires −15 %)", "effets": {"pourboire": 0.85}},
+		"souriante": {"nom": "Souriante", "info": "pourboires +15 %", "effets": {"pourboire": 1.15}},
+	},
+	"pianiste": {
+		"virtuose": {"nom": "Virtuose", "info": "attire bien plus de monde", "effets": {"piano": 1.25}},
+		"fatigue":  {"nom": "Fatigué", "info": "joue mollement", "effets": {"piano": 0.8}},
+		"classique": {"nom": "Classique", "info": "joue proprement", "effets": {}},
+	},
+	"cave": {
+		"expert":        {"nom": "Expert", "info": "distille 15 % plus vite", "effets": {"vitesse": 1.15}},
+		"maladroit":     {"nom": "Maladroit", "info": "rate parfois une fournée (8 %)", "effets": {"ruine": 0.08}},
+		"consciencieux": {"nom": "Consciencieux", "info": "+5 % de vitesse, jamais d'erreur", "effets": {"vitesse": 1.05}},
+		"lent":          {"nom": "Lent", "info": "distille 10 % moins vite", "effets": {"vitesse": 0.9}},
+	},
+	"entrepot": {
+		"expert":        {"nom": "Expert", "info": "distille 15 % plus vite", "effets": {"vitesse": 1.15}},
+		"maladroit":     {"nom": "Maladroit", "info": "rate parfois une fournée (8 %)", "effets": {"ruine": 0.08}},
+		"consciencieux": {"nom": "Consciencieux", "info": "+5 % de vitesse, jamais d'erreur", "effets": {"vitesse": 1.05}},
+		"lent":          {"nom": "Lent", "info": "distille 10 % moins vite", "effets": {"vitesse": 0.9}},
+	},
+	"hotesse": {
+		"charmante": {"nom": "Charmante", "info": "visites 15 % plus chères", "effets": {"salon": 1.15}},
+		"discrete":  {"nom": "Discrète", "info": "le Salon attire 40 % moins la police", "effets": {"discretion": 0.6}},
+		"ordinaire": {"nom": "Ordinaire", "info": "rien à signaler", "effets": {}},
+	},
+}
+const STAFF_NAMES_M := ["Eddie", "Walt", "Gus", "Harold", "Frank", "Lenny", "Otis", "Clarence", "Mort", "Ray", "Stan", "Archie"]
+const STAFF_NAMES_F := ["Dolores", "Ruby", "Mabel", "Lillian", "Opal", "Hazel", "Peggy", "Vera", "Ida", "Rosie", "Gloria", "June"]

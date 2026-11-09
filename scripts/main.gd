@@ -87,6 +87,7 @@ var finance_hist: Array = []         # bilan de chaque journée
 var money_start := -1.0
 var bar_event_cd := 0.0
 var bar_event_rival := ""
+var staff_people := {}               # métier -> [{nom, trait}]
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -1186,7 +1187,7 @@ func _still_speed(o: Dictionary) -> float:
 	for c in placed:
 		if c["type"] == "cuve" and c["loc"] == o["loc"] and c["node"].position.distance_to(o["node"].position) < 3.2:
 			n += 1
-	return (1.0 + 0.25 * mini(n, 2)) * (1.0 + 0.15 * sk("distillateur"))
+	return (1.0 + 0.25 * mini(n, 2)) * (1.0 + 0.15 * sk("distillateur")) * trait_avg(o["loc"], "vitesse")
 
 
 func _production(gdt: float) -> void:
@@ -1207,6 +1208,9 @@ func _production(gdt: float) -> void:
 				if st["t"] >= _still_duration(o):
 					st["running"] = false
 					var lot: int = int(D.PLACEABLES[o["type"]]["still"]["lot"])
+					if randf() < trait_avg(loc, "ruine", 0.0):
+						lot = int(lot / 2)
+						show_banner("Un distillateur maladroit a gâché la moitié d'une fournée (%s)." % D.LOC_NAME[loc])
 					if loc == "cave":
 						verres[st["recipe"]] += lot * 10
 					else:
@@ -1243,6 +1247,7 @@ func _update_still_label(o: Dictionary, heating: bool) -> void:
 # ================================================================== PERSONNEL
 
 func _update_staff() -> void:
+	_sync_staff_people()
 	while barman_nodes.size() < int(staff["barman"]):
 		var b = PERSON.new()
 		level0.add_child(b)
@@ -1277,6 +1282,8 @@ func _update_staff() -> void:
 		hostess_nodes.append(hn)
 	while hostess_nodes.size() > want_h:
 		hostess_nodes.pop_back().queue_free()
+	for wn in waitress_nodes:
+		wn.speed = 1.35 * trait_avg("serveuse", "marche")
 	if int(staff["pianiste"]) > 0 and pianist_node == null:
 		pianist_node = PERSON.new()
 		level0.add_child(pianist_node)
@@ -1335,8 +1342,14 @@ func hire(kind: String, d: int) -> void:
 	if kind == "hotesse" and annex_level < 2:
 		show_banner("Ouvre d'abord la maison close (Bureau → Catalogue → Immobilier).")
 		return
+	var before_n := int(staff[kind])
 	staff[kind] = clampi(int(staff[kind]) + d, 0, int(D.STAFF[kind]["max"]))
 	_update_staff()
+	if int(staff[kind]) > before_n:
+		var arr: Array = staff_people[kind]
+		var e: Dictionary = arr[arr.size() - 1]
+		var tinfo: Dictionary = D.TRAITS.get(kind, {}).get(e["trait"], {})
+		show_banner("%s est embauché(e) : %s (%s)." % [e["nom"], String(tinfo.get("nom", "")).to_lower(), tinfo.get("info", "")])
 	_refresh_office()
 
 
@@ -1881,7 +1894,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		hf = 0.4
 	var bonus := 1.0 + prestige * 0.03
 	if pianist_playing():
-		bonus *= 1.35
+		bonus *= 1.35 * trait_avg("pianiste", "piano")
 	if _has_jukebox():
 		bonus *= 1.08
 	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients")
@@ -1919,7 +1932,7 @@ func on_person_arrived(p) -> void:
 		"to_seat":
 			p.state = "wait_order"
 			p.waited = 0.0
-			p.patience = randf_range(20.0, 40.0) * (1.4 if int(staff["serveuse"]) > 0 else 1.0)
+			p.patience = randf_range(20.0, 40.0) * ((1.4 * trait_avg("serveuse", "patience")) if int(staff["serveuse"]) > 0 else 1.0)
 			p.sit(true)
 			order_queue.append(p)
 		"leaving":
@@ -1969,9 +1982,9 @@ func _serve(gdt: float) -> void:
 		var c2 = order_queue.pop_front()
 		if is_instance_valid(c2) and c2.state == "wait_order":
 			var at_table2: bool = not String(c2.seat).begins_with("c")
-			var t := 2.0
+			var t := 2.0 * trait_avg("barman", "service")
 			if at_table2 and int(staff["serveuse"]) == 0:
-				t = 4.0
+				t *= 2.0
 			serving.append({"client": c2, "t": t})
 	reputation = lerpf(reputation, 0.5 + satisfaction, 0.002)
 
@@ -2002,7 +2015,8 @@ func _complete_serve(c) -> void:
 	if c.ctype == "chic" and pianist_playing():
 		happy += 0.15
 	happy = clampf(happy, 0.0, 1.0)
-	var tip := pr * float(cd["tip"]) * happy
+	var tip := pr * float(cd["tip"]) * happy * trait_avg("barman", "pourboire") * (trait_avg("serveuse", "pourboire") if not String(c.seat).begins_with("c") else 1.0)
+	pr *= 1.0 - trait_avg("barman", "vol", 0.0)
 	var tax := (pr + tip) * D.LICENSE_TAX if licensed else 0.0
 	money += pr + tip - tax
 	today["verres"] += 1
@@ -2839,13 +2853,13 @@ func _salon_enter(p) -> void:
 		p.state = "leaving"
 		p.go([Vector3(0, 0, D.BACK_Z + 4.0), Vector3(-STREET_END, 0, D.BACK_Z + 4.0)])
 		return
-	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult() * mod("salon")
+	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult() * mod("salon") * trait_avg("hotesse", "salon")
 	money += price
 	today["salon"] += price
 	today["visites"] += 1
 	empire.dirty_income(price)
 	xp_gain("visite")
-	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult())
+	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult() * trait_avg("hotesse", "discretion"))
 	salon_slots.append({"end": game_min + D.SALON_TIME * randf_range(0.8, 1.3), "ctype": p.ctype})
 	_float_text(p.global_position + Vector3(0, 2.2, 0), "Salon Rouge +%s" % _usd(price), Color(1, 0.5, 0.65))
 	_remove(p)
@@ -3546,6 +3560,56 @@ func _night_mod(titre: String, eff: Dictionary) -> void:
 
 
 
+# ================================================================== PERSONNEL : TRAITS
+
+func _sync_staff_people() -> void:
+	for kind in staff:
+		if not staff_people.has(kind):
+			staff_people[kind] = []
+		var arr: Array = staff_people[kind]
+		while arr.size() < int(staff[kind]):
+			arr.append(_new_employee(kind))
+		while arr.size() > int(staff[kind]):
+			arr.pop_back()
+
+
+func _new_employee(kind: String) -> Dictionary:
+	var female := kind == "serveuse" or kind == "hotesse"
+	var names: Array = D.STAFF_NAMES_F if female else D.STAFF_NAMES_M
+	var tr: Dictionary = D.TRAITS.get(kind, {})
+	var tid := ""
+	if not tr.is_empty():
+		var keys := tr.keys()
+		tid = keys[randi() % keys.size()]
+	return {"nom": names[randi() % names.size()], "trait": tid}
+
+
+func trait_avg(kind: String, key: String, def := 1.0) -> float:
+	var arr: Array = staff_people.get(kind, [])
+	if arr.is_empty():
+		return def
+	var tr: Dictionary = D.TRAITS.get(kind, {})
+	var s := 0.0
+	for e in arr:
+		var t: Dictionary = tr.get(e["trait"], {})
+		var eff: Dictionary = t.get("effets", {})
+		s += float(eff.get(key, def))
+	return s / arr.size()
+
+
+func fire_employee(kind: String, idx: int) -> void:
+	var arr: Array = staff_people.get(kind, [])
+	if idx < 0 or idx >= arr.size():
+		return
+	var e: Dictionary = arr[idx]
+	arr.remove_at(idx)
+	staff[kind] = arr.size()
+	show_banner("%s est renvoyé(e)." % e["nom"])
+	_update_staff()
+	_refresh_office()
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -3668,7 +3732,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -3721,6 +3785,15 @@ func load_game() -> bool:
 	var stats_d: Dictionary = d.get("stats", {})
 	for sk_name in stats_d:
 		stats[sk_name] = int(stats_d[sk_name])
+	staff_people = {}
+	var sp_d = d.get("staff_people", {})
+	if typeof(sp_d) == TYPE_DICTIONARY:
+		for kind_k in sp_d:
+			if staff.has(kind_k):
+				var lst := []
+				for e in sp_d[kind_k]:
+					lst.append({"nom": String(e.get("nom", "?")), "trait": String(e.get("trait", ""))})
+				staff_people[kind_k] = lst
 	finance_hist = []
 	for fr in d.get("finances", []):
 		if typeof(fr) == TYPE_DICTIONARY and fr.has("net"):
@@ -4376,6 +4449,15 @@ func _office_staff(box: VBoxContainer) -> void:
 		b1.disabled = int(staff[k]) >= int(sd["max"]) or (k == "entrepot" and not warehouse_owned) or (k == "hotesse" and annex_level < 2)
 		_row(box, [_fixed(_lbl(sd["nom"], 17, GOLD), 300), _fixed(_lbl("%d / %d · %s par jour chacun" % [int(staff[k]), int(sd["max"]), _usd(sd["salaire"])], 15), 280), b1, b2])
 		box.add_child(_lbl("      " + sd["info"], 12, MUTED))
+		var people_arr: Array = staff_people.get(k, [])
+		var tr_d: Dictionary = D.TRAITS.get(k, {})
+		for i in people_arr.size():
+			var pe: Dictionary = people_arr[i]
+			var tinfo: Dictionary = tr_d.get(pe["trait"], {})
+			var idx: int = i
+			var good := String(tinfo.get("info", "")).find("−") < 0 and not (String(pe["trait"]) in ["lent", "maladroit", "maladroite", "fatigue", "filou"])
+			_row(box, [_fixed(_lbl("      • %s" % pe["nom"], 14), 200), _fixed(_lbl(String(tinfo.get("nom", "")), 14, Color(0.55, 0.9, 0.5) if good else Color(1, 0.6, 0.4)), 130),
+				_fixed(_lbl(String(tinfo.get("info", "")), 12, MUTED), 360), _btn("Renvoyer", func(): fire_employee(kk, idx), 12)])
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Frais quotidiens (payés à 6 h, loyers compris) : %s" % _usd(_daily_costs()), 16, CREAM))
 

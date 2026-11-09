@@ -131,3 +131,18 @@ const HIST_EVENTS := [
 const HOLIDAYS := [[3, 17, "stpatrick"], [7, 4, "juillet"], [10, 31, "halloween"], [12, 24, "noel"], [12, 25, "noel"], [12, 31, "nouvelan"]]
 const HOLIDAY_NAME := {"stpatrick": "la Saint-Patrick", "juillet": "le 4 Juillet", "halloween": "Halloween", "noel": "Noël", "nouvelan": "le Nouvel An"}
 const HOLIDAY_BONUS := {"stpatrick": 1.25, "juillet": 1.3, "halloween": 1.15, "noel": 1.4, "nouvelan": 1.5}
+
+# ------------------------------------------------------------------ publicité (coût payé chaque matin)
+# bonus = visibilité en plus (0.15 = +15 %) · chic = bonus en plus pour les gens chics · heat = pression ajoutée chaque jour
+const ADS := {
+	"cartes":  {"nom": "Cartes de visite discrètes",       "cout": 1.0,  "bonus": 0.15, "chic": 0.0,  "heat": 0.0, "legal": false,
+				"info": "Des petites cartes glissées aux bons clients, avec le mot de passe au dos."},
+	"gamins":  {"nom": "Gamins des rues et homme-sandwich", "cout": 3.0,  "bonus": 0.30, "chic": 0.0,  "heat": 3.0, "legal": false,
+				"info": "Des gamins soufflent l'adresse aux passants, un homme-sandwich arpente le trottoir. Efficace, mais voyant."},
+	"taxis":   {"nom": "Pourboires aux chauffeurs de taxi", "cout": 5.0,  "bonus": 0.25, "chic": 0.40, "heat": 1.0, "legal": false,
+				"info": "Les taxis déposent leurs clients chez Joe's. Idéal pour attirer les gens chics."},
+	"journal": {"nom": "Annonce dans le Crieur de Chicago", "cout": 8.0,  "bonus": 0.50, "chic": 0.10, "heat": 0.0, "legal": true,
+				"info": "Une belle annonce dans le journal (après la fin de la Prohibition)."},
+	"radio":   {"nom": "Réclame à la radio",                "cout": 15.0, "bonus": 0.80, "chic": 0.20, "heat": 0.0, "legal": true,
+				"info": "« Chez Joe's, le meilleur swing de Chicago ! » Toute la ville l'entend (après la fin de la Prohibition)."},
+}

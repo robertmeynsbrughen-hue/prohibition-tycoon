@@ -49,6 +49,14 @@ Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, 
 - Un terrain à vendre à côté du bar. Une fois acheté, on y installe des appareils, dont la **colonne de distillation** (36 bouteilles par fournée).
 - Les bouteilles produites restent à l'entrepôt. Avec un **camion**, une navette les apporte au bar dès que celui-ci a moins de 300 verres.
 
+### La publicité (Bureau → Publicité)
+- Des campagnes qui se cumulent, payées chaque matin :
+  - cartes de visite discrètes (1 $/jour, +15 % de visibilité) ;
+  - gamins des rues et homme-sandwich (3 $/jour, +30 %, mais la police le remarque) ;
+  - pourboires aux taxis (5 $/jour, +25 %, et +40 % pour les gens chics) ;
+  - après la fin de la Prohibition : annonce dans le journal (8 $/jour, +50 %) et réclame à la radio (15 $/jour, +80 %).
+- Plus de visibilité, c'est plus de passants dans la rue et plus de chances qu'ils entrent.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

@@ -48,6 +48,8 @@ var deco_lights: Array = []
 var deco_t := 0.0
 var fw_acc := 0.0
 var paused_speed := 1.0
+var ads_active: Array = []
+var sandwich_man = null
 
 # ------------------------------------------------------------------ objets placés (mode construction)
 var placed: Array = []              # [{id, type, loc, cell: Vector2i, rot, node, fire, label, still}]
@@ -155,6 +157,7 @@ func _ready() -> void:
 		_roll_weather()
 	_apply_weather()
 	_update_decorations()
+	_update_ad_visuals()
 	_refresh_menu()
 	for i in 10:
 		_spawn_passerby(true)
@@ -864,6 +867,7 @@ func _daily_costs() -> float:
 	var c := D.RENT + (D.WAREHOUSE_RENT if warehouse_owned else 0.0)
 	for k in staff:
 		c += int(staff[k]) * float(D.STAFF[k]["salaire"]) * wage_mult()
+	c += ad_cost()
 	return c
 
 
@@ -1205,6 +1209,8 @@ func _advance_time(gdt: float) -> void:
 		day += 1
 		_reset_today()
 		_new_calendar_day()
+		for a in ads_active:
+			heat = minf(100.0, heat + float(D.ADS[a]["heat"]) * heat_mult())
 		save_game()
 	if closed_until > 0.0 and game_min >= closed_until:
 		closed_until = -1.0
@@ -1273,6 +1279,7 @@ func _spawn(gdt: float) -> void:
 		rate *= 1.1
 	if weather != "clair":
 		rate *= 0.75
+	rate *= 1.0 + (ad_mult("ouvrier") - 1.0) * 0.4
 	spawn_acc += gdt * rate
 	while spawn_acc >= 1.0:
 		spawn_acc -= 1.0
@@ -1348,7 +1355,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.08
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
-	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct), 0.0, 0.92)
+	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct) * ad_mult(ct), 0.0, 0.92)
 
 
 func _free_seat() -> String:
@@ -1394,6 +1401,8 @@ func on_person_arrived(p) -> void:
 			p.go([p.home])
 		"return":
 			p.state = "idle"
+		"pub":
+			p.go([Vector3(-p.position.x, 0, 1.6)])
 
 
 func _serve(gdt: float) -> void:
@@ -1795,6 +1804,60 @@ func _era_entry_mult(ct: String) -> float:
 	return m
 
 
+func ad_mult(ct: String) -> float:
+	var m := 1.0
+	for a in ads_active:
+		m += float(D.ADS[a]["bonus"])
+		if ct == "chic":
+			m += float(D.ADS[a]["chic"])
+	return m
+
+
+func ad_cost() -> float:
+	var c := 0.0
+	for a in ads_active:
+		c += float(D.ADS[a]["cout"])
+	return c
+
+
+func toggle_ad(id: String) -> void:
+	if id in ads_active:
+		ads_active.erase(id)
+	else:
+		if D.ADS[id]["legal"] and not repealed():
+			show_banner("Impossible avant la fin de la Prohibition : ce serait signer ses aveux.")
+			return
+		ads_active.append(id)
+	_update_ad_visuals()
+	_refresh_office()
+
+
+func _update_ad_visuals() -> void:
+	# l'homme-sandwich arpente le trottoir quand la campagne « gamins » est active
+	var want := "gamins" in ads_active
+	if want and sandwich_man == null:
+		sandwich_man = PERSON.new()
+		level0.add_child(sandwich_man)
+		sandwich_man.setup(self, "pub", Color(0.3, 0.25, 0.2), Color(0.2, 0.15, 0.1), "cap")
+		sandwich_man.state = "pub"
+		sandwich_man.speed = 0.8
+		sandwich_man.position = Vector3(-8, 0, 1.6)
+		for side in [-1.0, 1.0]:
+			P.box(sandwich_man, Vector3(0.6, 0.8, 0.04), Vector3(0, 0.95, side * 0.26), P.mat(Color(0.92, 0.88, 0.75)))
+			var t := Label3D.new()
+			t.text = "CHEZ\nJOE'S\n★"
+			t.font_size = 40
+			t.pixel_size = 0.006
+			t.modulate = Color(0.6, 0.1, 0.08)
+			t.position = Vector3(0, 0.95, side * 0.29)
+			t.rotation.y = 0.0 if side > 0 else PI
+			sandwich_man.add_child(t)
+		sandwich_man.go([Vector3(8, 0, 1.6)])
+	elif not want and sandwich_man != null:
+		sandwich_man.queue_free()
+		sandwich_man = null
+
+
 func era_price_mult() -> float:
 	return 0.75 if repealed() else 1.0
 
@@ -2087,7 +2150,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -2134,6 +2197,10 @@ func load_game() -> bool:
 		events_seen.append(int(e))
 	licensed = bool(d.get("licensed", false))
 	weather = String(d.get("weather", "clair"))
+	ads_active = []
+	for a in d.get("ads", []):
+		if D.ADS.has(a):
+			ads_active.append(String(a))
 	for od in d.get("objects", []):
 		var type: String = od.get("type", "")
 		if not D.PLACEABLES.has(type):
@@ -2391,7 +2458,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["stocks", "Stocks"]]:
+	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"]]:
 		var tid: String = tab[0]
 		var tb := _btn(tab[1], func(): open_office(tid), 16)
 		tb.toggle_mode = true
@@ -2488,7 +2555,7 @@ func open_office(tab: String) -> void:
 		toggle_build()
 	office_tab = tab
 	ui["office"].visible = true
-	for t in ["catalogue", "production", "personnel", "stocks"]:
+	for t in ["catalogue", "production", "personnel", "pub", "stocks"]:
 		ui["tab_" + t].button_pressed = t == tab
 	_refresh_office()
 
@@ -2533,6 +2600,8 @@ func _refresh_office() -> void:
 			_office_staff(box)
 		"stocks":
 			_office_stocks(box)
+		"pub":
+			_office_ads(box)
 
 
 func _office_catalogue(box: VBoxContainer) -> void:
@@ -2650,6 +2719,30 @@ func _office_staff(box: VBoxContainer) -> void:
 	box.add_child(_lbl("Frais quotidiens (payés à 6 h, loyers compris) : %s" % _usd(_daily_costs()), 16, CREAM))
 
 
+func _office_ads(box: VBoxContainer) -> void:
+	box.add_child(_wrap("La publicité rend Joe's plus visible : plus de passants s'arrêtent et entrent. Les campagnes se cumulent. Le coût est payé chaque matin avec les salaires.", 14, MUTED))
+	for a in D.ADS:
+		var id: String = a
+		var ad: Dictionary = D.ADS[a]
+		var on := id in ads_active
+		var b := _btn("Arrêter" if on else "Lancer", func(): toggle_ad(id), 15)
+		b.toggle_mode = true
+		b.button_pressed = on
+		b.disabled = ad["legal"] and not repealed() and not on
+		var fx := "+%d %% de visibilité" % int(float(ad["bonus"]) * 100)
+		if float(ad["chic"]) > 0.0:
+			fx += ", +%d %% pour les gens chics" % int(float(ad["chic"]) * 100)
+		if float(ad["heat"]) > 0.0 and not repealed():
+			fx += ", pression +%d par jour" % int(ad["heat"])
+		_row(box, [_fixed(_lbl(ad["nom"], 16, GOLD if on else CREAM), 330), _fixed(_lbl("%s / jour" % _usd(ad["cout"]), 15, GOLD), 90), _fixed(_lbl(fx, 13, CREAM), 380), b])
+		var info: String = ad["info"]
+		if ad["legal"] and not repealed():
+			info += " Disponible à partir du 5 décembre 1933."
+		box.add_child(_wrap("      " + info, 12, MUTED))
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Visibilité totale : +%d %% · coût : %s par jour" % [int((ad_mult("ouvrier") - 1.0) * 100), _usd(ad_cost())], 17, GOLD))
+
+
 func _office_stocks(box: VBoxContainer) -> void:
 	for loc in ["cave", "entrepot"]:
 		if loc == "entrepot" and not warehouse_owned:
@@ -2734,7 +2827,7 @@ func _update_ui(delta: float) -> void:
 	var piano := "pas de pianiste"
 	if pianist_node != null:
 		piano = "le pianiste joue ♪" if pianist_playing() else "pianiste (joue de 20 h à 2 h)"
-	ui["ambiance"].text = "Prestige %d · %s · %d serveuse(s) · %d barman(s)" % [prestige, piano, int(staff["serveuse"]), int(staff["barman"])]
+	ui["ambiance"].text = "Prestige %d · %s · %d serveuse(s) · %d barman(s) · pub +%d %%" % [prestige, piano, int(staff["serveuse"]), int(staff["barman"]), int((ad_mult("ouvrier") - 1.0) * 100)]
 	ui["heat"].value = heat
 	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s (dont %s de pourboires) · %d bouteilles produites · %d partis fâchés" % [
 		today["clients"], today["verres"], _usd(today["recette"]), _usd(today["pourboires"]), today["produit"], today["partis"]]

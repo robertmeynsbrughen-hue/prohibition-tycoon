@@ -315,3 +315,30 @@ const STAFF_NAMES_F := ["Dolores", "Ruby", "Mabel", "Lillian", "Opal", "Hazel", 
 const BAR_EXT_PRICE := 120.0        # racheter la mercerie voisine : salle agrandie
 const CAVE_EXT_PRICE := 350.0       # creuser une cave voûtée dessous
 const CAVE_EXT_CAPACITY := 30
+
+# ------------------------------------------------------------------ décoration de Joe's (chaque style attire sa clientèle)
+# ouvrier / gangster / chic : multiplicateur des chances d'entrer ; prestige ; heat : pression gagnée
+const DECOR := {
+	"murs": {"titre": "Murs", "options": {
+		"brique":  {"nom": "Brique nue", "prix": 0.0, "info": "Simple et chaleureux : les ouvriers s'y sentent chez eux.", "ouvrier": 1.05},
+		"papier":  {"nom": "Papier peint Art déco", "prix": 80.0, "info": "Rayures dorées et motifs géométriques : le goût moderne.", "chic": 1.2, "prestige": 1},
+		"lambris": {"nom": "Lambris d'acajou", "prix": 150.0, "info": "Boiseries sombres et cossues : gangsters et gens chics adorent.", "gangster": 1.12, "chic": 1.12, "prestige": 2},
+		"velours": {"nom": "Tentures de velours rouge", "prix": 120.0, "info": "Ambiance feutrée de cabaret : les gangsters s'y attardent.", "gangster": 1.25, "prestige": 1},
+	}},
+	"sol": {"titre": "Sol", "options": {
+		"planches": {"nom": "Plancher de bois", "prix": 0.0, "info": "Le parquet d'origine, qui craque un peu.", "ouvrier": 1.03},
+		"damier":   {"nom": "Carrelage en damier", "prix": 90.0, "info": "Noir et blanc, impeccable : très chic.", "chic": 1.12, "prestige": 1},
+		"tapis":    {"nom": "Moquette rouge et or", "prix": 110.0, "info": "On y marche comme sur un nuage.", "chic": 1.08, "gangster": 1.08, "prestige": 1},
+	}},
+	"eclairage": {"titre": "Éclairage", "options": {
+		"ampoules": {"nom": "Ampoules chaudes", "prix": 0.0, "info": "Une lumière jaune et franche."},
+		"lustres":  {"nom": "Lustres en cristal", "prix": 200.0, "info": "Le grand chic : les gens de Gold Coast se pressent.", "chic": 1.3, "prestige": 2},
+		"neons":    {"nom": "Néons bleus", "prix": 80.0, "info": "Moderne et électrique : la jeunesse et les gangsters aiment.", "gangster": 1.15, "ouvrier": 1.05},
+		"lanternes": {"nom": "Lanternes tamisées", "prix": 70.0, "info": "Pénombre discrète : on remarque moins ce qui se passe ici (pression −15 %).", "heat": 0.85},
+	}},
+	"comptoir": {"titre": "Comptoir", "options": {
+		"bois":    {"nom": "Bois verni", "prix": 0.0, "info": "Le comptoir d'origine."},
+		"acajou":  {"nom": "Acajou et laiton", "prix": 160.0, "info": "Rutilant : les clients acceptent des prix un peu plus hauts (+5 %).", "chic": 1.1, "prestige": 1, "tolerance": 1.05},
+		"zinc":    {"nom": "Zinc à la parisienne", "prix": 100.0, "info": "Le comptoir des bistrots : les ouvriers s'y accoudent volontiers.", "ouvrier": 1.15},
+	}},
+}

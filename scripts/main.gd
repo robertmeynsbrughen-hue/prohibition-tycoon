@@ -104,6 +104,11 @@ var cave_left_wall: MeshInstance3D
 var neighbor_node: Node3D
 var bar_ext_node: Node3D
 var cave_ext_node: Node3D
+var decor := {"murs": "brique", "sol": "planches", "eclairage": "ampoules", "comptoir": "bois"}
+var decor_owned: Array = []
+var deco_nodes := {}
+var bar_lights: Array = []
+var decor_extra: Node3D
 var cabaret := false
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
@@ -127,6 +132,7 @@ var shop_neons: Array = []
 var smoke_count := 0
 var dialog_queue: Array = []
 var bar_target := {"gin": 40, "whisky": 40, "rhum": 20, "biere": 30, "bourbon": 15}   # stock souhaité au bar (bouteilles)
+var salon_gift_day := 0                  # prochaine soirée gratuite possible au Salon Rouge
 var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
@@ -252,6 +258,7 @@ func _ready() -> void:
 	_build_annex()
 	_build_extensions()
 	_build_stage()
+	_apply_decor()
 	_rebuild_seats()
 	_update_staff()
 	_update_prestige()
@@ -808,16 +815,17 @@ func _build_bar() -> void:
 	var g := level0
 	var wall := P.tmat(Color(0.62, 0.33, 0.25), "brique")
 	var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
-	P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
-	P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)
+	deco_nodes["sol"] = [P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))]
+	deco_nodes["murs"] = [P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)]
 	bar_left_wall = P.box(g, Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
+	deco_nodes["murs"].append(bar_left_wall)
 	P.box(g, Vector3(0.3, 0.6, 12), Vector3(6, 0.3, -7), low)
 	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(-3.4, 0.3, -1), low)
 	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(3.4, 0.3, -1), low)
 	P.box(g, Vector3(0.15, 3.2, 0.15), Vector3(-0.8, 1.6, -1), low)
 	P.box(g, Vector3(0.15, 3.2, 0.15), Vector3(0.8, 1.6, -1), low)
-	P.box(g, Vector3(7, 1.1, 0.9), Vector3(-2, 0.55, -10.6), P.mat(Color(0.3, 0.17, 0.08), 0.5))
-	P.box(g, Vector3(7.1, 0.08, 1.0), Vector3(-2, 1.12, -10.6), P.mat(Color(0.15, 0.1, 0.05), 0.3))
+	deco_nodes["comptoir"] = [P.box(g, Vector3(7, 1.1, 0.9), Vector3(-2, 0.55, -10.6), P.mat(Color(0.3, 0.17, 0.08), 0.5)),
+		P.box(g, Vector3(7.1, 0.08, 1.0), Vector3(-2, 1.12, -10.6), P.mat(Color(0.15, 0.1, 0.05), 0.3))]
 	for s in 3:
 		P.box(g, Vector3(7, 0.06, 0.4), Vector3(-2, 1.6 + s * 0.6, -12.7), P.mat(Color(0.25, 0.15, 0.08)))
 		for b in 16:
@@ -832,9 +840,10 @@ func _build_bar() -> void:
 	P.box(g, Vector3(1.5, 0.05, 0.3), Vector3(4.6, 0.82, -11.85), P.mat(Color(0.95, 0.95, 0.9), 0.3))
 	P.box(g, Vector3(0.9, 0.45, 0.35), Vector3(4.6, 0.22, -11.25), P.mat(Color(0.1, 0.06, 0.04)))
 	P.box(g, Vector3(1.0, 1.6, 0.6), Vector3(-5.3, 0.8, -1.9), P.emissive(Color(0.9, 0.4, 0.15), 0.8))
+	bar_lights = []
 	for lp in [Vector3(-2, 3.2, -9), Vector3(2.5, 3.2, -5)]:
-		P.light(g, lp, 7.0, Color(1.0, 0.7, 0.4), 1.4)
-		P.cyl(g, 0.25, 0.15, lp + Vector3(0, 0.2, 0), P.emissive(Color(1, 0.75, 0.4), 2.0))
+		bar_lights.append(P.light(g, lp, 7.0, Color(1.0, 0.7, 0.4), 1.4))
+		bar_lights.append(P.cyl(g, 0.25, 0.15, lp + Vector3(0, 0.2, 0), P.emissive(Color(1, 0.75, 0.4), 2.0)))
 	# trappe et escalier vers le sous-sol
 	P.box(g, Vector3(1.4, 0.12, 2.6), Vector3(4.9, 0.06, -5.3), P.mat(Color(0.02, 0.02, 0.02)))
 	for i in 5:
@@ -1169,7 +1178,7 @@ func _rebuild_seats() -> void:
 
 
 func _update_prestige() -> void:
-	prestige = 2 if bar_ext else 0
+	prestige = (2 if bar_ext else 0) + decor_prestige()
 	for o in placed:
 		prestige += int(D.PLACEABLES[o["type"]].get("prestige", 0))
 
@@ -1982,7 +1991,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.35 * trait_avg("pianiste", "piano")
 	if _has_jukebox():
 		bonus *= 1.08
-	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients") * cab_mult("clients")
+	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients") * cab_mult("clients") * decor_mult(ct)
 	if ct == "chic" and show_on and ED.ACTS.has(act):
 		bonus *= 1.0 + float(ED.ACTS[act].get("chic", 0.0))
 	if ct == "chic" and prestige < 6:
@@ -2610,7 +2619,7 @@ func era_price_mult() -> float:
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat")
+	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat") * decor_val("heat")
 
 
 func item_price(k: String) -> float:
@@ -3199,15 +3208,26 @@ func _patrol_cop_arrived(cop) -> void:
 	var txt := "L'agent %s descend de sa voiture et s'approche de la porte. « Joli petit commerce, Joe… Ce serait dommage que mes collègues s'y intéressent. Disons %s, et je n'ai rien vu. »" % [nm, _usd(amount)]
 	txt += "\n\nPression policière actuelle : %d %%." % int(heat)
 	var risk := clampi(int((0.45 + heat / 200.0) * (0.7 if sk("politicien") > 0 else 1.0) * 100.0), 0, 95)
-	_event_dialog("La police est à la porte", txt, [
+	var opts := [
 		["Payer %s" % _usd(amount), func(): _patrol_answer("pay", amount)],
 		["Négocier (moitié prix, 50 % de chances)", func(): _patrol_answer("haggle", amount)],
 		["Refuser (risque de descente : %d %%)" % risk, func(): _patrol_answer("refuse", amount)],
-	])
+	]
+	if annex_level >= 2:
+		if day >= salon_gift_day:
+			opts.insert(0, ["Lui offrir une soirée au Salon Rouge (gratuit, pression à 0)", func(): _patrol_answer("salon", amount)])
+		else:
+			txt += "\n\n(Une soirée gratuite au Salon Rouge ne sera de nouveau possible qu'à partir du jour %d.)" % salon_gift_day
+	_event_dialog("La police est à la porte", txt, opts)
 
 
 func _patrol_answer(choice: String, amount: float) -> void:
 	match choice:
+		"salon":
+			heat = 0.0
+			salon_gift_day = day + 5
+			xp_gain("pot_de_vin")
+			show_banner("L'agent ajuste sa cravate et file par la ruelle vers le Salon Rouge… Il oubliera tout ce qu'il a vu. (pression à 0)")
 		"pay":
 			if money >= amount:
 				money -= amount
@@ -4348,9 +4368,14 @@ func _build_extensions() -> void:
 		var b := bar_ext_node
 		var wall := P.tmat(Color(0.62, 0.33, 0.25), "brique")
 		var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
-		P.box(b, Vector3(6, 0.1, 12), Vector3(-9, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
-		P.box(b, Vector3(6, 4, 0.3), Vector3(-9, 2, -13), wall)
-		P.box(b, Vector3(0.3, 4, 12), Vector3(-12, 2, -7), wall)
+		var ext_floor := P.box(b, Vector3(6, 0.1, 12), Vector3(-9, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
+		var ext_w1 := P.box(b, Vector3(6, 4, 0.3), Vector3(-9, 2, -13), wall)
+		var ext_w2 := P.box(b, Vector3(0.3, 4, 12), Vector3(-12, 2, -7), wall)
+		if deco_nodes.has("murs"):
+			deco_nodes["murs"].append(ext_w1)
+			deco_nodes["murs"].append(ext_w2)
+			deco_nodes["sol"].append(ext_floor)
+			_apply_decor()
 		P.box(b, Vector3(6, 0.6, 0.3), Vector3(-9, 0.3, -1), low)
 		for pz in [-12.6, -7.0, -1.4]:
 			P.box(b, Vector3(0.4, 3.6, 0.4), Vector3(-6, 1.8, pz), low)
@@ -4408,6 +4433,162 @@ func buy_cave_ext() -> void:
 	cam_pivot.position.x = -4.0
 	show_banner("Une cave voûtée est creusée sous l'ancienne mercerie : plus de place pour les alambics et +%d places de réserve." % D.CAVE_EXT_CAPACITY)
 	_refresh_office()
+
+
+
+# ================================================================== DÉCORATION DE JOE'S
+
+func decor_val(key: String, def := 1.0) -> float:
+	var v := def
+	for cat in decor:
+		var od: Dictionary = D.DECOR[cat]["options"].get(decor[cat], {})
+		if od.has(key):
+			v = v * float(od[key]) if def == 1.0 else v + float(od[key])
+	return v
+
+
+func decor_mult(ct: String) -> float:
+	return decor_val(ct)
+
+
+func decor_prestige() -> int:
+	var p := 0
+	for cat in decor:
+		p += int(D.DECOR[cat]["options"].get(decor[cat], {}).get("prestige", 0))
+	return p
+
+
+func buy_decor(cat: String, id: String) -> void:
+	var key := cat + ":" + id
+	var price := float(D.DECOR[cat]["options"][id]["prix"])
+	if price > 0.0 and not decor_owned.has(key):
+		if money < price:
+			show_banner("Pas assez d'argent pour cette décoration.")
+			return
+		money -= price
+		decor_owned.append(key)
+		xp_gain("investissement", 0.5)
+	decor[cat] = id
+	_apply_decor()
+	_update_prestige()
+	show_banner("Nouvelle décoration : %s." % D.DECOR[cat]["options"][id]["nom"])
+	_refresh_office()
+
+
+func _decor_mats() -> Dictionary:
+	var mats := {}
+	match String(decor["murs"]):
+		"papier":
+			mats["murs"] = P.tmat(Color(0.55, 0.48, 0.3), "papier", 1.2)
+		"lambris":
+			mats["murs"] = P.tmat(Color(0.42, 0.2, 0.12), "planche", 0.8, 0.45)
+		"velours":
+			mats["murs"] = P.tmat(Color(0.5, 0.06, 0.08), "terre", 2.0, 0.95)
+		_:
+			mats["murs"] = P.tmat(Color(0.62, 0.33, 0.25), "brique")
+	match String(decor["sol"]):
+		"damier":
+			mats["sol"] = P.tmat(Color(1, 1, 1), "damier", 1.2, 0.3)
+		"tapis":
+			mats["sol"] = P.tmat(Color(0.5, 0.08, 0.1), "terre", 1.0, 0.95)
+		_:
+			mats["sol"] = P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55)
+	match String(decor["comptoir"]):
+		"acajou":
+			mats["comptoir"] = [P.tmat(Color(0.4, 0.14, 0.08), "planche", 0.8, 0.35), P.metal(Color(0.85, 0.68, 0.3), 0.2)]
+		"zinc":
+			mats["comptoir"] = [P.mat(Color(0.25, 0.18, 0.12), 0.6), P.metal(Color(0.7, 0.72, 0.74), 0.25)]
+		_:
+			mats["comptoir"] = [P.mat(Color(0.3, 0.17, 0.08), 0.5), P.mat(Color(0.15, 0.1, 0.05), 0.3)]
+	return mats
+
+
+func _apply_decor() -> void:
+	if deco_nodes.is_empty():
+		return
+	var mats := _decor_mats()
+	for n in deco_nodes["murs"]:
+		if is_instance_valid(n):
+			n.material_override = mats["murs"]
+	for n2 in deco_nodes["sol"]:
+		if is_instance_valid(n2):
+			n2.material_override = mats["sol"]
+	var cm: Array = mats["comptoir"]
+	deco_nodes["comptoir"][0].material_override = cm[0]
+	deco_nodes["comptoir"][1].material_override = cm[1]
+	# éclairage
+	var lcol := Color(1.0, 0.7, 0.4)
+	var energy := 1.4
+	match String(decor["eclairage"]):
+		"lustres":
+			lcol = Color(1.0, 0.85, 0.65)
+			energy = 1.8
+		"neons":
+			lcol = Color(0.45, 0.6, 1.0)
+			energy = 1.5
+		"lanternes":
+			lcol = Color(1.0, 0.55, 0.3)
+			energy = 0.9
+	for l in bar_lights:
+		if l is OmniLight3D:
+			l.light_color = lcol
+			l.light_energy = energy
+		elif l is MeshInstance3D:
+			l.visible = decor["eclairage"] == "ampoules"
+	if decor_extra != null and is_instance_valid(decor_extra):
+		decor_extra.queue_free()
+	decor_extra = Node3D.new()
+	level0.add_child(decor_extra)
+	match String(decor["eclairage"]):
+		"lustres":
+			for lp in [Vector3(-2, 3.4, -8.5), Vector3(2.5, 3.4, -5)]:
+				P.cyl(decor_extra, 0.02, 0.6, lp + Vector3(0, 0.3, 0), P.metal(Color(0.8, 0.65, 0.3)))
+				for k in 8:
+					var a := k * TAU / 8.0
+					P.sphere(decor_extra, 0.06, lp + Vector3(cos(a) * 0.35, -0.1, sin(a) * 0.35), P.emissive(Color(1, 0.95, 0.85), 2.5))
+					P.cyl(decor_extra, 0.012, 0.25, lp + Vector3(cos(a) * 0.35, -0.3, sin(a) * 0.35), P.mat(Color(0.85, 0.9, 1.0, 0.6), 0.05))
+				P.cyl(decor_extra, 0.38, 0.05, lp, P.metal(Color(0.8, 0.65, 0.3)))
+		"neons":
+			for z in [-12.75]:
+				P.box(decor_extra, Vector3(10, 0.06, 0.06), Vector3(0, 3.6, z), P.emissive(Color(0.3, 0.5, 1.0), 4.0))
+			P.box(decor_extra, Vector3(0.06, 0.06, 11), Vector3(-5.75, 3.6, -7), P.emissive(Color(0.3, 0.5, 1.0), 4.0))
+		"lanternes":
+			for lp2 in [Vector3(-4, 2.6, -12.7), Vector3(0, 2.6, -12.7), Vector3(4, 2.6, -12.7), Vector3(-5.8, 2.6, -6), Vector3(-5.8, 2.6, -3)]:
+				P.box(decor_extra, Vector3(0.18, 0.28, 0.18), lp2, P.emissive(Color(1, 0.55, 0.25), 1.8))
+	if decor["murs"] == "lambris":
+		P.box(decor_extra, Vector3(12, 0.12, 0.08), Vector3(0, 1.2, -12.82), P.metal(Color(0.75, 0.6, 0.3), 0.3))
+
+
+func _office_decor(box: VBoxContainer) -> void:
+	box.add_child(_wrap("Chaque style attire sa clientèle : les ouvriers aiment le simple, les gangsters le feutré, les gens chics le luxe. Une décoration achetée reste à toi : tu peux revenir dessus gratuitement.", 13, MUTED))
+	for cat in D.DECOR:
+		var cd: Dictionary = D.DECOR[cat]
+		box.add_child(_lbl(cd["titre"], 18, GOLD))
+		for id in cd["options"]:
+			var od: Dictionary = cd["options"][id]
+			var cc: String = cat
+			var ii: String = id
+			var owned := float(od["prix"]) <= 0.0 or decor_owned.has(cat + ":" + id)
+			var eff := []
+			for k in ["ouvrier", "gangster", "chic"]:
+				if od.has(k):
+					eff.append("%s %+d %%" % [{"ouvrier": "ouvriers", "gangster": "gangsters", "chic": "gens chics"}[k], int((float(od[k]) - 1.0) * 100)])
+			if od.has("prestige"):
+				eff.append("prestige +%d" % int(od["prestige"]))
+			if od.has("heat"):
+				eff.append("pression %+d %%" % int((float(od["heat"]) - 1.0) * 100))
+			if od.has("tolerance"):
+				eff.append("prix acceptés +%d %%" % int((float(od["tolerance"]) - 1.0) * 100))
+			var b: Button
+			if decor[cat] == id:
+				b = _btn("✓ " + String(od["nom"]), func(): pass, 14)
+				b.disabled = true
+			elif owned:
+				b = _btn("Choisir : " + String(od["nom"]), func(): buy_decor(cc, ii), 14)
+			else:
+				b = _btn("%s · %s" % [od["nom"], _usd(float(od["prix"]))], func(): buy_decor(cc, ii), 14)
+				b.disabled = money < float(od["prix"])
+			_row(box, [_fixed(b, 330), _lbl(String(od["info"]) + ("  (" + ", ".join(eff) + ")" if not eff.is_empty() else ""), 12, MUTED)])
 
 
 
@@ -4652,7 +4833,7 @@ func play_sfx(id: String, vol := 0.0) -> void:
 
 
 func tolerance() -> float:
-	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance") * cab_mult("tolerance")
+	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance") * cab_mult("tolerance") * decor_val("tolerance")
 
 
 func panic_clients() -> void:
@@ -4759,7 +4940,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4811,6 +4992,15 @@ func load_game() -> bool:
 	daily_news_on = bool(d.get("news_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
+	var dec_d = d.get("decor", {})
+	if typeof(dec_d) == TYPE_DICTIONARY:
+		for dk in dec_d:
+			if D.DECOR.has(dk) and D.DECOR[dk]["options"].has(dec_d[dk]):
+				decor[dk] = String(dec_d[dk])
+	salon_gift_day = int(d.get("salon_gift_day", 0))
+	decor_owned = []
+	for dko in d.get("decor_owned", []):
+		decor_owned.append(String(dko))
 	var bt_d = d.get("bar_target", {})
 	if typeof(bt_d) == TYPE_DICTIONARY:
 		for btk in bt_d:
@@ -5196,7 +5386,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["cabaret", "Cabaret"]]:
+	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["cabaret", "Cabaret"], ["decor", "Décoration"]]:
 		var tid: String = tab[0]
 		var tb := _btn(tab[1], func(): open_office(tid), 16)
 		tb.toggle_mode = true
@@ -5347,6 +5537,8 @@ func _refresh_office() -> void:
 			_office_finances(box)
 		"cabaret":
 			_office_cabaret(box)
+		"decor":
+			_office_decor(box)
 		"pub":
 			_office_ads(box)
 

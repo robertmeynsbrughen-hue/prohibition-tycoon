@@ -114,6 +114,26 @@ static func _make_tex(kind: String) -> Array:
 					img.set_pixel(x, y, Color(v, v, v))
 					var hv := 0.1 if joint else 0.6 + _val_noise(int(x / 4), int(y / 4), 2) * 0.3
 					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		"papier":
+			# papier peint Art déco : rayures et losanges
+			for y in n:
+				for x in n:
+					var stripe := (x % 32) < 3
+					var dx := absi((x % 32) - 16)
+					var dy := absi((y % 32) - 16)
+					var losange := dx + dy < 7 and dx + dy > 4
+					var v := 0.95 if stripe or losange else 0.72 + (_val_noise(x, y, 21) - 0.5) * 0.04
+					img.set_pixel(x, y, Color(v, v, v))
+					hgt.set_pixel(x, y, Color(0.5, 0.5, 0.5))
+		"damier":
+			for y in n:
+				for x in n:
+					var dark := ((x / 32) + (y / 32)) % 2 == 0
+					var joint := (x % 32) < 1 or (y % 32) < 1
+					var v := 0.4 if joint else (0.12 if dark else 0.92) + (_val_noise(x, y, 23) - 0.5) * 0.04
+					img.set_pixel(x, y, Color(v, v, v))
+					var hv := 0.2 if joint else 0.7
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
 		_:
 			# asphalte / terre : grain fin et taches
 			for y in n:

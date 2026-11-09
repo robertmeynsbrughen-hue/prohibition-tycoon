@@ -34,6 +34,10 @@ var fronts: Array = []          # façades de blanchiment possédées
 var evidence := 0.0             # preuves des fédéraux (0-100)
 var fed_active := false
 var log_lines: Array = []
+var missions: Array = []        # missions en cours (racket) : {type, k, ids, start, end}
+var offer := {}                 # camion rival repéré (notification à gauche)
+var _offer_t := 0.0
+var _miss_t := 0.0
 
 # ------------------------------------------------------------------ scènes 3D (fusillades)
 var scene := {}
@@ -185,6 +189,9 @@ func cycle_post(id: int) -> void:
 	for m in men:
 		if int(m["id"]) == id:
 			var p: String = m["poste"]
+			if p == "mission":
+				main.show_banner("%s est en mission, il revient bientôt." % m["nom"])
+				return
 			var i := order.find(p)
 			m["poste"] = order[(i + 1) % order.size()] if i >= 0 else "libre"
 	update_guards()
@@ -222,6 +229,8 @@ func post_name(p: String) -> String:
 		return E.POSTES[p]
 	if E.DISTRICTS.has(p):
 		return "Garnison : " + E.DISTRICTS[p]["nom"]
+	if p == "mission":
+		return "En mission"
 	return p
 
 
@@ -284,30 +293,88 @@ func win_chance(k: String) -> float:
 
 
 func act_racket(k: String) -> void:
+	# les hommes libres partent en mission ; résultat à leur retour (3 h de jeu)
 	var idle_men := men_at("libre")
-	if idle_men.is_empty() or scene.size() > 0:
+	if idle_men.is_empty():
 		main.show_banner("Il te faut des hommes libres (Famille → Hommes de main).")
 		return
-	if districts[k]["owner"] != "neutre":
+	if districts[k]["owner"] != "neutre" or mission_on(k):
 		return
+	var ids := []
+	for m in idle_men:
+		m["poste"] = "mission"
+		ids.append(int(m["id"]))
 	var nm: String = E.DISTRICTS[k]["nom"]
-	if randf() < win_chance(k):
+	missions.append({"type": "racket", "k": k, "ids": ids, "start": float(main.game_min), "end": float(main.game_min) + 180.0})
+	main.show_banner("%d homme(s) partent « convaincre » les commerçants de %s. Retour dans 3 h." % [ids.size(), nm])
+	_log("%d hommes partis racketter %s." % [ids.size(), nm])
+	update_guards()
+	_show_missions()
+	refresh()
+
+
+func mission_on(k: String) -> bool:
+	for ms in missions:
+		if ms["k"] == k:
+			return true
+	return false
+
+
+func _mission_team(ms: Dictionary) -> Array:
+	var out := []
+	for m in men:
+		if ms["ids"].has(int(m["id"])):
+			out.append(m)
+	return out
+
+
+func _resolve_mission(ms: Dictionary) -> void:
+	missions.erase(ms)
+	var team := _mission_team(ms)
+	for m in team:
+		m["poste"] = "libre"
+	var k: String = ms["k"]
+	var nm: String = E.DISTRICTS[k]["nom"]
+	if team.is_empty():
+		return
+	if districts[k]["owner"] != "neutre":
+		main.show_banner("Tes hommes reviennent de %s : une autre famille y est passée avant eux." % nm)
+		return
+	var atk := power(team)
+	var chance := clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
+	if randf() < chance:
 		districts[k]["owner"] = "joueur"
 		districts[k]["defense"] = 0
 		add_xp("racket")
 		main.play_sfx("cash")
-		main.show_banner("Les commerçants de %s paieront désormais ta « protection » : +%s par jour." % [nm, main._usd(racket_income(k))])
+		main.show_banner("Mission réussie ! Les commerçants de %s paieront ta « protection » : +%s par jour." % [nm, main._usd(racket_income(k))])
 		_log("Racket réussi à %s." % nm)
 	else:
-		var msg := "Les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
+		var msg := "Mission ratée : les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
 		if randf() < 0.3:
-			var victim: Dictionary = idle_men[randi() % idle_men.size()]
+			var victim: Dictionary = team[randi() % team.size()]
 			_kill_man(victim, "a été arrêté à " + nm)
 			msg += " %s a été arrêté." % victim["nom"]
-		main.heat = minf(100.0, main.heat + 8.0)
+		main.heat = minf(100.0, float(main.heat) + 8.0)
 		main.show_banner(msg)
 		_log("Racket raté à %s." % nm)
+	update_guards()
+	_show_missions()
 	refresh()
+
+
+func _show_missions() -> void:
+	var p: PanelContainer = ui["missions"]
+	p.visible = not missions.is_empty()
+	if missions.is_empty():
+		return
+	var lines := []
+	for ms in missions:
+		var left := maxi(0, int(float(ms["end"]) - float(main.game_min)))
+		var span := maxf(1.0, float(ms["end"]) - float(ms["start"]))
+		var pct := int(clampf(1.0 - left / span, 0.0, 1.0) * 100.0)
+		lines.append("Racket à %s · %d homme(s) · retour dans %d h %02d (%d %%)" % [E.DISTRICTS[ms["k"]]["nom"], _mission_team(ms).size(), int(left / 60), left % 60, pct])
+	ui["missions_text"].text = "\n".join(lines)
 
 
 func act_attack(k: String) -> void:
@@ -615,6 +682,10 @@ func _rival_attacks_district(r: String, k: String) -> void:
 
 
 func on_hour() -> void:
+	var hh: float = main.hour()
+	if offer.is_empty() and scene.is_empty() and hh >= 7.0 and hh < 23.0 and randf() < 0.07 and not main.ui["dialog"].visible:
+		_offer_truck()
+		return
 	if scene.size() > 0 or main.patrol.size() > 0 or main.view_level != 0:
 		return
 	if main.ui["dialog"].visible or main.ui["paper"].visible:
@@ -1119,15 +1190,253 @@ func _process(delta: float) -> void:
 		if float(f["ttl"]) <= 0.0:
 			_free_node(f["node"])
 			fx.erase(f)
+	for ms in missions.duplicate():
+		if float(main.game_min) >= float(ms["end"]):
+			_resolve_mission(ms)
+	if not missions.is_empty():
+		_miss_t -= delta
+		if _miss_t <= 0.0:
+			_miss_t = 0.5
+			_show_missions()
+	if not offer.is_empty():
+		_offer_t -= delta
+		if float(main.game_min) > float(offer["until"]):
+			offer = {}
+			_show_offer()
+			main.show_banner("Le camion rival est passé sans encombre.")
+		elif _offer_t <= 0.0:
+			_offer_t = 1.0
+			_show_offer()
 	if scene.is_empty():
 		return
 	match scene["type"]:
+		"heist":
+			_heist_process(dt)
 		"driveby":
 			_driveby_process(dt)
 		"ambush":
 			_ambush_process(dt)
 		"battle":
 			_battle_process(dt)
+
+
+# ================================================================== BRAQUAGE DES CAMIONS RIVAUX
+
+func _offer_truck() -> void:
+	var alive := _alive_rivals()
+	if alive.is_empty():
+		return
+	var r: String = alive[randi() % alive.size()]
+	var era: float = main.era_price_mult()
+	var kinds := ["whisky", "sucre", "argent"]
+	var kind: String = kinds[randi() % kinds.size()]
+	var amount := 0
+	var txt := ""
+	match kind:
+		"whisky":
+			amount = randi_range(12, 36)
+			txt = "%d bouteilles de whisky canadien" % amount
+		"sucre":
+			amount = randi_range(6, 14)
+			txt = "%d sacs de sucre et de maïs" % amount
+		_:
+			amount = int(randf_range(150.0, 400.0) * era)
+			txt = "la recette de la semaine (%s)" % main._usd(amount)
+	var guards := clampi(int(float(rivals[r]["men"]) / 4.0), 1, 4)
+	offer = {"rival": r, "kind": kind, "amount": amount, "txt": txt, "guards": guards, "until": float(main.game_min) + 150.0}
+	_show_offer()
+	main.play_sfx("horn", -6.0)
+
+
+func _heist_chance(n: int) -> float:
+	var team := _heist_team(n)
+	var atk := power(team)
+	var def := int(offer.get("guards", 2)) * 4.5 + 3.0
+	return clampf(atk / (atk + def), 0.05, 0.92)
+
+
+func _heist_team(n: int) -> Array:
+	var pool := men_at("libre")
+	pool.sort_custom(func(a, b): return int(a["combat"]) > int(b["combat"]))
+	return pool.slice(0, mini(n, pool.size()))
+
+
+func _show_offer() -> void:
+	var p: PanelContainer = ui["offer"]
+	if offer.is_empty():
+		p.visible = false
+		return
+	p.visible = true
+	var r: String = offer["rival"]
+	ui["offer_title"].text = "Camion de %s repéré !" % E.RIVALS[r]["nom"]
+	var mins := int(float(offer["until"]) - float(main.game_min))
+	ui["offer_text"].text = "Un camion chargé de %s remonte State Street, escorté par %d homme(s). Il passe dans %d h %02d.\nEnvoie 2 à 4 hommes libres pour le braquer (%d libre(s))." % [offer["txt"], int(offer["guards"]), int(mins / 60), mins % 60, men_at("libre").size()]
+	var box: HBoxContainer = ui["offer_btns"]
+	for c in box.get_children():
+		c.queue_free()
+	var nfree := men_at("libre").size()
+	for n in [2, 3, 4]:
+		var nn: int = n
+		var b = main._btn("%d hommes · %d %%" % [n, int(_heist_chance(n) * 100)], func(): send_heist(nn), 14)
+		b.disabled = nfree < n or scene.size() > 0
+		box.add_child(b)
+	box.add_child(main._btn("Laisser passer", ignore_offer, 14))
+
+
+func ignore_offer() -> void:
+	offer = {}
+	_show_offer()
+
+
+func send_heist(n: int) -> void:
+	if offer.is_empty() or scene.size() > 0:
+		return
+	var team := _heist_team(n)
+	if team.size() < 2:
+		main.show_banner("Il faut au moins 2 hommes libres.")
+		return
+	var win := randf() < _heist_chance(n)
+	var our_dead := []
+	for m in team:
+		if randf() < (0.1 if win else 0.3):
+			our_dead.append(m)
+	var r: String = offer["rival"]
+	var rc: Color = E.RIVALS[r]["col"]
+	var truck := P.truck(main.level0, Vector3(-58, 0, 7.0), 0.0, true, rc.darkened(0.5))
+	var car := _rival_car(Vector3(-78, 0, 4.6), 0.0)
+	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,
+		"truck": truck, "car": car, "a": [], "b": [], "all": [], "falls": []}
+	offer = {}
+	_show_offer()
+	main.set_level(0)
+	main.cam_pivot.position = Vector3(14, 0, 3)
+	main.show_banner("Tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
+
+
+func _heist_process(dt: float) -> void:
+	var truck: Node3D = scene["truck"]
+	var car: Node3D = scene["car"]
+	var bt := truck.position.x
+	var bc := car.position.x
+	match scene["phase"]:
+		"arrive":
+			truck.position.x = move_toward(truck.position.x, 14.0, maxf(3.0, (14.0 - truck.position.x) * 0.9) * dt)
+			car.position.x = move_toward(car.position.x, 19.5, maxf(4.0, (19.5 - car.position.x) * 1.2) * dt)
+			if absf(truck.position.x - 14.0) < 0.1 and absf(car.position.x - 19.5) < 0.1:
+				main.play_sfx("brake")
+				car.rotation.y = 0.6
+				var a: Array = scene["a"]
+				var b: Array = scene["b"]
+				var team: Array = scene["team"]
+				for i in mini(4, team.size()):
+					a.append(_gunman(Vector3(18.2 + randf_range(-0.3, 0.3), 0, 4.0 + i * 1.0), -PI / 2.0 - 0.3, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+				var r: String = scene["offer"]["rival"]
+				var ng := clampi(int(scene["offer"]["guards"]), 1, 3)
+				for j in ng:
+					b.append(_gunman(Vector3(12.8 + j * 1.3, 0, 8.6), PI / 2.0 + 0.5, _rival_coat(r), Color(0.06, 0.05, 0.05)))
+				scene["all"] = a + b
+				var falls: Array = scene["falls"]
+				var nd_a := mini((scene["our_dead"] as Array).size(), a.size())
+				var nd_b := b.size() if scene["win"] else randi_range(0, 1)
+				for i2 in nd_a:
+					falls.append({"t": randf_range(0.6, 2.6), "g": a[i2]})
+				for j2 in mini(nd_b, b.size()):
+					falls.append({"t": randf_range(0.6, 2.8), "g": b[j2]})
+				main.play_sfx("burst")
+				scene["phase"] = "fight"
+				scene["t"] = 0.0
+		"fight":
+			scene["t"] += dt
+			scene["acc"] += dt
+			var a2: Array = scene["a"]
+			var b2: Array = scene["b"]
+			for f in (scene["falls"] as Array).duplicate():
+				if float(scene["t"]) >= float(f["t"]):
+					_fall(f["g"])
+					a2.erase(f["g"])
+					b2.erase(f["g"])
+					(scene["falls"] as Array).erase(f)
+			while float(scene["acc"]) >= 0.08:
+				scene["acc"] -= 0.08
+				if a2.is_empty() or b2.is_empty():
+					break
+				var shooter = a2[randi() % a2.size()] if randf() < 0.6 else b2[randi() % b2.size()]
+				var foes: Array = b2 if a2.has(shooter) else a2
+				var tgt = foes[randi() % foes.size()]
+				_shoot(_muzzle(shooter), tgt.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.6, 1.4), randf_range(-0.3, 0.3)))
+			if fmod(float(scene["t"]), 0.8) < dt:
+				main.play_sfx("burst")
+			if float(scene["t"]) > 3.2 or a2.is_empty() or b2.is_empty():
+				for f2 in scene["falls"]:
+					_fall(f2["g"])
+				scene["falls"] = []
+				_heist_result()
+				scene["phase"] = "leave"
+				scene["t"] = 0.0
+		"leave":
+			scene["t"] += dt
+			var sp := minf(14.0, 2.0 + float(scene["t"]) * 6.0) * dt
+			if float(scene["t"]) > 1.0:
+				car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 3.0))
+				car.position.x += sp
+			if float(scene["t"]) > (2.5 if scene["win"] else 0.3):
+				truck.position.x += sp * 0.9
+			if float(scene["t"]) > 3.5:
+				for g in scene["all"]:
+					_free_node(g)
+				scene["all"] = []
+			if car.position.x > 60.0 and truck.position.x > 60.0:
+				car.queue_free()
+				truck.queue_free()
+				scene = {}
+				return
+	P.spin_wheels(truck, absf(truck.position.x - bt))
+	P.spin_wheels(car, absf(car.position.x - bc))
+
+
+func _heist_result() -> void:
+	var o: Dictionary = scene["offer"]
+	var r: String = o["rival"]
+	var rn: String = E.RIVALS[r]["nom"]
+	var dead_txt := ""
+	for m in scene["our_dead"]:
+		_kill_man(m, "est tombé pendant le braquage d'un camion")
+		dead_txt += " " + String(m["nom"]) + " est tombé."
+	var truck: Node3D = scene["truck"]
+	if scene["win"]:
+		var amount := int(o["amount"])
+		var got := ""
+		match String(o["kind"]):
+			"whisky":
+				if main.warehouse_owned:
+					main.wh_bottles["whisky"] = int(main.wh_bottles["whisky"]) + amount
+				else:
+					main.verres["whisky"] = int(main.verres["whisky"]) + amount * 10
+				got = "%d bouteilles de whisky" % amount
+			"sucre":
+				main.raw["cave"]["sucre"] = int(main.raw["cave"]["sucre"]) + amount
+				main.raw["cave"]["mais"] = int(main.raw["cave"]["mais"]) + int(amount / 2)
+				got = "%d sacs de sucre et %d de maïs (au sous-sol)" % [amount, int(amount / 2)]
+			_:
+				main.money += amount
+				dirty_income(float(amount))
+				got = main._usd(amount)
+		main.storage_dirty = true
+		var cargo_node = truck.get_node_or_null("Cargo")
+		if cargo_node != null:
+			cargo_node.visible = false
+		rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - float(int(o["guards"])) * 0.5)
+		add_xp("braquage")
+		main.play_sfx("cash")
+		main._float_text(truck.position + Vector3(0, 3.0, 0), "+ " + got, Color(0.6, 1, 0.5))
+		main.show_banner("Braquage réussi ! Tu ramènes %s, volés à %s.%s" % [got, rn, dead_txt])
+		_log("Camion de %s braqué : %s." % [rn, got])
+	else:
+		add_xp("attaque_subie")
+		main.show_banner("Le braquage tourne mal : l'escorte de %s riposte et le camion s'échappe.%s" % [rn, dead_txt])
+		_log("Braquage raté contre %s." % rn)
+	main.heat = minf(100.0, float(main.heat) + 8.0)
+	update_guards()
 
 
 # ================================================================== FENÊTRE « LA FAMILLE »
@@ -1176,6 +1485,37 @@ func _build_ui() -> void:
 	c.add_theme_constant_override("separation", 8)
 	sc.add_child(c)
 	ui["content"] = c
+	ui["msg"] = main._wrap("", 14, GOLD, 1160)
+	v.add_child(ui["msg"])
+	# notification à gauche de l'écran : camion rival à braquer
+	var left := VBoxContainer.new()
+	left.position = Vector2(12, 118)
+	left.add_theme_constant_override("separation", 8)
+	layer.add_child(left)
+	var mp = main._panel(left)
+	mp.custom_minimum_size = Vector2(400, 0)
+	mp.visible = false
+	ui["missions"] = mp
+	var mv := VBoxContainer.new()
+	mp.add_child(mv)
+	mv.add_child(main._lbl("Missions en cours", 16, GOLD))
+	ui["missions_text"] = main._wrap("", 13, CREAM, 380)
+	mv.add_child(ui["missions_text"])
+	var op = main._panel(left)
+	op.custom_minimum_size = Vector2(400, 0)
+	op.visible = false
+	ui["offer"] = op
+	var ov := VBoxContainer.new()
+	ov.add_theme_constant_override("separation", 6)
+	op.add_child(ov)
+	ui["offer_title"] = main._lbl("", 17, RED)
+	ov.add_child(ui["offer_title"])
+	ui["offer_text"] = main._wrap("", 13, CREAM, 380)
+	ov.add_child(ui["offer_text"])
+	var ob := HBoxContainer.new()
+	ob.add_theme_constant_override("separation", 4)
+	ov.add_child(ob)
+	ui["offer_btns"] = ob
 
 
 func _visible() -> bool:
@@ -1328,9 +1668,13 @@ func _district_panel(side: VBoxContainer) -> void:
 	match o:
 		"neutre":
 			side.add_child(main._wrap("Des commerçants sans protection. Envoie tes hommes libres les convaincre de payer : %s par jour." % main._usd(racket_income(k)), 13, MUTED, 260))
-			var b1 = main._btn("Racketter (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_racket(k), 14)
-			b1.disabled = idle_men.is_empty()
-			side.add_child(b1)
+			if mission_on(k):
+				side.add_child(main._wrap("Tes hommes sont sur place… (voir « Missions en cours » à gauche de l'écran).", 13, GOLD, 260))
+			else:
+				var b1 = main._btn("Envoyer racketter (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_racket(k), 14)
+				b1.disabled = idle_men.is_empty()
+				side.add_child(b1)
+				side.add_child(main._wrap("Tous tes hommes libres partent ; ils reviennent avec le résultat au bout de 3 h de jeu.", 12, MUTED, 260))
 		"joueur":
 			side.add_child(main._lbl("Racket : %s par jour" % main._usd(racket_income(k)), 14, GREEN))
 			side.add_child(main._lbl("Garnison : %d homme(s)" % men_at(k).size(), 14))
@@ -1486,7 +1830,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines}
+		"fed_active": fed_active, "log": log_lines, "missions": missions}
 
 
 func load_data(d: Dictionary) -> void:
@@ -1515,7 +1859,7 @@ func load_data(d: Dictionary) -> void:
 	men = []
 	for m in d.get("men", []):
 		var p := String(m.get("poste", "libre"))
-		if not E.POSTES.has(p) and not E.DISTRICTS.has(p):
+		if not E.POSTES.has(p) and not E.DISTRICTS.has(p) and p != "mission":
 			p = "libre"
 		men.append({"id": int(m.get("id", 0)), "nom": String(m.get("nom", "?")), "combat": int(m.get("combat", 5)), "loyaute": float(m.get("loyaute", 60)), "poste": p})
 	next_man_id = int(d.get("next_man_id", men.size() + 1))
@@ -1526,6 +1870,20 @@ func load_data(d: Dictionary) -> void:
 			fronts.append(String(f))
 	evidence = float(d.get("evidence", 0.0))
 	fed_active = bool(d.get("fed_active", false))
+	missions = []
+	for ms in d.get("missions", []):
+		var ids := []
+		for x in ms.get("ids", []):
+			ids.append(int(x))
+		if E.DISTRICTS.has(String(ms.get("k", ""))):
+			missions.append({"type": "racket", "k": String(ms["k"]), "ids": ids, "start": float(ms.get("start", 0.0)), "end": float(ms.get("end", 0.0))})
 	log_lines = []
 	for l in d.get("log", []):
 		log_lines.append(String(l))
+	_show_missions()
+
+
+func show_msg(t: String) -> void:
+	# le dernier message s'affiche aussi en bas de la fenêtre de la Famille
+	if ui.has("msg"):
+		ui["msg"].text = t

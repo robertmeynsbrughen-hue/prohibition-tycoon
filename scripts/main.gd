@@ -3540,7 +3540,10 @@ func _build_ui() -> void:
 	ui["banner"].autowrap_mode = TextServer.AUTOWRAP_WORD
 	ui["banner"].add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	ui["banner"].add_theme_constant_override("outline_size", 6)
-	layer.add_child(ui["banner"])
+	var banner_layer := CanvasLayer.new()
+	banner_layer.layer = 7                # au-dessus des fenêtres
+	add_child(banner_layer)
+	banner_layer.add_child(ui["banner"])
 
 	# ---------- menu (sauvegarde)
 	var menu := _panel(layer)
@@ -4040,6 +4043,8 @@ func _update_ui(delta: float) -> void:
 
 
 func show_banner(t: String) -> void:
+	if empire != null:
+		empire.show_msg(t)
 	if not ui.has("banner"):
 		return
 	ui["banner"].text = t

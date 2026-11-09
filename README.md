@@ -87,7 +87,8 @@ Le jeu tourne aussi un peu mieux en journée : il y a un peu plus de passants et
   - les Novak (polonais, Back of the Yards).
 
   Chaque jour, elles grignotent les quartiers indépendants, renforcent leurs garnisons et attaquent les tiens.
-- **Racket** : les quartiers indépendants paient ta « protection » si tes hommes libres les convainquent. Ça rapporte de l'argent chaque jour.
+- **Racket** : tes hommes libres partent en mission dans un quartier indépendant. La mission dure 3 h de jeu et son compte à rebours s'affiche à gauche de l'écran. À leur retour, le quartier paie ta « protection » chaque jour… ou la police s'en mêle.
+- **Braquer les camions rivaux** : de temps en temps, une notification à gauche de l'écran signale un camion d'une famille rivale qui va passer sur State Street (whisky, sucre ou recette de la semaine). Tu envoies 2, 3 ou 4 hommes libres. La scène se joue en 3D : ta voiture coupe la route au camion et ça tire des deux côtés. Si le braquage réussit, la marchandise est à toi. Sinon, le camion s'enfuit.
 - **Attaquer un quartier rival** : un règlement de comptes se joue en 3D dans la ruelle O'Leary. Les deux voitures freinent, tes hommes sortent et les deux camps échangent des rafales. Il y a des morts des deux côtés.
 - **Attaques contre toi** :
   - une Ford noire peut mitrailler la façade de Joe's la nuit (impacts sur le mur, clients en fuite, réparations) ;

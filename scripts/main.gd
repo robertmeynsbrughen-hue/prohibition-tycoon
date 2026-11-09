@@ -5513,7 +5513,7 @@ func _update_ui(delta: float) -> void:
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
 	var need: int = empire.xp_need()
-	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", "  · blessé" if empire.boss_wounded() else ""]
+	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", ("  · au lit encore %s" % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need
 	ui["xp"].value = empire.xp
 	audio.music_level(pianist_playing())

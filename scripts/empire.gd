@@ -1597,6 +1597,17 @@ func boss_wounded() -> bool:
 	return int(boss.get("blesse", 0)) > int(main.day)
 
 
+func boss_rest_text() -> String:
+	# temps de repos restant : jusqu'au matin (6 h) du jour où il est guéri
+	var days_left := int(boss.get("blesse", 0)) - int(main.day)
+	var h: float = main.hour()
+	var hours_to_morning := (30.0 - h) if h >= 6.0 else (6.0 - h)
+	var total_h := int(round((days_left - 1) * 24.0 + hours_to_morning))
+	if total_h >= 24:
+		return "%d j %d h" % [int(total_h / 24), total_h % 24]
+	return "%d h" % maxi(total_h, 1)
+
+
 func boss_power() -> float:
 	if boss_wounded():
 		return 0.0

@@ -1,0 +1,1531 @@
+extends Node
+## La couche stratégie : la famille du boss.
+## Carte de Chicago et quartiers, familles rivales, hommes de main, racket,
+## attaques (fusillades en 3D), speakeasies, blanchiment, agent fédéral,
+## expérience et arbre de compétences du boss.
+
+const E := preload("res://scripts/empire_data.gd")
+const D := preload("res://scripts/data.gd")
+const P := preload("res://scripts/props.gd")
+const PERSON := preload("res://scripts/person.gd")
+
+const GOLD := Color(0.91, 0.78, 0.45)
+const CREAM := Color(0.93, 0.89, 0.78)
+const MUTED := Color(0.66, 0.6, 0.48)
+const RED := Color(1.0, 0.45, 0.35)
+const GREEN := Color(0.55, 0.9, 0.5)
+
+var main
+
+# ------------------------------------------------------------------ le boss
+var xp := 0
+var level := 1
+var points := 0
+var skills := {}
+
+# ------------------------------------------------------------------ territoire et famille
+var districts := {}             # id -> {owner, defense, speakeasy}
+var rivals := {}                # id -> {men: float, alive: bool}
+var men: Array = []             # hommes de main : {id, nom, combat, loyaute, poste}
+var recruits: Array = []
+var next_man_id := 1
+var dirty := 0.0                # argent sale accumulé
+var fronts: Array = []          # façades de blanchiment possédées
+var evidence := 0.0             # preuves des fédéraux (0-100)
+var fed_active := false
+var log_lines: Array = []
+
+# ------------------------------------------------------------------ scènes 3D (fusillades)
+var scene := {}
+var fx: Array = []              # {node, ttl}
+var holes_node: Node3D
+
+# ------------------------------------------------------------------ interface
+var ui := {}
+var tab := "carte"
+var sel := "maxwell"
+
+
+func setup(m) -> void:
+	main = m
+	_new_defaults()
+	holes_node = Node3D.new()
+	main.level0.add_child(holes_node)
+	_build_ui()
+
+
+func _new_defaults() -> void:
+	districts = {}
+	for k in E.DISTRICTS:
+		var dd: Dictionary = E.DISTRICTS[k]
+		var own: String = dd["owner"]
+		var def := 0
+		if own != "neutre" and own != "joueur":
+			def = 2 + int(dd["richesse"]) * 2
+		districts[k] = {"owner": own, "defense": def, "speakeasy": false}
+	rivals = {}
+	for r in E.RIVALS:
+		rivals[r] = {"men": float(E.RIVALS[r]["men"]), "alive": true}
+	men = []
+	var vito := _random_man(6)
+	vito["nom"] = "Vito « la Gâchette » Russo"
+	vito["poste"] = "bar"
+	men.append(vito)
+	var sal := _random_man(5)
+	sal["nom"] = "Sal « le Muet » Greco"
+	sal["poste"] = "bar"
+	men.append(sal)
+	_refresh_recruits()
+
+
+# ================================================================== BOSS : EXPÉRIENCE ET COMPÉTENCES
+
+func rank(id: String) -> int:
+	return int(skills.get(id, 0))
+
+
+func add_xp(kind: String, mult := 1.0) -> void:
+	var gain := int(round(float(E.XP.get(kind, 0)) * mult))
+	if gain <= 0:
+		return
+	xp += gain
+	while xp >= E.xp_needed(level):
+		xp -= E.xp_needed(level)
+		level += 1
+		points += 1
+		main.show_banner("Le boss passe au niveau %d ! +1 point de compétence (Famille → Boss, touche K)." % level)
+		main.play_sfx("cash")
+		_log("Le boss passe au niveau %d." % level)
+		if _visible() and tab == "boss":
+			refresh()
+
+
+func xp_need() -> int:
+	return E.xp_needed(level)
+
+
+func can_learn(id: String) -> bool:
+	var sd: Dictionary = E.SKILLS[id]
+	if rank(id) >= int(sd["max"]):
+		return false
+	var req: String = sd["req"]
+	return req == "" or rank(req) > 0
+
+
+func learn(id: String) -> void:
+	if points <= 0 or not can_learn(id):
+		return
+	skills[id] = rank(id) + 1
+	points -= 1
+	main.play_sfx("cash")
+	main.show_banner("Compétence apprise : %s (rang %d)." % [E.SKILLS[id]["nom"], rank(id)])
+	refresh()
+
+
+# ================================================================== HOMMES DE MAIN
+
+func _random_man(combat := -1) -> Dictionary:
+	if combat < 0:
+		combat = clampi(int(randfn(5.0, 1.8)), 2, 9)
+	var nm := "%s « %s » %s" % [E.FIRST_NAMES[randi() % E.FIRST_NAMES.size()], E.NICKNAMES[randi() % E.NICKNAMES.size()], E.LAST_NAMES[randi() % E.LAST_NAMES.size()]]
+	var m := {"id": next_man_id, "nom": nm, "combat": combat, "loyaute": randf_range(55.0, 80.0), "poste": "libre"}
+	next_man_id += 1
+	return m
+
+
+func _refresh_recruits() -> void:
+	recruits = []
+	for i in randi_range(2, 3):
+		recruits.append(_random_man())
+
+
+func salary(m: Dictionary) -> float:
+	return (2.0 + int(m["combat"]) * 0.6) * (1.0 - 0.15 * rank("recruteur")) * main.wage_mult()
+
+
+func signing(m: Dictionary) -> float:
+	return snappedf(int(m["combat"]) * 15.0 * (1.0 - 0.15 * rank("recruteur")), 1.0)
+
+
+func daily_costs() -> float:
+	var c := 0.0
+	for m in men:
+		c += salary(m)
+	return c
+
+
+func recruit(idx: int) -> void:
+	if idx < 0 or idx >= recruits.size():
+		return
+	var m: Dictionary = recruits[idx]
+	var cost := signing(m)
+	if main.money < cost:
+		main.show_banner("Pas assez d'argent pour la prime d'embauche.")
+		return
+	main.money -= cost
+	recruits.remove_at(idx)
+	men.append(m)
+	add_xp("recrue")
+	_log("%s rejoint la famille." % m["nom"])
+	refresh()
+
+
+func fire(id: int) -> void:
+	for m in men:
+		if int(m["id"]) == id:
+			men.erase(m)
+			_log("%s est renvoyé." % m["nom"])
+			break
+	update_guards()
+	refresh()
+
+
+func cycle_post(id: int) -> void:
+	var order := ["libre", "bar", "escorte"]
+	for m in men:
+		if int(m["id"]) == id:
+			var p: String = m["poste"]
+			var i := order.find(p)
+			m["poste"] = order[(i + 1) % order.size()] if i >= 0 else "libre"
+	update_guards()
+	refresh()
+
+
+func bonus_all() -> void:
+	var cost := 5.0 * men.size()
+	if men.is_empty() or main.money < cost:
+		return
+	main.money -= cost
+	for m in men:
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 10.0)
+	main.show_banner("Une enveloppe pour chacun : la loyauté remonte.")
+	refresh()
+
+
+func men_at(poste: String) -> Array:
+	var out := []
+	for m in men:
+		if m["poste"] == poste:
+			out.append(m)
+	return out
+
+
+func power(list: Array) -> float:
+	var s := 0.0
+	for m in list:
+		s += float(m["combat"]) * (0.6 + float(m["loyaute"]) / 250.0)
+	return s * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0)
+
+
+func post_name(p: String) -> String:
+	if E.POSTES.has(p):
+		return E.POSTES[p]
+	if E.DISTRICTS.has(p):
+		return "Garnison : " + E.DISTRICTS[p]["nom"]
+	return p
+
+
+func update_guards() -> void:
+	var n := men_at("bar").size()
+	for i in main.guards.size():
+		main.guards[i].visible = i < n
+
+
+func _kill_man(m: Dictionary, why: String) -> void:
+	men.erase(m)
+	_log("%s %s." % [m["nom"], why])
+
+
+# ================================================================== QUARTIERS
+
+func owned(exclude_home := true) -> Array:
+	var out := []
+	for k in districts:
+		if districts[k]["owner"] == "joueur" and not (exclude_home and k == E.HOME):
+			out.append(k)
+	return out
+
+
+func owner_name(o: String) -> String:
+	if o == "joueur":
+		return "Ta famille"
+	if o == "neutre":
+		return "Personne (commerçants indépendants)"
+	return E.RIVALS[o]["nom"]
+
+
+func owner_col(o: String) -> Color:
+	if o == "joueur":
+		return E.PLAYER_COL
+	if o == "neutre":
+		return E.NEUTRAL_COL
+	return E.RIVALS[o]["col"]
+
+
+func racket_income(k: String) -> float:
+	var dd: Dictionary = E.DISTRICTS[k]
+	var g := mini(men_at(k).size(), 3)
+	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult()
+
+
+func _district_def(k: String) -> float:
+	var dd: Dictionary = E.DISTRICTS[k]
+	var o: String = districts[k]["owner"]
+	if o == "neutre":
+		return int(dd["richesse"]) * int(dd["police"]) * 4.0 * (0.75 if rank("intimidation") > 0 else 1.0) * (0.85 if rank("politicien") > 0 else 1.0)
+	return int(districts[k]["defense"]) * 5.0 + int(dd["richesse"]) * int(dd["police"]) * 2.0
+
+
+func win_chance(k: String) -> float:
+	var atk := power(men_at("libre"))
+	if atk <= 0.0:
+		return 0.0
+	return clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
+
+
+func act_racket(k: String) -> void:
+	var idle_men := men_at("libre")
+	if idle_men.is_empty() or scene.size() > 0:
+		main.show_banner("Il te faut des hommes libres (Famille → Hommes de main).")
+		return
+	if districts[k]["owner"] != "neutre":
+		return
+	var nm: String = E.DISTRICTS[k]["nom"]
+	if randf() < win_chance(k):
+		districts[k]["owner"] = "joueur"
+		districts[k]["defense"] = 0
+		add_xp("racket")
+		main.play_sfx("cash")
+		main.show_banner("Les commerçants de %s paieront désormais ta « protection » : +%s par jour." % [nm, main._usd(racket_income(k))])
+		_log("Racket réussi à %s." % nm)
+	else:
+		var msg := "Les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
+		if randf() < 0.3:
+			var victim: Dictionary = idle_men[randi() % idle_men.size()]
+			_kill_man(victim, "a été arrêté à " + nm)
+			msg += " %s a été arrêté." % victim["nom"]
+		main.heat = minf(100.0, main.heat + 8.0)
+		main.show_banner(msg)
+		_log("Racket raté à %s." % nm)
+	refresh()
+
+
+func act_attack(k: String) -> void:
+	var idle_men := men_at("libre")
+	if idle_men.is_empty():
+		main.show_banner("Il te faut des hommes libres pour attaquer.")
+		return
+	if scene.size() > 0:
+		main.show_banner("Une fusillade est déjà en cours…")
+		return
+	var o: String = districts[k]["owner"]
+	if o == "neutre" or o == "joueur":
+		return
+	close()
+	_start_battle(k, idle_men)
+
+
+func act_garrison(k: String, add: bool) -> void:
+	if add:
+		var best = null
+		for m in men_at("libre"):
+			if best == null or int(m["combat"]) > int(best["combat"]):
+				best = m
+		if best == null:
+			main.show_banner("Aucun homme libre à poster.")
+			return
+		best["poste"] = k
+	else:
+		for m in men_at(k):
+			m["poste"] = "libre"
+	refresh()
+
+
+func act_speakeasy(k: String) -> void:
+	var cost: float = E.SPEAKEASY_PRICE
+	if districts[k]["owner"] != "joueur" or districts[k]["speakeasy"] or main.money < cost:
+		return
+	main.money -= cost
+	districts[k]["speakeasy"] = true
+	add_xp("speakeasy")
+	main.show_banner("Un nouveau speakeasy ouvre à %s ! Il écoule chaque jour des bouteilles de l'entrepôt (ou du bar)." % E.DISTRICTS[k]["nom"])
+	_log("Speakeasy ouvert à %s." % E.DISTRICTS[k]["nom"])
+	refresh()
+
+
+# ================================================================== ARGENT SALE, BLANCHIMENT, FÉDÉRAUX
+
+func dirty_income(a: float) -> void:
+	dirty += maxf(0.0, a)
+
+
+func launder_capacity() -> float:
+	var c := 0.0
+	for f in fronts:
+		c += float(E.FRONTS[f]["par_jour"])
+	return c * main.era_price_mult()
+
+
+func buy_front(id: String) -> void:
+	var cost: float = E.FRONTS[id]["prix"]
+	if fronts.has(id) or main.money < cost:
+		return
+	main.money -= cost
+	fronts.append(id)
+	add_xp("investissement")
+	main.show_banner("%s est à toi : l'argent sale y ressort tout propre." % E.FRONTS[id]["nom"])
+	refresh()
+
+
+func destroy_evidence() -> void:
+	var idle_men := men_at("libre")
+	var cost: float = 250.0 * main.era_price_mult()
+	if idle_men.is_empty() or main.money < cost or not fed_active:
+		return
+	main.money -= cost
+	evidence = maxf(0.0, evidence - 25.0)
+	add_xp("preuves")
+	var m: Dictionary = idle_men[randi() % idle_men.size()]
+	if randf() < 0.2:
+		_kill_man(m, "s'est fait pincer en volant des dossiers fédéraux")
+		evidence = minf(100.0, evidence + 10.0)
+		main.show_banner("%s a été arrêté dans les bureaux du Trésor… Les preuves ont un peu fondu quand même." % m["nom"])
+	else:
+		main.show_banner("%s a fait disparaître des dossiers compromettants (preuves −25)." % m["nom"])
+	refresh()
+
+
+func _fed_daily() -> void:
+	if not fed_active:
+		if main._after(E.FED_START[0], E.FED_START[1], E.FED_START[2]) or dirty > 2500.0:
+			fed_active = true
+			_log("Le Trésor fédéral met l'%s sur ton dos." % E.FED_AGENT)
+			main.show_banner("Le Trésor fédéral confie ton dossier à l'%s. Blanchis ton argent sale !" % E.FED_AGENT)
+		return
+	var gain: float = 0.25 + main.heat * 0.01 + dirty / 1800.0 + owned().size() * 0.12
+	if main.annex_level >= 2:
+		gain += 0.35
+	if main.tripot:
+		gain += 0.25
+	gain *= 1.0 - 0.2 * rank("avocat")
+	if main.repealed():
+		gain *= 0.7
+	if dirty < 200.0:
+		gain -= 0.4
+	evidence = clampf(evidence + gain, 0.0, 100.0)
+	if evidence >= 100.0 and not main.ui["dialog"].visible:
+		_trial()
+
+
+func _trial() -> void:
+	var era: float = main.era_price_mult()
+	var lawyer := snappedf(1500.0 * era, 10.0)
+	var jury := snappedf(800.0 * era, 10.0)
+	var j := 0.35 * rank("juge")
+	var txt := "L'%s a réuni assez de preuves : le boss est inculpé de fraude fiscale devant la cour fédérale de Chicago." % E.FED_AGENT
+	txt += "\n\nArgent sale non blanchi : %s. Si tu perds, tu paies une lourde amende et la famille perd du terrain." % main._usd(dirty)
+	main._event_dialog("Procès fédéral", txt, [
+		["Engager Me Fitzgerald, ténor du barreau · %s (%d %%)" % [main._usd(lawyer), int((0.5 + j) * 100)], func(): _trial_result(lawyer, 0.5 + j)],
+		["Acheter le jury · %s (%d %%)" % [main._usd(jury), int((0.35 + j) * 100)], func(): _trial_result(jury, 0.35 + j)],
+		["Se défendre seul (%d %%)" % int((0.15 + j) * 100), func(): _trial_result(0.0, 0.15 + j)],
+	])
+
+
+func _trial_result(cost: float, chance: float) -> void:
+	if main.money < cost:
+		cost = 0.0
+		chance = 0.15 + 0.35 * rank("juge")
+		main.show_banner("Pas assez d'argent… le boss se défend seul.")
+	main.money -= cost
+	if randf() < chance:
+		evidence = 25.0
+		add_xp("proces")
+		main.show_banner("ACQUITTÉ ! Le jury n'a rien trouvé à redire. L'agent Kane rumine sa défaite.")
+		_log("Acquitté au procès fédéral.")
+	else:
+		var fine := maxf(500.0, main.money * 0.45)
+		main.money -= fine
+		dirty = 0.0
+		evidence = 0.0
+		var lost := owned()
+		var lost_txt := ""
+		if not lost.is_empty():
+			var k: String = lost[randi() % lost.size()]
+			districts[k]["owner"] = "neutre"
+			districts[k]["speakeasy"] = false
+			for m in men_at(k):
+				m["poste"] = "libre"
+			lost_txt = " La famille perd %s." % E.DISTRICTS[k]["nom"]
+		main.show_banner("COUPABLE. Amende de %s.%s" % [main._usd(fine), lost_txt])
+		_log("Condamné : amende de %s." % main._usd(fine))
+	refresh()
+
+
+# ================================================================== LA JOURNÉE ET L'HEURE
+
+func on_day() -> String:
+	add_xp("jour")
+	var parts := []
+	# loyauté et trahisons
+	for m in men.duplicate():
+		if main.money < 0.0:
+			m["loyaute"] = float(m["loyaute"]) - 12.0
+		else:
+			m["loyaute"] = minf(100.0, float(m["loyaute"]) + 2.0)
+		if float(m["loyaute"]) < 25.0 and randf() < 0.35:
+			var alive := _alive_rivals()
+			var to: String = alive[randi() % alive.size()] if not alive.is_empty() else ""
+			if to != "":
+				rivals[to]["men"] = float(rivals[to]["men"]) + 1.0
+			_kill_man(m, "a trahi la famille" + (" et rejoint " + E.RIVALS[to]["nom"] if to != "" else ""))
+			main.show_banner("%s a trahi la famille !" % m["nom"])
+	# racket
+	var rk := 0.0
+	for k in owned():
+		rk += racket_income(k)
+	if rk > 0.0:
+		main.money += rk
+		dirty_income(rk)
+		parts.append("racket +%s" % main._usd(rk))
+	# speakeasies
+	var sk := _speakeasies_day()
+	if sk > 0.0:
+		parts.append("speakeasies +%s" % main._usd(sk))
+	# blanchiment
+	var cap := launder_capacity()
+	if cap > 0.0 and dirty > 0.0:
+		var amt := minf(dirty, cap)
+		var fee := amt * E.LAUNDER_FEE * (0.5 if rank("comptable") > 0 else 1.0)
+		main.money -= fee
+		dirty -= amt
+		add_xp("verre", amt / 50.0)
+		parts.append("%s blanchis" % main._usd(amt))
+	dirty = clampf(dirty, 0.0, maxf(main.money, 0.0))
+	_fed_daily()
+	_rivals_day()
+	_refresh_recruits()
+	for c in holes_node.get_children():
+		c.queue_free()
+	update_guards()
+	if _visible():
+		refresh()
+	return ", ".join(parts)
+
+
+func _speakeasies_day() -> float:
+	var total := 0.0
+	var avg: float = (float(main.prices["gin"]) + float(main.prices["whisky"])) / 2.0
+	for k in owned():
+		if not districts[k]["speakeasy"]:
+			continue
+		var r := int(E.DISTRICTS[k]["richesse"])
+		var need := E.SPEAKEASY_BOTTLES + 5 * r
+		var sold := 0
+		for sp in D.SPIRITS:
+			var n: int = mini(int(main.wh_bottles[sp]), need - sold)
+			main.wh_bottles[sp] = int(main.wh_bottles[sp]) - n
+			sold += n
+		for sp in D.SPIRITS:
+			var n2: int = mini(int(main.verres[sp] / 10), need - sold)
+			main.verres[sp] = int(main.verres[sp]) - n2 * 10
+			sold += n2
+		var rev: float = sold * 10.0 * avg * (0.7 + 0.25 * r) * clampf(main.reputation, 0.5, 1.5)
+		total += rev
+		main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
+		if sold < need:
+			_log("Le speakeasy de %s manque d'alcool (%d/%d bouteilles)." % [E.DISTRICTS[k]["nom"], sold, need])
+	main.money += total
+	dirty_income(total)
+	main.storage_dirty = true
+	return total
+
+
+func _alive_rivals() -> Array:
+	var out := []
+	for r in rivals:
+		if rivals[r]["alive"]:
+			out.append(r)
+	return out
+
+
+func _rival_districts(r: String) -> Array:
+	var out := []
+	for k in districts:
+		if districts[k]["owner"] == r:
+			out.append(k)
+	return out
+
+
+func _rivals_day() -> void:
+	for r in _alive_rivals():
+		var rd: Dictionary = rivals[r]
+		var base := float(E.RIVALS[r]["men"])
+		rd["men"] = minf(base * 1.5, float(rd["men"]) + 0.35)
+		if float(rd["men"]) <= 0.5 and _rival_districts(r).is_empty():
+			rd["alive"] = false
+			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
+			main.show_banner("%s est anéanti : ses derniers hommes ont quitté la ville." % E.RIVALS[r]["nom"])
+			continue
+		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3:
+			continue
+		var mine := owned()
+		var neutral := []
+		for k in districts:
+			if districts[k]["owner"] == "neutre":
+				neutral.append(k)
+		if not mine.is_empty() and randf() < 0.5:
+			_rival_attacks_district(r, mine[randi() % mine.size()])
+		elif not neutral.is_empty() and float(rd["men"]) > 3.0:
+			var k2: String = neutral[randi() % neutral.size()]
+			if randf() < 0.6:
+				districts[k2]["owner"] = r
+				districts[k2]["defense"] = 3
+				rd["men"] = float(rd["men"]) - 1.0
+				_log("%s s'empare de %s." % [E.RIVALS[r]["nom"], E.DISTRICTS[k2]["nom"]])
+		# renforce ses garnisons
+		for k3 in _rival_districts(r):
+			if int(districts[k3]["defense"]) < 6 and float(rd["men"]) > 4.0 and randf() < 0.3:
+				districts[k3]["defense"] = int(districts[k3]["defense"]) + 1
+				rd["men"] = float(rd["men"]) - 1.0
+
+
+func _rival_attacks_district(r: String, k: String) -> void:
+	var rd: Dictionary = rivals[r]
+	var atk := float(rd["men"]) * 4.5 * 0.35 * randf_range(0.6, 1.2)
+	var garrison := men_at(k)
+	var def := power(garrison) + 5.0
+	var nm: String = E.DISTRICTS[k]["nom"]
+	if atk > def:
+		districts[k]["owner"] = r
+		districts[k]["defense"] = 3
+		districts[k]["speakeasy"] = false
+		for m in garrison:
+			if randf() < 0.5:
+				_kill_man(m, "est tombé en défendant " + nm)
+			else:
+				m["poste"] = "libre"
+		add_xp("attaque_subie")
+		main.show_banner("%s a pris %s ! Tes hommes ont été chassés." % [E.RIVALS[r]["nom"], nm])
+		_log("%s nous a pris %s." % [E.RIVALS[r]["nom"], nm])
+	else:
+		rd["men"] = maxf(0.0, float(rd["men"]) - float(randi_range(1, 2)))
+		add_xp("defense")
+		main.show_banner("%s a attaqué %s, mais ta garnison l'a repoussé !" % [E.RIVALS[r]["nom"], nm])
+		_log("Attaque de %s repoussée à %s." % [E.RIVALS[r]["nom"], nm])
+
+
+func on_hour() -> void:
+	if scene.size() > 0 or main.patrol.size() > 0 or main.view_level != 0:
+		return
+	if main.ui["dialog"].visible or main.ui["paper"].visible:
+		return
+	var h: float = main.hour()
+	if not (h >= 21.0 or h < 4.0):
+		return
+	var alive := _alive_rivals()
+	if alive.is_empty():
+		return
+	var p := 0.0
+	for r in alive:
+		if float(rivals[r]["men"]) > 2.0:
+			p += float(E.RIVALS[r]["aggr"])
+	p *= 0.012 * (1.0 + owned().size() * 0.15)
+	if randf() < p:
+		var r2: String = alive[randi() % alive.size()]
+		if main.annex_level >= 2 and randf() < 0.25:
+			_salon_smash(r2)
+		else:
+			_start_driveby(r2)
+
+
+func _salon_smash(r: String) -> void:
+	var loss: float = randf_range(60.0, 150.0) * main.era_price_mult() * (0.6 if rank("gardes") > 0 else 1.0)
+	main.money -= loss
+	main.salon_slots.clear()
+	main.heat = minf(100.0, main.heat + 5.0)
+	add_xp("attaque_subie")
+	main.play_sfx("glass")
+	main.show_banner("Des hommes de %s ont saccagé le Salon Rouge ! Les clients ont fui, %s de dégâts." % [E.RIVALS[r]["nom"], main._usd(loss)])
+	_log("Le Salon Rouge saccagé par %s." % E.RIVALS[r]["nom"])
+
+
+# ------------------------------------------------------------------ embuscades sur les camions de livraison
+
+func maybe_ambush(t: Dictionary) -> void:
+	var alive := _alive_rivals()
+	if alive.is_empty():
+		return
+	var chance := 0.1 * (1.0 + owned().size() * 0.1)
+	if not men_at("escorte").is_empty():
+		chance *= 0.6
+	if randf() < chance:
+		t["ambush_x"] = randf_range(-32.0, -14.0)
+		t["ambush_rival"] = alive[randi() % alive.size()]
+
+
+func _log(t: String) -> void:
+	log_lines.push_front("%s · %s" % [main.date_text(), t])
+	while log_lines.size() > 14:
+		log_lines.pop_back()
+
+
+# ================================================================== SCÈNES 3D : FUSILLADES
+
+func _gunman(pos: Vector3, rot_y: float, coat: Color, hat: Color):
+	var g = PERSON.new()
+	main.level0.add_child(g)
+	g.setup(main, "gangster", coat, hat, "fedora")
+	g.state = "idle"
+	g.position = pos
+	g.rotation.y = rot_y
+	return g
+
+
+func _fx_add(n: Node3D, ttl: float) -> void:
+	fx.append({"node": n, "ttl": ttl})
+
+
+func _shoot(from: Vector3, to: Vector3) -> void:
+	var d := to - from
+	if d.length() < 0.2:
+		return
+	var tr := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.025, 0.025, d.length())
+	tr.mesh = bm
+	tr.material_override = P.emissive(Color(1.0, 0.85, 0.4), 4.0)
+	main.level0.add_child(tr)
+	tr.position = from + d / 2.0
+	if absf(d.normalized().y) < 0.95:
+		tr.look_at(to, Vector3.UP)
+	_fx_add(tr, 0.05)
+	var fl := P.light(main.level0, from, 3.5, Color(1.0, 0.75, 0.35), 4.0)
+	_fx_add(fl, 0.05)
+	var sp := P.sphere(main.level0, 0.12, from, P.emissive(Color(1.0, 0.8, 0.3), 5.0))
+	_fx_add(sp, 0.04)
+
+
+func _muzzle(g) -> Vector3:
+	var fwd := Vector3(sin(g.rotation.y), 0, cos(g.rotation.y))
+	return g.position + Vector3(0, 1.1, 0) + fwd * 0.35
+
+
+func _hole(pos: Vector3) -> void:
+	if holes_node.get_child_count() > 60:
+		return
+	P.box(holes_node, Vector3(0.07, 0.07, 0.03), pos, P.mat(Color(0.03, 0.03, 0.03)))
+
+
+func _fall(g) -> void:
+	if g == null or not is_instance_valid(g):
+		return
+	g.rotation.x = -1.45
+	g.position.y = 0.12
+
+
+func _free_node(n) -> void:
+	if n != null and is_instance_valid(n):
+		n.queue_free()
+
+
+func _rival_car(pos: Vector3, rot_y: float) -> Node3D:
+	var cols := [Color(0.05, 0.05, 0.05), Color(0.08, 0.06, 0.05), Color(0.1, 0.1, 0.12)]
+	return P.sedan(main.level0, pos, cols[randi() % cols.size()], rot_y)
+
+
+func _rival_coat(r: String) -> Color:
+	var c: Color = E.RIVALS[r]["col"]
+	return c.darkened(0.7)
+
+
+# ------------------------------------------------------------------ mitraillage de la façade de Joe's
+
+func _start_driveby(r: String) -> void:
+	var atk := float(E.RIVALS[r]["men"]) * 0.6 + randf_range(4.0, 9.0)
+	var def := power(men_at("bar"))
+	var win := def > 0.0 and randf() < def / (def + atk) * 1.1
+	var car := _rival_car(Vector3(-58, 0, 4.6), 0.0)
+	scene = {"type": "driveby", "phase": "arrive", "t": 0.0, "rival": r, "win": win, "car": car, "stop": 6.0, "gunmen": [], "acc": 0.0, "acc2": 0.0}
+	main.show_banner("Une Ford noire remonte State Street à toute allure…")
+
+
+func _driveby_process(dt: float) -> void:
+	var car: Node3D = scene["car"]
+	var before := car.position.x
+	match scene["phase"]:
+		"arrive":
+			var stop: float = scene["stop"]
+			car.position.x = move_toward(car.position.x, stop, maxf(4.0, (stop - car.position.x) * 1.3) * dt)
+			if stop - car.position.x < 0.8:
+				scene["phase"] = "slide"
+				scene["t"] = 0.0
+				main.play_sfx("brake")
+		"slide":
+			scene["t"] += dt
+			var k := minf(1.0, float(scene["t"]) / 0.35)
+			car.rotation.y = lerpf(0.0, 0.45, k)
+			car.position.x += (1.0 - k) * 4.0 * dt
+			if float(scene["t"]) >= 0.45:
+				var r: String = scene["rival"]
+				var gm: Array = scene["gunmen"]
+				gm.append(_gunman(Vector3(car.position.x - 0.8, 0, 3.4), PI, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				gm.append(_gunman(Vector3(car.position.x + 0.9, 0, 3.5), PI, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				main.panic_clients()
+				main.play_sfx("burst")
+				scene["phase"] = "fight"
+				scene["t"] = 0.0
+		"fight":
+			scene["t"] += dt
+			scene["acc"] += dt
+			scene["acc2"] += dt
+			var gm2: Array = scene["gunmen"]
+			while float(scene["acc"]) >= 0.08:
+				scene["acc"] -= 0.08
+				var g = gm2[randi() % gm2.size()]
+				var target := Vector3(randf_range(-5.5, 5.5), randf_range(0.15, 0.55), -0.83)
+				if randf() < 0.35:
+					target = Vector3(randf_range(-1.6, 1.6), randf_range(3.15, 4.05), -0.93)
+				_shoot(_muzzle(g), target)
+				if randf() < 0.5:
+					_hole(target)
+			if men_at("bar").size() > 0:
+				while float(scene["acc2"]) >= 0.16:
+					scene["acc2"] -= 0.16
+					var guard = null
+					for gd in main.guards:
+						if gd.visible and (guard == null or randf() < 0.5):
+							guard = gd
+					if guard != null:
+						_shoot(guard.position + Vector3(0, 1.1, 0.3), car.position + Vector3(randf_range(-1.5, 1.5), randf_range(0.8, 1.6), 0))
+			if fmod(float(scene["t"]), 0.9) < dt:
+				main.play_sfx("burst")
+			if float(scene["t"]) > 3.2:
+				_driveby_result()
+				scene["phase"] = "leave"
+				scene["t"] = 0.0
+		"leave":
+			scene["t"] += dt
+			car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 4.0))
+			car.position.x += minf(16.0, 3.0 + float(scene["t"]) * 8.0) * dt
+			if float(scene["t"]) > 3.0:
+				for g2 in scene["gunmen"]:
+					_free_node(g2)
+				scene["gunmen"] = []
+			if car.position.x > 60.0:
+				for g3 in scene["gunmen"]:
+					_free_node(g3)
+				car.queue_free()
+				scene = {}
+				return
+	P.spin_wheels(car, absf(car.position.x - before))
+
+
+func _driveby_result() -> void:
+	var r: String = scene["rival"]
+	var gm: Array = scene["gunmen"]
+	var rn: String = E.RIVALS[r]["nom"]
+	if scene["win"]:
+		_fall(gm[0])
+		_free_node(gm[1])
+		rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - 1.0)
+		add_xp("defense")
+		main.show_banner("Tes gardes ont riposté ! Un tueur de %s reste sur le trottoir, les autres détalent." % rn)
+		_log("Mitraillage de %s repoussé devant Joe's." % rn)
+	else:
+		for g in gm:
+			_free_node(g)
+		scene["gunmen"] = []
+		var era: float = main.era_price_mult()
+		var dmg := randf_range(60.0, 180.0) * era * (0.6 if rank("gardes") > 0 else 1.0)
+		main.money -= dmg
+		main.satisfaction = maxf(0.0, float(main.satisfaction) - 0.15)
+		main.reputation = maxf(0.3, float(main.reputation) - 0.06)
+		var extra := ""
+		var guards := men_at("bar")
+		if not guards.is_empty() and randf() < 0.3:
+			var victim: Dictionary = guards[randi() % guards.size()]
+			_kill_man(victim, "a été abattu devant Joe's")
+			extra = " %s n'a pas survécu." % victim["nom"]
+			update_guards()
+		add_xp("attaque_subie")
+		main.play_sfx("glass")
+		main.show_banner("%s a mitraillé Joe's : vitres brisées, clients en fuite, %s de réparations.%s" % [rn, main._usd(dmg), extra])
+		_log("Joe's mitraillé par %s (%s de dégâts)." % [rn, main._usd(dmg)])
+	main.heat = minf(100.0, float(main.heat) + 6.0)
+
+
+# ------------------------------------------------------------------ embuscade sur un camion de livraison
+
+func start_ambush(t: Dictionary) -> void:
+	if scene.size() > 0:
+		t.erase("ambush_x")
+		t["state"] = "in"
+		return
+	var r: String = t.get("ambush_rival", "doyle")
+	var truck: Node3D = t["node"]
+	var stop := truck.position.x + 6.5
+	var car := _rival_car(Vector3(stop + 40.0, 0, 4.6), PI)
+	var atk := float(E.RIVALS[r]["men"]) * 0.5 + randf_range(4.0, 8.0)
+	var escorts := men_at("escorte")
+	var def := power(escorts) + 3.0
+	scene = {"type": "ambush", "phase": "arrive", "t": 0.0, "rival": r, "truck": t, "car": car, "stop": stop,
+		"win": randf() < def / (def + atk), "gunmen": [], "escorts": [], "acc": 0.0, "acc2": 0.0}
+	main.show_banner("Embuscade ! Une voiture de %s barre la route au camion de livraison." % E.RIVALS[r]["nom"])
+
+
+func _ambush_process(dt: float) -> void:
+	var car: Node3D = scene["car"]
+	var t: Dictionary = scene["truck"]
+	var truck: Node3D = t["node"]
+	var before := car.position.x
+	match scene["phase"]:
+		"arrive":
+			var stop: float = scene["stop"]
+			car.position.x = move_toward(car.position.x, stop, maxf(4.0, (car.position.x - stop) * 1.3) * dt)
+			if car.position.x - stop < 0.8:
+				main.play_sfx("brake")
+				car.rotation.y = PI - 0.4
+				var r: String = scene["rival"]
+				var gm: Array = scene["gunmen"]
+				gm.append(_gunman(Vector3(stop - 0.6, 0, 3.2), -PI / 2.0, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				gm.append(_gunman(Vector3(stop - 0.4, 0, 6.0), -PI / 2.0, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				var es: Array = scene["escorts"]
+				var n := mini(2, men_at("escorte").size())
+				for i in n:
+					es.append(_gunman(Vector3(truck.position.x + 2.6, 0, 3.4 + i * 2.4), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+				main.play_sfx("burst")
+				scene["phase"] = "fight"
+				scene["t"] = 0.0
+		"fight":
+			scene["t"] += dt
+			scene["acc"] += dt
+			scene["acc2"] += dt
+			var gm2: Array = scene["gunmen"]
+			while float(scene["acc"]) >= 0.1:
+				scene["acc"] -= 0.1
+				var g = gm2[randi() % gm2.size()]
+				_shoot(_muzzle(g), truck.position + Vector3(randf_range(-1.5, 2.0), randf_range(0.8, 1.9), randf_range(-0.6, 0.6)))
+			var es2: Array = scene["escorts"]
+			if not es2.is_empty():
+				while float(scene["acc2"]) >= 0.14:
+					scene["acc2"] -= 0.14
+					var e = es2[randi() % es2.size()]
+					_shoot(_muzzle(e), car.position + Vector3(randf_range(-1.5, 1.5), randf_range(0.8, 1.6), 0))
+			if fmod(float(scene["t"]), 0.9) < dt:
+				main.play_sfx("burst")
+			if float(scene["t"]) > 2.6:
+				_ambush_result()
+				scene["phase"] = "leave"
+				scene["t"] = 0.0
+		"leave":
+			scene["t"] += dt
+			car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 3.0))
+			car.position.x += minf(16.0, 2.0 + float(scene["t"]) * 8.0) * dt
+			if float(scene["t"]) > 2.5:
+				for g2 in scene["gunmen"] + scene["escorts"]:
+					_free_node(g2)
+				scene["gunmen"] = []
+				scene["escorts"] = []
+			if car.position.x > 60.0:
+				car.queue_free()
+				scene = {}
+				return
+	P.spin_wheels(car, absf(car.position.x - before))
+
+
+func _ambush_result() -> void:
+	var r: String = scene["rival"]
+	var rn: String = E.RIVALS[r]["nom"]
+	var t: Dictionary = scene["truck"]
+	var gm: Array = scene["gunmen"]
+	t.erase("ambush_x")
+	if scene["win"]:
+		_fall(gm[0])
+		_free_node(gm[1])
+		rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - 1.0)
+		t["state"] = "in"
+		add_xp("embuscade")
+		main.show_banner("L'escorte a repoussé l'embuscade de %s ! La livraison continue." % rn)
+		_log("Embuscade de %s repoussée." % rn)
+	else:
+		for g in gm:
+			_free_node(g)
+		scene["gunmen"] = []
+		t["cargo"] = {}
+		var truck: Node3D = t["node"]
+		var cargo_node = truck.get_node_or_null("Cargo")
+		if cargo_node != null:
+			cargo_node.visible = false
+		truck.rotation.y = PI
+		t["end"] = -58.0
+		t["state"] = "out"
+		var extra := ""
+		var es := men_at("escorte")
+		if not es.is_empty() and randf() < 0.3:
+			var victim: Dictionary = es[randi() % es.size()]
+			_kill_man(victim, "est tombé en escortant un camion")
+			extra = " %s y est resté." % victim["nom"]
+		add_xp("attaque_subie")
+		main.show_banner("%s a volé toute la cargaison du camion !%s Affecte des hommes à l'escorte (Famille → Hommes de main)." % [rn, extra])
+		_log("Camion dévalisé par %s." % rn)
+
+
+# ------------------------------------------------------------------ règlement de comptes dans la ruelle (prise d'un quartier)
+
+func _start_battle(k: String, attackers: Array) -> void:
+	var r: String = districts[k]["owner"]
+	var atk := power(attackers)
+	var def := _district_def(k) * randf_range(0.8, 1.2)
+	var win := randf() < clampf(atk / (atk + def), 0.05, 0.92)
+	var our_dead := []
+	for m in attackers:
+		if randf() < (0.12 if win else 0.35):
+			our_dead.append(m)
+	var their_dead := int(districts[k]["defense"]) if win else randi_range(0, int(int(districts[k]["defense"]) / 2))
+	var bz := D.BACK_Z
+	var ours := _rival_car(Vector3(-62, 0, bz + 1.5), 0.0)
+	var theirs := _rival_car(Vector3(58, 0, bz - 1.5), PI)
+	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "car_a": ours, "car_b": theirs,
+		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": []}
+	main.set_level(0)
+	main.cam_pivot.position = Vector3(-30, 0, bz)
+	main.show_banner("Tes hommes partent régler son compte à %s dans la ruelle O'Leary…" % E.RIVALS[r]["nom"])
+
+
+func _battle_process(dt: float) -> void:
+	var ca: Node3D = scene["car_a"]
+	var cb: Node3D = scene["car_b"]
+	var bz := D.BACK_Z
+	var ba := ca.position.x
+	var bb := cb.position.x
+	match scene["phase"]:
+		"arrive":
+			ca.position.x = move_toward(ca.position.x, -37.0, maxf(4.0, (-37.0 - ca.position.x) * 1.2) * dt)
+			cb.position.x = move_toward(cb.position.x, -25.0, maxf(4.0, (cb.position.x + 25.0) * 1.2) * dt)
+			if absf(ca.position.x + 37.0) < 0.1 and absf(cb.position.x + 25.0) < 0.1:
+				main.play_sfx("brake")
+				ca.rotation.y = 0.35
+				cb.rotation.y = PI + 0.35
+				var na := mini(4, (scene["attackers"] as Array).size())
+				var nb := clampi(int(districts[scene["k"]]["defense"]), 2, 4)
+				var a: Array = scene["a"]
+				var b: Array = scene["b"]
+				for i in na:
+					a.append(_gunman(Vector3(-35.2 + randf_range(-0.4, 0.4), 0, bz - 2.4 + i * 1.6), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+				var coat := _rival_coat(scene["rival"])
+				for j in nb:
+					b.append(_gunman(Vector3(-26.8 + randf_range(-0.4, 0.4), 0, bz - 2.4 + j * 1.6), -PI / 2.0, coat, Color(0.06, 0.05, 0.05)))
+				scene["all"] = a + b
+				# moments où les hommes tombent
+				var falls: Array = scene["falls"]
+				var nd_a := mini((scene["our_dead"] as Array).size(), a.size())
+				var nd_b := mini(int(scene["their_dead"]), b.size())
+				if scene["win"]:
+					nd_b = b.size()
+				else:
+					nd_a = maxi(nd_a, mini(1, a.size()))
+				for i2 in nd_a:
+					falls.append({"t": randf_range(0.8, 3.6), "g": a[i2]})
+				for j2 in nd_b:
+					falls.append({"t": randf_range(0.8, 3.8), "g": b[j2]})
+				main.play_sfx("burst")
+				scene["phase"] = "fight"
+				scene["t"] = 0.0
+		"fight":
+			scene["t"] += dt
+			scene["acc"] += dt
+			var a2: Array = scene["a"]
+			var b2: Array = scene["b"]
+			for f in (scene["falls"] as Array).duplicate():
+				if float(scene["t"]) >= float(f["t"]):
+					_fall(f["g"])
+					a2.erase(f["g"])
+					b2.erase(f["g"])
+					(scene["falls"] as Array).erase(f)
+			while float(scene["acc"]) >= 0.07:
+				scene["acc"] -= 0.07
+				if a2.is_empty() or b2.is_empty():
+					break
+				var shooter = a2[randi() % a2.size()] if randf() < 0.5 else b2[randi() % b2.size()]
+				var foes: Array = b2 if a2.has(shooter) else a2
+				var tgt = foes[randi() % foes.size()]
+				_shoot(_muzzle(shooter), tgt.position + Vector3(randf_range(-0.3, 0.3), randf_range(0.6, 1.4), randf_range(-0.3, 0.3)))
+			if fmod(float(scene["t"]), 0.8) < dt:
+				main.play_sfx("burst")
+			if float(scene["t"]) > 4.2 or a2.is_empty() or b2.is_empty():
+				for f2 in scene["falls"]:
+					_fall(f2["g"])
+				scene["falls"] = []
+				_battle_result()
+				scene["phase"] = "leave"
+				scene["t"] = 0.0
+		"leave":
+			scene["t"] += dt
+			var sp := minf(14.0, 2.0 + float(scene["t"]) * 6.0) * dt
+			ca.rotation.y = lerpf(ca.rotation.y, PI if not scene["win"] else 0.0, minf(1.0, dt * 3.0))
+			cb.rotation.y = lerpf(cb.rotation.y, 0.0 if not scene["win"] else PI, minf(1.0, dt * 3.0))
+			if scene["win"]:
+				cb.position.x += sp
+			else:
+				ca.position.x -= sp
+			if float(scene["t"]) > 4.0:
+				for g in scene.get("all", []):
+					_free_node(g)
+				ca.queue_free()
+				cb.queue_free()
+				scene = {}
+				return
+	P.spin_wheels(ca, absf(ca.position.x - ba))
+	P.spin_wheels(cb, absf(cb.position.x - bb))
+
+
+func _battle_result() -> void:
+	var k: String = scene["k"]
+	var r: String = scene["rival"]
+	var nm: String = E.DISTRICTS[k]["nom"]
+	var rn: String = E.RIVALS[r]["nom"]
+	var dead_txt := ""
+	for m in scene["our_dead"]:
+		_kill_man(m, "est tombé dans la ruelle O'Leary")
+		dead_txt += " " + String(m["nom"]) + " est tombé."
+	rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - float(scene["their_dead"]))
+	if scene["win"]:
+		districts[k]["owner"] = "joueur"
+		districts[k]["defense"] = 0
+		add_xp("quartier")
+		main.play_sfx("cash")
+		main.show_banner("VICTOIRE ! %s est à toi, arraché à %s.%s" % [nm, rn, dead_txt])
+		_log("%s conquis sur %s." % [nm, rn])
+	else:
+		districts[k]["defense"] = maxi(0, int(districts[k]["defense"]) - int(scene["their_dead"]))
+		add_xp("attaque_subie")
+		main.show_banner("Défaite à %s : tes hommes battent en retraite.%s" % [nm, dead_txt])
+		_log("Attaque ratée à %s." % nm)
+	main.heat = minf(100.0, float(main.heat) + 10.0)
+	for m2 in men:
+		if m2["poste"] == "libre":
+			m2["loyaute"] = clampf(float(m2["loyaute"]) + (8.0 if scene["win"] else -6.0), 0.0, 100.0)
+	update_guards()
+
+
+func _process(delta: float) -> void:
+	if main == null:
+		return
+	var dt: float = delta * float(main.speed_mult)
+	if dt <= 0.0:
+		return
+	for f in fx.duplicate():
+		f["ttl"] = float(f["ttl"]) - delta
+		if float(f["ttl"]) <= 0.0:
+			_free_node(f["node"])
+			fx.erase(f)
+	if scene.is_empty():
+		return
+	match scene["type"]:
+		"driveby":
+			_driveby_process(dt)
+		"ambush":
+			_ambush_process(dt)
+		"battle":
+			_battle_process(dt)
+
+
+# ================================================================== FENÊTRE « LA FAMILLE »
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	var w = main._panel(layer)
+	w.anchor_left = 0.5
+	w.anchor_right = 0.5
+	w.anchor_top = 0.5
+	w.anchor_bottom = 0.5
+	w.offset_left = -600
+	w.offset_right = 600
+	w.offset_top = -360
+	w.offset_bottom = 340
+	w.visible = false
+	ui["win"] = w
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	w.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(main._lbl("La Famille", 24, GOLD))
+	ui["sub"] = main._lbl("", 14, MUTED)
+	h.add_child(ui["sub"])
+	var sp := Control.new()
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(sp)
+	for t in [["carte", "Carte de Chicago (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["finances", "Argent sale & fédéraux"]]:
+		var tid: String = t[0]
+		var b = main._btn(t[1], func(): open(tid), 15)
+		b.toggle_mode = true
+		ui["tab_" + tid] = b
+		h.add_child(b)
+	h.add_child(main._btn("✕", close, 15))
+	v.add_child(h)
+	v.add_child(HSeparator.new())
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	v.add_child(sc)
+	var c := VBoxContainer.new()
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.add_theme_constant_override("separation", 8)
+	sc.add_child(c)
+	ui["content"] = c
+
+
+func _visible() -> bool:
+	return ui.has("win") and ui["win"].visible
+
+
+func open(t: String) -> void:
+	tab = t
+	ui["win"].visible = true
+	main.close_office()
+	refresh()
+
+
+func close() -> void:
+	if ui.has("win"):
+		ui["win"].visible = false
+
+
+func toggle(t: String) -> void:
+	if _visible() and tab == t:
+		close()
+	else:
+		open(t)
+
+
+func refresh() -> void:
+	if not _visible():
+		return
+	for k in ["carte", "hommes", "boss", "finances"]:
+		ui["tab_" + k].button_pressed = tab == k
+	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
+	var c: VBoxContainer = ui["content"]
+	for ch in c.get_children():
+		ch.queue_free()
+	match tab:
+		"carte":
+			_tab_map(c)
+		"hommes":
+			_tab_men(c)
+		"boss":
+			_tab_boss(c)
+		"finances":
+			_tab_finances(c)
+
+
+func _sb(bg: Color, border: Color, bw := 2) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(4)
+	s.content_margin_left = 6
+	s.content_margin_right = 6
+	return s
+
+
+func _select(k: String) -> void:
+	sel = k
+	refresh()
+
+
+# ------------------------------------------------------------------ onglet carte
+
+func _tab_map(c: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	c.add_child(row)
+	var map := Control.new()
+	map.custom_minimum_size = Vector2(880, 515)
+	row.add_child(map)
+	var bg := ColorRect.new()
+	bg.color = Color(0.16, 0.14, 0.11)
+	bg.size = Vector2(880, 515)
+	map.add_child(bg)
+	# rivière Chicago et lac Michigan (décor)
+	for ry in [163.0, 338.0]:
+		var river := ColorRect.new()
+		river.color = Color(0.2, 0.3, 0.42)
+		river.position = Vector2(0, ry)
+		river.size = Vector2(800, 9)
+		map.add_child(river)
+	var lake := ColorRect.new()
+	lake.color = Color(0.18, 0.3, 0.45)
+	lake.position = Vector2(800, 0)
+	lake.size = Vector2(80, 515)
+	map.add_child(lake)
+	var ll = main._lbl("L\nA\nC\n\nM\nI\nC\nH\nI\nG\nA\nN", 14, Color(0.6, 0.75, 0.9))
+	ll.position = Vector2(832, 90)
+	map.add_child(ll)
+	for k in E.DISTRICTS:
+		var dd: Dictionary = E.DISTRICTS[k]
+		var rc: Array = dd["rect"]
+		var o: String = districts[k]["owner"]
+		var col := owner_col(o)
+		var key: String = k
+		var txt := "%s\n%s\n%s · police %s" % [dd["nom"], owner_name(o) if o != "neutre" else "Indépendant", "$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))]
+		if districts[k]["speakeasy"]:
+			txt += "\n♣ speakeasy"
+		if o != "joueur" and o != "neutre":
+			txt += "\n%d hommes en garnison" % int(districts[k]["defense"])
+		elif o == "joueur" and men_at(k).size() > 0:
+			txt += "\n%d de tes hommes" % men_at(k).size()
+		if k == E.HOME:
+			txt += "\n» JOE'S «"
+		var b := Button.new()
+		b.text = txt
+		b.focus_mode = Control.FOCUS_NONE
+		b.position = Vector2(float(rc[0]) + 4, float(rc[1]) + 4)
+		b.size = Vector2(float(rc[2]) - 8, float(rc[3]) - 8)
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_color_override("font_color", CREAM)
+		var border := GOLD if k == sel else col.lightened(0.2)
+		b.add_theme_stylebox_override("normal", _sb(col.darkened(0.55), border, 4 if k == sel else 2))
+		b.add_theme_stylebox_override("hover", _sb(col.darkened(0.4), GOLD, 3))
+		b.add_theme_stylebox_override("pressed", _sb(col.darkened(0.3), GOLD, 3))
+		b.pressed.connect(func(): _select(key))
+		map.add_child(b)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(270, 0)
+	side.add_theme_constant_override("separation", 6)
+	row.add_child(side)
+	_district_panel(side)
+	c.add_child(HSeparator.new())
+	var rv := HBoxContainer.new()
+	rv.add_theme_constant_override("separation", 26)
+	c.add_child(rv)
+	for r in rivals:
+		var rd: Dictionary = E.RIVALS[r]
+		var t2 := "%s — %s (%s)\n" % [rd["nom"], rd["boss"], rd["origine"]]
+		if rivals[r]["alive"]:
+			t2 += "%d hommes · %d quartier(s)" % [int(rivals[r]["men"]), _rival_districts(r).size()]
+		else:
+			t2 += "anéanti"
+		var rcol: Color = rd["col"]
+		rv.add_child(main._lbl(t2, 13, rcol.lightened(0.25)))
+
+
+func _district_panel(side: VBoxContainer) -> void:
+	var k := sel
+	var dd: Dictionary = E.DISTRICTS[k]
+	var o: String = districts[k]["owner"]
+	side.add_child(main._lbl(dd["nom"], 20, GOLD))
+	side.add_child(main._wrap("Tenu par : %s" % owner_name(o), 14, owner_col(o).lightened(0.3), 260))
+	side.add_child(main._lbl("Richesse %s · police %s" % ["$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))], 14))
+	var idle_men := men_at("libre")
+	if k == E.HOME:
+		side.add_child(main._wrap("Ton fief : Joe's, son sous-sol, l'entrepôt et l'arrière-cour. On ne peut pas te le prendre, mais on peut venir le mitrailler.", 13, MUTED, 260))
+		side.add_child(main._lbl("Gardes du bar : %d" % men_at("bar").size(), 14))
+		return
+	match o:
+		"neutre":
+			side.add_child(main._wrap("Des commerçants sans protection. Envoie tes hommes libres les convaincre de payer : %s par jour." % main._usd(racket_income(k)), 13, MUTED, 260))
+			var b1 = main._btn("Racketter (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_racket(k), 14)
+			b1.disabled = idle_men.is_empty()
+			side.add_child(b1)
+		"joueur":
+			side.add_child(main._lbl("Racket : %s par jour" % main._usd(racket_income(k)), 14, GREEN))
+			side.add_child(main._lbl("Garnison : %d homme(s)" % men_at(k).size(), 14))
+			var b2 = main._btn("Poster l'homme libre le plus fort", func(): act_garrison(k, true), 14)
+			b2.disabled = idle_men.is_empty()
+			side.add_child(b2)
+			var b3 = main._btn("Rappeler la garnison", func(): act_garrison(k, false), 14)
+			b3.disabled = men_at(k).is_empty()
+			side.add_child(b3)
+			if districts[k]["speakeasy"]:
+				side.add_child(main._wrap("♣ Speakeasy ouvert : il écoule %d bouteilles par jour (entrepôt d'abord, sinon la réserve du bar)." % (E.SPEAKEASY_BOTTLES + 5 * int(dd["richesse"])), 13, GREEN, 260))
+			else:
+				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
+				b4.disabled = main.money < E.SPEAKEASY_PRICE
+				side.add_child(b4)
+			side.add_child(main._wrap("Une garnison protège le quartier quand une famille rivale attaque, et chaque homme posté augmente le racket de 10 % (3 au maximum).", 12, MUTED, 260))
+		_:
+			side.add_child(main._lbl("Garnison ennemie : %d hommes" % int(districts[k]["defense"]), 14, RED))
+			side.add_child(main._wrap("Si tu le prends : %s de racket par jour. L'attaque se joue dans la ruelle O'Leary." % main._usd(racket_income(k)), 13, MUTED, 260))
+			var b5 = main._btn("Attaquer (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_attack(k), 14)
+			b5.disabled = idle_men.is_empty()
+			side.add_child(b5)
+	if idle_men.is_empty():
+		side.add_child(main._wrap("Aucun homme libre : recrute-en ou libère-en dans l'onglet Hommes de main.", 12, RED, 260))
+
+
+# ------------------------------------------------------------------ onglet hommes de main
+
+func _tab_men(c: VBoxContainer) -> void:
+	c.add_child(main._wrap("Tes hommes touchent leur salaire chaque matin avec les autres frais. Clique sur le poste pour le changer : Libre (disponible pour le racket et les attaques), Garde du bar (riposte aux mitraillages, visibles devant la porte) ou Escorte des camions (contre les embuscades). Les garnisons se gèrent depuis la carte. Un homme peu loyal peut trahir.", 13, MUTED))
+	if men.is_empty():
+		c.add_child(main._lbl("Personne… Recrute des hommes ci-dessous.", 15, RED))
+	for m in men:
+		var mid: int = int(m["id"])
+		var loy := float(m["loyaute"])
+		var lcol := GREEN if loy >= 60.0 else (CREAM if loy >= 35.0 else RED)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(_fixed(main._lbl(m["nom"], 15, GOLD), 330))
+		r.add_child(_fixed(main._lbl("Combat %d" % int(m["combat"]), 14), 90))
+		r.add_child(_fixed(main._lbl("Loyauté %d %%" % int(loy), 14, lcol), 120))
+		r.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m)), 14), 90))
+		r.add_child(_fixed(main._btn(post_name(m["poste"]) + " ▸", func(): cycle_post(mid), 14), 280))
+		r.add_child(main._btn("Renvoyer", func(): fire(mid), 13))
+		c.add_child(r)
+	var bb = main._btn("Une enveloppe pour chacun (+10 loyauté) · %s" % main._usd(5.0 * men.size()), bonus_all, 14)
+	bb.disabled = men.is_empty() or main.money < 5.0 * men.size()
+	c.add_child(bb)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Candidats du jour (renouvelés chaque matin)", 18, GOLD))
+	for i in recruits.size():
+		var idx: int = i
+		var m2: Dictionary = recruits[i]
+		var r2 := HBoxContainer.new()
+		r2.add_theme_constant_override("separation", 10)
+		r2.add_child(_fixed(main._lbl(m2["nom"], 15), 330))
+		r2.add_child(_fixed(main._lbl("Combat %d" % int(m2["combat"]), 14), 90))
+		r2.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m2)), 14), 110))
+		var rb = main._btn("Recruter · prime %s" % main._usd(signing(m2)), func(): recruit(idx), 14)
+		rb.disabled = main.money < signing(m2)
+		r2.add_child(rb)
+		c.add_child(r2)
+
+
+func _fixed(n: Control, w: float) -> Control:
+	n.custom_minimum_size.x = w
+	return n
+
+
+# ------------------------------------------------------------------ onglet boss (arbre de compétences)
+
+func _tab_boss(c: VBoxContainer) -> void:
+	var need := E.xp_needed(level)
+	c.add_child(main._lbl("Le Boss — niveau %d" % level, 22, GOLD))
+	var bar := ProgressBar.new()
+	bar.max_value = need
+	bar.value = xp
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(500, 14)
+	c.add_child(bar)
+	c.add_child(main._lbl("%d / %d XP · %d point(s) de compétence à dépenser" % [xp, need, points], 15, GREEN if points > 0 else CREAM))
+	c.add_child(main._wrap("Tout ce que tu fais rapporte de l'expérience : un verre servi +1, une commande +6, une production terminée +12, une visite au Salon +3, un pot-de-vin +5, chaque journée +10, un investissement +25, un racket +40, une attaque repoussée +60, un quartier conquis +120, un procès gagné +150. Chaque niveau donne un point. Une compétence demande d'avoir appris celle du dessus.", 13, MUTED))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	c.add_child(cols)
+	for br in E.BRANCHES:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(370, 0)
+		col.add_theme_constant_override("separation", 6)
+		cols.add_child(col)
+		col.add_child(main._lbl(E.BRANCHES[br], 20, GOLD))
+		for id in E.SKILLS:
+			var sd: Dictionary = E.SKILLS[id]
+			if sd["branche"] != br:
+				continue
+			var sid: String = id
+			var rk := rank(id)
+			var mx := int(sd["max"])
+			var pr := "" if String(sd["req"]) == "" else "   ↳ après « %s »" % E.SKILLS[sd["req"]]["nom"]
+			var b = main._btn("%s  %s" % [sd["nom"], "●".repeat(rk) + "○".repeat(mx - rk)], func(): learn(sid), 15)
+			b.disabled = points <= 0 or not can_learn(id)
+			if rk >= mx:
+				b.add_theme_color_override("font_disabled_color", GREEN)
+			col.add_child(b)
+			col.add_child(main._wrap(String(sd["info"]) + pr, 12, MUTED, 360))
+
+
+# ------------------------------------------------------------------ onglet argent sale et fédéraux
+
+func _tab_finances(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Argent sale : %s (sur %s en caisse)" % [main._usd(dirty), main._usd(main.money)], 20, RED if dirty > 1500.0 else GOLD))
+	c.add_child(main._wrap("Tout ce qui vient du bar clandestin, du Salon, du tripot, du racket et des speakeasies est de l'argent sale. Plus il y en a, plus les fédéraux trouvent de preuves contre toi. Les façades blanchissent chaque matin une partie de l'argent sale (frais %d %%%s)." % [int(E.LAUNDER_FEE * 100), ", moitié moins avec Comptable véreux" if rank("comptable") == 0 else ", déjà réduits de moitié"], 13, MUTED))
+	c.add_child(main._lbl("Capacité de blanchiment : %s par jour" % main._usd(launder_capacity()), 15, GREEN if launder_capacity() > 0.0 else CREAM))
+	for f in E.FRONTS:
+		var fid: String = f
+		var fd: Dictionary = E.FRONTS[f]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(_fixed(main._lbl(fd["nom"], 16, GOLD), 260))
+		r.add_child(_fixed(main._lbl("%s blanchis / jour" % main._usd(float(fd["par_jour"]) * main.era_price_mult()), 14), 180))
+		if fronts.has(f):
+			r.add_child(main._lbl("✓ à toi", 14, GREEN))
+		else:
+			var b = main._btn("Acheter · %s" % main._usd(fd["prix"]), func(): buy_front(fid), 14)
+			b.disabled = main.money < float(fd["prix"])
+			r.add_child(b)
+		r.add_child(main._lbl(fd["info"], 12, MUTED))
+		c.add_child(r)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Le dossier fédéral", 20, GOLD))
+	if not fed_active:
+		c.add_child(main._wrap("Pour l'instant, Washington ne s'intéresse pas à toi. Ça changera en 1931… ou plus tôt si l'argent sale s'accumule.", 13, MUTED))
+	else:
+		c.add_child(main._wrap("L'%s épluche tes comptes. À 100 %% de preuves, c'est le procès." % E.FED_AGENT, 13, CREAM))
+		var eb := ProgressBar.new()
+		eb.max_value = 100
+		eb.value = evidence
+		eb.custom_minimum_size = Vector2(500, 16)
+		c.add_child(eb)
+		var cost := 250.0 * float(main.era_price_mult())
+		var db = main._btn("Faire disparaître des preuves (un homme libre, %s, −25 %%, risque d'arrestation)" % main._usd(cost), destroy_evidence, 14)
+		db.disabled = men_at("libre").is_empty() or main.money < cost
+		c.add_child(db)
+		c.add_child(main._wrap("Ce qui fait monter les preuves : l'argent sale, la pression policière, le nombre de quartiers, le Salon et le tripot. Les compétences Avocat et Juge acheté aident beaucoup.", 12, MUTED))
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Journal de la famille", 18, GOLD))
+	for l in log_lines:
+		c.add_child(main._lbl(l, 13, CREAM))
+
+
+# ================================================================== SAUVEGARDE
+
+func save_data() -> Dictionary:
+	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
+		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
+		"fed_active": fed_active, "log": log_lines}
+
+
+func load_data(d: Dictionary) -> void:
+	if d.is_empty():
+		return
+	xp = int(d.get("xp", 0))
+	level = maxi(1, int(d.get("level", 1)))
+	points = int(d.get("points", 0))
+	skills = {}
+	var sk: Dictionary = d.get("skills", {})
+	for k in sk:
+		if E.SKILLS.has(k):
+			skills[k] = clampi(int(sk[k]), 0, int(E.SKILLS[k]["max"]))
+	var ds: Dictionary = d.get("districts", {})
+	for k2 in ds:
+		if districts.has(k2):
+			var o := String(ds[k2].get("owner", districts[k2]["owner"]))
+			if o != "joueur" and o != "neutre" and not E.RIVALS.has(o):
+				o = "neutre"
+			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false))}
+	districts[E.HOME]["owner"] = "joueur"
+	var rs: Dictionary = d.get("rivals", {})
+	for r in rs:
+		if rivals.has(r):
+			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true))}
+	men = []
+	for m in d.get("men", []):
+		var p := String(m.get("poste", "libre"))
+		if not E.POSTES.has(p) and not E.DISTRICTS.has(p):
+			p = "libre"
+		men.append({"id": int(m.get("id", 0)), "nom": String(m.get("nom", "?")), "combat": int(m.get("combat", 5)), "loyaute": float(m.get("loyaute", 60)), "poste": p})
+	next_man_id = int(d.get("next_man_id", men.size() + 1))
+	dirty = float(d.get("dirty", 0.0))
+	fronts = []
+	for f in d.get("fronts", []):
+		if E.FRONTS.has(f):
+			fronts.append(String(f))
+	evidence = float(d.get("evidence", 0.0))
+	fed_active = bool(d.get("fed_active", false))
+	log_lines = []
+	for l in d.get("log", []):
+		log_lines.append(String(l))

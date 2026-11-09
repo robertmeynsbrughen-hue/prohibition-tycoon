@@ -79,6 +79,63 @@ De temps en temps, une voiture de police passe devant le bar.
 
 Le jeu tourne aussi un peu mieux en journée : il y a un peu plus de passants et ils entrent un peu plus souvent.
 
+### La Famille (touche M) — la couche stratégie
+- **Carte de Chicago** : 12 quartiers, avec le lac Michigan à droite et la rivière Chicago. Chaque quartier a sa richesse ($) et son niveau de police (★). Tu tiens Maxwell Street, le quartier de Joe's.
+- **Trois familles rivales** :
+  - le Gang Doyle (irlandais, North Side) ;
+  - la Famille Lombardi (siciliens, Little Italy) ;
+  - les Novak (polonais, Back of the Yards).
+
+  Chaque jour, elles grignotent les quartiers indépendants, renforcent leurs garnisons et attaquent les tiens.
+- **Racket** : les quartiers indépendants paient ta « protection » si tes hommes libres les convainquent. Ça rapporte de l'argent chaque jour.
+- **Attaquer un quartier rival** : un règlement de comptes se joue en 3D dans la ruelle O'Leary. Les deux voitures freinent, tes hommes sortent et les deux camps échangent des rafales. Il y a des morts des deux côtés.
+- **Attaques contre toi** :
+  - une Ford noire peut mitrailler la façade de Joe's la nuit (impacts sur le mur, clients en fuite, réparations) ;
+  - des voitures rivales tendent des embuscades à tes camions de livraison ;
+  - le Salon Rouge peut être saccagé.
+- **Hommes de main** : chacun a un nom, une force au combat, une loyauté et un salaire. Chaque matin, de nouveaux candidats se présentent. Tu les postes :
+  - **Libre** : disponible pour le racket et les attaques ;
+  - **Garde du bar** : les deux gardes visibles devant la porte, ils ripostent aux mitraillages ;
+  - **Escorte des camions** : protège les livraisons des embuscades ;
+  - **Garnison d'un quartier** : défend un quartier conquis.
+
+  Un homme peu loyal (salaires impayés, défaites) peut trahir et passer chez un rival.
+- **Speakeasies** (1 200 $) : dans un quartier conquis, un second bar écoule chaque jour des bouteilles de l'entrepôt, ou à défaut de la réserve de Joe's.
+- **Argent sale et blanchiment** : tout l'argent illégal est « sale ». Trois façades le blanchissent chaque matin, moyennant 10 % de frais : la Blanchisserie Wong, le Garage Hudson et le Cinéma Le Paradis.
+- **L'agent fédéral Walter Kane** arrive en 1931. Il accumule des preuves, nourries par l'argent sale, la pression policière, les quartiers, le Salon et le tripot. Tu peux envoyer un homme « faire disparaître des dossiers ». À 100 %, c'est le procès : tu choisis entre un grand avocat, acheter le jury ou te défendre seul. Si tu perds, l'amende est lourde et tu perds un quartier.
+
+### Le Boss : expérience et compétences (touche K)
+Tout rapporte de l'XP :
+
+| Action | XP |
+|---|---|
+| Un verre servi | 1 |
+| Une commande, ou 12 bouteilles vendues en gros | 6 |
+| Une production terminée | 12 |
+| Une visite au Salon | 3 |
+| Un pot-de-vin | 5 |
+| Chaque journée | 10 |
+| Un achat immobilier | 25 |
+| Un racket | 40 |
+| Une attaque repoussée | 60 |
+| Un quartier conquis | 120 |
+| Un procès gagné | 150 |
+
+Chaque niveau donne un point à dépenser dans trois branches de cinq compétences :
+- **Affaires** : Négociant, Mixologue, Maître distillateur, Charisme, Comptable véreux.
+- **Muscle** : Recruteur, Tireur d'élite, Intimidation, Gardes du corps, Mitraillettes Thompson.
+- **Influence** : Ami des flics, Réseau, Avocat de la famille, Échevin dans la poche, Juge acheté.
+
+### Le reste
+- **Tripot clandestin** (700 $, dans l'arrière-cour) : une table de poker sous un auvent. Quatre joueurs s'y installent de 21 h à 3 h, et la maison prélève sa part chaque heure.
+- **Vente en gros** (Bureau → Stocks) : le grossiste Kaminski rachète les bouteilles du bar ou de l'entrepôt. Son cours change chaque matin, entre 80 et 125 % du prix normal.
+- **Musique et bruitages**, entièrement générés par le code, sans aucun fichier audio :
+  - un jazz swing façon gramophone, plus fort quand le pianiste joue ;
+  - verres, caisse, sirène, crissements de pneus, rafales de Thompson, vitres brisées, klaxon « a-ouu-ga ».
+
+  On les coupe dans le Menu.
+- **Pluie** : la chaussée devient brillante, il y a des flaques et les néons se reflètent (réflexions SSR).
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

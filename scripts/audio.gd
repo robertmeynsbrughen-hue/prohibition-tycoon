@@ -1,0 +1,249 @@
+extends Node
+## Sons et musique fabriqués par le code (aucun fichier audio) :
+## un petit jazz de gramophone en boucle, et des bruitages (verres, caisse,
+## sirène, crissement de pneus, rafales de Thompson, vitres brisées, klaxon).
+
+const RATE := 11025                 # qualité « gramophone », génération rapide
+
+var music: AudioStreamPlayer
+var players: Array = []
+var streams := {}
+var music_on := true
+var sfx_on := true
+var _next := 0
+var _last := {}
+
+
+func _ready() -> void:
+	music = AudioStreamPlayer.new()
+	music.volume_db = -15.0
+	add_child(music)
+	for i in 8:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		players.append(p)
+	streams["clink"] = _wav(_clink())
+	streams["cash"] = _wav(_cash())
+	streams["siren"] = _wav(_siren())
+	streams["brake"] = _wav(_brake())
+	streams["burst"] = _wav(_burst())
+	streams["glass"] = _wav(_glass())
+	streams["horn"] = _wav(_horn())
+	music.stream = _wav(_jazz(), true)
+	music.play()
+
+
+func play(id: String, vol_db := 0.0) -> void:
+	if not sfx_on or not streams.has(id):
+		return
+	var now := Time.get_ticks_msec()
+	if now - int(_last.get(id, 0)) < 60:
+		return
+	_last[id] = now
+	var p: AudioStreamPlayer = players[_next]
+	_next = (_next + 1) % players.size()
+	p.stream = streams[id]
+	p.volume_db = vol_db
+	p.play()
+
+
+func set_music(on: bool) -> void:
+	music_on = on
+	if on:
+		music.play()
+	else:
+		music.stop()
+
+
+func music_level(louder: bool) -> void:
+	music.volume_db = lerpf(music.volume_db, -10.0 if louder else -15.0, 0.02)
+
+
+# ------------------------------------------------------------------ outils de synthèse
+
+func _wav(s: PackedFloat32Array, loop := false) -> AudioStreamWAV:
+	var data := PackedByteArray()
+	data.resize(s.size() * 2)
+	for i in s.size():
+		data.encode_s16(i * 2, int(clampf(s[i], -1.0, 1.0) * 32000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	if loop:
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = s.size()
+	return w
+
+
+func _buf(sec: float) -> PackedFloat32Array:
+	var b := PackedFloat32Array()
+	b.resize(int(sec * RATE))
+	b.fill(0.0)
+	return b
+
+
+func _tone(b: PackedFloat32Array, start: float, dur: float, freq: float, amp: float, decay: float, harm := [1.0]) -> void:
+	var i0 := int(start * RATE)
+	var n := int(dur * RATE)
+	for i in n:
+		var j := i0 + i
+		if j < 0 or j >= b.size():
+			continue
+		var t := float(i) / RATE
+		var env := exp(-t * decay) * minf(1.0, t * 300.0)
+		if t > 0.05 and env < 0.003:
+			break
+		var v := 0.0
+		for h in harm.size():
+			v += sin(TAU * freq * (h + 1) * t) * float(harm[h])
+		b[j] += v * amp * env
+
+
+func _noise(b: PackedFloat32Array, start: float, dur: float, amp: float, decay: float, bright := 0.8) -> void:
+	var i0 := int(start * RATE)
+	var n := int(dur * RATE)
+	var prev := 0.0
+	for i in n:
+		var j := i0 + i
+		if j < 0 or j >= b.size():
+			continue
+		var t := float(i) / RATE
+		var x := randf_range(-1.0, 1.0)
+		var hp := x - prev * bright          # filtre passe-haut grossier
+		prev = x
+		b[j] += hp * amp * exp(-t * decay)
+
+
+func _midi(m: float) -> float:
+	return 440.0 * pow(2.0, (m - 69.0) / 12.0)
+
+
+# ------------------------------------------------------------------ bruitages
+
+func _clink() -> PackedFloat32Array:
+	var b := _buf(0.35)
+	_tone(b, 0.0, 0.35, 2600.0, 0.25, 14.0, [1.0, 0.0, 0.3])
+	_tone(b, 0.005, 0.3, 3900.0, 0.15, 18.0)
+	return b
+
+
+func _cash() -> PackedFloat32Array:
+	var b := _buf(0.7)
+	_noise(b, 0.0, 0.05, 0.4, 60.0)
+	_tone(b, 0.04, 0.65, 1320.0, 0.25, 5.0, [1.0, 0.4, 0.2])
+	_tone(b, 0.04, 0.65, 1980.0, 0.18, 6.0)
+	return b
+
+
+func _siren() -> PackedFloat32Array:
+	var b := _buf(2.4)
+	var ph := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		var f := 650.0 + 280.0 * sin(TAU * t / 1.2 - PI / 2.0)
+		ph += TAU * f / RATE
+		var v := sin(ph) + 0.3 * sin(ph * 2.0)
+		b[i] = v * 0.22 * minf(1.0, t * 8.0) * minf(1.0, (2.4 - t) * 4.0)
+	return b
+
+
+func _brake() -> PackedFloat32Array:
+	var b := _buf(0.9)
+	var ph := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		var f := 1750.0 + 120.0 * sin(TAU * 31.0 * t) + randf_range(-60.0, 60.0)
+		ph += TAU * f / RATE
+		b[i] = (sin(ph) * 0.18 + randf_range(-0.08, 0.08)) * minf(1.0, t * 20.0) * (1.0 - t / 0.9)
+	return b
+
+
+func _burst() -> PackedFloat32Array:
+	# rafale de Thompson : 11 coups
+	var b := _buf(0.95)
+	for k in 11:
+		var st := k * 0.075 + randf_range(0.0, 0.01)
+		_noise(b, st, 0.07, 0.55, 55.0, 0.3)
+		_tone(b, st, 0.06, 95.0, 0.5, 45.0)
+	return b
+
+
+func _glass() -> PackedFloat32Array:
+	var b := _buf(0.8)
+	_noise(b, 0.0, 0.5, 0.35, 9.0, 0.95)
+	for k in 9:
+		_tone(b, randf_range(0.0, 0.4), 0.25, randf_range(2500.0, 5200.0), 0.08, 16.0)
+	return b
+
+
+func _horn() -> PackedFloat32Array:
+	# « a-ouuu-ga » des klaxons à manivelle
+	var b := _buf(0.7)
+	var ph := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		var f := 220.0 + 180.0 * clampf(t / 0.25, 0.0, 1.0) - 60.0 * clampf((t - 0.45) / 0.25, 0.0, 1.0)
+		ph += TAU * f / RATE
+		var sq := 1.0 if sin(ph) > 0.0 else -1.0
+		b[i] = (sq * 0.12 + sin(ph * 2.0) * 0.08) * minf(1.0, t * 30.0) * minf(1.0, (0.7 - t) * 10.0)
+	return b
+
+
+# ------------------------------------------------------------------ la musique : jazz swing de gramophone
+
+func _jazz() -> PackedFloat32Array:
+	var bpm := 132.0
+	var beat := 60.0 / bpm
+	# 16 mesures : ii-V-I en do, puis un pont en fa
+	var chords := [
+		[50, [53, 57, 60, 64]], [55, [53, 57, 59, 64]], [48, [52, 55, 59, 62]], [57, [55, 61, 64, 67]],
+		[50, [53, 57, 60, 64]], [55, [53, 57, 59, 64]], [48, [52, 55, 57, 60]], [48, [52, 55, 57, 60]],
+		[53, [57, 60, 64, 65]], [53, [56, 60, 62, 65]], [52, [55, 59, 62, 64]], [57, [55, 61, 64, 67]],
+		[50, [53, 57, 60, 64]], [55, [53, 57, 59, 65]], [48, [52, 55, 57, 60]], [55, [53, 57, 59, 62]],
+	]
+	var total := chords.size() * 4 * beat
+	var b := _buf(total)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1930
+	var swing := beat * 0.66
+	for bar in chords.size():
+		var root: int = chords[bar][0]
+		var tones: Array = chords[bar][1]
+		var next_root: int = chords[(bar + 1) % chords.size()][0]
+		var t0 := bar * 4 * beat
+		# contrebasse qui « marche »
+		var walk := [root, root + 4 if tones[1] - root == 4 or tones[1] - root == 16 else root + 3, root + 7, next_root + (1 if rng.randf() < 0.5 else -1)]
+		for q in 4:
+			_tone(b, t0 + q * beat, beat * 0.95, _midi(float(walk[q]) - 12.0), 0.28, 4.5, [1.0, 0.45, 0.15])
+		# piano : accords sur le 2 et le « et » du 4 (charleston)
+		for hit in [beat, 3 * beat + swing]:
+			for n in tones:
+				_tone(b, t0 + hit, beat * 1.2, _midi(float(n)), 0.055, 5.5, [1.0, 0.35, 0.12])
+		# mélodie improvisée sur les notes de l'accord
+		for e in 8:
+			if rng.randf() < 0.42:
+				var at := t0 + int(e / 2) * beat + (swing if e % 2 == 1 else 0.0)
+				var pitch: int = int(tones[rng.randi() % tones.size()]) + 12 + (12 if rng.randf() < 0.25 else 0)
+				_tone(b, at, beat * 0.7, _midi(float(pitch)), 0.07, 6.0, [1.0, 0.3, 0.1])
+		# batterie aux balais : ride « ding, ding-da ding », caisse claire sur 2 et 4, grosse caisse feutrée
+		for q2 in 4:
+			_noise(b, t0 + q2 * beat, 0.25, 0.05, 14.0, 0.95)
+			if q2 % 2 == 1:
+				_noise(b, t0 + q2 * beat + swing, 0.12, 0.035, 20.0, 0.95)
+				_noise(b, t0 + q2 * beat, 0.2, 0.06, 12.0, 0.5)
+			_tone(b, t0 + q2 * beat, 0.15, 58.0, 0.12, 25.0)
+	# souffle et craquements du disque
+	for i in b.size():
+		b[i] += randf_range(-0.006, 0.006)
+		if randf() < 0.0004:
+			b[i] += randf_range(-0.25, 0.25)
+	var peak := 0.001
+	for v in b:
+		peak = maxf(peak, absf(v))
+	var g := 0.8 / peak
+	for i2 in b.size():
+		b[i2] *= g
+	return b

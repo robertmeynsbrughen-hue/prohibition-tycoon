@@ -584,3 +584,27 @@ static func cadillac(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 		box(car, Vector3(0.05, 0.1, 0.08), Vector3(-2.44, 1.0, z4), emissive(Color(1, 0.15, 0.1), 1.5))
 	car.set_meta("wheels", wheels)
 	return car
+
+
+static func poker_corner(n: Node3D) -> void:
+	# tripot sous un auvent dans la cour : table de poker au tapis vert, tabourets, lampe basse
+	var c := Vector3(-1.2, 0, 2.6)
+	cyl(n, 0.85, 0.06, c + Vector3(0, 0.78, 0), mat(Color(0.08, 0.35, 0.15), 0.9))
+	cyl(n, 0.9, 0.05, c + Vector3(0, 0.74, 0), mat(Color(0.3, 0.18, 0.08), 0.5))
+	cyl(n, 0.1, 0.74, c + Vector3(0, 0.37, 0), mat(Color(0.2, 0.12, 0.06)))
+	for i in 4:
+		var a := i * PI / 2.0
+		cyl(n, 0.2, 0.45, c + Vector3(sin(a) * 1.15, 0.22, cos(a) * 1.15), mat(Color(0.3, 0.2, 0.1)))
+	for i2 in 6:
+		box(n, Vector3(0.06, 0.01, 0.09), c + Vector3(randf_range(-0.4, 0.4), 0.82, randf_range(-0.4, 0.4)), mat(Color(0.95, 0.95, 0.9)))
+		cyl(n, 0.04, 0.03 + i2 * 0.015, c + Vector3(-0.15 + i2 * 0.07, 0.82, 0.2), mat([Color(0.8, 0.1, 0.1), Color(0.1, 0.1, 0.8), Color(0.9, 0.9, 0.9)][i2 % 3]))
+	var wood := mat(Color(0.3, 0.2, 0.1))
+	for p in [Vector3(-1.4, 0, -1.4), Vector3(1.4, 0, -1.4), Vector3(-1.4, 0, 1.4), Vector3(1.4, 0, 1.4)]:
+		cyl(n, 0.05, 2.6, c + p + Vector3(0, 1.3, 0), wood)
+	var canopy := box(n, Vector3(3.2, 0.06, 3.2), c + Vector3(0, 2.6, 0), mat(Color(0.45, 0.12, 0.1), 0.95))
+	canopy.rotation.z = 0.06
+	cyl(n, 0.02, 0.6, c + Vector3(0, 2.25, 0), metal(Color(0.2, 0.2, 0.2)))
+	cyl(n, 0.3, 0.18, c + Vector3(0, 1.9, 0), emissive(Color(0.9, 0.85, 0.4), 1.4), 0.12)
+	light(n, c + Vector3(0, 1.8, 0), 4.0, Color(1, 0.85, 0.5), 1.4)
+	var sg := label(n, "♠ ♥ TRIPOT ♣ ♦", c + Vector3(0, 3.0, 0), 34, Color(0.95, 0.85, 0.5))
+	sg.pixel_size = 0.008

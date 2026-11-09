@@ -1,5 +1,5 @@
 extends Node3D
-## Prohibition Tycoon — prototype n°3
+## Prohibition Tycoon — prototype n°5
 ## Chicago, 1930 : le bar clandestin « Joe's », son sous-sol (bureau + atelier),
 ## un entrepôt à acheter, un mode construction sur grille et la sauvegarde.
 ## Les données (prix, recettes, objets) sont dans data.gd, les modèles 3D dans props.gd.
@@ -8,6 +8,8 @@ const PERSON := preload("res://scripts/person.gd")
 const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
 const SAVE_PATH := "user://sauvegarde.json"
+const EMPIRE := preload("res://scripts/empire.gd")
+const AUDIO := preload("res://scripts/audio.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -56,6 +58,14 @@ var salon_sign: Label3D
 var salon_slots: Array = []         # visites en cours : {end, ctype}
 var salon_pending := 0              # visiteurs en route
 var side_acc := 0.0
+var empire                         # la couche stratégie (empire.gd)
+var audio                          # musique et bruitages (audio.gd)
+var tripot := false                 # tripot clandestin dans l'arrière-cour
+var gamblers: Array = []
+var road_mat: StandardMaterial3D
+var walk_mat: StandardMaterial3D
+var puddles: Node3D
+var wholesale_rate := 1.0            # cours du jour chez le grossiste
 var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
@@ -155,6 +165,11 @@ func _ready() -> void:
 	_build_ui()
 	_build_newspaper()
 	_build_dialog()
+	audio = AUDIO.new()
+	add_child(audio)
+	empire = EMPIRE.new()
+	add_child(empire)
+	empire.setup(self)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -171,6 +186,7 @@ func _ready() -> void:
 	_apply_weather()
 	_update_decorations()
 	_update_ad_visuals()
+	empire.update_guards()
 	_refresh_menu()
 	for i in 10:
 		_spawn_passerby(true)
@@ -232,8 +248,10 @@ func _build_street() -> void:
 	var g := level0
 	var cx := D.CROSS_X
 	var bz := D.BACK_Z
-	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), P.mat(Color(0.13, 0.12, 0.12)))
-	var walk := P.mat(Color(0.36, 0.33, 0.3))
+	road_mat = P.mat(Color(0.13, 0.12, 0.12))
+	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), road_mat)
+	walk_mat = P.mat(Color(0.36, 0.33, 0.3))
+	var walk := walk_mat
 	var cross_road := [[cx - 3.0, cx + 3.0]]
 	# trottoirs de State Street et de la ruelle (coupés au carrefour)
 	for s in _free_spans(-60.0, 60.0, cross_road):
@@ -606,6 +624,7 @@ func buy_warehouse() -> void:
 	if warehouse_owned or money < D.WAREHOUSE_PRICE:
 		return
 	money -= D.WAREHOUSE_PRICE
+	xp_gain("investissement")
 	warehouse_owned = true
 	_build_site()
 	show_banner("L'entrepôt de la 12e rue est à toi ! Installe-y des alambics et des colonnes (mode construction).")
@@ -616,6 +635,7 @@ func buy_truck() -> void:
 	if money < D.TRUCK_PRICE:
 		return
 	money -= D.TRUCK_PRICE
+	xp_gain("investissement")
 	own_trucks += 1
 	show_banner("Nouveau camion : il fera la navette entre l'entrepôt et le bar.")
 	_refresh_office()
@@ -855,7 +875,7 @@ func _still_speed(o: Dictionary) -> float:
 	for c in placed:
 		if c["type"] == "cuve" and c["loc"] == o["loc"] and c["node"].position.distance_to(o["node"].position) < 3.2:
 			n += 1
-	return 1.0 + 0.25 * mini(n, 2)
+	return (1.0 + 0.25 * mini(n, 2)) * (1.0 + 0.15 * sk("distillateur"))
 
 
 func _production(gdt: float) -> void:
@@ -881,6 +901,8 @@ func _production(gdt: float) -> void:
 					else:
 						wh_bottles[st["recipe"]] += lot
 					today["produit"] += lot
+					xp_gain("production", lot / 12.0)
+					play_sfx("cash", -10.0)
 					storage_dirty = true
 					var msg := "+%d bouteilles de %s" % [lot, D.SPIRIT_NAME[st["recipe"]].to_lower()]
 					if (loc == "cave" and view_level == 1) or (loc == "entrepot" and view_level == 0):
@@ -1015,6 +1037,10 @@ func _daily_costs() -> float:
 	for k in staff:
 		c += int(staff[k]) * float(D.STAFF[k]["salaire"]) * wage_mult()
 	c += ad_cost()
+	if empire != null:
+		c += empire.daily_costs()
+	if sk("comptable") > 0:
+		c *= 0.9
 	return c
 
 
@@ -1112,7 +1138,12 @@ func _unhandled_input(event: InputEvent) -> void:
 				toggle_build()
 			else:
 				close_office()
+				empire.close()
 				ui["menu"].visible = false
+		elif ke.keycode == KEY_M:
+			empire.toggle("carte")
+		elif ke.keycode == KEY_K:
+			empire.toggle("boss")
 		elif ke.keycode == KEY_F5 and ke.ctrl_pressed:
 			save_game()
 			show_banner("Partie sauvegardée.")
@@ -1329,7 +1360,7 @@ func _process(delta: float) -> void:
 		_patrol_process(delta * speed_mult)
 		_salon_process()
 		_shuttle_dispatch()
-		heat = maxf(0.0, heat - gdt * 0.03)
+		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")))
 		if heat >= 100.0 and not licensed:
 			_police_raid()
 		if pianist_playing():
@@ -1353,12 +1384,18 @@ func _advance_time(gdt: float) -> void:
 	game_min += gdt
 	if int(before / 60.0) != int(game_min / 60.0):
 		_hourly()
+		_tripot_hour()
+		empire.on_hour()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		money -= cost
 		var salon_txt := ""
-		if annex_level >= 2:
-			salon_txt = ", Salon Rouge : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
+		if annex_level >= 2 or tripot:
+			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
+		var emp_txt: String = empire.on_day()
+		if emp_txt != "":
+			salon_txt += ", " + emp_txt
+		wholesale_rate = randf_range(0.8, 1.25)
 		show_banner("%s : %d clients, %s de recette%s, %d bouteilles produites, %s de frais" % [date_text(), today["clients"], _usd(today["recette"]), salon_txt, today["produit"], _usd(cost)])
 		day += 1
 		_reset_today()
@@ -1493,7 +1530,7 @@ func _spawn_passerby(anywhere: bool) -> void:
 
 func _price_ok(ct: String, sp: String) -> float:
 	var cd: Dictionary = D.CLIENTS[ct]
-	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance())
 	return clampf(1.5 - (ratio - 0.85) * float(cd["sens"]) * 2.0, 0.05, 1.5)
 
 
@@ -1511,6 +1548,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.35
 	if _has_jukebox():
 		bonus *= 1.08
+	bonus *= 1.0 + 0.08 * sk("charisme")
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
 	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct) * ad_mult(ct), 0.0, 0.92)
@@ -1622,7 +1660,7 @@ func _complete_serve(c) -> void:
 	var cd: Dictionary = D.CLIENTS[c.ctype]
 	verres[sp] -= 1
 	var pr: float = prices[sp]
-	var ratio: float = pr / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	var ratio: float = pr / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance())
 	var happy: float = 1.15 - c.waited / c.patience * 0.6 - maxf(0.0, ratio - 1.0) * 0.8 * float(cd["sens"]) - (0.15 if sp != c.pref else 0.0)
 	happy += prestige * 0.01
 	if c.ctype == "chic" and pianist_playing():
@@ -1634,6 +1672,11 @@ func _complete_serve(c) -> void:
 	today["verres"] += 1
 	today["recette"] += pr + tip - tax
 	today["pourboires"] += tip
+	xp_gain("verre")
+	if not licensed:
+		empire.dirty_income(pr + tip)
+	if view_level == 0 and randf() < 0.5:
+		play_sfx("clink", -14.0)
 	heat = minf(100.0, heat + (0.45 + float(cd["heat"])) * heat_mult())
 	c.drinks += 1
 	satisfaction = lerpf(satisfaction, happy, 0.08)
@@ -1700,6 +1743,8 @@ func _spawn_car() -> void:
 	else:
 		c = P.sedan(level0, pos, cols[randi() % cols.size()], rot)
 	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
+	if randf() < 0.05 and view_level == 0:
+		play_sfx("horn", -12.0)
 
 
 func _move_vehicles(dt: float) -> void:
@@ -1719,10 +1764,14 @@ func _move_vehicles(dt: float) -> void:
 		var before := n2.position.x
 		match t["state"]:
 			"in":
-				n2.position.x = move_toward(n2.position.x, t["stop"], 9.0 * dt)
-				if is_equal_approx(n2.position.x, t["stop"]):
-					t["state"] = "unload"
-					t["t"] = 2.5
+				if t.has("ambush_x") and n2.position.x >= float(t["ambush_x"]):
+					t["state"] = "ambush"
+					empire.start_ambush(t)
+				else:
+					n2.position.x = move_toward(n2.position.x, t["stop"], 9.0 * dt)
+					if is_equal_approx(n2.position.x, t["stop"]):
+						t["state"] = "unload"
+						t["t"] = 2.5
 			"unload":
 				t["t"] -= dt
 				if t["t"] <= 0.0:
@@ -1786,7 +1835,10 @@ func place_order() -> void:
 	money -= tot
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
 	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
-	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0})
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0}
+	trucks.append(td)
+	empire.maybe_ambush(td)
+	xp_gain("commande")
 	cart.clear()
 	show_banner("Commande passée (%s). Le camion est en route." % _usd(tot))
 	_refresh_office()
@@ -1821,6 +1873,7 @@ func _shuttle_dispatch() -> void:
 # ================================================================== POLICE
 
 func _police_raid() -> void:
+	play_sfx("siren", -4.0)
 	heat = 25.0
 	var fine := maxf(20.0, money * 0.25)
 	money -= fine
@@ -1993,7 +2046,7 @@ func ad_mult(ct: String) -> float:
 		m += float(D.ADS[a]["bonus"])
 		if ct == "chic":
 			m += float(D.ADS[a]["chic"])
-	return m
+	return 1.0 + (m - 1.0) * (1.0 + 0.2 * sk("reseau"))
 
 
 func ad_cost() -> float:
@@ -2052,7 +2105,7 @@ func heat_mult() -> float:
 
 
 func item_price(k: String) -> float:
-	var p: float = D.ITEMS[k]["prix"]
+	var p: float = D.ITEMS[k]["prix"] * (1.0 - 0.08 * sk("negociant"))
 	if _after(1942, 5, 5):
 		if k == "sucre":
 			p *= 2.5
@@ -2143,6 +2196,17 @@ func _build_weather() -> void:
 	P.box(snow_cover, Vector3(120, 0.02, 3.0), Vector3(0, 0.17, 10.6), sm)
 	P.box(snow_cover, Vector3(120, 0.02, 2.2), Vector3(0, 0.02, 8.0), P.mat(Color(0.9, 0.9, 0.95, 0.45), 0.9))
 	snow_cover.visible = false
+	# flaques sous la pluie
+	puddles = Node3D.new()
+	level0.add_child(puddles)
+	var pm2 := P.mat(Color(0.05, 0.06, 0.08), 0.02)
+	pm2.metallic = 0.6
+	for i in 26:
+		var pz: float = [randf_range(2.2, 8.8), randf_range(D.BACK_Z - 2.5, D.BACK_Z + 2.5), randf_range(-30.0, 30.0)][i % 3]
+		var px: float = randf_range(-44.0, 44.0) if i % 3 != 2 else D.CROSS_X + randf_range(-2.5, 2.5)
+		var pd := P.cyl(puddles, randf_range(0.5, 1.4), 0.02, Vector3(px, 0.005, pz), pm2)
+		pd.scale = Vector3(1.0, 1.0, randf_range(0.5, 1.0))
+	puddles.visible = false
 	decor_node = Node3D.new()
 	level0.add_child(decor_node)
 
@@ -2152,6 +2216,15 @@ func _apply_weather() -> void:
 		return
 	weather_fx["neige"].emitting = weather == "neige"
 	weather_fx["pluie"].emitting = weather == "pluie"
+	var wet := weather == "pluie"
+	if road_mat != null:
+		road_mat.roughness = 0.12 if wet else 0.9
+		road_mat.metallic = 0.25 if wet else 0.0
+		walk_mat.roughness = 0.35 if wet else 0.9
+	env.ssr_enabled = wet
+	env.ssr_max_steps = 48
+	if puddles != null:
+		puddles.visible = wet
 	snow_cover.visible = weather == "neige" or (season() == "hiver" and randf() < 0.5 and snow_cover.visible)
 
 
@@ -2304,6 +2377,7 @@ func buy_license() -> void:
 	if licensed or not repealed() or money < D.LICENSE_PRICE:
 		return
 	money -= D.LICENSE_PRICE
+	xp_gain("investissement")
 	licensed = true
 	heat = 0.0
 	show_banner("Joe's est désormais un bar légal ! Plus de descentes, mais 15 % de taxes sur chaque verre.")
@@ -2339,6 +2413,8 @@ func _build_annex() -> void:
 		_click_area(annex_node, Vector3(0, 2.4, -3.8), Vector3(3.0, 2.0, 1.0), func(): open_office("catalogue"))
 		return
 	P.courtyard(annex_node)
+	if tripot:
+		P.poker_corner(annex_node)
 	if annex_level == 1:
 		P.annex_shell(annex_node)
 		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("catalogue"))
@@ -2351,6 +2427,7 @@ func buy_annex() -> void:
 	if annex_level > 0 or money < D.ANNEX_PRICE:
 		return
 	money -= D.ANNEX_PRICE
+	xp_gain("investissement")
 	annex_level = 1
 	_build_annex()
 	focus_annex()
@@ -2362,6 +2439,7 @@ func buy_salon() -> void:
 	if annex_level != 1 or money < D.SALON_PRICE:
 		return
 	money -= D.SALON_PRICE
+	xp_gain("investissement")
 	annex_level = 2
 	_build_annex()
 	if int(staff["hotesse"]) == 0:
@@ -2423,6 +2501,8 @@ func _salon_enter(p) -> void:
 	money += price
 	today["salon"] += price
 	today["visites"] += 1
+	empire.dirty_income(price)
+	xp_gain("visite")
 	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult())
 	salon_slots.append({"end": game_min + D.SALON_TIME * randf_range(0.8, 1.3), "ctype": p.ctype})
 	_float_text(p.global_position + Vector3(0, 2.2, 0), "Salon Rouge +%s" % _usd(price), Color(1, 0.5, 0.65))
@@ -2547,6 +2627,8 @@ func _patrol_process(dt: float) -> void:
 				patrol["cop"] = cop
 				if view_level == 0:
 					show_banner("Une voiture de police s'arrête devant Joe's…")
+					if patrol["mode"] == "bribe":
+						play_sfx("siren", -8.0)
 		"drink":
 			patrol["t"] -= dt
 			if float(patrol["t"]) <= 0.0:
@@ -2573,7 +2655,7 @@ func _patrol_end() -> void:
 
 
 func bribe_demand() -> float:
-	return snappedf(10.0 + heat * 0.3, 1.0)
+	return snappedf((10.0 + heat * 0.3) * (1.0 - 0.2 * sk("ami_flics")), 1.0)
 
 
 func _patrol_cop_arrived(cop) -> void:
@@ -2586,7 +2668,7 @@ func _patrol_cop_arrived(cop) -> void:
 	var nm: String = names[randi() % names.size()]
 	var txt := "L'agent %s descend de sa voiture et s'approche de la porte. « Joli petit commerce, Joe… Ce serait dommage que mes collègues s'y intéressent. Disons %s, et je n'ai rien vu. »" % [nm, _usd(amount)]
 	txt += "\n\nPression policière actuelle : %d %%." % int(heat)
-	var risk := clampi(int((0.45 + heat / 200.0) * 100.0), 0, 95)
+	var risk := clampi(int((0.45 + heat / 200.0) * (0.7 if sk("politicien") > 0 else 1.0) * 100.0), 0, 95)
 	_event_dialog("La police est à la porte", txt, [
 		["Payer %s" % _usd(amount), func(): _patrol_answer("pay", amount)],
 		["Négocier (moitié prix, 50 % de chances)", func(): _patrol_answer("haggle", amount)],
@@ -2613,8 +2695,10 @@ func _patrol_answer(choice: String, amount: float) -> void:
 			else:
 				heat = minf(100.0, heat + 10.0)
 				show_banner("« Tu me prends pour un pigeon ? » L'agent repart furieux. (pression +10)")
+	if choice == "pay" or choice == "haggle":
+		xp_gain("pot_de_vin")
 	if choice == "refuse":
-		var risk := 0.45 + heat / 200.0
+		var risk := (0.45 + heat / 200.0) * (0.7 if sk("politicien") > 0 else 1.0)
 		if randf() < risk:
 			_police_raid()
 		else:
@@ -2739,6 +2823,120 @@ func _close_dialog() -> void:
 	speed_mult = dlg_speed if dlg_speed > 0.0 else 1.0
 
 
+
+
+# ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
+
+func sk(id: String) -> int:
+	return empire.rank(id) if empire != null else 0
+
+
+func xp_gain(kind: String, mult := 1.0) -> void:
+	if empire != null:
+		empire.add_xp(kind, mult)
+
+
+func play_sfx(id: String, vol := 0.0) -> void:
+	if audio != null:
+		audio.play(id, vol)
+
+
+func tolerance() -> float:
+	return 1.0 + 0.06 * sk("mixologue")
+
+
+func panic_clients() -> void:
+	# les clients du bar fuient (fusillade)
+	for p in people.duplicate():
+		if p.state in ["to_seat", "wait_order", "drinking", "served_soon"]:
+			today["partis"] += 1
+			_client_leaves(p)
+	order_queue.clear()
+	serving.clear()
+	for w in waitress_nodes:
+		w.target = null
+		w.state = "return"
+		w.go([w.home])
+
+
+# ------------------------------------------------------------------ vente en gros des bouteilles
+
+func wholesale_price(sp: String) -> float:
+	var base := 3.0 if sp == "gin" else 4.2
+	return snappedf(base * era_price_mult() * wholesale_rate * tolerance(), 0.05)
+
+
+func sell_bottles(sp: String, loc: String, n: int) -> void:
+	var have := int(verres[sp] / 10) if loc == "cave" else int(wh_bottles[sp])
+	n = mini(n, have)
+	if n <= 0:
+		return
+	if loc == "cave":
+		verres[sp] -= n * 10
+	else:
+		wh_bottles[sp] = int(wh_bottles[sp]) - n
+	var gain := wholesale_price(sp) * n
+	var tax := gain * D.LICENSE_TAX if licensed else 0.0
+	money += gain - tax
+	if not licensed:
+		empire.dirty_income(gain)
+	heat = minf(100.0, heat + n * 0.05 * heat_mult())
+	xp_gain("commande", maxf(0.5, n / 12.0))
+	storage_dirty = true
+	play_sfx("cash", -6.0)
+	show_banner("Le grossiste Kaminski emporte %d bouteille(s) de %s : +%s." % [n, D.SPIRIT_NAME[sp].to_lower(), _usd(gain - tax)])
+	_refresh_office()
+
+
+# ------------------------------------------------------------------ tripot clandestin (arrière-cour)
+
+func buy_tripot() -> void:
+	if tripot or annex_level < 1 or money < D.TRIPOT_PRICE:
+		return
+	money -= D.TRIPOT_PRICE
+	tripot = true
+	_build_annex()
+	xp_gain("investissement")
+	focus_annex()
+	show_banner("Un tripot clandestin s'installe dans la cour : poker et dés de 21 h à 3 h.")
+	_refresh_office()
+
+
+func tripot_open() -> bool:
+	if not tripot or closed_until > 0.0:
+		return false
+	var h := hour()
+	return h >= 21.0 or h < 3.0
+
+
+func _tripot_hour() -> void:
+	var open := tripot_open()
+	while open and gamblers.size() < 4:
+		var i := gamblers.size()
+		var g = _make_walker(_pick_ctype())
+		people.erase(g)
+		g.state = "idle"
+		var ang := i * PI / 2.0
+		g.position = Vector3(-1.2 + sin(ang) * 1.1, 0, D.ANNEX_Z + 2.6 + cos(ang) * 1.1)
+		g.rotation.y = ang + PI
+		g.sit(true)
+		gamblers.append(g)
+	if not open:
+		for g2 in gamblers:
+			if is_instance_valid(g2):
+				g2.queue_free()
+		gamblers.clear()
+		return
+	var rake := 4.0 * D.TRIPOT_RAKE * era_price_mult() * (1.0 + 0.08 * sk("charisme"))
+	money += rake
+	today["salon"] += rake
+	empire.dirty_income(rake)
+	heat = minf(100.0, heat + 0.3 * heat_mult())
+	xp_gain("tripot")
+	if view_level == 0:
+		_float_text(Vector3(-1.2, 2.2, D.ANNEX_Z + 2.6), "Tripot +%s" % _usd(rake), Color(0.6, 1, 0.5))
+
+
 # ================================================================== SAUVEGARDE
 
 func save_game() -> void:
@@ -2749,7 +2947,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(),
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -2796,6 +2994,10 @@ func load_game() -> bool:
 		events_seen.append(int(e))
 	licensed = bool(d.get("licensed", false))
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
+	tripot = bool(d.get("tripot", false)) and annex_level >= 1
+	var emp_d = d.get("empire", {})
+	if typeof(emp_d) == TYPE_DICTIONARY:
+		empire.load_data(emp_d)
 	weather = String(d.get("weather", "clair"))
 	ads_active = []
 	for a in d.get("ads", []):
@@ -2894,6 +3096,16 @@ func _build_ui() -> void:
 	th.add_child(speeds)
 	ui["clock"] = _lbl("", 14, CREAM)
 	tv.add_child(ui["clock"])
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 8)
+	tv.add_child(bh)
+	ui["boss"] = _lbl("", 13, GOLD)
+	bh.add_child(ui["boss"])
+	ui["xp"] = ProgressBar.new()
+	ui["xp"].show_percentage = false
+	ui["xp"].custom_minimum_size = Vector2(110, 8)
+	ui["xp"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bh.add_child(ui["xp"])
 
 	# ---------- barre d'outils en bas au centre : lieux et menus
 	var tools := _panel(layer)
@@ -2918,6 +3130,9 @@ func _build_ui() -> void:
 	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)
 	ui["build_btn"].toggle_mode = true
 	hb.add_child(ui["build_btn"])
+	hb.add_child(VSeparator.new())
+	hb.add_child(_btn("Famille (M)", func(): empire.toggle("carte"), 15))
+	hb.add_child(_btn("Boss (K)", func(): empire.toggle("boss"), 15))
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Menu", _toggle_menu, 15))
 
@@ -3024,9 +3239,21 @@ func _build_ui() -> void:
 	mv.add_child(_btn("Nouvelle partie (efface la sauvegarde)", new_game))
 	mv.add_child(_btn("Sauvegarder et quitter", _save_and_quit))
 	mv.add_child(_lbl("Sauvegarde auto : toutes les 2 min et chaque matin.", 12, MUTED))
+	var mus := CheckBox.new()
+	mus.text = "Musique (jazz de gramophone)"
+	mus.button_pressed = true
+	mus.focus_mode = Control.FOCUS_NONE
+	mus.toggled.connect(func(on): audio.set_music(on))
+	mv.add_child(mus)
+	var sfx := CheckBox.new()
+	sfx.text = "Bruitages"
+	sfx.button_pressed = true
+	sfx.focus_mode = Control.FOCUS_NONE
+	sfx.toggled.connect(func(on): audio.sfx_on = on)
+	mv.add_child(sfx)
 	mv.add_child(HSeparator.new())
 	mv.add_child(_lbl("Commandes", 16, GOLD))
-	mv.add_child(_lbl("ZQSD ou clic droit : déplacer la vue\nMolette : zoom · A / E : tourner la vue\nTab : bar ⇄ sous-sol · B : construction (R : tourner)\nEspace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, CREAM))
+	mv.add_child(_lbl("ZQSD ou clic droit : déplacer la vue\nMolette : zoom · A / E : tourner la vue\nTab : bar ⇄ sous-sol · B : construction (R : tourner)\nM : la Famille (carte) · K : le Boss (compétences)\nEspace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, CREAM))
 	mv.add_child(HSeparator.new())
 	mv.add_child(_lbl("Rythme du calendrier", 16, GOLD))
 	ui["cal_btns"] = {}
@@ -3263,6 +3490,14 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		box.add_child(_wrap("Ouverte de 20 h à 4 h. Les clients du bar (surtout les gangsters) y filent par la porte de service, les passants de la ruelle entrent par la façade. Chaque hôtesse reçoit un visiteur à la fois. Rapporte gros, mais chaque visite fait monter la pression. Charges %s / jour." % _usd(D.SALON_RENT), 12, MUTED))
 	else:
 		box.add_child(_lbl("Le Salon Rouge : %s · %d hôtesse(s), %d occupée(s) · aujourd'hui %d visites, %s" % ["ouvert" if salon_open() else "fermé", int(staff["hotesse"]), salon_slots.size(), int(today["visites"]), _usd(today["salon"])], 15))
+	if annex_level >= 1:
+		if tripot:
+			box.add_child(_lbl("Tripot clandestin : %s (21 h – 3 h, environ %s de l'heure)." % ["ouvert" if tripot_open() else "fermé", _usd(4.0 * D.TRIPOT_RAKE * era_price_mult())], 15))
+		else:
+			var tpb := _btn("Installer un tripot clandestin dans la cour · %s" % _usd(D.TRIPOT_PRICE), buy_tripot, 16)
+			tpb.disabled = money < D.TRIPOT_PRICE
+			box.add_child(tpb)
+			box.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))
 	box.add_child(_btn("Voir l'arrière-cour", _view_annex))
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
@@ -3371,6 +3606,23 @@ func _office_stocks(box: VBoxContainer) -> void:
 	if warehouse_owned:
 		box.add_child(_lbl("Bouteilles en attente à l'entrepôt : gin %d, whisky %d" % [int(wh_bottles["gin"]), int(wh_bottles["whisky"])], 15))
 	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Vendre en gros au grossiste Kaminski", 18, GOLD))
+	box.add_child(_wrap("Le cours change chaque matin (aujourd'hui : %d %% du prix normal). Prix par bouteille : gin %s, whisky %s. Coût de revient : gin %s, whisky %s la bouteille." % [int(wholesale_rate * 100), _usd(wholesale_price("gin")), _usd(wholesale_price("whisky")), _usd(_batch_cost("gin") / 12.0), _usd(_batch_cost("whisky") / 12.0)], 13, MUTED))
+	for loc2 in ["cave", "entrepot"]:
+		if loc2 == "entrepot" and not warehouse_owned:
+			continue
+		for sp2 in D.SPIRITS:
+			var l3: String = loc2
+			var s3: String = sp2
+			var have := int(verres[sp2] / 10) if loc2 == "cave" else int(wh_bottles[sp2])
+			var lbl_txt := "%s — %s : %d bouteille(s)" % ["Bar" if loc2 == "cave" else "Entrepôt", D.SPIRIT_NAME[sp2], have]
+			var b1 := _btn("Vendre 1", func(): sell_bottles(s3, l3, 1))
+			var b12 := _btn("Vendre 12", func(): sell_bottles(s3, l3, 12))
+			var ball := _btn("Tout vendre · %s" % _usd(wholesale_price(sp2) * have), func(): sell_bottles(s3, l3, 100000))
+			for bb in [b1, b12, ball]:
+				bb.disabled = have <= 0
+			_row(box, [_fixed(_lbl(lbl_txt, 15), 340), b1, b12, ball])
+	box.add_child(HSeparator.new())
 	box.add_child(_wrap("Coût de revient d'un verre (ingrédients seuls) : gin %s, whisky %s." % [_usd(_batch_cost("gin") / 120.0), _usd(_batch_cost("whisky") / 120.0)], 14, MUTED))
 
 
@@ -3418,6 +3670,11 @@ func _update_ui(delta: float) -> void:
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
+	var need: int = empire.xp_need()
+	ui["boss"].text = "Boss niv. %d%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else ""]
+	ui["xp"].max_value = need
+	ui["xp"].value = empire.xp
+	audio.music_level(pianist_playing())
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
 	ui["clock"].text = "%s  ·  %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
 	ui["stock"].text = "Réserve : gin %d · whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]

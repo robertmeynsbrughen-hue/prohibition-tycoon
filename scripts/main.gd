@@ -2203,36 +2203,56 @@ func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
-	# ---------- barre du haut
+	# ---------- en haut à gauche : argent, date, vitesse (compact)
 	var top := _panel(layer)
 	top.position = Vector2(12, 12)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 18)
-	top.add_child(hb)
-	ui["money"] = _lbl("", 26, GOLD)
-	ui["clock"] = _lbl("", 18)
-	ui["stock"] = _lbl("", 17)
-	ui["sat"] = _lbl("", 17)
-	for k in ["money", "clock", "stock", "sat"]:
-		hb.add_child(ui[k])
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", 2)
+	top.add_child(tv)
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 14)
+	tv.add_child(th)
+	ui["money"] = _lbl("", 24, GOLD)
+	th.add_child(ui["money"])
 	var speeds := HBoxContainer.new()
-	for s in [[0.0, "❚❚"], [1.0, "▶"], [2.0, "▶▶"], [4.0, "▶▶▶"], [8.0, "x8"]]:
+	speeds.add_theme_constant_override("separation", 2)
+	ui["speed_btns"] = {}
+	for s in [[0.0, "❚❚"], [1.0, "x1"], [2.0, "x2"], [4.0, "x4"], [8.0, "x8"]]:
 		var sv: float = s[0]
-		speeds.add_child(_btn(s[1], func(): set_speed(sv)))
-	hb.add_child(speeds)
-	var lv := HBoxContainer.new()
-	ui["lvl0"] = _btn("Bar", func(): set_level(0))
-	ui["lvl1"] = _btn("Sous-sol", func(): set_level(1))
+		var sb2 := _btn(s[1], func(): set_speed(sv), 13)
+		sb2.toggle_mode = true
+		sb2.custom_minimum_size = Vector2(34, 0)
+		ui["speed_btns"][sv] = sb2
+		speeds.add_child(sb2)
+	th.add_child(speeds)
+	ui["clock"] = _lbl("", 14, CREAM)
+	tv.add_child(ui["clock"])
+
+	# ---------- barre d'outils en bas au centre : lieux et menus
+	var tools := _panel(layer)
+	tools.anchor_left = 0.5
+	tools.anchor_right = 0.5
+	tools.anchor_top = 1.0
+	tools.anchor_bottom = 1.0
+	tools.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	tools.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	tools.offset_bottom = -10
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	tools.add_child(hb)
+	ui["lvl0"] = _btn("Bar", func(): set_level(0), 15)
+	ui["lvl1"] = _btn("Sous-sol (Tab)", func(): set_level(1), 15)
 	for k in ["lvl0", "lvl1"]:
 		ui[k].toggle_mode = true
-		lv.add_child(ui[k])
-	lv.add_child(_btn("Entrepôt", focus_warehouse))
-	hb.add_child(lv)
-	hb.add_child(_btn("Bureau", func(): open_office(office_tab)))
-	ui["build_btn"] = _btn("Construction (B)", toggle_build)
+		hb.add_child(ui[k])
+	hb.add_child(_btn("Entrepôt", focus_warehouse, 15))
+	hb.add_child(VSeparator.new())
+	hb.add_child(_btn("Bureau", func(): open_office(office_tab), 15))
+	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)
 	ui["build_btn"].toggle_mode = true
 	hb.add_child(ui["build_btn"])
-	hb.add_child(_btn("Menu", _toggle_menu))
+	hb.add_child(VSeparator.new())
+	hb.add_child(_btn("Menu", _toggle_menu, 15))
 
 	# ---------- panneau de droite : le bar
 	var panel := _panel(layer)
@@ -2248,6 +2268,10 @@ func _build_ui() -> void:
 	vb.add_child(_lbl("JOE'S — bar clandestin", 22, GOLD))
 	ui["state"] = _lbl("", 15)
 	vb.add_child(ui["state"])
+	ui["stock"] = _lbl("", 15)
+	vb.add_child(ui["stock"])
+	ui["sat"] = _lbl("", 15)
+	vb.add_child(ui["sat"])
 	vb.add_child(_btn("Ouvrir / Fermer le bar", func(): is_open = not is_open))
 	vb.add_child(HSeparator.new())
 	vb.add_child(_lbl("Prix du verre", 16, GOLD))
@@ -2291,7 +2315,7 @@ func _build_ui() -> void:
 	bp.offset_left = -380
 	bp.offset_right = -12
 	bp.offset_top = 12
-	bp.offset_bottom = -44
+	bp.offset_bottom = -80
 	bp.visible = false
 	ui["build_panel"] = bp
 	var bscroll := ScrollContainer.new()
@@ -2304,12 +2328,6 @@ func _build_ui() -> void:
 	ui["build_list"] = bv
 
 	# ---------- aide et bandeau
-	var help := _lbl("ZQSD / clic droit : déplacer · Molette : zoom · A / E : tourner · Tab : bar ⇄ sous-sol · B : construction (R : tourner l'objet) · Espace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, Color(0.8, 0.75, 0.65))
-	help.anchor_top = 1.0
-	help.anchor_bottom = 1.0
-	help.offset_top = -30
-	help.offset_left = 14
-	layer.add_child(help)
 	ui["banner"] = _lbl("", 22, Color(1, 0.9, 0.6))
 	ui["banner"].anchor_right = 1.0
 	ui["banner"].offset_top = 90
@@ -2322,7 +2340,13 @@ func _build_ui() -> void:
 
 	# ---------- menu (sauvegarde)
 	var menu := _panel(layer)
-	menu.position = Vector2(12, 80)
+	menu.anchor_left = 0.5
+	menu.anchor_right = 0.5
+	menu.anchor_top = 1.0
+	menu.anchor_bottom = 1.0
+	menu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	menu.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	menu.offset_bottom = -76
 	menu.visible = false
 	ui["menu"] = menu
 	var mv := VBoxContainer.new()
@@ -2333,6 +2357,9 @@ func _build_ui() -> void:
 	mv.add_child(_btn("Nouvelle partie (efface la sauvegarde)", new_game))
 	mv.add_child(_btn("Sauvegarder et quitter", _save_and_quit))
 	mv.add_child(_lbl("Sauvegarde auto : toutes les 2 min et chaque matin.", 12, MUTED))
+	mv.add_child(HSeparator.new())
+	mv.add_child(_lbl("Commandes", 16, GOLD))
+	mv.add_child(_lbl("ZQSD ou clic droit : déplacer la vue\nMolette : zoom · A / E : tourner la vue\nTab : bar ⇄ sous-sol · B : construction (R : tourner)\nEspace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, CREAM))
 	mv.add_child(HSeparator.new())
 	mv.add_child(_lbl("Rythme du calendrier", 16, GOLD))
 	ui["cal_btns"] = {}
@@ -2685,9 +2712,11 @@ func _update_ui(delta: float) -> void:
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
-	ui["clock"].text = "%s · %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
-	ui["stock"].text = "Gin %d · Whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
-	ui["sat"].text = "Satisfaction %d %%" % int(satisfaction * 100)
+	ui["clock"].text = "%s  ·  %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
+	ui["stock"].text = "Réserve : gin %d · whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
+	ui["sat"].text = "Satisfaction %d %% · réputation %d %%" % [int(satisfaction * 100), int(reputation * 100)]
+	for sv in ui["speed_btns"]:
+		ui["speed_btns"][sv].button_pressed = is_equal_approx(sv, speed_mult)
 	for sp in D.SPIRITS:
 		ui["price_" + sp].text = "  %s  " % _usd(prices[sp])
 	var mix := _client_mix()

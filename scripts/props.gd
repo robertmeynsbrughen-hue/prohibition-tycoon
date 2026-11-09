@@ -578,14 +578,14 @@ static func annex_shell(n: Node3D) -> void:
 	# petit bâtiment vide côté ruelle, en attente d'aménagement
 	var brick := tmat(Color(0.46, 0.33, 0.27), "brique")
 	box(n, Vector3(11.6, 3.6, 5), Vector3(0, 1.8, -2), brick)
-	box(n, Vector3(11.9, 0.3, 5.3), Vector3(0, 3.7, -2), mat(Color(0.22, 0.16, 0.13)))
+	box(n, Vector3(11.9, 0.3, 5.3), Vector3(0, 3.7, -2), tmat(Color(0.4, 0.3, 0.26), "pierre", 2.0))
 	var plank := mat(Color(0.4, 0.3, 0.18))
 	for zf in [-4.53, 0.53]:
 		box(n, Vector3(1.2, 2.2, 0.06), Vector3(0, 1.1, zf), mat(Color(0.18, 0.1, 0.05)))
 		for wx in [-3.8, -2.0, 2.0, 3.8]:
 			box(n, Vector3(1.0, 1.0, 0.06), Vector3(wx, 1.9, zf), mat(Color(0.1, 0.1, 0.12)))
 			box(n, Vector3(1.2, 0.15, 0.08), Vector3(wx, 1.9, zf + (0.03 if zf > 0.0 else -0.03)), plank)
-	label(n, "LOCAL À AMÉNAGER", Vector3(0, 4.4, -2), 44, Color(0.9, 0.8, 0.55))
+	label(n, "LOCAL À AMÉNAGER\nclique ici : Salon Rouge (1 500 $)", Vector3(0, 4.4, -2), 40, Color(0.9, 0.8, 0.55))
 
 
 static func salon(n: Node3D) -> Label3D:

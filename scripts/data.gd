@@ -2,9 +2,17 @@ extends RefCounted
 ## Toutes les données du jeu : catalogue, recettes, objets à placer, types de clients.
 ## On modifie ici l'équilibrage sans toucher au reste du code.
 
-const SPIRITS := ["gin", "whisky"]
-const SPIRIT_NAME := {"gin": "Gin", "whisky": "Whisky"}
-const REF_PRICE := {"gin": 0.30, "whisky": 0.40}
+const SPIRITS := ["gin", "whisky", "rhum", "biere", "bourbon"]
+const SPIRIT_NAME := {"gin": "Gin", "whisky": "Whisky", "rhum": "Rhum", "biere": "Bière", "bourbon": "Bourbon"}
+const REF_PRICE := {"gin": 0.30, "whisky": 0.40, "rhum": 0.45, "biere": 0.15, "bourbon": 0.70}
+const NEW_SPIRITS := ["rhum", "biere", "bourbon"]       # recettes réservées à l'entrepôt
+const WHOLESALE_BASE := {"gin": 3.0, "whisky": 4.2, "rhum": 4.6, "biere": 1.6, "bourbon": 7.5}
+# préférences des clients (poids) ; ils ne choisissent que parmi ce qui est en stock au bar
+const PREFS := {
+	"ouvrier":  {"gin": 0.35, "whisky": 0.25, "biere": 0.3, "rhum": 0.1, "bourbon": 0.0},
+	"gangster": {"gin": 0.15, "whisky": 0.35, "biere": 0.05, "rhum": 0.2, "bourbon": 0.25},
+	"chic":     {"gin": 0.25, "whisky": 0.2, "biere": 0.0, "rhum": 0.25, "bourbon": 0.3},
+}
 
 # ------------------------------------------------------------------ lieux
 # bar : rez-de-chaussée de Joe's · cave : sous-sol de Joe's · entrepot : entrepôt de la 12e rue
@@ -32,9 +40,13 @@ const ITEMS := {
 	"genievre":   {"nom": "Sac de baies de genièvre",       "prix": 2.0,  "info": "Donne son goût au gin"},
 	"charbon":    {"nom": "Sac de charbon",                 "prix": 1.0,  "info": "Chauffe les alambics"},
 	"bouteilles": {"nom": "Caisse de 12 bouteilles vides",  "prix": 1.2,  "info": "Pour mettre en bouteille"},
+	"melasse":    {"nom": "Tonneau de mélasse",             "prix": 2.5,  "info": "Pour le rhum (entrepôt)"},
+	"orge":       {"nom": "Sac d'orge maltée",              "prix": 1.5,  "info": "Pour la bière (entrepôt)"},
+	"houblon":    {"nom": "Balle de houblon",               "prix": 1.2,  "info": "Pour la bière (entrepôt)"},
+	"fut":        {"nom": "Fût de chêne neuf",              "prix": 4.0,  "info": "Pour vieillir le bourbon (entrepôt)"},
 	"whisky_ca":  {"nom": "Caisse de whisky canadien (12)", "prix": 30.0, "info": "Contrebande, prêt à servir (livré au bar)"},
 }
-const RAW_KEYS := ["sucre", "mais", "levure", "genievre", "charbon", "bouteilles"]
+const RAW_KEYS := ["sucre", "mais", "levure", "genievre", "charbon", "bouteilles", "melasse", "orge", "houblon", "fut"]
 const BASE_CAPACITY := 30         # unités de matières premières stockables par lieu sans étagère
 const SHELF_CAPACITY := 25
 
@@ -46,8 +58,11 @@ const SHUTTLE_THRESHOLD := 300     # la navette part quand le bar a moins de ver
 
 # ------------------------------------------------------------------ recettes (pour une fournée de 12 bouteilles)
 const RECIPES := {
-	"gin":    {"nom": "Gin de baignoire", "duree": 120.0, "besoin": {"sucre": 2, "levure": 1, "genievre": 1, "charbon": 1, "bouteilles": 1}},
-	"whisky": {"nom": "Whisky de maïs",   "duree": 180.0, "besoin": {"mais": 3, "sucre": 1, "levure": 1, "charbon": 1, "bouteilles": 1}},
+	"gin":     {"nom": "Gin de baignoire", "duree": 120.0, "besoin": {"sucre": 2, "levure": 1, "genievre": 1, "charbon": 1, "bouteilles": 1}},
+	"whisky":  {"nom": "Whisky de maïs",   "duree": 180.0, "besoin": {"mais": 3, "sucre": 1, "levure": 1, "charbon": 1, "bouteilles": 1}},
+	"rhum":    {"nom": "Rhum de mélasse",  "duree": 200.0, "besoin": {"melasse": 3, "levure": 1, "charbon": 1, "bouteilles": 1}, "entrepot": true},
+	"biere":   {"nom": "Bière de contrebande", "duree": 90.0, "besoin": {"orge": 2, "houblon": 1, "levure": 1, "bouteilles": 2}, "entrepot": true, "rendement": 2},
+	"bourbon": {"nom": "Bourbon vieilli en fût", "duree": 360.0, "besoin": {"mais": 3, "fut": 1, "levure": 1, "charbon": 1, "bouteilles": 1}, "entrepot": true, "qualite": 0.3},
 }
 
 # ------------------------------------------------------------------ objets à placer en mode construction

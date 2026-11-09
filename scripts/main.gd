@@ -40,11 +40,12 @@ var level1: Node3D
 
 # ------------------------------------------------------------------ économie
 var money := 500.0
-var verres := {"gin": 60, "whisky": 60}            # au bar, 1 bouteille = 10 verres
-var prices := {"gin": 0.30, "whisky": 0.40}
+var verres := {"gin": 60, "whisky": 60, "rhum": 0, "biere": 0, "bourbon": 0}   # au bar, 1 bouteille = 10 verres
+var prices := {"gin": 0.30, "whisky": 0.40, "rhum": 0.45, "biere": 0.15, "bourbon": 0.70}
+var quality := {"gin": 1.0, "whisky": 1.0, "rhum": 1.0, "biere": 1.0, "bourbon": 1.0}   # 0,6 à 1,6
 var staff := {"barman": 1, "serveuse": 0, "pianiste": 0, "cave": 0, "entrepot": 0, "hotesse": 0}
 var raw := {"cave": {}, "entrepot": {}}
-var wh_bottles := {"gin": 0, "whisky": 0}          # bouteilles pleines à l'entrepôt
+var wh_bottles := {"gin": 0, "whisky": 0, "rhum": 0, "biere": 0, "bourbon": 0}          # bouteilles pleines à l'entrepôt
 var warehouse_owned := false
 var own_trucks := 0
 var is_open := true
@@ -911,7 +912,9 @@ func _rebuild_storage() -> void:
 			else:
 				P.box(storage_node, Vector3(0.6, 0.38, 0.5), Vector3(x, y + 0.19 + h, z), P.mat(c))
 		col += 1
-	var full := int(verres["gin"] / 10) + int(verres["whisky"] / 10)
+	var full := 0
+	for spf in D.SPIRITS:
+		full += int(verres[spf] / 10)
 	for i in mini(full, 60):
 		var bc := Color(0.75, 0.75, 0.7) if i % 2 == 0 else Color(0.6, 0.35, 0.1)
 		P.cyl(storage_node, 0.05, 0.3, Vector3(5.45, y + 0.4 + int(i / 15) * 0.5, -10.3 + (i % 15) * 0.18), P.emissive(bc, 0.2))
@@ -927,7 +930,9 @@ func _rebuild_storage() -> void:
 			for i in mini(total, 30):
 				var s2 := P.sphere(wn, 0.3, Vector3(-4.2 + (i % 6) * 0.7, 0.25 + int(i / 18) * 0.4, 4.2 - int(i / 6) % 3 * 0.7), P.mat(Color(0.85, 0.8, 0.65)))
 				s2.scale = Vector3(1.0, 0.7, 0.8)
-			var wb := int(wh_bottles["gin"]) + int(wh_bottles["whisky"])
+			var wb := 0
+			for spw in D.SPIRITS:
+				wb += int(wh_bottles[spw])
 			for i in mini(int(wb / 12), 20):
 				P.box(wn, Vector3(0.6, 0.4, 0.5), Vector3(3.6 - (i % 4) * 0.7, 0.2 + int(i / 8) * 0.42, 4.4 - int(i / 4) % 2 * 0.6), P.mat(Color(0.5, 0.38, 0.22)))
 
@@ -1230,6 +1235,10 @@ func _production(gdt: float) -> void:
 					if randf() < trait_avg(loc, "ruine", 0.0):
 						lot = int(lot / 2)
 						show_banner("Un distillateur maladroit a gâché la moitié d'une fournée (%s)." % D.LOC_NAME[loc])
+					var rec: Dictionary = D.RECIPES[st["recipe"]]
+					lot *= int(rec.get("rendement", 1))
+					var have_n := int(verres[st["recipe"]] / 10) + int(wh_bottles[st["recipe"]])
+					_merge_quality(st["recipe"], have_n, lot, _batch_quality(o))
 					if loc == "cave":
 						verres[st["recipe"]] += lot * 10
 					else:
@@ -1885,7 +1894,7 @@ func _spawn_passerby(anywhere: bool) -> void:
 	var coats: Array = cd["coats"]
 	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
 	p.ctype = ct
-	p.pref = "gin" if randf() < float(cd["gin"]) else "whisky"
+	p.pref = _pick_pref(ct)
 	var left := randf() < 0.5
 	var z := STREET_Z + randf_range(-0.5, 0.6)
 	var start := Vector3(-STREET_END if left else STREET_END, 0, z)
@@ -1904,7 +1913,7 @@ func _spawn_passerby(anywhere: bool) -> void:
 
 func _price_ok(ct: String, sp: String) -> float:
 	var cd: Dictionary = D.CLIENTS[ct]
-	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance())
+	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance() * float(quality[sp]))
 	return clampf(1.5 - (ratio - 0.85) * float(cd["sens"]) * 2.0, 0.05, 1.5)
 
 
@@ -2026,7 +2035,7 @@ func _complete_serve(c) -> void:
 		return
 	var sp: String = c.pref
 	if verres[sp] <= 0:
-		sp = "whisky" if sp == "gin" else "gin"
+		sp = _best_stock()
 	if verres[sp] <= 0:
 		_float_text(c.global_position + Vector3(0, 2.0, 0), "Plus d'alcool !", Color(1, 0.4, 0.3))
 		_client_leaves(c)
@@ -2034,9 +2043,9 @@ func _complete_serve(c) -> void:
 	var cd: Dictionary = D.CLIENTS[c.ctype]
 	verres[sp] -= 1
 	var pr: float = prices[sp]
-	var ratio: float = pr / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance())
+	var ratio: float = pr / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02) * tolerance() * float(quality[sp]))
 	var happy: float = 1.15 - c.waited / c.patience * 0.6 - maxf(0.0, ratio - 1.0) * 0.8 * float(cd["sens"]) - (0.15 if sp != c.pref else 0.0)
-	happy += prestige * 0.01
+	happy += prestige * 0.01 + (float(quality[sp]) - 1.0) * 0.3
 	if c.ctype == "chic" and pianist_playing():
 		happy += 0.15
 	happy = clampf(happy, 0.0, 1.0)
@@ -2169,7 +2178,7 @@ func _unload(t: Dictionary) -> void:
 	if t["kind"] == "shuttle":
 		for sp in D.SPIRITS:
 			verres[sp] += int(t["load"][sp]) * 10
-		_float_text(n2.global_position + Vector3(0, 3, 0), "+%d bouteilles pour le bar" % (int(t["load"]["gin"]) + int(t["load"]["whisky"])), Color(1, 0.85, 0.4))
+		_float_text(n2.global_position + Vector3(0, 3, 0), "+%d bouteilles pour le bar" % _sum_dict(t["load"]), Color(1, 0.85, 0.4))
 	else:
 		var dest: String = t["dest"]
 		var cargo: Dictionary = t["cargo"]
@@ -2230,14 +2239,15 @@ func _shuttle_dispatch() -> void:
 			active += 1
 	if active >= own_trucks:
 		return
-	if int(verres["gin"]) + int(verres["whisky"]) >= D.SHUTTLE_THRESHOLD:
+	if _sum_dict(verres) >= D.SHUTTLE_THRESHOLD:
 		return
-	if int(wh_bottles["gin"]) + int(wh_bottles["whisky"]) < 12:
+	if _sum_dict(wh_bottles) < 12:
 		return
-	var cargo_load := {"gin": 0, "whisky": 0}
+	var cargo_load := {}
 	var room := D.SHUTTLE_LOAD
-	var first: String = "gin" if verres["gin"] <= verres["whisky"] else "whisky"
-	for sp in [first, "whisky" if first == "gin" else "gin"]:
+	var order := D.SPIRITS.duplicate()
+	order.sort_custom(func(a, b): return int(verres[a]) < int(verres[b]))
+	for sp in order:
 		var n: int = mini(int(wh_bottles[sp]), room)
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
@@ -2909,7 +2919,7 @@ func _make_walker(ct: String):
 	var coats: Array = cd["coats"]
 	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
 	p.ctype = ct
-	p.pref = "gin" if randf() < float(cd["gin"]) else "whisky"
+	p.pref = _pick_pref(ct)
 	people.append(p)
 	return p
 
@@ -3888,6 +3898,65 @@ func _open_options() -> void:
 
 
 
+# ================================================================== BOISSONS ET QUALITÉ
+
+func _sum_dict(dct: Dictionary) -> int:
+	var s := 0
+	for k in dct:
+		s += int(dct[k])
+	return s
+
+
+func _pick_pref(ct: String) -> String:
+	var w: Dictionary = D.PREFS[ct]
+	var total := 0.0
+	for sp in D.SPIRITS:
+		if int(verres[sp]) > 0:
+			total += float(w[sp])
+	if total <= 0.0:
+		return "gin" if randf() < 0.5 else "whisky"
+	var r := randf() * total
+	for sp2 in D.SPIRITS:
+		if int(verres[sp2]) > 0:
+			r -= float(w[sp2])
+			if r <= 0.0:
+				return sp2
+	return "gin"
+
+
+func _best_stock() -> String:
+	var best := "gin"
+	for sp in D.SPIRITS:
+		if int(verres[sp]) > int(verres[best]):
+			best = sp
+	return best
+
+
+func _batch_quality(o: Dictionary) -> float:
+	var q := 1.15 if o["type"] == "colonne" else 0.95
+	var n := 0
+	for c in placed:
+		if c["type"] == "cuve" and c["loc"] == o["loc"] and c["node"].position.distance_to(o["node"].position) < 3.2:
+			n += 1
+	q += 0.06 * mini(n, 2)
+	q += 0.05 * sk("distillateur")
+	q += (trait_avg(o["loc"], "vitesse") - 1.0) * 0.5 - trait_avg(o["loc"], "ruine", 0.0)
+	q += float(D.RECIPES[o["still"]["recipe"]].get("qualite", 0.0))
+	return clampf(q, 0.6, 1.6)
+
+
+func _merge_quality(sp: String, have: int, add: int, q: float) -> void:
+	if add <= 0:
+		return
+	quality[sp] = clampf((float(quality[sp]) * have + q * add) / float(have + add), 0.6, 1.6)
+
+
+func _stars(q: float) -> String:
+	var n := clampi(int((q - 0.6) / 0.25) + 1, 1, 5)
+	return "★".repeat(n) + "☆".repeat(5 - n)
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -3925,8 +3994,8 @@ func panic_clients() -> void:
 # ------------------------------------------------------------------ vente en gros des bouteilles
 
 func wholesale_price(sp: String) -> float:
-	var base := 3.0 if sp == "gin" else 4.2
-	return snappedf(base * era_price_mult() * wholesale_rate * tolerance() * mod("grossiste") / mod("tolerance"), 0.05)
+	var base: float = D.WHOLESALE_BASE[sp]
+	return snappedf(base * era_price_mult() * wholesale_rate * tolerance() * mod("grossiste") / mod("tolerance") * float(quality[sp]), 0.05)
 
 
 func sell_bottles(sp: String, loc: String, n: int) -> void:
@@ -4012,7 +4081,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4039,6 +4108,7 @@ func load_game() -> bool:
 		verres[sp] = int(d.get("verres", {}).get(sp, verres[sp]))
 		prices[sp] = float(d.get("prices", {}).get(sp, prices[sp]))
 		wh_bottles[sp] = int(d.get("wh_bottles", {}).get(sp, 0))
+		quality[sp] = clampf(float(d.get("quality", {}).get(sp, 1.0)), 0.6, 1.6)
 	for k in staff:
 		staff[k] = int(d.get("staff", {}).get(k, staff[k]))
 	for loc in ["cave", "entrepot"]:
@@ -4253,7 +4323,8 @@ func _build_ui() -> void:
 		row.add_child(_btn("−", func(): prices[spn] = maxf(0.1, snappedf(prices[spn] - 0.05, 0.05))))
 		ui["price_" + sp] = _lbl("", 18)
 		row.add_child(ui["price_" + sp])
-		row.add_child(_btn("+", func(): prices[spn] = minf(2.0, snappedf(prices[spn] + 0.05, 0.05))))
+		row.add_child(_btn("+", func(): prices[spn] = minf(3.0, snappedf(prices[spn] + 0.05, 0.05))))
+		ui["price_row_" + sp] = row
 		vb.add_child(row)
 	ui["entry"] = _lbl("", 13, MUTED)
 	ui["entry"].autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -4652,13 +4723,21 @@ func _office_catalogue(box: VBoxContainer) -> void:
 
 
 func _office_production(box: VBoxContainer) -> void:
-	box.add_child(_wrap("Recettes pour 12 bouteilles (une colonne fait 36 bouteilles et consomme trois fois plus). Un distillateur fait tourner deux appareils dans son lieu. Une cuve de fermentation proche accélère un alambic de 25 %.", 13, MUTED))
+	box.add_child(_wrap("Recettes pour 12 bouteilles (une colonne fait 36 bouteilles et consomme trois fois plus). Un distillateur fait tourner deux appareils dans son lieu. Une cuve de fermentation proche accélère un alambic de 25 %. Le rhum, la bière et le bourbon ne se font qu'à l'entrepôt.", 13, MUTED))
+	box.add_child(_wrap("Qualité : une colonne fait mieux qu'un alambic, les cuves proches, la compétence Maître distillateur et un distillateur expert l'améliorent ; le bourbon vieilli en fût est le meilleur. Une bonne qualité fait accepter des prix plus hauts et rend les clients plus heureux.", 13, MUTED))
 	for r in D.RECIPES:
 		var rec: Dictionary = D.RECIPES[r]
 		var parts := []
 		for k in rec["besoin"]:
 			parts.append("%d × %s" % [rec["besoin"][k], D.ITEMS[k]["nom"]])
-		box.add_child(_wrap("%s (%d h) : %s" % [rec["nom"], int(rec["duree"] / 60.0), ", ".join(parts)], 13, CREAM))
+		var extra := ""
+		if rec.get("entrepot", false):
+			extra += " · entrepôt seulement"
+		if int(rec.get("rendement", 1)) > 1:
+			extra += " · donne %d fois plus de bouteilles" % int(rec["rendement"])
+		if float(rec.get("qualite", 0.0)) > 0.0:
+			extra += " · vieilli : meilleure qualité"
+		box.add_child(_wrap("%s (%d h) : %s%s" % [rec["nom"], int(rec["duree"] / 60.0), ", ".join(parts), extra], 13, CREAM))
 	box.add_child(HSeparator.new())
 	var list := _stills()
 	if list.is_empty():
@@ -4673,12 +4752,16 @@ func _office_production(box: VBoxContainer) -> void:
 		else:
 			var miss := _missing_for(o)
 			status = "Prêt à lancer" if miss.is_empty() else "Il manque : " + ", ".join(miss)
-		var rg := _btn("Gin", func(): _set_recipe(oo, "gin"))
-		var rw := _btn("Whisky", func(): _set_recipe(oo, "whisky"))
-		for pair in [[rg, "gin"], [rw, "whisky"]]:
-			pair[0].toggle_mode = true
-			pair[0].button_pressed = st["recipe"] == pair[1]
-			pair[0].disabled = st["running"]
+		var rbox := HBoxContainer.new()
+		for rid in D.RECIPES:
+			if D.RECIPES[rid].get("entrepot", false) and o["loc"] != "entrepot":
+				continue
+			var rr: String = rid
+			var rb := _btn(D.SPIRIT_NAME[rid], func(): _set_recipe(oo, rr))
+			rb.toggle_mode = true
+			rb.button_pressed = st["recipe"] == rid
+			rb.disabled = st["running"]
+			rbox.add_child(rb)
 		var auto := CheckBox.new()
 		auto.text = "Relancer tout seul"
 		auto.focus_mode = Control.FOCUS_NONE
@@ -4687,8 +4770,8 @@ func _office_production(box: VBoxContainer) -> void:
 		var launch := _btn("Lancer", func(): _launch(oo))
 		launch.disabled = st["running"]
 		var nm := "%s n°%d — %s" % ["Colonne" if o["type"] == "colonne" else "Alambic", num, D.LOC_NAME[o["loc"]]]
-		_row(box, [_fixed(_lbl(nm, 16, GOLD), 300), rg, rw, auto, launch])
-		box.add_child(_lbl("      " + status, 13, MUTED))
+		_row(box, [_fixed(_lbl(nm, 16, GOLD), 260), rbox, auto, launch])
+		box.add_child(_lbl("      %s · qualité prévue %s" % [status, _stars(_batch_quality(o))], 13, MUTED))
 		num += 1
 	for loc in ["cave", "entrepot"]:
 		if loc == "entrepot" and not warehouse_owned:
@@ -4818,12 +4901,19 @@ func _office_stocks(box: VBoxContainer) -> void:
 		box.add_child(HSeparator.new())
 	box.add_child(_lbl("Alcool prêt à servir au bar", 18, GOLD))
 	for sp in D.SPIRITS:
-		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[sp], 15), 340), _lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), int(verres[sp])], 16, GOLD)])
+		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[sp], 15), 200), _fixed(_lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), int(verres[sp])], 16, GOLD), 260),
+			_lbl("qualité " + _stars(float(quality[sp])), 15, CREAM)])
 	if warehouse_owned:
-		box.add_child(_lbl("Bouteilles en attente à l'entrepôt : gin %d, whisky %d" % [int(wh_bottles["gin"]), int(wh_bottles["whisky"])], 15))
+		var whp := []
+		for spw2 in D.SPIRITS:
+			whp.append("%s %d" % [String(D.SPIRIT_NAME[spw2]).to_lower(), int(wh_bottles[spw2])])
+		box.add_child(_lbl("Bouteilles en attente à l'entrepôt : " + ", ".join(whp), 15))
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Vendre en gros au grossiste Kaminski", 18, GOLD))
-	box.add_child(_wrap("Le cours change chaque matin (aujourd'hui : %d %% du prix normal). Prix par bouteille : gin %s, whisky %s. Coût de revient : gin %s, whisky %s la bouteille." % [int(wholesale_rate * 100), _usd(wholesale_price("gin")), _usd(wholesale_price("whisky")), _usd(_batch_cost("gin") / 12.0), _usd(_batch_cost("whisky") / 12.0)], 13, MUTED))
+	var wsp := []
+	for spx in D.SPIRITS:
+		wsp.append("%s %s (revient %s)" % [String(D.SPIRIT_NAME[spx]).to_lower(), _usd(wholesale_price(spx)), _usd(_batch_cost(spx) / (12.0 * int(D.RECIPES[spx].get("rendement", 1))))])
+	box.add_child(_wrap("Le cours change chaque matin (aujourd'hui : %d %% du prix normal). Prix par bouteille, selon la qualité : %s." % [int(wholesale_rate * 100), ", ".join(wsp)], 13, MUTED))
 	for loc2 in ["cave", "entrepot"]:
 		if loc2 == "entrepot" and not warehouse_owned:
 			continue
@@ -4839,7 +4929,7 @@ func _office_stocks(box: VBoxContainer) -> void:
 				bb.disabled = have <= 0
 			_row(box, [_fixed(_lbl(lbl_txt, 15), 340), b1, b12, ball])
 	box.add_child(HSeparator.new())
-	box.add_child(_wrap("Coût de revient d'un verre (ingrédients seuls) : gin %s, whisky %s." % [_usd(_batch_cost("gin") / 120.0), _usd(_batch_cost("whisky") / 120.0)], 14, MUTED))
+
 
 
 func _batch_cost(recipe: String) -> float:
@@ -4865,6 +4955,9 @@ func _cart_add(k: String, d: int) -> void:
 
 
 func _set_recipe(o: Dictionary, r: String) -> void:
+	if D.RECIPES[r].get("entrepot", false) and o["loc"] != "entrepot":
+		show_banner("Le %s ne se fabrique qu'à l'entrepôt." % D.SPIRIT_NAME[r].to_lower())
+		return
 	if not o["still"]["running"]:
 		o["still"]["recipe"] = r
 	_refresh_office()
@@ -4893,7 +4986,13 @@ func _update_ui(delta: float) -> void:
 	audio.music_level(pianist_playing())
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
 	ui["clock"].text = "%s  ·  %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
-	ui["stock"].text = "Réserve : gin %d · whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
+	var stock_parts := []
+	for sps in D.SPIRITS:
+		if int(verres[sps]) > 0 or sps in ["gin", "whisky"]:
+			stock_parts.append("%s %d" % [String(D.SPIRIT_NAME[sps]).to_lower(), int(verres[sps] / 10)])
+	ui["stock"].text = "Réserve (bouteilles) : " + " · ".join(stock_parts)
+	for spr in D.NEW_SPIRITS:
+		ui["price_row_" + spr].visible = warehouse_owned or int(verres[spr]) > 0
 	ui["sat"].text = "Satisfaction %d %% · réputation %d %%" % [int(satisfaction * 100), int(reputation * 100)]
 	for sv in ui["speed_btns"]:
 		ui["speed_btns"][sv].button_pressed = is_equal_approx(sv, speed_mult)

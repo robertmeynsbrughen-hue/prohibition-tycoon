@@ -726,31 +726,78 @@ static func poker_corner(n: Node3D) -> void:
 
 
 static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D:
-	# jeep de reconnaissance : caisse ouverte, pare-brise rabattable, roue de secours à l'arrière
+	# jeep de reconnaissance façon Willys : caisse plate et anguleuse, calandre à fentes verticales,
+	# ailes plates, pare-brise droit, sièges en toile, roue de secours et jerrican à l'arrière
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
 	parent.add_child(car)
-	var body := mat(col, 0.8)
+	var body := mat(col, 0.85)
+	var dark := mat(col.darkened(0.45), 0.9)
 	var black := mat(Color(0.04, 0.04, 0.04), 0.9)
+	var canvas := mat(Color(0.42, 0.38, 0.26), 0.95)
+	var metal_d := metal(Color(0.25, 0.25, 0.25), 0.5)
 	var wheels: Array = []
-	for wx in [1.2, -1.15]:
-		for wz in [-0.72, 0.72]:
+	for wx in [1.0, -1.0]:
+		for wz in [-0.74, 0.74]:
 			wheel(car, Vector3(wx, 0.42, wz), 0.42, wheels)
-	box(car, Vector3(3.2, 0.55, 1.5), Vector3(0, 0.9, 0), body)
-	box(car, Vector3(1.0, 0.35, 1.3), Vector3(1.2, 1.3, 0), body)
-	box(car, Vector3(0.06, 0.12, 1.3), Vector3(1.75, 1.0, 0), black)
-	for i in 7:
-		box(car, Vector3(0.04, 0.4, 0.04), Vector3(1.72, 1.0, -0.45 + i * 0.15), black)
-	var ws := box(car, Vector3(0.05, 0.6, 1.4), Vector3(0.6, 1.5, 0), mat(Color(0.5, 0.6, 0.65, 0.4), 0.05))
-	ws.rotation.z = 0.2
-	box(car, Vector3(0.5, 0.45, 1.2), Vector3(-0.6, 1.4, 0), mat(Color(0.25, 0.2, 0.12)))
-	for fz in [-0.75, 0.75]:
-		fender(car, Vector3(1.2, 0.72, fz), 0.9, body)
-		fender(car, Vector3(-1.15, 0.72, fz), 0.9, body)
-	var sp := cyl(car, 0.38, 0.18, Vector3(-1.7, 1.0, 0), black)
+			# pneu « tout-terrain » plus épais
+			var tire := cyl(car, 0.43, 0.26, Vector3(wx, 0.42, wz * 1.02), black)
+			tire.rotation_degrees = Vector3(90, 0, 0)
+			var hub := cyl(car, 0.22, 0.28, Vector3(wx, 0.42, wz * 1.02), body)
+			hub.rotation_degrees = Vector3(90, 0, 0)
+	# châssis et caisse en baignoire, flancs bien droits
+	box(car, Vector3(2.9, 0.12, 1.0), Vector3(0, 0.55, 0), black)
+	box(car, Vector3(1.9, 0.5, 1.3), Vector3(-0.42, 0.88, 0), body)
+	box(car, Vector3(1.9, 0.04, 1.32), Vector3(-0.42, 1.12, 0), dark)
+	# capot plat et calandre à neuf fentes, phares encastrés
+	box(car, Vector3(1.0, 0.36, 1.0), Vector3(0.95, 0.98, 0), body)
+	box(car, Vector3(1.02, 0.03, 1.02), Vector3(0.95, 1.17, 0), dark)
+	box(car, Vector3(0.06, 0.62, 1.04), Vector3(1.47, 0.93, 0), body)
+	for k in 9:
+		box(car, Vector3(0.02, 0.36, 0.045), Vector3(1.505, 0.92, -0.28 + k * 0.07), black)
+	for hz in [-0.4, 0.4]:
+		var hl := cyl(car, 0.085, 0.04, Vector3(1.505, 1.08, hz), emissive(Color(1, 0.92, 0.7), 0.8))
+		hl.rotation_degrees = Vector3(0, 0, 90)
+		var rim := cyl(car, 0.1, 0.03, Vector3(1.495, 1.08, hz), metal_d)
+		rim.rotation_degrees = Vector3(0, 0, 90)
+	# ailes avant plates, marchepieds et pare-chocs
+	for fz in [-0.76, 0.76]:
+		box(car, Vector3(0.95, 0.045, 0.32), Vector3(1.0, 0.88, fz), body)
+		var slope := box(car, Vector3(0.3, 0.045, 0.32), Vector3(1.55, 0.8, fz), body)
+		slope.rotation.z = -0.5
+		box(car, Vector3(0.75, 0.04, 0.3), Vector3(-1.0, 0.9, fz), body)
+		box(car, Vector3(0.35, 0.035, 0.18), Vector3(0.12, 0.62, fz * 1.02), black)
+	box(car, Vector3(0.12, 0.13, 1.55), Vector3(1.58, 0.6, 0), metal_d)
+	box(car, Vector3(0.1, 0.12, 1.4), Vector3(-1.4, 0.6, 0), metal_d)
+	# pare-brise droit dans son cadre
+	box(car, Vector3(0.05, 0.05, 1.28), Vector3(0.42, 1.18, 0), body)
+	box(car, Vector3(0.05, 0.05, 1.28), Vector3(0.42, 1.68, 0), body)
+	for wz2 in [-0.62, 0.0, 0.62]:
+		box(car, Vector3(0.05, 0.5, 0.05), Vector3(0.42, 1.43, wz2), body)
+	box(car, Vector3(0.02, 0.44, 1.18), Vector3(0.42, 1.43, 0), mat(Color(0.55, 0.65, 0.7, 0.35), 0.05))
+	# volant, sièges en toile, capote repliée
+	var sw := cyl(car, 0.15, 0.025, Vector3(0.18, 1.38, 0.3), black)
+	sw.rotation_degrees = Vector3(0, 0, 60)
+	for sz in [-0.3, 0.3]:
+		box(car, Vector3(0.38, 0.1, 0.38), Vector3(-0.1, 1.12, sz), canvas)
+		box(car, Vector3(0.08, 0.38, 0.38), Vector3(-0.3, 1.3, sz), canvas)
+	box(car, Vector3(0.4, 0.1, 1.05), Vector3(-0.85, 1.12, 0), canvas)
+	box(car, Vector3(0.28, 0.14, 1.25), Vector3(-1.25, 1.2, 0), canvas)
+	# roue de secours, jerrican et étoile blanche
+	var sp := cyl(car, 0.4, 0.2, Vector3(-1.5, 1.0, 0.28), black)
 	sp.rotation_degrees = Vector3(0, 0, 90)
-	var star := label(car, "★", Vector3(0, 1.0, 0.78), 60, Color(0.95, 0.95, 0.9))
-	star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	var sph := cyl(car, 0.2, 0.22, Vector3(-1.5, 1.0, 0.28), body)
+	sph.rotation_degrees = Vector3(0, 0, 90)
+	box(car, Vector3(0.12, 0.42, 0.28), Vector3(-1.44, 0.98, -0.4), dark)
+	for side in [-1.0, 1.0]:
+		var star := label(car, "★", Vector3(-0.42, 0.88, 0.665 * side), 70, Color(0.95, 0.95, 0.9))
+		star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		star.outline_size = 0
+		star.rotation.y = 0.0 if side > 0.0 else PI
+	var hood_star := label(car, "★", Vector3(0.95, 1.19, 0), 80, Color(0.95, 0.95, 0.9))
+	hood_star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	hood_star.outline_size = 0
+	hood_star.rotation_degrees = Vector3(-90, 0, 0)
 	car.set_meta("wheels", wheels)
 	return car

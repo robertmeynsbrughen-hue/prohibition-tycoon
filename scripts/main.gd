@@ -104,6 +104,13 @@ var cave_left_wall: MeshInstance3D
 var neighbor_node: Node3D
 var bar_ext_node: Node3D
 var cave_ext_node: Node3D
+var cabaret := false
+var act := ""                       # numéro programmé au cabaret
+var show_on := false
+var performers: Array = []
+var stage_node: Node3D
+var stage_spot: SpotLight3D
+var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
 var cam_bounds := Rect2(-45.0, -42.0, 90.0, 60.0)
@@ -242,6 +249,7 @@ func _ready() -> void:
 	_build_site()
 	_build_annex()
 	_build_extensions()
+	_build_stage()
 	_rebuild_seats()
 	_update_staff()
 	_update_prestige()
@@ -1020,6 +1028,8 @@ func _center(type: String, loc: String, cell: Vector2i, rot: int) -> Vector3:
 
 
 func _cell_blocked(loc: String, c: Vector2i) -> bool:
+	if loc == "bar" and cabaret and bar_ext and c.x >= -12 and c.x < -7 and c.y >= -13 and c.y < -10:
+		return true
 	var g: Array = loc_grid(loc)
 	if c.x < g[0] or c.x >= g[1] or c.y < g[2] or c.y >= g[3]:
 		return true
@@ -1738,6 +1748,7 @@ func _process(delta: float) -> void:
 	_ghost_process()
 	_weather_follow()
 	_animate_decorations(delta * maxf(speed_mult, 0.5))
+	_cabaret_anim(delta * speed_mult)
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -1776,6 +1787,7 @@ func _advance_time(gdt: float) -> void:
 	if int(before / 60.0) != int(game_min / 60.0):
 		_hourly()
 		_tripot_hour()
+		_cabaret_hour()
 		empire.on_hour()
 		_bar_event_roll()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
@@ -1967,7 +1979,9 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.35 * trait_avg("pianiste", "piano")
 	if _has_jukebox():
 		bonus *= 1.08
-	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients")
+	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients") * cab_mult("clients")
+	if ct == "chic" and show_on and ED.ACTS.has(act):
+		bonus *= 1.0 + float(ED.ACTS[act].get("chic", 0.0))
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
 	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct) * ad_mult(ct), 0.0, 0.92)
@@ -2528,7 +2542,7 @@ func era_price_mult() -> float:
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0)
+	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat")
 
 
 func item_price(k: String) -> float:
@@ -4253,6 +4267,7 @@ func buy_bar_ext() -> void:
 	bar_ext = true
 	xp_gain("investissement")
 	_build_extensions()
+	_build_stage()
 	_update_prestige()
 	set_level(0)
 	cam_pivot.position = Vector3(-4, 0, -6)
@@ -4275,6 +4290,178 @@ func buy_cave_ext() -> void:
 
 
 
+# ================================================================== CABARET (scène dans la salle agrandie)
+
+func cab_mult(key: String) -> float:
+	if not show_on or not ED.ACTS.has(act):
+		return 1.0
+	return float(ED.ACTS[act].get(key, 1.0))
+
+
+func buy_cabaret() -> void:
+	if cabaret or not bar_ext or money < ED.CABARET_PRICE:
+		return
+	money -= ED.CABARET_PRICE
+	cabaret = true
+	xp_gain("investissement")
+	_build_stage()
+	show_banner("Une scène de cabaret est montée dans la nouvelle salle ! Programme un numéro dans Bureau → Cabaret.")
+	_refresh_office()
+
+
+func set_act(a: String) -> void:
+	act = a
+	_refresh_office()
+
+
+func _build_stage() -> void:
+	if stage_node != null and is_instance_valid(stage_node):
+		stage_node.queue_free()
+	stage_node = null
+	if not cabaret or not bar_ext:
+		return
+	stage_node = Node3D.new()
+	level0.add_child(stage_node)
+	var s := stage_node
+	var wood := P.tmat(Color(0.45, 0.28, 0.15), "planche", 1.2, 0.5)
+	P.box(s, Vector3(4.4, 0.4, 2.6), Vector3(-9.6, 0.2, -11.6), wood)
+	P.box(s, Vector3(4.6, 0.08, 0.15), Vector3(-9.6, 0.38, -10.25), P.metal(Color(0.8, 0.65, 0.3)))
+	var velvet := P.mat(Color(0.5, 0.04, 0.08), 0.95)
+	P.box(s, Vector3(4.6, 3.4, 0.12), Vector3(-9.6, 2.0, -12.85), velvet)
+	for cx2 in [-11.75, -7.45]:
+		P.box(s, Vector3(0.5, 3.2, 0.3), Vector3(cx2, 1.9, -12.5), velvet)
+	P.box(s, Vector3(4.8, 0.45, 0.35), Vector3(-9.6, 3.55, -12.5), P.mat(Color(0.6, 0.45, 0.15), 0.4))
+	for i in 6:
+		P.sphere(s, 0.07, Vector3(-11.4 + i * 0.72, 0.42, -10.35), P.emissive(Color(1, 0.85, 0.5), 2.0), true)
+	var spot := SpotLight3D.new()
+	spot.position = Vector3(-8.0, 3.8, -7.5)
+	spot.spot_range = 9.0
+	spot.spot_angle = 22.0
+	spot.light_color = Color(1.0, 0.9, 0.7)
+	spot.light_energy = 0.0
+	s.add_child(spot)
+	spot.look_at(Vector3(-9.6, 0.5, -11.6), Vector3.UP)
+	stage_spot = spot
+	var l := P.label(s, "♪ CABARET ♪", Vector3(-9.6, 3.95, -12.4), 34, Color(1, 0.8, 0.45))
+	l.pixel_size = 0.008
+
+
+func _cabaret_hour() -> void:
+	if not cabaret or not bar_ext:
+		return
+	var h := int(hour())
+	if h == 20 and not show_on and act != "" and bar_open():
+		var cost := float(ED.ACTS[act]["prix"]) * era_price_mult()
+		if money < cost:
+			show_banner("Pas d'argent pour payer les artistes ce soir : pas de spectacle.")
+			return
+		money -= cost
+		show_on = true
+		satisfaction = minf(1.0, satisfaction + float(ED.ACTS[act].get("satisfaction", 0.0)))
+		_spawn_performers()
+		show_banner("Ce soir sur la scène de Joe's : %s !" % ED.ACTS[act]["nom"])
+	elif show_on and (h == 2 or not bar_open()):
+		_end_show()
+	elif show_on and ED.ACTS[act].get("paris", false):
+		var bets := randf_range(5.0, 25.0) * era_price_mult()
+		money += bets
+		today["salon"] += bets
+		empire.dirty_income(bets)
+		_float_text(Vector3(-9.6, 2.6, -11.6), "Paris +%s" % _usd(bets), Color(0.6, 1, 0.5))
+
+
+func _end_show() -> void:
+	show_on = false
+	for p in performers:
+		if is_instance_valid(p):
+			p.queue_free()
+	performers.clear()
+
+
+func _spawn_performers() -> void:
+	_end_show()
+	show_on = true
+	var looks := {
+		"jazz": [["passant", Color(0.05, 0.05, 0.06), Color(0.05, 0.05, 0.05), "fedora"], ["passant", Color(0.05, 0.05, 0.06), Color(0, 0, 0), "none"], ["passant", Color(0.3, 0.2, 0.1), Color(0.1, 0.1, 0.1), "cap"]],
+		"revue": [["hotesse", Color(0.95, 0.55, 0.7), Color(0, 0, 0), "bun"], ["hotesse", Color(0.95, 0.8, 0.3), Color(0, 0, 0), "bun"], ["hotesse", Color(0.95, 0.55, 0.7), Color(0, 0, 0), "bun"]],
+		"magicien": [["passant", Color(0.05, 0.05, 0.08), Color(0.02, 0.02, 0.02), "fedora"]],
+		"boxe": [["passant", Color(0.9, 0.88, 0.85), Color(0, 0, 0), "none"], ["passant", Color(0.6, 0.15, 0.12), Color(0, 0, 0), "none"]],
+		"vedette": [["hotesse", Color(0.75, 0.05, 0.08), Color(0, 0, 0), "bun"]],
+	}
+	var arr: Array = looks.get(act, [])
+	for i in arr.size():
+		var lk: Array = arr[i]
+		var pf = PERSON.new()
+		level0.add_child(pf)
+		pf.setup(self, lk[0], lk[1], lk[2], lk[3])
+		pf.state = "idle"
+		var x := -9.6 + (i - (arr.size() - 1) / 2.0) * 1.2
+		pf.position = Vector3(x, 0.4, -11.6)
+		pf.rotation.y = 0.0
+		if act == "boxe":
+			pf.rotation.y = PI / 2.0 if i == 0 else -PI / 2.0
+		performers.append(pf)
+
+
+func _cabaret_anim(delta: float) -> void:
+	if stage_spot != null:
+		stage_spot.light_energy = lerpf(stage_spot.light_energy, 6.0 if show_on else 0.0, minf(1.0, delta * 3.0))
+	if not show_on:
+		return
+	cab_t += delta
+	for i in performers.size():
+		var pf = performers[i]
+		if not is_instance_valid(pf):
+			continue
+		match act:
+			"revue":
+				pf.position.y = 0.4 + absf(sin(cab_t * 6.0 + i)) * 0.15
+				pf.rotation.y = sin(cab_t * 2.0 + i) * 0.6
+			"boxe":
+				pf.position.x = -9.6 + (-0.5 if i == 0 else 0.5) + sin(cab_t * 5.0 + i * 1.7) * 0.15
+			"magicien":
+				pf.rotation.y = sin(cab_t * 1.5) * 0.8
+			_:
+				pf.position.y = 0.4 + absf(sin(cab_t * 4.0 + i * 0.8)) * 0.06
+
+
+func _office_cabaret(box: VBoxContainer) -> void:
+	if not bar_ext:
+		box.add_child(_wrap("Il faut d'abord agrandir la salle (Catalogue → Immobilier) pour y monter une scène.", 15, Color(1, 0.55, 0.4)))
+		return
+	if not cabaret:
+		var b := _btn("Monter une scène de cabaret dans la nouvelle salle · %s" % _usd(ED.CABARET_PRICE), buy_cabaret, 16)
+		b.disabled = money < ED.CABARET_PRICE
+		box.add_child(b)
+		box.add_child(_wrap("Une estrade avec rideau de velours, rampe lumineuse et projecteur. Chaque soir de 20 h à 2 h, le numéro programmé attire du monde.", 13, MUTED))
+		return
+	box.add_child(_wrap("Choisis le numéro de la soirée. Le cachet est payé à 20 h ; le spectacle dure jusqu'à 2 h. %s" % ("Ce soir : " + String(ED.ACTS[act]["nom"]) + (" — en scène !" if show_on else "") if act != "" else "Aucun numéro programmé."), 14, CREAM))
+	var none := _btn("Pas de spectacle", func(): set_act(""), 14)
+	none.toggle_mode = true
+	none.button_pressed = act == ""
+	box.add_child(none)
+	for a in ED.ACTS:
+		var aa: String = a
+		var ad: Dictionary = ED.ACTS[a]
+		var eff := ["clients +%d %%" % int((float(ad["clients"]) - 1.0) * 100)]
+		if ad.has("tolerance"):
+			eff.append("prix acceptés +%d %%" % int((float(ad["tolerance"]) - 1.0) * 100))
+		if ad.has("chic"):
+			eff.append("gens chics +%d %%" % int(float(ad["chic"]) * 100))
+		if ad.has("heat"):
+			eff.append("pression +%d %%" % int((float(ad["heat"]) - 1.0) * 100))
+		if ad.has("satisfaction"):
+			eff.append("satisfaction +")
+		if ad.get("paris", false):
+			eff.append("paris chaque heure")
+		var bt := _btn("%s · %s / soir" % [ad["nom"], _usd(float(ad["prix"]) * era_price_mult())], func(): set_act(aa), 14)
+		bt.toggle_mode = true
+		bt.button_pressed = act == a
+		box.add_child(bt)
+		box.add_child(_lbl("      %s — %s" % [ad["info"], ", ".join(eff)], 12, MUTED))
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -4292,7 +4479,7 @@ func play_sfx(id: String, vol := 0.0) -> void:
 
 
 func tolerance() -> float:
-	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance")
+	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance") * cab_mult("tolerance")
 
 
 func panic_clients() -> void:
@@ -4399,7 +4586,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4451,6 +4638,10 @@ func load_game() -> bool:
 	daily_news_on = bool(d.get("news_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
+	cabaret = bool(d.get("cabaret", false)) and bar_ext
+	act = String(d.get("act", ""))
+	if not ED.ACTS.has(act):
+		act = ""
 	stats = {}
 	var stats_d: Dictionary = d.get("stats", {})
 	for sk_name in stats_d:
@@ -4821,7 +5012,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"]]:
+	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["cabaret", "Cabaret"]]:
 		var tid: String = tab[0]
 		var tb := _btn(tab[1], func(): open_office(tid), 16)
 		tb.toggle_mode = true
@@ -4970,6 +5161,8 @@ func _refresh_office() -> void:
 			_office_stocks(box)
 		"finances":
 			_office_finances(box)
+		"cabaret":
+			_office_cabaret(box)
 		"pub":
 			_office_ads(box)
 

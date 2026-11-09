@@ -194,6 +194,35 @@ Chaque speakeasy ouvert dans un quartier conquis a sa propre rue en 3D : une sal
 - **Agrandir la salle (120 $)** : Joe's rachète la mercerie Klein, sa voisine de gauche. La salle gagne six mètres, avec des piliers, des miroirs, deux lampes et +2 de prestige. On y installe de nouvelles tables en mode construction.
 - **Cave voûtée (350 $, après l'agrandissement de la salle)** : le sous-sol s'étend sous l'ancienne mercerie. Il y a de la place pour d'autres alambics et cuves, et la réserve gagne +30 places.
 
+### Le réseau, la contrebande et la politique (Famille, deuxième rangée d'onglets)
+- **Corruption & élections** :
+  - **Cinq contacts à mettre sur ta liste de paie**, chacun avec une enveloppe hebdomadaire. S'il n'est pas payé, il te lâche et se venge.
+    - le sergent : la pression retombe plus vite ;
+    - le juge : moins de preuves, plus de chances au procès ;
+    - l'échevin : fait annuler une descente par semaine ;
+    - le journaliste : réputation, moins de mauvaises nouvelles ;
+    - le capitaine du port : douane plus clémente.
+  - **Les élections municipales** (1931, 1935, 1939, 1943) : 120 jours avant le scrutin, tu peux financer le candidat « compréhensif » ou salir le réformateur.
+    - Si ton candidat gagne : moins de pression et des contrats publics.
+    - Si le réformateur gagne : la police redouble de zèle, et il se venge si tu as financé son adversaire.
+- **Contrebande** : sur une carte du Michigan à l'Illinois, quatre routes partent de Windsor.
+  - Les routes : hors-bord puis train, convoi de camions, cargo de nuit, avion-taxi. Chacune a sa durée, sa capacité, ses frais et ses risques de douane et de vol par les rivaux.
+  - Tu choisis la quantité et une escorte de 0 à 3 hommes, puis tu suis l'expédition sur la carte.
+  - Le whisky canadien est de très bonne qualité (★★★★).
+- **Lieutenants** : consigliere, chef des opérations, comptable, chef de la sécurité, maître distillateur. Chacun donne un bonus permanent. Leur ambition grandit avec ton empire. S'ils deviennent trop gourmands, il faut choisir : doubler leur part, leur céder un quartier, les faire disparaître… ou risquer la trahison.
+- **Diplomatie** : chaque boss rival a une personnalité (Doyle sanguin, Lombardi calculateur, Novak brutal) et une opinion de toi. Tu peux faire un cadeau, signer une trêve, conclure une alliance contre une autre famille, racheter un quartier, arranger un mariage ou déclarer la guerre. Attaquer ou braquer une famille la fâche et rompt la paix.
+- **Affaires (après 1933)** : casino clandestin, bookmaker des courses, racket du syndicat des camionneurs… et l'hôtel-casino de **Las Vegas**, qui sert d'épilogue.
+
+### Cabaret (Bureau → Cabaret, après l'agrandissement de la salle)
+Une scène avec rideau de velours, rampe lumineuse et projecteur. Chaque soir de 20 h à 2 h, le numéro programmé se joue :
+- orchestre de jazz ;
+- revue de danseuses ;
+- magicien ;
+- boxe clandestine, avec des paris ;
+- vedette.
+
+Chaque numéro a son cachet et ses effets sur les clients, les prix acceptés, les gens chics et la pression. Les artistes s'animent sur scène.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

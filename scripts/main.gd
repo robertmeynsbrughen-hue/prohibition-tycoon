@@ -126,6 +126,7 @@ var deco_mats := {}
 var shop_neons: Array = []
 var smoke_count := 0
 var dialog_queue: Array = []
+var bar_target := {"gin": 40, "whisky": 40, "rhum": 20, "biere": 30, "bourbon": 15}   # stock souhaité au bar (bouteilles)
 var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
@@ -2284,6 +2285,11 @@ func place_order() -> void:
 	_refresh_office()
 
 
+func _set_target(sp: String, d: int) -> void:
+	bar_target[sp] = clampi(int(bar_target[sp]) + d, 0, 300)
+	_refresh_office()
+
+
 func _shuttle_dispatch(force := false) -> void:
 	if not warehouse_owned or own_trucks <= 0:
 		if force:
@@ -2297,23 +2303,41 @@ func _shuttle_dispatch(force := false) -> void:
 		if force:
 			show_banner("Tous tes camions sont déjà sur la route.")
 		return
-	# départ si le bar manque d'alcool en général, ou d'un alcool précis disponible à l'entrepôt
-	var short := _sum_dict(verres) < D.SHUTTLE_THRESHOLD
+	# réappro automatique : on complète le bar jusqu'au stock souhaité pour chaque alcool,
+	# en tenant compte des bouteilles déjà en route
+	var transit := {}
+	for t2 in trucks:
+		if t2["kind"] == "shuttle" and t2["state"] in ["in", "unload"]:
+			for spt in t2["load"]:
+				transit[spt] = int(transit.get(spt, 0)) + int(t2["load"][spt])
+	var need := {}
+	var total_need := 0
+	var urgent := false
 	for spc in D.SPIRITS:
-		if int(verres[spc]) < 150 and int(wh_bottles[spc]) >= 6:
-			short = true
-	if not short and not force:
+		var have := int(verres[spc] / 10) + int(transit.get(spc, 0))
+		var n0 := mini(maxi(int(bar_target[spc]) - have, 0), int(wh_bottles[spc]))
+		need[spc] = n0
+		total_need += n0
+		if n0 > 0 and int(verres[spc]) < 30:
+			urgent = true
+	if not force and total_need < 6 and not urgent:
 		return
-	if _sum_dict(wh_bottles) < (1 if force else 12):
+	if _sum_dict(wh_bottles) < 1:
 		if force:
 			show_banner("Aucune bouteille à l'entrepôt.")
 		return
 	var cargo_load := {}
+	for sp0 in D.SPIRITS:
+		cargo_load[sp0] = 0
 	var room := D.SHUTTLE_LOAD
 	var order := D.SPIRITS.duplicate()
-	order.sort_custom(func(a, b): return int(verres[a]) < int(verres[b]))
+	order.sort_custom(func(a, b): return float(verres[a]) / maxf(1.0, bar_target[a] * 10.0) < float(verres[b]) / maxf(1.0, bar_target[b] * 10.0))
+	if total_need == 0:
+		# envoi manuel sans manque : on emporte ce qu'il y a, alcool le moins fourni d'abord
+		for spf in order:
+			need[spf] = int(wh_bottles[spf])
 	for sp in order:
-		var n: int = mini(int(wh_bottles[sp]), room)
+		var n: int = mini(int(need[sp]), room)
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
@@ -4668,7 +4692,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4720,6 +4744,11 @@ func load_game() -> bool:
 	daily_news_on = bool(d.get("news_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
+	var bt_d = d.get("bar_target", {})
+	if typeof(bt_d) == TYPE_DICTIONARY:
+		for btk in bt_d:
+			if bar_target.has(btk):
+				bar_target[btk] = clampi(int(bt_d[btk]), 0, 300)
 	cabaret = bool(d.get("cabaret", false)) and bar_ext
 	act = String(d.get("act", ""))
 	if not ED.ACTS.has(act):
@@ -5334,7 +5363,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
 	box.add_child(tb)
-	box.add_child(_wrap("Les camions font la navette : ils emportent jusqu'à %d bouteilles de l'entrepôt au bar dès que le bar a moins de %d bouteilles, ou moins de 15 bouteilles d'un alcool disponible à l'entrepôt." % [D.SHUTTLE_LOAD, int(D.SHUTTLE_THRESHOLD / 10)], 12, MUTED))
+	box.add_child(_wrap("Les camions font la navette : ils complètent le bar jusqu'au stock souhaité de chaque alcool (réglable dans Bureau → Stocks), %d bouteilles par voyage au plus." % D.SHUTTLE_LOAD, 12, MUTED))
 	if warehouse_owned and own_trucks > 0:
 		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 
@@ -5520,6 +5549,20 @@ func _office_stocks(box: VBoxContainer) -> void:
 	for sp in D.SPIRITS:
 		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[sp], 15), 200), _fixed(_lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), int(verres[sp])], 16, GOLD), 260),
 			_lbl("qualité " + _stars(float(quality[sp])), 15, CREAM)])
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Réapprovisionnement automatique du bar", 18, GOLD))
+	if not warehouse_owned or own_trucks <= 0:
+		box.add_child(_wrap("Il faut l'entrepôt et au moins un camion : les camions complètent alors le bar jusqu'au stock souhaité ci-dessous.", 13, MUTED))
+	else:
+		box.add_child(_wrap("Dès qu'il manque des bouteilles au bar par rapport au stock souhaité, un camion part de l'entrepôt pour compléter (les bouteilles déjà en route sont comptées). Mets 0 pour ne jamais réapprovisionner un alcool.", 13, MUTED))
+	for spt2 in D.SPIRITS:
+		var st_sp: String = spt2
+		var cur_b := int(verres[spt2] / 10)
+		var tgt := int(bar_target[spt2])
+		var col_b := Color(0.55, 0.9, 0.5) if cur_b >= tgt else Color(1, 0.6, 0.4)
+		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[spt2], 15), 140), _fixed(_lbl("au bar : %d" % cur_b, 14, col_b), 110), _fixed(_lbl("entrepôt : %d" % int(wh_bottles[spt2]), 14, MUTED), 120),
+			_btn("−10", func(): _set_target(st_sp, -10)), _btn("−5", func(): _set_target(st_sp, -5)), _fixed(_lbl("souhaité : %d" % tgt, 15, GOLD), 120),
+			_btn("+5", func(): _set_target(st_sp, 5)), _btn("+10", func(): _set_target(st_sp, 10))])
 	if warehouse_owned and own_trucks > 0:
 		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 	if warehouse_owned:

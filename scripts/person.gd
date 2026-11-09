@@ -3,7 +3,7 @@ extends Node3D
 ## Il suit une liste de points (path). Quand il arrive au bout, il prévient le script principal.
 
 var main                  # script principal (main.gd)
-var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic, hotesse
+var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic, hotesse, garde
 var ctype := "ouvrier"    # type de client : ouvrier, gangster, chic
 var speed := 1.3          # mètres par seconde (à vitesse x1)
 var path: Array[Vector3] = []

@@ -72,6 +72,7 @@ var serving: Array = []
 var barman_nodes: Array = []
 var waitress_nodes: Array = []
 var hostess_nodes: Array = []
+var guards: Array = []
 var pianist_node = null
 var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
@@ -467,6 +468,16 @@ func _build_bar() -> void:
 	neon.modulate = Color(2.4, 0.5, 0.4)
 	g.add_child(neon)
 	neon_signs.append(neon)
+	# la Cadillac du patron, garée devant la porte, et deux gardes du corps en costume noir
+	P.cadillac(g, Vector3(-2.6, 0, 2.6), PI)
+	for gx in [-1.3, 1.3]:
+		var gd = PERSON.new()
+		g.add_child(gd)
+		gd.setup(self, "garde", Color(0.035, 0.035, 0.045), Color(0.02, 0.02, 0.02), "fedora")
+		gd.state = "idle"
+		gd.position = Vector3(gx, 0, -0.45)
+		gd.speed = 0.0
+		guards.append(gd)
 	# places au comptoir (fixes)
 	for i in 5:
 		seats["c%d" % i] = {"pos": Vector3(-4.8 + i * 1.3, 0, -9.3), "taken": null}
@@ -1674,7 +1685,7 @@ func _spawn_car() -> void:
 	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
 	var r := randf()
 	var axis := "x"
-	var pos := Vector3(-55.0 * dir, 0, 6.6 if dir > 0.0 else 3.4)
+	var pos := Vector3(-55.0 * dir, 0, 7.0 if dir > 0.0 else 4.6)
 	var rot := 0.0 if dir > 0.0 else PI
 	if r > 0.85:
 		pos = Vector3(-55.0 * dir, 0, D.BACK_Z + (1.5 if dir > 0.0 else -1.5))
@@ -1773,7 +1784,7 @@ func place_order() -> void:
 		return
 	money -= tot
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
-	var truck := P.truck(level0, Vector3(-55, 0, 2.6), 0.0, true)
+	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
 	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0})
 	cart.clear()
 	show_banner("Commande passée (%s). Le camion est en route." % _usd(tot))
@@ -1801,7 +1812,7 @@ func _shuttle_dispatch() -> void:
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
-	var truck := P.truck(level0, Vector3(WH_X, 0, 2.6), PI, true, Color(0.35, 0.1, 0.08))
+	var truck := P.truck(level0, Vector3(WH_X, 0, 4.6), PI, true, Color(0.35, 0.1, 0.08))
 	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": -58.0})
 	storage_dirty = true
 
@@ -2483,6 +2494,8 @@ func _side_walker_arrived(p) -> void:
 # ================================================================== PATROUILLE DE POLICE
 
 func _hourly() -> void:
+	for gd in guards:
+		gd.rotation.y = randf_range(-0.7, 0.7)
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
 	# avant l'abrogation : l'agent réclame un pot-de-vin ; après : il vient boire un verre aux frais de la maison
 	if patrol.size() > 0 or ui["paper"].visible or ui["dialog"].visible:
@@ -2499,7 +2512,7 @@ func _hourly() -> void:
 	elif not bar_open():
 		stop_chance *= 0.3
 	var stops := randf() < stop_chance
-	var car := P.police_car(level0, Vector3(58, 0, 3.0), PI)
+	var car := P.police_car(level0, Vector3(58, 0, 4.6), PI)
 	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 
 
@@ -2522,10 +2535,10 @@ func _patrol_process(dt: float) -> void:
 				var cop = PERSON.new()
 				level0.add_child(cop)
 				cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
-				cop.position = Vector3(2.4, 0, 2.2)
+				cop.position = Vector3(2.4, 0, 3.4)
 				cop.state = "cop_talk"
 				cop.speed = 1.1
-				cop.go([Vector3(0.8, 0, 1.3), door_front + Vector3(0.6, 0, 0)])
+				cop.go([Vector3(1.2, 0, 1.5), door_front + Vector3(0.6, 0, 0)])
 				patrol["cop"] = cop
 				if view_level == 0:
 					show_banner("Une voiture de police s'arrête devant Joe's…")
@@ -2605,7 +2618,7 @@ func _patrol_answer(choice: String, amount: float) -> void:
 	var cop = patrol.get("cop", null)
 	if cop != null and is_instance_valid(cop):
 		cop.state = "cop_back"
-		cop.go([Vector3(0.8, 0, 1.3), Vector3(2.4, 0, 2.2)])
+		cop.go([Vector3(1.2, 0, 1.5), Vector3(2.4, 0, 3.4)])
 	else:
 		patrol["state"] = "leave"
 
@@ -2656,7 +2669,7 @@ func _patrol_cop_done() -> void:
 	if cop != null and is_instance_valid(cop):
 		cop.sit(false)
 		cop.state = "cop_back"
-		cop.go([door_in, door_front, Vector3(0.8, 0, 1.3), Vector3(2.4, 0, 2.2)])
+		cop.go([door_in, door_front, Vector3(1.2, 0, 1.5), Vector3(2.4, 0, 3.4)])
 	else:
 		patrol["state"] = "leave"
 

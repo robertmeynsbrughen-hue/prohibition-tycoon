@@ -519,3 +519,68 @@ static func salon(n: Node3D) -> Label3D:
 	sgn.modulate = Color(2.4, 0.4, 0.8)
 	n.add_child(sgn)
 	return sgn
+
+
+static func cadillac(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
+	# grande berline noire type Cadillac V-16 (1930) : long capot, calandre haute, roues de secours sur les ailes
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var body := metal(Color(0.02, 0.02, 0.025), 0.15)
+	body.metallic = 0.6
+	var black := mat(Color(0.03, 0.03, 0.03), 0.4)
+	var chrome := metal(Color(0.9, 0.9, 0.86), 0.15)
+	var glass := mat(Color(0.1, 0.14, 0.18), 0.05)
+	var white := mat(Color(0.92, 0.92, 0.88), 0.6)
+	var wheels: Array = []
+	for wx in [1.75, -1.6]:
+		for wz in [-0.8, 0.8]:
+			wheel(car, Vector3(wx, 0.42, wz), 0.42, wheels)
+			var ww := cyl(car, 0.33, 0.21, Vector3(wx, 0.42, wz), white)
+			ww.rotation_degrees = Vector3(90, 0, 0)
+	# caisse basse, long capot à persiennes chromées
+	box(car, Vector3(3.6, 0.5, 1.46), Vector3(-0.2, 0.92, 0), body)
+	box(car, Vector3(1.9, 0.56, 1.0), Vector3(1.85, 1.06, 0), body)
+	for i in 10:
+		box(car, Vector3(0.04, 0.32, 0.02), Vector3(1.3 + i * 0.12, 1.05, 0.51), chrome)
+		box(car, Vector3(0.04, 0.32, 0.02), Vector3(1.3 + i * 0.12, 1.05, -0.51), chrome)
+	box(car, Vector3(1.9, 0.03, 0.04), Vector3(1.85, 1.35, 0), chrome)
+	# habitacle à trois vitres
+	box(car, Vector3(2.3, 0.86, 1.4), Vector3(-0.55, 1.6, 0), body)
+	box(car, Vector3(2.46, 0.08, 1.52), Vector3(-0.55, 2.06, 0), black)
+	for gx in [-1.3, -0.55, 0.2]:
+		box(car, Vector3(0.62, 0.5, 1.42), Vector3(gx, 1.66, 0), glass)
+	box(car, Vector3(0.04, 0.52, 1.2), Vector3(0.71, 1.66, 0), glass)
+	box(car, Vector3(2.32, 0.04, 1.43), Vector3(-0.55, 1.36, 0), chrome)
+	# calandre haute, bouchon de radiateur en mascotte
+	box(car, Vector3(0.12, 1.0, 0.86), Vector3(2.82, 1.12, 0), chrome)
+	box(car, Vector3(0.05, 0.84, 0.7), Vector3(2.88, 1.12, 0), mat(Color(0.06, 0.06, 0.06), 0.4))
+	for i in 9:
+		box(car, Vector3(0.06, 0.82, 0.02), Vector3(2.9, 1.12, -0.32 + i * 0.08), chrome)
+	var mascot := box(car, Vector3(0.22, 0.12, 0.05), Vector3(2.8, 1.7, 0), chrome)
+	mascot.rotation.z = 0.4
+	for z in [-0.62, 0.62]:
+		var lamp := cyl(car, 0.19, 0.2, Vector3(2.95, 1.35, z), chrome)
+		lamp.rotation_degrees = Vector3(0, 0, 90)
+		var lg := cyl(car, 0.15, 0.02, Vector3(3.06, 1.35, z), emissive(Color(1, 0.92, 0.7), 1.2))
+		lg.rotation_degrees = Vector3(0, 0, 90)
+	box(car, Vector3(0.08, 0.06, 1.3), Vector3(2.98, 1.35, 0), chrome)
+	box(car, Vector3(0.12, 0.12, 1.9), Vector3(3.15, 0.55, 0), chrome)
+	# ailes longues, marchepieds, roues de secours encastrées dans les ailes avant
+	for fz in [-0.8, 0.8]:
+		fender(car, Vector3(1.75, 0.68, fz), 1.5, body)
+		fender(car, Vector3(-1.6, 0.68, fz), 1.2, body)
+		box(car, Vector3(1.8, 0.05, 0.28), Vector3(0.1, 0.52, fz * 1.15), black)
+		var sp := cyl(car, 0.38, 0.15, Vector3(0.95, 0.9, fz * 1.08), black)
+		sp.rotation_degrees = Vector3(90, 0, 0)
+		var sph := cyl(car, 0.2, 0.17, Vector3(0.95, 0.9, fz * 1.08), body)
+		sph.rotation_degrees = Vector3(90, 0, 0)
+	# malle arrière et pare-chocs
+	box(car, Vector3(0.55, 0.6, 1.2), Vector3(-2.15, 1.0, 0), body)
+	box(car, Vector3(0.6, 0.05, 1.25), Vector3(-2.15, 1.32, 0), chrome)
+	box(car, Vector3(0.1, 0.1, 1.8), Vector3(-2.55, 0.55, 0), chrome)
+	for z4 in [-0.62, 0.62]:
+		box(car, Vector3(0.05, 0.1, 0.08), Vector3(-2.44, 1.0, z4), emissive(Color(1, 0.15, 0.1), 1.5))
+	car.set_meta("wheels", wheels)
+	return car

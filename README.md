@@ -58,6 +58,8 @@ Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, 
 - Plus de visibilité, c'est plus de passants dans la rue et plus de chances qu'ils entrent.
 
 ### Le quartier
+Devant Joe's, la Cadillac noire du patron est garée le long du trottoir, et deux gardes du corps en costume noir et feutre surveillent la porte.
+
 Joe's se trouve sur **State Street**. La rue croise **Maxwell Street** à gauche, et la **ruelle O'Leary** passe derrière le bar. On y trouve des arrière-cours avec palissades, cabanes et cordes à linge, des immeubles de l'autre côté de la ruelle, des passants et des voitures dans les trois rues, ainsi que des passages piétons et des plaques de rue.
 
 ### L'arrière-cour et le Salon Rouge (Bureau → Catalogue → Immobilier)

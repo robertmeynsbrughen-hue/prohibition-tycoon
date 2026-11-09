@@ -91,3 +91,70 @@ const EQUIP := {
 	"acier":    {"nom": "Plastron d'acier",        "slot": "protection", "prix": 200.0, "protection": 0.65, "info": "Lourd, mais il arrête presque tout."},
 }
 const BOSS_BASE_COMBAT := 8
+
+# ------------------------------------------------------------------ réseau de corruption (pot-de-vin chaque semaine)
+const CONTACTS := {
+	"sergent":    {"nom": "Sergent Pat Mulligan", "role": "Sergent du quartier", "semaine": 30.0, "info": "La pression retombe 50 % plus vite et baisse de 2 chaque matin."},
+	"juge":       {"nom": "Juge Horace Bellamy", "role": "Juge de la cour fédérale", "semaine": 70.0, "info": "Les fédéraux trouvent 40 % de preuves en moins, +20 % de chances au procès."},
+	"echevin":    {"nom": "Échevin Tommy Doyle-Ryan", "role": "Échevin du 1er district", "semaine": 90.0, "info": "Fait annuler une descente de police par semaine."},
+	"journaliste": {"nom": "Ben Whitaker, du Herald", "role": "Journaliste", "semaine": 25.0, "info": "La réputation monte un peu chaque jour ; les mauvaises nouvelles du journal t'épargnent plus souvent."},
+	"capitaine":  {"nom": "Capitaine Ole Lindqvist", "role": "Capitaine du port", "semaine": 45.0, "info": "La douane et les garde-côtes ferment les yeux : risque de saisie de la contrebande divisé par deux."},
+}
+
+# ------------------------------------------------------------------ routes de contrebande depuis le Canada
+# points sur la carte (840 x 360) : Windsor (Canada) en haut à droite, Chicago en bas à gauche
+const SMUGGLE_POINTS := {"windsor": Vector2(760, 60), "detroit": Vector2(700, 110), "toledo": Vector2(640, 220), "gary": Vector2(260, 300),
+	"lac": Vector2(330, 120), "chicago": Vector2(120, 300), "aerodrome": Vector2(560, 40)}
+const ROUTES := {
+	"hors_bord": {"nom": "Hors-bord sur la rivière Détroit, puis train", "chemin": ["windsor", "detroit", "toledo", "gary", "chicago"], "heures": 10.0, "capacite": 36, "frais": 40.0, "douane": 0.15, "rivaux": 0.12},
+	"camions":   {"nom": "Convoi de camions par l'Indiana", "chemin": ["windsor", "detroit", "toledo", "gary", "chicago"], "heures": 14.0, "capacite": 72, "frais": 70.0, "douane": 0.10, "rivaux": 0.25},
+	"cargo":     {"nom": "Cargo de nuit sur le lac Michigan", "chemin": ["windsor", "detroit", "lac", "chicago"], "heures": 20.0, "capacite": 144, "frais": 150.0, "douane": 0.22, "rivaux": 0.06},
+	"avion":     {"nom": "Avion-taxi depuis Windsor", "chemin": ["aerodrome", "lac", "chicago"], "heures": 4.0, "capacite": 12, "frais": 60.0, "douane": 0.05, "rivaux": 0.0},
+}
+const SMUGGLE_BOTTLE := 1.6           # prix d'achat d'une bouteille de canadien (1930)
+const SMUGGLE_QUALITY := 1.35
+
+# ------------------------------------------------------------------ lieutenants
+const LIEUTENANTS := {
+	"consigliere": {"titre": "Consigliere", "salaire": 12.0, "info": "Conseiller avisé : −20 % de preuves fédérales, +15 d'opinion pour chaque geste diplomatique."},
+	"operations":  {"titre": "Chef des opérations", "salaire": 10.0, "info": "Racket +20 %, missions et contrebande 30 % plus rapides."},
+	"comptable":   {"titre": "Comptable de la famille", "salaire": 9.0, "info": "Blanchiment +50 %, frais quotidiens −5 %."},
+	"securite":    {"titre": "Chef de la sécurité", "salaire": 10.0, "info": "Les gardes du bar et les garnisons sont 40 % plus efficaces."},
+	"maitre":      {"titre": "Maître distillateur", "salaire": 8.0, "info": "Qualité de toutes les productions +0,1 (une demi-étoile)."},
+}
+const LT_NAMES := ["Carmine « le Prof » Valenti", "Frankie « Calculette » Russo", "Jacob « l'Ardoise » Gold", "Murray « le Chameau » Hale", "Louis « le Lent » Fratto",
+	"Joe « Doigts d'or » Fusco", "Paolo « le Muet » Delucia", "Tony « le Thon » Carbone", "Sam « Momo » Moretti", "Eddie « le Sourd » Vogel"]
+
+# ------------------------------------------------------------------ diplomatie : personnalité des boss rivaux
+const PERSONALITIES := {
+	"doyle":    {"type": "Sanguin", "info": "Rancunier et colérique : les offenses comptent double, les cadeaux moins.", "rancune": 2.0, "cadeau": 0.6, "prix": 1.0},
+	"lombardi": {"type": "Calculateur", "info": "Tout s'achète : il accepte les accords contre de l'argent, et les respecte.", "rancune": 1.0, "cadeau": 1.4, "prix": 0.8},
+	"novak":    {"type": "Brutal", "info": "Ne respecte que la force : plus tu as de quartiers, plus il t'écoute.", "rancune": 1.3, "cadeau": 0.8, "prix": 1.2},
+}
+
+# ------------------------------------------------------------------ élections municipales
+const ELECTIONS := [
+	{"date": [1931, 4, 7], "ami": "« Big Bill » Harlan", "reforme": "Anton Kerrigan"},
+	{"date": [1935, 4, 2], "ami": "Ed « le Gros » McSweeney", "reforme": "Margaret Holloway"},
+	{"date": [1939, 4, 4], "ami": "Patrick « Paddy » Nash", "reforme": "Dwight Corbett"},
+	{"date": [1943, 4, 6], "ami": "Harold « Harry » Kelso", "reforme": "Lena Brandt"},
+]
+const CAMPAIGN_DAYS := 120          # la campagne s'ouvre 120 jours avant le scrutin
+
+# ------------------------------------------------------------------ affaires de l'après-Prohibition
+const BUSINESSES := {
+	"casino":   {"nom": "Casino clandestin du Loop", "prix": 2000.0, "jour": 140.0, "info": "Roulette et black-jack derrière une façade de club privé. Attire la police (+3 par jour).", "heat": 3.0},
+	"courses":  {"nom": "Bookmaker de l'hippodrome de Hawthorne", "prix": 1200.0, "jour": 100.0, "info": "Les paris sur les courses : recettes très variables d'un jour à l'autre.", "heat": 1.0, "variable": true},
+	"syndicat": {"nom": "Racket du syndicat des camionneurs", "prix": 900.0, "jour": 90.0, "info": "Les camionneurs cotisent… à ta famille. Il faut contrôler au moins 4 quartiers.", "heat": 1.5, "quartiers": 4},
+	"vegas":    {"nom": "Hôtel-casino à Las Vegas", "prix": 12000.0, "jour": 650.0, "info": "Le désert du Nevada, le jeu légal : le rêve de tout boss. Il faut le casino et 8 quartiers.", "heat": 0.0, "quartiers": 8, "requis": "casino"},
+}
+
+# ------------------------------------------------------------------ cabaret : numéros programmables
+const CABARET_PRICE := 250.0
+const ACTS := {
+	"jazz":      {"nom": "Orchestre de jazz « The Hot Five »", "prix": 40.0, "clients": 1.25, "tolerance": 1.05, "chic": 0.1, "info": "Le classique : ça danse et ça boit."},
+	"revue":     {"nom": "Revue de danseuses « Les Plumes »", "prix": 60.0, "clients": 1.35, "tolerance": 1.1, "heat": 1.2, "info": "Plumes, paillettes et jambes : la salle est comble, la police tend l'oreille."},
+	"magicien":  {"nom": "Le Grand Zoltan, magicien", "prix": 25.0, "clients": 1.15, "satisfaction": 0.04, "info": "Il fait disparaître des colombes et réapparaître la bonne humeur."},
+	"boxe":      {"nom": "Boxe clandestine", "prix": 30.0, "clients": 1.2, "heat": 1.3, "paris": true, "info": "Combats à mains nues et paris : les gangsters adorent, la maison prend sa part."},
+	"vedette":   {"nom": "Vedette : Miss Ruby Lane", "prix": 90.0, "clients": 1.45, "tolerance": 1.2, "chic": 0.25, "info": "La plus belle voix de Chicago : les gens chics se battent pour une table."},
+}

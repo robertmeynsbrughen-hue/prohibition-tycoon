@@ -16,6 +16,7 @@ const RED := Color(1.0, 0.45, 0.35)
 const GREEN := Color(0.55, 0.9, 0.5)
 
 var main
+var pol                         # politics.gd : corruption, contrebande, lieutenants, diplomatie…
 
 # ------------------------------------------------------------------ le boss
 var xp := 0
@@ -42,6 +43,7 @@ var missions: Array = []        # missions en cours (racket) : {type, k, ids, st
 var offer := {}                 # camion rival repéré (notification à gauche)
 var _offer_t := 0.0
 var _miss_t := 0.0
+var _map_t := 0.0
 
 # ------------------------------------------------------------------ scènes 3D (fusillades)
 var scene := {}
@@ -181,6 +183,9 @@ func recruit(idx: int) -> void:
 func fire(id: int) -> void:
 	for m in men:
 		if int(m["id"]) == id:
+			if m["poste"] == "mission":
+				main.show_banner("%s est en mission : attends son retour pour le renvoyer." % m["nom"])
+				return
 			men.erase(m)
 			_log("%s est renvoyé." % m["nom"])
 			break
@@ -282,7 +287,7 @@ func owner_col(o: String) -> Color:
 func racket_income(k: String) -> float:
 	var dd: Dictionary = E.DISTRICTS[k]
 	var g := mini(men_at(k).size(), 3)
-	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket")
+	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket") * pol.mult("racket")
 
 
 func _district_def(k: String) -> float:
@@ -295,6 +300,8 @@ func _district_def(k: String) -> float:
 
 func win_chance(k: String, with_boss := false) -> float:
 	var atk := power(men_at("libre")) + (boss_power() if with_boss else 0.0)
+	if pol != null and pol.at_war(String(districts[k]["owner"])):
+		atk *= 1.15
 	if atk <= 0.0:
 		return 0.0
 	return clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
@@ -313,7 +320,7 @@ func act_racket(k: String) -> void:
 		m["poste"] = "mission"
 		ids.append(int(m["id"]))
 	var nm: String = E.DISTRICTS[k]["nom"]
-	missions.append({"type": "racket", "k": k, "ids": ids, "start": float(main.game_min), "end": float(main.game_min) + 180.0})
+	missions.append({"type": "racket", "k": k, "ids": ids, "start": float(main.game_min), "end": float(main.game_min) + 180.0 * float(pol.mult("mission_time"))})
 	main.show_banner("%d homme(s) partent « convaincre » les commerçants de %s. Retour dans 3 h." % [ids.size(), nm])
 	_log("%d hommes partis racketter %s." % [ids.size(), nm])
 	update_guards()
@@ -373,10 +380,11 @@ func _resolve_mission(ms: Dictionary) -> void:
 
 func _show_missions() -> void:
 	var p: PanelContainer = ui["missions"]
-	p.visible = not missions.is_empty()
-	if missions.is_empty():
+	var extra: Array = pol.run_lines() if pol != null else []
+	p.visible = not missions.is_empty() or not extra.is_empty()
+	if not p.visible:
 		return
-	var lines := []
+	var lines := extra.duplicate()
 	for ms in missions:
 		var left := maxi(0, int(float(ms["end"]) - float(main.game_min)))
 		var span := maxf(1.0, float(ms["end"]) - float(ms["start"]))
@@ -395,6 +403,9 @@ func act_attack(k: String, with_boss := false) -> void:
 		return
 	var o: String = districts[k]["owner"]
 	if o == "neutre" or o == "joueur":
+		return
+	if pol.at_peace(o):
+		main.show_banner("Tu es en paix avec %s : déclare-leur la guerre d'abord (Famille → Diplomatie)." % E.RIVALS[o]["nom"])
 		return
 	close()
 	_start_battle(k, idle_men, with_boss and not boss_wounded() and main.cadillac != null)
@@ -439,7 +450,7 @@ func launder_capacity() -> float:
 	var c := 0.0
 	for f in fronts:
 		c += float(E.FRONTS[f]["par_jour"])
-	return c * main.era_price_mult()
+	return c * main.era_price_mult() * pol.mult("launder")
 
 
 func buy_front(id: String) -> void:
@@ -483,7 +494,7 @@ func _fed_daily() -> void:
 		gain += 0.35
 	if main.tripot:
 		gain += 0.25
-	gain *= 1.0 - 0.2 * rank("avocat")
+	gain *= (1.0 - 0.2 * rank("avocat")) * float(pol.mult("evidence"))
 	if main.repealed():
 		gain *= 0.7
 	if dirty < 200.0:
@@ -497,7 +508,7 @@ func _trial() -> void:
 	var era: float = main.era_price_mult()
 	var lawyer := snappedf(1500.0 * era, 10.0)
 	var jury := snappedf(800.0 * era, 10.0)
-	var j := 0.35 * rank("juge")
+	var j: float = 0.35 * rank("juge") + float(pol.trial_bonus())
 	var txt := "L'%s a réuni assez de preuves : le boss est inculpé de fraude fiscale devant la cour fédérale de Chicago." % E.FED_AGENT
 	txt += "\n\nArgent sale non blanchi : %s. Si tu perds, tu paies une lourde amende et la famille perd du terrain." % main._usd(dirty)
 	main._event_dialog("Procès fédéral", txt, [
@@ -643,9 +654,15 @@ func _rivals_day() -> void:
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
 			main.show_banner("%s est anéanti : ses derniers hommes ont quitté la ville." % E.RIVALS[r]["nom"])
 			continue
-		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3 * float(main.mod("rivaux")):
+		var ally_t: String = pol.ally_target(r)
+		if ally_t != "" and rivals.has(ally_t) and rivals[ally_t]["alive"] and randf() < 0.5:
+			_rival_vs_rival(r, ally_t)
+		var war_f := 2.0 if pol.at_war(r) else 1.0
+		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3 * float(main.mod("rivaux")) * war_f:
 			continue
 		var mine := owned()
+		if pol.at_peace(r):
+			mine = []
 		var neutral := []
 		for k in districts:
 			if districts[k]["owner"] == "neutre":
@@ -666,11 +683,30 @@ func _rivals_day() -> void:
 				rd["men"] = float(rd["men"]) - 1.0
 
 
+func _rival_vs_rival(a: String, x: String) -> void:
+	# une famille alliée s'en prend à une autre
+	var targets := _rival_districts(x)
+	if targets.is_empty():
+		return
+	var k: String = targets[randi() % targets.size()]
+	var atk := float(rivals[a]["men"]) * 4.5 * 0.35 * randf_range(0.6, 1.2)
+	var def := int(districts[k]["defense"]) * 5.0 + 4.0
+	if atk > def:
+		districts[k]["owner"] = a
+		districts[k]["defense"] = 2
+		rivals[x]["men"] = maxf(0.0, float(rivals[x]["men"]) - 2.0)
+		main.show_banner("Tes alliés de %s ont pris %s à %s !" % [E.RIVALS[a]["nom"], E.DISTRICTS[k]["nom"], E.RIVALS[x]["nom"]])
+		_log("%s prend %s à %s." % [E.RIVALS[a]["nom"], E.DISTRICTS[k]["nom"], E.RIVALS[x]["nom"]])
+	else:
+		rivals[a]["men"] = maxf(0.0, float(rivals[a]["men"]) - 1.0)
+		rivals[x]["men"] = maxf(0.0, float(rivals[x]["men"]) - 1.0)
+
+
 func _rival_attacks_district(r: String, k: String) -> void:
 	var rd: Dictionary = rivals[r]
 	var atk := float(rd["men"]) * 4.5 * 0.35 * randf_range(0.6, 1.2)
 	var garrison := men_at(k)
-	var def := power(garrison) + 5.0
+	var def: float = power(garrison) * float(pol.mult("defense")) + 5.0
 	var nm: String = E.DISTRICTS[k]["nom"]
 	if atk > def:
 		districts[k]["owner"] = r
@@ -708,10 +744,17 @@ func on_hour() -> void:
 	var alive := _alive_rivals()
 	if alive.is_empty():
 		return
+	var hostile := []
+	for ra in alive:
+		if not pol.at_peace(ra):
+			hostile.append(ra)
+	alive = hostile
+	if alive.is_empty():
+		return
 	var p := 0.0
 	for r in alive:
 		if float(rivals[r]["men"]) > 2.0:
-			p += float(E.RIVALS[r]["aggr"])
+			p += float(E.RIVALS[r]["aggr"]) * (2.0 if pol.at_war(r) else 1.0)
 	p *= 0.012 * (1.0 + owned().size() * 0.15) * float(main.mod("rivaux"))
 	if randf() < p:
 		var r2: String = alive[randi() % alive.size()]
@@ -825,7 +868,7 @@ func _rival_coat(r: String) -> Color:
 
 func _start_driveby(r: String) -> void:
 	var atk := float(E.RIVALS[r]["men"]) * 0.6 + randf_range(4.0, 9.0)
-	var def := power(men_at("bar"))
+	var def: float = power(men_at("bar")) * float(pol.mult("defense"))
 	var win := def > 0.0 and randf() < def / (def + atk) * 1.1
 	var car := _rival_car(Vector3(-58, 0, 4.6), 0.0)
 	scene = {"type": "driveby", "phase": "arrive", "t": 0.0, "rival": r, "win": win, "car": car, "stop": 6.0, "gunmen": [], "acc": 0.0, "acc2": 0.0}
@@ -1059,7 +1102,8 @@ func _ambush_result() -> void:
 
 func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	var r: String = districts[k]["owner"]
-	var atk := power(attackers) + (boss_power() if with_boss else 0.0)
+	var atk := (power(attackers) + (boss_power() if with_boss else 0.0)) * (1.15 if pol.at_war(r) else 1.0)
+	pol.offend(r, 25.0)
 	var def := _district_def(k) * randf_range(0.8, 1.2)
 	var win := randf() < clampf(atk / (atk + def), 0.05, 0.92)
 	var our_dead := []
@@ -1235,11 +1279,16 @@ func _process(delta: float) -> void:
 	for ms in missions.duplicate():
 		if float(main.game_min) >= float(ms["end"]):
 			_resolve_mission(ms)
-	if not missions.is_empty():
+	if not missions.is_empty() or not pol.runs.is_empty():
 		_miss_t -= delta
 		if _miss_t <= 0.0:
 			_miss_t = 0.5
 			_show_missions()
+	if _visible() and tab == "contrebande" and not pol.runs.is_empty():
+		_map_t -= delta
+		if _map_t <= 0.0:
+			_map_t = 1.0
+			refresh()
 	if not offer.is_empty():
 		_offer_t -= delta
 		if float(main.game_min) > float(offer["until"]):
@@ -1265,7 +1314,10 @@ func _process(delta: float) -> void:
 # ================================================================== BRAQUAGE DES CAMIONS RIVAUX
 
 func _offer_truck() -> void:
-	var alive := _alive_rivals()
+	var alive := []
+	for ra in _alive_rivals():
+		if not pol.at_peace(ra):
+			alive.append(ra)
 	if alive.is_empty():
 		return
 	var r: String = alive[randi() % alive.size()]
@@ -1344,6 +1396,7 @@ func send_heist(n: int) -> void:
 	if team.size() < 2:
 		main.show_banner("Il faut au moins 2 hommes libres.")
 		return
+	pol.offend(String(offer["rival"]), 15.0)
 	var win := randf() < _heist_chance(n)
 	var our_dead := []
 	for m in team:
@@ -1785,6 +1838,16 @@ func _build_ui() -> void:
 		h.add_child(b)
 	h.add_child(main._btn("✕", close, 15))
 	v.add_child(h)
+	var h2 := HBoxContainer.new()
+	h2.add_theme_constant_override("separation", 8)
+	h2.alignment = BoxContainer.ALIGNMENT_END
+	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"]]:
+		var tid2: String = t2[0]
+		var b2 = main._btn(t2[1], func(): open(tid2), 15)
+		b2.toggle_mode = true
+		ui["tab_" + tid2] = b2
+		h2.add_child(b2)
+	v.add_child(h2)
 	v.add_child(HSeparator.new())
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1854,7 +1917,7 @@ func toggle(t: String) -> void:
 func refresh() -> void:
 	if not _visible():
 		return
-	for k in ["carte", "hommes", "boss", "marche", "finances"]:
+	for k in ["carte", "hommes", "boss", "marche", "finances", "reseau", "contrebande", "lieutenants", "diplomatie", "affaires"]:
 		ui["tab_" + k].button_pressed = tab == k
 	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
 	var c: VBoxContainer = ui["content"]
@@ -1869,6 +1932,16 @@ func refresh() -> void:
 			_tab_boss(c)
 		"marche":
 			_tab_market(c)
+		"reseau":
+			pol.tab_network(c)
+		"contrebande":
+			pol.tab_smuggle(c)
+		"lieutenants":
+			pol.tab_lieutenants(c)
+		"diplomatie":
+			pol.tab_diplomacy(c)
+		"affaires":
+			pol.tab_business(c)
 		"finances":
 			_tab_finances(c)
 
@@ -2034,7 +2107,9 @@ func _tab_men(c: VBoxContainer) -> void:
 		r.add_child(_fixed(main._lbl("Loyauté %d %%" % int(loy), 14, lcol), 120))
 		r.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m)), 14), 90))
 		r.add_child(_fixed(main._btn(post_name(m["poste"]) + " ▸", func(): cycle_post(mid), 14), 280))
-		r.add_child(main._btn("Renvoyer", func(): fire(mid), 13))
+		var fb = main._btn("Renvoyer", func(): fire(mid), 13)
+		fb.disabled = m["poste"] == "mission"
+		r.add_child(fb)
 		c.add_child(r)
 		var r3 := HBoxContainer.new()
 		r3.add_theme_constant_override("separation", 10)

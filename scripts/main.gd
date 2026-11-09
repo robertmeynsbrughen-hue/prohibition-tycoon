@@ -27,6 +27,7 @@ void fragment() {
 """
 const AUDIO := preload("res://scripts/audio.gd")
 const ED := preload("res://scripts/empire_data.gd")
+const POL := preload("res://scripts/politics.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -78,6 +79,7 @@ var salon_pending := 0              # visiteurs en route
 var side_acc := 0.0
 var empire                         # la couche stratégie (empire.gd)
 var audio                          # musique et bruitages (audio.gd)
+var pol                            # corruption, contrebande, lieutenants, diplomatie, élections (politics.gd)
 var tripot := false                 # tripot clandestin dans l'arrière-cour
 var gamblers: Array = []
 var road_mat: StandardMaterial3D
@@ -228,6 +230,10 @@ func _ready() -> void:
 	empire = EMPIRE.new()
 	add_child(empire)
 	empire.setup(self)
+	pol = POL.new()
+	add_child(pol)
+	pol.setup(self, empire)
+	empire.pol = pol
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -246,6 +252,8 @@ func _ready() -> void:
 	_update_decorations()
 	_update_ad_visuals()
 	empire.update_guards()
+	pol.skip_past_elections()
+	empire._show_missions()
 	refresh_speakeasy_sites()
 	_build_options()
 	_apply_options()
@@ -1407,6 +1415,9 @@ func _daily_costs() -> float:
 	c += ad_cost()
 	if empire != null:
 		c += empire.daily_costs()
+	if pol != null:
+		c += pol.daily_costs()
+		c *= float(pol.mult("frais"))
 	if sk("comptable") > 0:
 		c *= 0.9
 	return c
@@ -1737,9 +1748,10 @@ func _process(delta: float) -> void:
 		_move_vehicles(delta * speed_mult)
 		_patrol_process(delta * speed_mult)
 		_salon_process()
+		pol._runs_process()
 		_speak_life(delta * speed_mult)
 		_shuttle_dispatch()
-		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")))
+		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")) * float(pol.mult("heat_decay")))
 		if heat >= 100.0 and not licensed:
 			_police_raid()
 		if pianist_playing():
@@ -1773,6 +1785,9 @@ func _advance_time(gdt: float) -> void:
 		if annex_level >= 2 or tripot:
 			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
 		var emp_txt: String = empire.on_day()
+		var pol_txt: String = pol.on_day()
+		if pol_txt != "":
+			emp_txt = (emp_txt + ", " + pol_txt) if emp_txt != "" else pol_txt
 		refresh_speakeasy_sites()
 		if emp_txt != "":
 			salon_txt += ", " + emp_txt
@@ -2283,6 +2298,8 @@ func _shuttle_dispatch() -> void:
 # ================================================================== POLICE
 
 func _police_raid() -> void:
+	if pol != null and pol.try_block_raid():
+		return
 	play_sfx("siren", -4.0)
 	heat = 25.0
 	var fine := maxf(20.0, money * 0.25)
@@ -2511,7 +2528,7 @@ func era_price_mult() -> float:
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return (0.3 if repealed() else 1.0) * mod("heat")
+	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0)
 
 
 func item_price(k: String) -> float:
@@ -3259,7 +3276,8 @@ func _daily_news() -> void:
 		return
 	# plus de bonnes nouvelles que de mauvaises : 55 % bonnes, 25 % neutres, 20 % mauvaises
 	var roll := randf()
-	var want := "bon" if roll < 0.55 else ("neutre" if roll < 0.8 else "mauvais")
+	var bad_at := 0.9 if pol.has_contact("journaliste") else 0.8
+	var want := "bon" if roll < 0.55 else ("neutre" if roll < bad_at else "mauvais")
 	var pool := []
 	for i in D.DAILY_NEWS.size():
 		if D.DAILY_NEWS[i]["ton"] == want and not news_recent.has(i):
@@ -3965,6 +3983,8 @@ func _batch_quality(o: Dictionary) -> float:
 	q += 0.05 * sk("distillateur")
 	q += (trait_avg(o["loc"], "vitesse") - 1.0) * 0.5 - trait_avg(o["loc"], "ruine", 0.0)
 	q += float(D.RECIPES[o["still"]["recipe"]].get("qualite", 0.0))
+	if pol != null:
+		q += float(pol.quality_bonus())
 	return clampf(q, 0.6, 1.6)
 
 
@@ -4379,7 +4399,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -4459,6 +4479,9 @@ func load_game() -> bool:
 	var emp_d = d.get("empire", {})
 	if typeof(emp_d) == TYPE_DICTIONARY:
 		empire.load_data(emp_d)
+	var pol_d = d.get("politique", {})
+	if typeof(pol_d) == TYPE_DICTIONARY:
+		pol.load_data(pol_d)
 	weather = String(d.get("weather", "clair"))
 	ads_active = []
 	for a in d.get("ads", []):

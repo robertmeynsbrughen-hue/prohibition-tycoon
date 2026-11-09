@@ -7,7 +7,6 @@ extends Node3D
 const PERSON := preload("res://scripts/person.gd")
 const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
-const SAVE_PATH := "user://sauvegarde.json"
 const EMPIRE := preload("res://scripts/empire.gd")
 const FILM_SHADER := """
 shader_type canvas_item;
@@ -88,6 +87,12 @@ var money_start := -1.0
 var bar_event_cd := 0.0
 var bar_event_rival := ""
 var staff_people := {}               # métier -> [{nom, trait}]
+static var title_done := false          # l'écran titre a déjà été passé (survit au rechargement de la scène)
+static var launch_slot := 1
+static var launch_new := false
+var save_path := "user://sauvegarde_1.json"
+var in_title := false
+var options := {}
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -178,6 +183,14 @@ var _office_refresh_t := 0.0
 
 func _ready() -> void:
 	randomize()
+	_migrate_old_save()
+	in_title = not title_done
+	save_path = slot_path(launch_slot)
+	if title_done and launch_new:
+		launch_new = false
+		if FileAccess.file_exists(save_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	_load_options()
 	get_viewport().physics_object_picking = true
 	_reset_today()
 	for loc in ["cave", "entrepot"]:
@@ -220,15 +233,21 @@ func _ready() -> void:
 	_update_decorations()
 	_update_ad_visuals()
 	empire.update_guards()
+	_build_options()
+	_apply_options()
+	if in_title:
+		_build_title()
 	if money_start < 0.0:
 		money_start = money
 	_refresh_menu()
 	for i in 10:
 		_spawn_passerby(true)
+	if in_title:
+		return
 	if loaded:
-		show_banner("Partie chargée : jour %d" % day)
+		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
 	else:
-		show_banner("Chicago, 1930 — Descends au sous-sol (Tab) pour distiller tes premières bouteilles")
+		show_banner("Chicago, 1930 — Suis les objectifs en bas à gauche pour bien démarrer.")
 	_check_events()
 
 
@@ -1414,6 +1433,8 @@ func focus_warehouse() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if in_title:
+		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo():
 		var k: Key = (event as InputEventKey).keycode
 		if k == KEY_TAB:
@@ -1428,6 +1449,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if in_title:
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -1671,6 +1694,8 @@ func rotate_selected(id: int) -> void:
 
 func _process(delta: float) -> void:
 	_camera_process(delta)
+	if in_title:
+		cam_target_rot += delta * 0.06
 	_ghost_process()
 	_weather_follow()
 	_animate_decorations(delta * maxf(speed_mult, 0.5))
@@ -2931,6 +2956,8 @@ func _side_walker_arrived(p) -> void:
 # ================================================================== PATROUILLE DE POLICE
 
 func _hourly() -> void:
+	if in_title:
+		return
 	for gd in guards:
 		gd.rotation.y = randf_range(-0.7, 0.7)
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
@@ -3192,6 +3219,8 @@ func mod(key: String) -> float:
 
 
 func _daily_news() -> void:
+	if in_title:
+		return
 	mods = mods.filter(func(md): return int(md["until"]) > day)
 	if not daily_news_on:
 		return
@@ -3356,6 +3385,8 @@ func _toggle_objectives() -> void:
 # ================================================================== ÉVÉNEMENTS DANS LE BAR
 
 func _bar_event_roll() -> void:
+	if in_title:
+		return
 	if not bar_open() or game_min < bar_event_cd or ui["paper"].visible or ui["dialog"].visible:
 		return
 	if empire.scene.size() > 0 or patrol.size() > 0:
@@ -3610,6 +3641,253 @@ func fire_employee(kind: String, idx: int) -> void:
 
 
 
+# ================================================================== ÉCRAN TITRE, EMPLACEMENTS DE SAUVEGARDE, OPTIONS
+
+static func slot_path(n: int) -> String:
+	return "user://sauvegarde_%d.json" % n
+
+
+func _migrate_old_save() -> void:
+	# l'ancienne sauvegarde unique devient l'emplacement 1
+	var old := "user://sauvegarde.json"
+	if FileAccess.file_exists(old) and not FileAccess.file_exists(slot_path(1)):
+		DirAccess.rename_absolute(ProjectSettings.globalize_path(old), ProjectSettings.globalize_path(slot_path(1)))
+
+
+func slot_info(n: int) -> Dictionary:
+	var p := slot_path(n)
+	if not FileAccess.file_exists(p):
+		return {}
+	var f := FileAccess.open(p, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = parsed
+	var dd := date_from_days(int(d.get("cal_days", 0)))
+	var lvl := 1
+	var emp_d = d.get("empire", {})
+	if typeof(emp_d) == TYPE_DICTIONARY:
+		lvl = int(emp_d.get("level", 1))
+	return {"txt": "Jour %d · %d %s %d · %s · boss niv. %d" % [int(d.get("day", 1)), dd[2], D.MONTHS[dd[1] - 1], dd[0], _usd(float(d.get("money", 0))), lvl],
+		"time": FileAccess.get_modified_time(p)}
+
+
+func _latest_slot() -> int:
+	var best := 0
+	var t := -1
+	for n in range(1, 4):
+		var inf := slot_info(n)
+		if not inf.is_empty() and int(inf["time"]) > t:
+			t = int(inf["time"])
+			best = n
+	return best
+
+
+func _start_slot(n: int, fresh: bool) -> void:
+	launch_slot = n
+	launch_new = fresh
+	title_done = true
+	get_tree().reload_current_scene()
+
+
+func _build_title() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 9
+	add_child(layer)
+	ui["title_layer"] = layer
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.025, 0.02, 0.55)
+	dim.anchor_right = 1.0
+	dim.anchor_bottom = 1.0
+	layer.add_child(dim)
+	var p := _panel(layer)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = 0.5
+	p.anchor_bottom = 0.5
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.custom_minimum_size = Vector2(560, 0)
+	layer.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	var t1 := _lbl("PROHIBITION TYCOON", 46, GOLD)
+	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t1)
+	var t2 := _lbl("Chicago, 1930 — l'alcool coule à flots, la loi regarde ailleurs", 15, CREAM)
+	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(t2)
+	v.add_child(HSeparator.new())
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	v.add_child(body)
+	ui["title_body"] = body
+	_title_main()
+
+
+func _title_clear() -> VBoxContainer:
+	var body: VBoxContainer = ui["title_body"]
+	for c in body.get_children():
+		c.queue_free()
+	return body
+
+
+func _title_main() -> void:
+	var body := _title_clear()
+	var last := _latest_slot()
+	if last > 0:
+		var inf := slot_info(last)
+		body.add_child(_btn("Continuer — emplacement %d" % last, func(): _start_slot(last, false), 20))
+		var il := _lbl(String(inf["txt"]), 13, MUTED)
+		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(il)
+	body.add_child(_btn("Nouvelle partie", func(): _title_slots(true), 20))
+	var lb := _btn("Charger une partie", func(): _title_slots(false), 20)
+	lb.disabled = last == 0
+	body.add_child(lb)
+	body.add_child(_btn("Options", _open_options, 20))
+	body.add_child(_btn("Quitter", func(): get_tree().quit(), 20))
+
+
+func _title_slots(fresh: bool) -> void:
+	var body := _title_clear()
+	body.add_child(_lbl("Nouvelle partie : choisis un emplacement" if fresh else "Charger une partie", 20, GOLD))
+	for n in range(1, 4):
+		var nn: int = n
+		var inf := slot_info(n)
+		var txt := "Emplacement %d — %s" % [n, String(inf["txt"]) if not inf.is_empty() else "vide"]
+		if fresh and not inf.is_empty():
+			txt += "  (sera écrasé)"
+		var b := _btn(txt, func(): _start_slot(nn, fresh), 16)
+		b.disabled = not fresh and inf.is_empty()
+		body.add_child(b)
+	body.add_child(_btn("← Retour", _title_main, 16))
+
+
+func back_to_title() -> void:
+	save_game()
+	title_done = false
+	get_tree().reload_current_scene()
+
+
+# ------------------------------------------------------------------ options (enregistrées dans user://options.json)
+
+func _load_options() -> void:
+	options = {"musique": 0.8, "sons": 0.9, "filtre": true, "qualite": "haute", "plein_ecran": false}
+	if FileAccess.file_exists("user://options.json"):
+		var f := FileAccess.open("user://options.json", FileAccess.READ)
+		if f != null:
+			var parsed = JSON.parse_string(f.get_as_text())
+			f.close()
+			if typeof(parsed) == TYPE_DICTIONARY:
+				for k in parsed:
+					options[k] = parsed[k]
+
+
+func _save_options() -> void:
+	var f := FileAccess.open("user://options.json", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(options, "  "))
+		f.close()
+
+
+func _apply_options() -> void:
+	audio.set_volumes(float(options["musique"]), float(options["sons"]))
+	if ui.has("film"):
+		ui["film"].visible = bool(options["filtre"])
+	var q := String(options["qualite"])
+	env.ssao_enabled = q == "haute"
+	env.glow_enabled = q != "basse"
+	sun.shadow_enabled = q != "basse"
+	get_viewport().msaa_3d = Viewport.MSAA_2X if q == "haute" else Viewport.MSAA_DISABLED
+	RenderingServer.directional_shadow_atlas_set_size(4096 if q == "haute" else 2048, true)
+	for k in weather_fx:
+		var pt: GPUParticles3D = weather_fx[k]
+		pt.amount_ratio = 1.0 if q == "haute" else (0.6 if q == "moyenne" else 0.35)
+	var fs := bool(options["plein_ecran"])
+	var cur_fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	if fs != cur_fs:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fs else DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
+func _set_option(k: String, v) -> void:
+	options[k] = v
+	_apply_options()
+	_save_options()
+
+
+func _build_options() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+	var p := _panel(layer)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = 0.5
+	p.anchor_bottom = 0.5
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BOTH
+	p.custom_minimum_size = Vector2(480, 0)
+	p.visible = false
+	layer.add_child(p)
+	ui["options"] = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	v.add_child(_lbl("Options", 24, GOLD))
+	for pair in [["musique", "Volume de la musique"], ["sons", "Volume des bruitages"]]:
+		var key: String = pair[0]
+		v.add_child(_lbl(pair[1], 15))
+		var s := HSlider.new()
+		s.min_value = 0.0
+		s.max_value = 1.0
+		s.step = 0.05
+		s.value = float(options[key])
+		s.focus_mode = Control.FOCUS_NONE
+		s.custom_minimum_size = Vector2(440, 20)
+		s.value_changed.connect(func(val): _set_option(key, val))
+		v.add_child(s)
+	v.add_child(_lbl("Qualité graphique", 15))
+	var qh := HBoxContainer.new()
+	v.add_child(qh)
+	ui["q_btns"] = {}
+	for q in [["basse", "Basse (PC modestes)"], ["moyenne", "Moyenne"], ["haute", "Haute"]]:
+		var qid: String = q[0]
+		var qb := _btn(q[1], func(): _pick_quality(qid), 14)
+		qb.toggle_mode = true
+		qb.button_pressed = String(options["qualite"]) == qid
+		ui["q_btns"][qid] = qb
+		qh.add_child(qb)
+	var film := CheckBox.new()
+	film.text = "Filtre pellicule d'époque (sépia, grain, vignettage)"
+	film.button_pressed = bool(options["filtre"])
+	film.focus_mode = Control.FOCUS_NONE
+	film.toggled.connect(func(on): _set_option("filtre", on))
+	v.add_child(film)
+	var fsb := CheckBox.new()
+	fsb.text = "Plein écran (F11)"
+	fsb.button_pressed = bool(options["plein_ecran"])
+	fsb.focus_mode = Control.FOCUS_NONE
+	fsb.toggled.connect(func(on): _set_option("plein_ecran", on))
+	v.add_child(fsb)
+	v.add_child(_btn("Fermer", func(): ui["options"].visible = false, 16))
+
+
+func _pick_quality(q: String) -> void:
+	for k in ui["q_btns"]:
+		ui["q_btns"][k].button_pressed = k == q
+	_set_option("qualite", q)
+
+
+func _open_options() -> void:
+	ui["options"].visible = true
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -3725,6 +4003,8 @@ func _tripot_hour() -> void:
 # ================================================================== SAUVEGARDE
 
 func save_game() -> void:
+	if in_title:
+		return
 	var objs := []
 	for o in placed:
 		objs.append({"type": o["type"], "loc": o["loc"], "cx": o["cell"].x, "cy": o["cell"].y, "rot": o["rot"], "still": o["still"]})
@@ -3734,7 +4014,7 @@ func save_game() -> void:
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
 		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify(data, "  "))
@@ -3742,9 +4022,9 @@ func save_game() -> void:
 
 
 func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
+	if in_title or not FileAccess.file_exists(save_path):
 		return false
-	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var f := FileAccess.open(save_path, FileAccess.READ)
 	if f == null:
 		return false
 	var parsed = JSON.parse_string(f.get_as_text())
@@ -3829,9 +4109,7 @@ func load_game() -> bool:
 
 
 func new_game() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
-	get_tree().reload_current_scene()
+	back_to_title()
 
 
 func reload_save() -> void:
@@ -4101,15 +4379,10 @@ func _build_ui() -> void:
 	mv.add_child(_lbl("Menu", 20, GOLD))
 	mv.add_child(_btn("Sauvegarder", _save_now))
 	mv.add_child(_btn("Recharger la dernière sauvegarde", reload_save))
-	mv.add_child(_btn("Nouvelle partie (efface la sauvegarde)", new_game))
+	mv.add_child(_btn("Options…", _open_options))
+	mv.add_child(_btn("Sauvegarder et revenir à l'écran titre", back_to_title))
 	mv.add_child(_btn("Sauvegarder et quitter", _save_and_quit))
 	mv.add_child(_lbl("Sauvegarde auto : toutes les 2 min et chaque matin.", 12, MUTED))
-	var mus := CheckBox.new()
-	mus.text = "Musique (jazz de gramophone)"
-	mus.button_pressed = true
-	mus.focus_mode = Control.FOCUS_NONE
-	mus.toggled.connect(func(on): audio.set_music(on))
-	mv.add_child(mus)
 	var news_cb := CheckBox.new()
 	news_cb.text = "Journal du matin (événement chaque jour)"
 	news_cb.button_pressed = daily_news_on
@@ -4117,18 +4390,6 @@ func _build_ui() -> void:
 	news_cb.toggled.connect(func(on): daily_news_on = on)
 	mv.add_child(news_cb)
 	ui["news_cb"] = news_cb
-	var film := CheckBox.new()
-	film.text = "Filtre pellicule d'époque"
-	film.button_pressed = true
-	film.focus_mode = Control.FOCUS_NONE
-	film.toggled.connect(func(on): ui["film"].visible = on)
-	mv.add_child(film)
-	var sfx := CheckBox.new()
-	sfx.text = "Bruitages"
-	sfx.button_pressed = true
-	sfx.focus_mode = Control.FOCUS_NONE
-	sfx.toggled.connect(func(on): audio.sfx_on = on)
-	mv.add_child(sfx)
 	mv.add_child(HSeparator.new())
 	mv.add_child(_lbl("Commandes", 16, GOLD))
 	mv.add_child(_lbl("ZQSD ou clic droit : déplacer la vue\nMolette : zoom · A / E : tourner la vue\nTab : bar ⇄ sous-sol · B : construction (R : tourner)\nM : la Famille (carte) · K : le Boss (compétences)\nEspace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, CREAM))

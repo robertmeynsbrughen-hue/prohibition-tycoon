@@ -688,6 +688,8 @@ func _rival_attacks_district(r: String, k: String) -> void:
 
 
 func on_hour() -> void:
+	if main.in_title:
+		return
 	var hh: float = main.hour()
 	if offer.is_empty() and scene.is_empty() and hh >= 7.0 and hh < 23.0 and randf() < 0.07 and not main.ui["dialog"].visible:
 		_offer_truck()

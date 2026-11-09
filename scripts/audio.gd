@@ -12,6 +12,8 @@ var music_on := true
 var sfx_on := true
 var _next := 0
 var _last := {}
+var music_base := -15.0
+var sfx_db := 0.0
 
 
 func _ready() -> void:
@@ -43,11 +45,13 @@ func play(id: String, vol_db := 0.0) -> void:
 	var p: AudioStreamPlayer = players[_next]
 	_next = (_next + 1) % players.size()
 	p.stream = streams[id]
-	p.volume_db = vol_db
+	p.volume_db = vol_db + sfx_db
 	p.play()
 
 
 func set_music(on: bool) -> void:
+	if on == music_on and (music.playing or not on):
+		return
 	music_on = on
 	if on:
 		music.play()
@@ -56,7 +60,14 @@ func set_music(on: bool) -> void:
 
 
 func music_level(louder: bool) -> void:
-	music.volume_db = lerpf(music.volume_db, -10.0 if louder else -15.0, 0.02)
+	music.volume_db = lerpf(music.volume_db, music_base + (5.0 if louder else 0.0), 0.02)
+
+
+func set_volumes(mv: float, sv: float) -> void:
+	music_base = -15.0 + linear_to_db(maxf(mv, 0.001))
+	sfx_db = linear_to_db(maxf(sv, 0.001))
+	sfx_on = sv > 0.01
+	set_music(mv > 0.01)
 
 
 # ------------------------------------------------------------------ outils de synthèse

@@ -83,6 +83,8 @@ var road_mat: StandardMaterial3D
 var walk_mat: StandardMaterial3D
 var puddles: Node3D
 var wholesale_rate := 1.0            # cours du jour chez le grossiste
+var finance_hist: Array = []         # bilan de chaque journée
+var money_start := -1.0
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -215,6 +217,8 @@ func _ready() -> void:
 	_update_decorations()
 	_update_ad_visuals()
 	empire.update_guards()
+	if money_start < 0.0:
+		money_start = money
 	_refresh_menu()
 	for i in 10:
 		_spawn_passerby(true)
@@ -1703,6 +1707,17 @@ func _advance_time(gdt: float) -> void:
 			salon_txt += ", " + emp_txt
 		wholesale_rate = randf_range(0.8, 1.25)
 		show_banner("%s : %d clients, %s de recette%s, %d bouteilles produites, %s de frais" % [date_text(), today["clients"], _usd(today["recette"]), salon_txt, today["produit"], _usd(cost)])
+		if money_start < 0.0:
+			money_start = money
+		var bar_in := float(today["recette"])
+		var back_in := float(today["salon"])
+		var fam_in: float = empire.last_income
+		var net := money - money_start
+		finance_hist.append({"j": day, "date": date_text(), "bar": bar_in, "salon": back_in, "famille": fam_in, "frais": cost,
+			"autres": net - (bar_in + back_in + fam_in - cost), "net": net})
+		while finance_hist.size() > 30:
+			finance_hist.pop_front()
+		money_start = money
 		day += 1
 		_reset_today()
 		_new_calendar_day()
@@ -3443,7 +3458,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -3496,6 +3511,11 @@ func load_game() -> bool:
 	var stats_d: Dictionary = d.get("stats", {})
 	for sk_name in stats_d:
 		stats[sk_name] = int(stats_d[sk_name])
+	finance_hist = []
+	for fr in d.get("finances", []):
+		if typeof(fr) == TYPE_DICTIONARY and fr.has("net"):
+			finance_hist.append(fr)
+	money_start = float(d.get("money_start", -1.0))
 	objectives_done = []
 	for oid in d.get("objectifs", []):
 		objectives_done.append(String(oid))
@@ -3860,7 +3880,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"]]:
+	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"]]:
 		var tid: String = tab[0]
 		var tb := _btn(tab[1], func(): open_office(tid), 16)
 		tb.toggle_mode = true
@@ -4007,6 +4027,8 @@ func _refresh_office() -> void:
 			_office_staff(box)
 		"stocks":
 			_office_stocks(box)
+		"finances":
+			_office_finances(box)
 		"pub":
 			_office_ads(box)
 
@@ -4170,6 +4192,67 @@ func _office_ads(box: VBoxContainer) -> void:
 		box.add_child(_wrap("      " + info, 12, MUTED))
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Visibilité totale : +%d %% · coût : %s par jour" % [int((ad_mult("ouvrier") - 1.0) * 100), _usd(ad_cost())], 17, GOLD))
+
+
+func _office_finances(box: VBoxContainer) -> void:
+	box.add_child(_wrap("Bilan de chaque journée (de 6 h à 6 h). Recettes : bar, arrière-cour (Salon et tripot), racket et speakeasies. Dépenses : frais quotidiens (salaires, loyers, publicité) et achats (commandes, mobilier, immobilier…).", 13, MUTED))
+	if finance_hist.is_empty():
+		box.add_child(_lbl("Pas encore de journée complète : reviens demain matin.", 16, CREAM))
+		return
+	var days := finance_hist.slice(maxi(0, finance_hist.size() - 14))
+	var top := 1.0
+	for r in days:
+		top = maxf(top, maxf(_fin_in(r), _fin_out(r)))
+	var chart := HBoxContainer.new()
+	chart.add_theme_constant_override("separation", 10)
+	box.add_child(chart)
+	for r2 in days:
+		var col := VBoxContainer.new()
+		col.custom_minimum_size = Vector2(52, 0)
+		col.add_theme_constant_override("separation", 2)
+		chart.add_child(col)
+		var net := float(r2["net"])
+		var nl := _lbl(("+" if net >= 0.0 else "") + _usd(net), 11, Color(0.55, 0.9, 0.5) if net >= 0.0 else Color(1, 0.45, 0.35))
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(nl)
+		var bars := HBoxContainer.new()
+		bars.custom_minimum_size = Vector2(52, 170)
+		bars.add_theme_constant_override("separation", 3)
+		bars.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.add_child(bars)
+		for pair in [[_fin_in(r2), Color(0.45, 0.8, 0.4)], [_fin_out(r2), Color(0.85, 0.35, 0.28)]]:
+			var holder := VBoxContainer.new()
+			holder.custom_minimum_size = Vector2(20, 170)
+			bars.add_child(holder)
+			var sp := Control.new()
+			sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			holder.add_child(sp)
+			var bar := ColorRect.new()
+			bar.color = pair[1]
+			bar.custom_minimum_size = Vector2(20, maxf(2.0, 165.0 * float(pair[0]) / top))
+			holder.add_child(bar)
+		var dl := _lbl("J%d" % int(r2["j"]), 12, MUTED)
+		dl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(dl)
+	_row(box, [_lbl("■ recettes", 13, Color(0.45, 0.8, 0.4)), _lbl("■ dépenses", 13, Color(0.85, 0.35, 0.28))])
+	box.add_child(HSeparator.new())
+	_row(box, [_fixed(_lbl("Jour", 14, GOLD), 190), _fixed(_lbl("Bar", 14, GOLD), 90), _fixed(_lbl("Arrière-cour", 14, GOLD), 110), _fixed(_lbl("Famille", 14, GOLD), 90),
+		_fixed(_lbl("Frais", 14, GOLD), 90), _fixed(_lbl("Achats", 14, GOLD), 90), _fixed(_lbl("Bilan", 14, GOLD), 90)])
+	var rev := days.duplicate()
+	rev.reverse()
+	for r3 in rev:
+		var net2 := float(r3["net"])
+		_row(box, [_fixed(_lbl("J%d · %s" % [int(r3["j"]), r3["date"]], 13), 190), _fixed(_lbl(_usd(r3["bar"]), 13), 90), _fixed(_lbl(_usd(r3["salon"]), 13), 110),
+			_fixed(_lbl(_usd(r3["famille"]), 13), 90), _fixed(_lbl(_usd(r3["frais"]), 13), 90), _fixed(_lbl(_usd(maxf(0.0, -float(r3["autres"]))), 13), 90),
+			_fixed(_lbl(("+" if net2 >= 0.0 else "") + _usd(net2), 13, Color(0.55, 0.9, 0.5) if net2 >= 0.0 else Color(1, 0.45, 0.35)), 90)])
+
+
+func _fin_in(r: Dictionary) -> float:
+	return float(r["bar"]) + float(r["salon"]) + float(r["famille"]) + maxf(0.0, float(r["autres"]))
+
+
+func _fin_out(r: Dictionary) -> float:
+	return float(r["frais"]) + maxf(0.0, -float(r["autres"]))
 
 
 func _office_stocks(box: VBoxContainer) -> void:

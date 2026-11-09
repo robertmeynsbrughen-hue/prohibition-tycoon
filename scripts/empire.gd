@@ -34,6 +34,7 @@ var fronts: Array = []          # façades de blanchiment possédées
 var evidence := 0.0             # preuves des fédéraux (0-100)
 var fed_active := false
 var log_lines: Array = []
+var last_income := 0.0          # racket + speakeasies de la dernière journée
 var missions: Array = []        # missions en cours (racket) : {type, k, ids, start, end}
 var offer := {}                 # camion rival repéré (notification à gauche)
 var _offer_t := 0.0
@@ -556,6 +557,7 @@ func on_day() -> String:
 		parts.append("racket +%s" % main._usd(rk))
 	# speakeasies
 	var sk := _speakeasies_day()
+	last_income = rk + sk
 	if sk > 0.0:
 		parts.append("speakeasies +%s" % main._usd(sk))
 	# blanchiment

@@ -1345,8 +1345,9 @@ func _offer_truck() -> void:
 func _heist_chance(n: int) -> float:
 	var team := _heist_team(n)
 	var atk := power(team) + (boss_power() if offer_boss else 0.0)
-	var def := int(offer.get("guards", 2)) * 4.5 + 3.0
-	return clampf(atk / (atk + def), 0.05, 0.92)
+	# un camion est escorté par peu d'hommes, surpris en pleine rue : l'avantage est aux braqueurs
+	var def := int(offer.get("guards", 2)) * 3.0 + 2.0
+	return clampf(atk / (atk + def) + 0.12, 0.15, 0.97)
 
 
 func _heist_team(n: int) -> Array:
@@ -1400,7 +1401,7 @@ func send_heist(n: int) -> void:
 	var win := randf() < _heist_chance(n)
 	var our_dead := []
 	for m in team:
-		if dies(m, 0.1 if win else 0.3):
+		if dies(m, 0.04 if win else 0.2):
 			our_dead.append(m)
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
@@ -1561,7 +1562,16 @@ func _heist_result() -> void:
 		_log("Camion de %s braqué : %s." % [rn, got])
 	else:
 		add_xp("attaque_subie")
-		main.show_banner("Le braquage tourne mal : l'escorte de %s riposte et le camion s'échappe.%s" % [rn, dead_txt])
+		if randf() < 0.5 and String(o["kind"]) != "argent":
+			var part := int(int(o["amount"]) / 3)
+			if String(o["kind"]) == "whisky":
+				main.verres["whisky"] = int(main.verres["whisky"]) + part * 10
+			else:
+				main.raw["cave"]["sucre"] = int(main.raw["cave"]["sucre"]) + part
+			main.storage_dirty = true
+			main.show_banner("Le braquage tourne mal, mais tes gars ont eu le temps d'arracher quelques caisses avant que le camion s'échappe (un tiers de la cargaison).%s" % dead_txt)
+		else:
+			main.show_banner("Le braquage tourne mal : l'escorte de %s riposte et le camion s'échappe.%s" % [rn, dead_txt])
 		_log("Braquage raté contre %s." % rn)
 	main.heat = minf(100.0, float(main.heat) + 8.0)
 	update_guards()

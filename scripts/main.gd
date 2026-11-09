@@ -4563,6 +4563,13 @@ func build_boss_car() -> void:
 			cadillac = P.jeep(level0, pos, PI, col)
 		"truck":
 			cadillac = P.truck(level0, pos, PI, false, col)
+		"ford_v8":
+			cadillac = P.ford_v8(level0, pos, PI, col)
+		"packard":
+			cadillac = P.packard(level0, pos, PI, col)
+		"duesenberg":
+			var col2: Color = vd.get("col2", Color(0.3, 0.15, 0.1))
+			cadillac = P.duesenberg(level0, pos, PI, col, col2)
 		_:
 			cadillac = P.cadillac(level0, pos, PI, col)
 

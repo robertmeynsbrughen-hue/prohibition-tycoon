@@ -13,6 +13,10 @@ var sfx_on := true
 var _next := 0
 var _last := {}
 var music_base := -15.0
+var crowd: AudioStreamPlayer
+var street: AudioStreamPlayer
+var radio_on := true
+var _voice := ""
 var sfx_db := 0.0
 
 
@@ -31,6 +35,18 @@ func _ready() -> void:
 	streams["burst"] = _wav(_burst())
 	streams["glass"] = _wav(_glass())
 	streams["horn"] = _wav(_horn())
+	streams["engine"] = _wav(_engine())
+	streams["chime"] = _wav(_chime())
+	crowd = AudioStreamPlayer.new()
+	crowd.stream = _wav(_crowd(), true)
+	crowd.volume_db = -60.0
+	add_child(crowd)
+	crowd.play()
+	street = AudioStreamPlayer.new()
+	street.stream = _wav(_street(), true)
+	street.volume_db = -60.0
+	add_child(street)
+	street.play()
 	music.stream = _wav(_jazz(), true)
 	music.play()
 
@@ -258,3 +274,108 @@ func _jazz() -> PackedFloat32Array:
 	for i2 in b.size():
 		b[i2] *= g
 	return b
+
+
+# ------------------------------------------------------------------ ambiance : brouhaha du bar et bruit de la rue
+
+func set_ambience(crowd_level: float, street_level: float, delta: float) -> void:
+	# niveaux de 0 à 1, lissés ; coupés avec les bruitages
+	var k := minf(1.0, delta * 2.0)
+	var cdb := -60.0 if crowd_level <= 0.01 or not sfx_on else linear_to_db(crowd_level) - 10.0 + sfx_db
+	var sdb := -60.0 if street_level <= 0.01 or not sfx_on else linear_to_db(street_level) - 16.0 + sfx_db
+	crowd.volume_db = lerpf(crowd.volume_db, cdb, k)
+	street.volume_db = lerpf(street.volume_db, sdb, k)
+
+
+func _crowd() -> PackedFloat32Array:
+	# brouhaha : plusieurs « voix » faites de formants modulés au rythme des syllabes, et des rires
+	var dur := 4.0
+	var b := _buf(dur)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for v in 7:
+		var f1 := rng.randf_range(260.0, 700.0)
+		var f2 := f1 * rng.randf_range(1.6, 2.6)
+		var syl := rng.randf_range(3.5, 6.0)
+		var ph := rng.randf() * TAU
+		var amp := rng.randf_range(0.04, 0.08)
+		var talk_start := rng.randf_range(0.0, 2.0)
+		for i in b.size():
+			var t := float(i) / RATE
+			var tt := fmod(t + talk_start, dur)
+			var phrase := 1.0 if fmod(tt, 3.0) < 2.2 else 0.0
+			var env := maxf(0.0, sin(TAU * syl * t + ph)) * phrase
+			var pitch := 1.0 + 0.08 * sin(TAU * 0.7 * t + ph)
+			b[i] += (sin(TAU * f1 * pitch * t) + 0.5 * sin(TAU * f2 * pitch * t)) * env * amp
+	for i2 in b.size():
+		b[i2] += randf_range(-0.03, 0.03)
+	for k in 3:
+		_tone(b, rng.randf_range(0.2, 3.5), 0.3, rng.randf_range(2400.0, 3600.0), 0.05, 14.0)
+	_normalize(b, 0.6)
+	return b
+
+
+func _street() -> PackedFloat32Array:
+	# rumeur de la ville : grondement grave et lointain, filtré
+	var b := _buf(5.0)
+	var lp := 0.0
+	var lp2 := 0.0
+	for i in b.size():
+		lp += (randf_range(-1.0, 1.0) - lp) * 0.02
+		lp2 += (lp - lp2) * 0.05
+		var t := float(i) / RATE
+		b[i] = lp2 * 6.0 + sin(TAU * 48.0 * t) * 0.02 * (0.6 + 0.4 * sin(TAU * 0.3 * t))
+	_normalize(b, 0.5)
+	return b
+
+
+func _engine() -> PackedFloat32Array:
+	# une voiture qui passe : moteur qui monte puis s'éloigne
+	var b := _buf(2.4)
+	var ph := 0.0
+	for i in b.size():
+		var t := float(i) / RATE
+		var f := 55.0 + 30.0 * sin(PI * t / 2.4)
+		ph += TAU * f / RATE
+		var saw := fmod(ph / TAU, 1.0) * 2.0 - 1.0
+		var env := sin(PI * t / 2.4)
+		b[i] = (saw * 0.25 + sin(ph * 2.0) * 0.15 + randf_range(-0.08, 0.08)) * env * env
+	return b
+
+
+func _chime() -> PackedFloat32Array:
+	# indicatif de la radio : trois notes de carillon
+	var b := _buf(1.6)
+	var notes := [392.0, 659.25, 523.25]
+	for i in notes.size():
+		_tone(b, i * 0.32, 1.0, notes[i], 0.22, 3.5, [1.0, 0.5, 0.25, 0.12])
+	return b
+
+
+func _normalize(b: PackedFloat32Array, target: float) -> void:
+	var peak := 0.001
+	for v in b:
+		peak = maxf(peak, absf(v))
+	var g := target / peak
+	for i in b.size():
+		b[i] *= g
+
+
+# ------------------------------------------------------------------ la radio : le journal du matin lu à l'antenne (synthèse vocale)
+
+func radio(text: String) -> void:
+	if not radio_on or not sfx_on:
+		return
+	play("chime", -4.0)
+	if _voice == "":
+		var voices := DisplayServer.tts_get_voices_for_language("fr")
+		if voices.is_empty():
+			return
+		_voice = voices[0]
+	var t := get_tree().create_timer(1.4)
+	t.timeout.connect(func(): DisplayServer.tts_speak(text, _voice, int(clampf(db_to_linear(sfx_db), 0.0, 1.0) * 80.0), 0.9, 0.95))
+
+
+func radio_stop() -> void:
+	if DisplayServer.tts_is_speaking():
+		DisplayServer.tts_stop()

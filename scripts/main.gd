@@ -2185,6 +2185,8 @@ func _spawn_car() -> void:
 	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
 	if randf() < 0.05 and view_level == 0:
 		play_sfx("horn", -12.0)
+	elif randf() < 0.35 and view_level == 0:
+		play_sfx("engine", -14.0)
 
 
 func _move_vehicles(dt: float) -> void:
@@ -2849,6 +2851,7 @@ func _newspaper(e: Dictionary) -> void:
 
 
 func _close_newspaper() -> void:
+	audio.radio_stop()
 	ui["paper"].visible = false
 	speed_mult = paused_speed if paused_speed > 0.0 else 1.0
 	_check_events()                                    # un autre journal en attente ?
@@ -3413,6 +3416,7 @@ func _daily_news() -> void:
 		news_queue.append(paper)
 	else:
 		_newspaper(paper)
+	audio.radio("Ici Radio Chicago, les nouvelles du matin. " + String(e["titre"]).capitalize() + ". " + String(e["texte"]))
 
 
 func mods_text() -> String:
@@ -3903,7 +3907,7 @@ func back_to_title() -> void:
 # ------------------------------------------------------------------ options (enregistrées dans user://options.json)
 
 func _load_options() -> void:
-	options = {"musique": 0.8, "sons": 0.9, "filtre": true, "qualite": "haute", "plein_ecran": false}
+	options = {"musique": 0.8, "sons": 0.9, "filtre": true, "qualite": "haute", "plein_ecran": false, "radio": true}
 	if FileAccess.file_exists("user://options.json"):
 		var f := FileAccess.open("user://options.json", FileAccess.READ)
 		if f != null:
@@ -3923,6 +3927,7 @@ func _save_options() -> void:
 
 func _apply_options() -> void:
 	audio.set_volumes(float(options["musique"]), float(options["sons"]))
+	audio.radio_on = bool(options.get("radio", true))
 	if ui.has("film"):
 		ui["film"].visible = bool(options["filtre"])
 	var q := String(options["qualite"])
@@ -3994,6 +3999,12 @@ func _build_options() -> void:
 	film.focus_mode = Control.FOCUS_NONE
 	film.toggled.connect(func(on): _set_option("filtre", on))
 	v.add_child(film)
+	var rad := CheckBox.new()
+	rad.text = "Radio : le journal du matin lu à l'antenne (voix de l'ordinateur)"
+	rad.button_pressed = bool(options.get("radio", true))
+	rad.focus_mode = Control.FOCUS_NONE
+	rad.toggled.connect(func(on): _set_option("radio", on))
+	v.add_child(rad)
 	var fsb := CheckBox.new()
 	fsb.text = "Plein écran (F11)"
 	fsb.button_pressed = bool(options["plein_ecran"])
@@ -5659,6 +5670,14 @@ func _update_ui(delta: float) -> void:
 	ui["xp"].max_value = need
 	ui["xp"].value = empire.xp
 	audio.music_level(pianist_playing())
+	var occ_n := 0
+	for sk2 in seats:
+		if seats[sk2]["taken"] != null:
+			occ_n += 1
+	var near_bar := view_level == 1 or Vector2(cam_pivot.position.x, cam_pivot.position.z).distance_to(Vector2(0, -6)) < 30.0
+	var crowd_lv := (clampf(occ_n / maxf(1.0, seats.size() * 0.6), 0.0, 1.0) if near_bar and bar_open() else 0.0) * (0.35 if view_level == 1 else 1.0)
+	var street_lv := (0.7 - 0.35 * night_factor()) if view_level == 0 and not in_title else 0.12
+	audio.set_ambience(crowd_lv, street_lv, delta)
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
 	ui["clock"].text = "%s  ·  %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
 	var stock_parts := []

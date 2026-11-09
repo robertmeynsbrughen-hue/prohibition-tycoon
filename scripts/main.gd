@@ -40,7 +40,7 @@ var level0: Node3D
 var level1: Node3D
 
 # ------------------------------------------------------------------ économie
-var money := 300.0
+var money := 500.0
 var verres := {"gin": 60, "whisky": 60}            # au bar, 1 bouteille = 10 verres
 var prices := {"gin": 0.30, "whisky": 0.40}
 var staff := {"barman": 1, "serveuse": 0, "pianiste": 0, "cave": 0, "entrepot": 0, "hotesse": 0}

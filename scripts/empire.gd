@@ -256,6 +256,10 @@ func owned(exclude_home := true) -> Array:
 	return out
 
 
+func rival_name(r: String) -> String:
+	return String(E.RIVALS[r]["nom"]) if E.RIVALS.has(r) else "une famille rivale"
+
+
 func owner_name(o: String) -> String:
 	if o == "joueur":
 		return "Ta famille"

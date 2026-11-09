@@ -85,6 +85,8 @@ var puddles: Node3D
 var wholesale_rate := 1.0            # cours du jour chez le grossiste
 var finance_hist: Array = []         # bilan de chaque journée
 var money_start := -1.0
+var bar_event_cd := 0.0
+var bar_event_rival := ""
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -1696,6 +1698,7 @@ func _advance_time(gdt: float) -> void:
 		_hourly()
 		_tripot_hour()
 		empire.on_hour()
+		_bar_event_roll()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		money -= cost
@@ -3333,6 +3336,213 @@ func _refresh_objectives() -> void:
 func _toggle_objectives() -> void:
 	obj_open = not obj_open
 	_refresh_objectives()
+
+
+
+# ================================================================== ÉVÉNEMENTS DANS LE BAR
+
+func _bar_event_roll() -> void:
+	if not bar_open() or game_min < bar_event_cd or ui["paper"].visible or ui["dialog"].visible:
+		return
+	if empire.scene.size() > 0 or patrol.size() > 0:
+		return
+	var occ := 0
+	for k in seats:
+		if seats[k]["taken"] != null:
+			occ += 1
+	var h := hour()
+	if occ < 2 or not (h >= 17.0 or h < 2.0):
+		return
+	if randf() > 0.09:
+		return
+	bar_event_cd = game_min + 1440.0 * randf_range(0.6, 1.4)
+	var ids := ["bagarre", "ivrogne", "chanteuse", "charleston", "journaliste", "flic_civil", "banquier", "contrebandier", "taxe"]
+	_bar_event(ids[randi() % ids.size()])
+
+
+func _bar_event(id: String) -> void:
+	var era := era_price_mult()
+	var guards: int = empire.men_at("bar").size()
+	var c1 := snappedf(3.0 * era, 1.0)
+	match id:
+		"bagarre":
+			_event_dialog("Bagarre chez Joe's !", "Deux dockers en viennent aux mains pour une partie de cartes. Une chaise vole déjà au-dessus du comptoir…", [
+				["Les gardes les jettent dehors" + ("" if guards > 0 else " (tu n'as aucun garde !)"), func(): _bev("bagarre", 0)],
+				["Offrir une tournée pour calmer tout le monde · %s" % _usd(c1 * 4.0), func(): _bev("bagarre", 1)],
+				["Laisser faire, ça leur passera", func(): _bev("bagarre", 2)]])
+		"ivrogne":
+			_event_dialog("Un client a trop bu", "Un représentant en aspirateurs chante « Ain't She Sweet » debout sur une table et réclame un autre verre.", [
+				["Lui appeler un taxi · %s" % _usd(c1), func(): _bev("ivrogne", 0)],
+				["Le mettre dehors", func(): _bev("ivrogne", 1)],
+				["Lui servir encore un verre (ou trois)", func(): _bev("ivrogne", 2)]])
+		"chanteuse":
+			_event_dialog("Une chanteuse de jazz à la porte", "Billie Mae, chanteuse de passage à Chicago, propose de chanter ce soir avec le pianiste. Sa voix ferait pleurer un percepteur.", [
+				["L'engager pour la soirée · %s" % _usd(30.0 * era), func(): _bev("chanteuse", 0)],
+				["Négocier à moitié prix", func(): _bev("chanteuse", 1)],
+				["Non merci", func(): _bev("chanteuse", 2)]])
+		"charleston":
+			_event_dialog("Concours de Charleston", "Les habitués veulent organiser un concours de Charleston ce soir. Il faudrait un prix pour le gagnant.", [
+				["Organiser le concours (prix de %s)" % _usd(20.0 * era), func(): _bev("charleston", 0)],
+				["Pas ce soir", func(): _bev("charleston", 1)]])
+		"journaliste":
+			_event_dialog("Un journaliste fouineur", "Un reporter du Tribune pose beaucoup trop de questions sur l'origine de ton whisky.", [
+				["Lui glisser une enveloppe · %s" % _usd(25.0 * era), func(): _bev("journaliste", 0)],
+				["Lui offrir à boire et lui raconter une belle histoire", func(): _bev("journaliste", 1)],
+				["Le faire raccompagner dehors" + ("" if guards > 0 else " (aucun garde)"), func(): _bev("journaliste", 2)]])
+		"flic_civil":
+			_event_dialog("Un policier en civil au comptoir", "Tu reconnais l'inspecteur Delaney, hors service, qui commande un whisky comme si de rien n'était.", [
+				["« C'est la maison qui offre, inspecteur »", func(): _bev("flic_civil", 0)],
+				["Le servir normalement", func(): _bev("flic_civil", 1)],
+				["Le mettre dehors", func(): _bev("flic_civil", 2)]])
+		"banquier":
+			_event_dialog("Un banquier veut une table pour lui seul", "Un banquier du Loop veut privatiser deux tables pour ses amis et paie d'avance. Les habitués risquent de râler.", [
+				["Accepter · +%s" % _usd(45.0 * era), func(): _bev("banquier", 0)],
+				["Refuser poliment", func(): _bev("banquier", 1)]])
+		"contrebandier":
+			_event_dialog("Un contrebandier à la porte de service", "Un type louche propose 24 bouteilles de whisky « canadien » à prix cassé. Il jure qu'il est authentique.", [
+				["Acheter les 24 bouteilles · %s" % _usd(55.0 * era), func(): _bev("contrebandier", 0)],
+				["Le renvoyer", func(): _bev("contrebandier", 1)]])
+		_:
+			var alive: Array = empire._alive_rivals()
+			if alive.is_empty():
+				return
+			var r: String = alive[randi() % alive.size()]
+			bar_event_rival = r
+			_event_dialog("Un émissaire de " + empire.rival_name(r), "Un homme de %s s'accoude au comptoir : « Le quartier est dangereux, Joe. Pour %s, on veille sur ta boutique cette semaine. »" % [empire.rival_name(r), _usd(40.0 * era)], [
+				["Payer la « taxe » · %s" % _usd(40.0 * era), func(): _bev("taxe", 0)],
+				["Refuser" , func(): _bev("taxe", 1)],
+				["Les gardes le raccompagnent" + ("" if guards > 0 else " (aucun garde)"), func(): _bev("taxe", 2)]])
+
+
+func _bev(id: String, ch: int) -> void:
+	var era := era_price_mult()
+	var guards: int = empire.men_at("bar").size()
+	var msg := ""
+	match id:
+		"bagarre":
+			if ch == 0 and guards > 0:
+				satisfaction = minf(1.0, satisfaction + 0.05)
+				msg = "Tes gardes empoignent les deux bagarreurs et les jettent sur le trottoir. Les clients applaudissent."
+			elif ch == 1:
+				money -= snappedf(3.0 * era, 1.0) * 4.0
+				satisfaction = minf(1.0, satisfaction + 0.08)
+				msg = "Une tournée générale : les deux dockers trinquent en se tapant dans le dos."
+			elif randf() < 0.5:
+				money -= 25.0 * era
+				satisfaction = maxf(0.0, satisfaction - 0.15)
+				panic_clients()
+				msg = "La bagarre dégénère : chaises cassées, miroir brisé, les clients s'enfuient. %s de dégâts." % _usd(25.0 * era)
+			else:
+				msg = "Les deux hommes s'essoufflent et finissent par se rasseoir. Plus de peur que de mal."
+		"ivrogne":
+			if ch == 0:
+				money -= snappedf(3.0 * era, 1.0)
+				reputation = minf(1.6, reputation + 0.03)
+				msg = "Le taxi l'emmène. Les habitués apprécient qu'on prenne soin des clients."
+			elif ch == 1:
+				satisfaction = maxf(0.0, satisfaction - 0.03)
+				msg = "L'ivrogne finit sur le trottoir en chantant de plus belle."
+			else:
+				money += prices["whisky"] * 3.0
+				heat = minf(100.0, heat + 3.0 * heat_mult())
+				if randf() < 0.3:
+					satisfaction = maxf(0.0, satisfaction - 0.1)
+					msg = "Trois verres plus tard, il s'effondre sur le piano. Pas très chic pour la maison."
+				else:
+					msg = "Il paie trois tournées et repart bras dessus bras dessous avec un inconnu."
+		"chanteuse":
+			if ch == 0:
+				money -= 30.0 * era
+				_night_mod("Billie Mae chante chez Joe's", {"clients": 1.35, "tolerance": 1.1})
+				xp_gain("pot_de_vin")
+				msg = "Billie Mae enflamme la salle : la nouvelle fait le tour du quartier, ça se bouscule à la porte ce soir."
+			elif ch == 1:
+				if randf() < 0.5:
+					money -= 15.0 * era
+					_night_mod("Billie Mae chante chez Joe's", {"clients": 1.2})
+					msg = "Elle accepte en levant les yeux au ciel, et chante quand même divinement."
+				else:
+					msg = "« Je ne chante pas pour des cacahuètes. » Billie Mae claque la porte."
+			else:
+				msg = "La chanteuse s'en va tenter sa chance chez les Lombardi."
+		"charleston":
+			if ch == 0:
+				money -= 20.0 * era
+				satisfaction = minf(1.0, satisfaction + 0.1)
+				_night_mod("Concours de Charleston", {"clients": 1.25, "heat": 1.3})
+				msg = "Les jambes volent, la salle est comble… et on entend la musique jusqu'au coin de la rue."
+			else:
+				msg = "Les habitués sont déçus, mais la soirée reste calme."
+		"journaliste":
+			if ch == 0:
+				money -= 25.0 * era
+				msg = "Le reporter empoche l'enveloppe. Son article parlera d'un charmant petit café."
+			elif ch == 1:
+				if randf() < 0.55:
+					reputation = minf(1.6, reputation + 0.06)
+					msg = "Il repart conquis : son article vante « l'âme du vieux Chicago ». Publicité gratuite !"
+				else:
+					heat = minf(100.0, heat + 10.0)
+					msg = "Il n'a rien gobé. Son article sur « les bars clandestins de Maxwell Street » fait jaser la police."
+			elif guards > 0:
+				heat = minf(100.0, heat + 4.0)
+				msg = "Tes gardes le raccompagnent fermement. Il griffonne quelque chose dans son carnet."
+			else:
+				heat = minf(100.0, heat + 8.0)
+				msg = "Sans garde pour le sortir, il reste jusqu'à la fermeture et note tout."
+		"flic_civil":
+			if ch == 0:
+				var sp := "whisky" if int(verres["whisky"]) > 0 else "gin"
+				verres[sp] = maxi(0, int(verres[sp]) - 1)
+				heat = maxf(0.0, heat - 6.0)
+				msg = "L'inspecteur lève son verre : « À la santé de la maison. » Il oubliera ce qu'il a vu. (pression −6)"
+			elif ch == 1:
+				if randf() < 0.3:
+					heat = minf(100.0, heat + 5.0)
+					msg = "Il paie, mais observe longuement les bouteilles derrière le comptoir…"
+				else:
+					msg = "Il paie, boit, et s'en va sans un mot."
+			else:
+				heat = minf(100.0, heat + 12.0)
+				msg = "L'inspecteur sort furieux. Ça risque de te retomber dessus. (pression +12)"
+		"banquier":
+			if ch == 0:
+				money += 45.0 * era
+				satisfaction = maxf(0.0, satisfaction - 0.05)
+				msg = "Le banquier et ses amis occupent le fond de la salle en fumant des cigares hors de prix."
+			else:
+				msg = "Le banquier hausse les épaules et va dépenser son argent ailleurs."
+		"contrebandier":
+			if ch == 0:
+				money -= 55.0 * era
+				verres["whisky"] += 240
+				storage_dirty = true
+				if randf() < 0.2:
+					satisfaction = maxf(0.0, satisfaction - 0.12)
+					msg = "Le whisky est frelaté ! Les clients grimacent… mais tu l'as payé, alors tu le sers quand même."
+				else:
+					msg = "Du vrai canadien : 24 bouteilles à bon prix dans la réserve."
+			else:
+				msg = "Le contrebandier disparaît dans la ruelle."
+		"taxe":
+			var r := bar_event_rival
+			if ch == 0:
+				money -= 40.0 * era
+				msg = "Tu paies. L'émissaire sourit : « Sage décision. »"
+			elif ch == 2 and guards > 0:
+				xp_gain("defense", 0.5)
+				if empire.rivals.has(r):
+					empire.rivals[r]["men"] = maxf(0.0, float(empire.rivals[r]["men"]) - 1.0)
+				msg = "Tes gardes raccompagnent l'émissaire… sans ménagement. Le message est passé."
+			else:
+				mods.append({"titre": "Menaces d'une famille rivale", "until": day + 3, "effets": {"rivaux": 1.6}})
+				msg = "Tu refuses. L'émissaire part en promettant que « ça va mal finir ». Les rivaux seront plus agressifs ces jours-ci."
+	if msg != "":
+		show_banner(msg)
+
+
+func _night_mod(titre: String, eff: Dictionary) -> void:
+	mods.append({"titre": titre, "until": day + 1, "effets": eff})
 
 
 

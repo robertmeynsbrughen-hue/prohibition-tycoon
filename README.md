@@ -1,12 +1,11 @@
-# Prohibition Tycoon — prototype n°2
+# Prohibition Tycoon — prototype n°3
 
-Chicago, 1930. Une rue en 3D isométrique, le bar clandestin **Joe's** et son **sous-sol**, où l'on distille ses propres bouteilles.
+Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, **Joe's**, son sous-sol où l'on distille, un entrepôt à acheter, un mode construction et la sauvegarde.
 
-## Lancer le prototype
+## Lancer le jeu
 
-1. Dézippe le dossier `prohibition-tycoon` (remplace les anciens fichiers si tu avais la version précédente).
-2. Ouvre Godot 4 (version standard) et importe `project.godot` (ou ouvre le projet s'il est déjà dans la liste).
-3. Appuie sur **F5**.
+1. Récupère le projet (dépôt GitHub ou zip), puis ouvre-le dans Godot 4 (version standard) via **Importer** → `project.godot`.
+2. Appuie sur **F5**.
 
 ## Commandes
 
@@ -15,38 +14,48 @@ Chicago, 1930. Une rue en 3D isométrique, le bar clandestin **Joe's** et son **
 | Déplacer la vue | Z Q S D (ou les flèches), ou clic droit + glisser |
 | Zoomer | Molette |
 | Tourner la vue | A / E |
-| Passer du bar au sous-sol | **Tab** ou Page suiv. / Page préc., les boutons « Bar / Sous-sol », ou un clic sur l'escalier |
-| Ouvrir le bureau | Bouton « Bureau », ou clic sur le bureau au sous-sol |
-| Gérer un alambic | Clic sur l'alambic |
-| Fermer le bureau | Échap |
+| Bar ⇄ sous-sol | **Tab** (ou Page suiv. / Page préc.), boutons en haut, clic sur l'escalier |
+| Aller à l'entrepôt | Bouton « Entrepôt » |
+| Mode construction | **B** (R : tourner l'objet, Échap : annuler) |
+| Bureau | Bouton « Bureau », ou clic sur le bureau au sous-sol |
 | Pause | Espace |
+| Sauvegarder | Ctrl + F5, ou Menu → Sauvegarder |
 | Plein écran | F11 |
 
-## Le sous-sol
+## Ce qu'il y a dans le jeu
 
-- **Le bureau** : 4 onglets.
-  - **Catalogue** : sucre, maïs, levure, baies de genièvre, charbon, bouteilles vides, whisky canadien de contrebande et alambics supplémentaires. On remplit un panier, on passe commande, et un camion vient livrer devant le bar.
-  - **Production** : pour chaque alambic, choix de la recette (gin ou whisky), bouton « Lancer », et option « Relancer tout seul » tant qu'il y a des ingrédients.
-  - **Personnel** : barmans (au bar) et distillateurs (au sous-sol). Un distillateur fait tourner deux alambics.
-  - **Stocks** : matières premières, bouteilles prêtes et coût de revient d'un verre.
-- **L'atelier** : les alambics en cuivre (le foyer s'allume quand ils chauffent), l'établi d'embouteillage et l'étagère des bouteilles pleines.
-- **La réserve** : les sacs et caisses achetés s'y empilent.
+### Le bar
+- **Personnel** : barmans (préparent les verres), serveuses (apportent les verres aux tables, les clients patientent plus longtemps), pianiste (joue de 20 h à 2 h, attire du monde et plaît aux gens chics).
+- **Trois types de clients** :
+  - les **ouvriers** regardent les prix de près et préfèrent le gin ;
+  - les **gangsters** paient plus, laissent des pourboires et préfèrent le whisky, mais ils attirent la police ;
+  - les **gens chics** paient cher et laissent de gros pourboires, mais ils ne viennent que si le bar a du **prestige**.
+- **Prestige** : il vient de la décoration (plantes, palmiers, lampadaires Art déco, paravents, tapis, juke-box, banquettes). Il attire du monde et fait accepter des prix plus hauts.
 
-## Recettes (12 bouteilles par fournée, 1 bouteille = 10 verres)
+### Le mode construction (B)
+- Tables, banquettes et décoration au bar. Alambics, cuves de fermentation et étagères au sous-sol et à l'entrepôt. Colonnes de distillation à l'entrepôt seulement.
+- Un fantôme vert ou rouge montre si l'objet peut être posé. **R** le tourne.
+- Clic sur un objet déjà posé pour le **déplacer**, le **tourner** ou le **vendre** (moitié du prix).
+- Une **cuve de fermentation** à côté d'un alambic l'accélère de 25 % (2 cuves au maximum).
+- Une **étagère** ajoute 25 places de stockage.
 
-- **Gin de baignoire** (2 h) : 2 sucre, 1 levure, 1 genièvre, 1 charbon, 1 caisse de bouteilles.
-- **Whisky de maïs** (3 h) : 3 maïs, 1 sucre, 1 levure, 1 charbon, 1 caisse de bouteilles.
+### Le bureau
+- **Catalogue** : matières premières livrées au sous-sol ou à l'entrepôt (dans la limite de la place disponible), whisky canadien de contrebande, achat de l'**entrepôt** (400 $) et des **camions**.
+- **Production** : tous les alambics et colonnes, recette gin ou whisky, lancement et relance automatique.
+- **Personnel** : barmans, serveuses, pianiste, distillateurs du sous-sol et de l'entrepôt.
+- **Stocks** : réserves de chaque lieu, bouteilles prêtes et coût de revient.
 
-## Le bar
+### L'entrepôt
+- Un terrain à vendre à côté du bar. Une fois acheté, on y installe des appareils, dont la **colonne de distillation** (36 bouteilles par fournée).
+- Les bouteilles produites restent à l'entrepôt. Avec un **camion**, une navette les apporte au bar dès que celui-ci a moins de 300 verres.
 
-- Deux prix à régler : gin et whisky. Chaque client a son alcool préféré, et il est moins content s'il doit prendre l'autre.
-- Les distillations augmentent un peu la pression policière. Une descente arrête aussi les alambics.
-
-## En cas de problème
-
-Si une erreur s'affiche (panneau « Débogueur » en bas de Godot, en rouge), envoie une capture ou copie le texte.
+### Sauvegarde
+- Sauvegarde automatique toutes les 2 minutes, chaque matin et en quittant. La partie se recharge au lancement.
+- Le **Menu** propose aussi de recharger la dernière sauvegarde ou de commencer une nouvelle partie.
 
 ## Organisation du code
 
-- `scripts/main.gd` : décor, véhicules, bar, sous-sol, production, caméra, interface.
-- `scripts/person.gd` : un personnage (passant, client, barman, distillateur, policier).
+- `scripts/data.gd` : tout l'équilibrage (prix, recettes, objets, personnel, clients). C'est le fichier à modifier pour régler le jeu.
+- `scripts/props.gd` : les modèles 3D (véhicules d'époque, mobilier, alambics, bâtiments).
+- `scripts/person.gd` : un personnage (passant, client, barman, serveuse, pianiste, distillateur, policier).
+- `scripts/main.gd` : le monde, la simulation, la caméra, le mode construction, la sauvegarde et l'interface.

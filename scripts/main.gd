@@ -1,90 +1,79 @@
 extends Node3D
-## Prohibition Tycoon — prototype n°2
-## Une rue de Chicago en 3D isométrique, le bar clandestin « Joe's » et son sous-sol :
-## bureau (catalogue, production, personnel, stocks) et atelier de distillation.
-## Tout est construit par le code : pas besoin de modèles 3D pour ce prototype.
+## Prohibition Tycoon — prototype n°3
+## Chicago, 1930 : le bar clandestin « Joe's », son sous-sol (bureau + atelier),
+## un entrepôt à acheter, un mode construction sur grille et la sauvegarde.
+## Les données (prix, recettes, objets) sont dans data.gd, les modèles 3D dans props.gd.
 
 const PERSON := preload("res://scripts/person.gd")
+const D := preload("res://scripts/data.gd")
+const P := preload("res://scripts/props.gd")
+const SAVE_PATH := "user://sauvegarde.json"
 
 # ------------------------------------------------------------------ temps
-var min_per_sec := 2.0          # minutes de jeu par seconde réelle (à x1)
-var speed_mult := 1.0           # 0 = pause, 1, 2, 4
-var game_min := 17.0 * 60.0     # on commence à 17 h
+var min_per_sec := 2.0
+var speed_mult := 1.0
+var game_min := 17.0 * 60.0
 var day := 1
 
-# ------------------------------------------------------------------ niveaux
-const BASE_Y := -4.5            # altitude du sol du sous-sol
-var view_level := 0             # 0 = rez-de-chaussée, 1 = sous-sol
-var level0: Node3D              # la rue et le bar
-var level1: Node3D              # le sous-sol
-var build_root: Node3D          # où les fonctions _box / _cyl ajoutent les objets
+# ------------------------------------------------------------------ niveaux et lieux
+var view_level := 0                 # 0 = rue / bar / entrepôt, 1 = sous-sol
+var level0: Node3D
+var level1: Node3D
 
 # ------------------------------------------------------------------ économie
-var money := 250.0
-const SPIRITS := ["gin", "whisky"]
-const SPIRIT_NAME := {"gin": "Gin", "whisky": "Whisky"}
-const REF_PRICE := {"gin": 0.30, "whisky": 0.40}
-var verres := {"gin": 60, "whisky": 60}          # verres disponibles (1 bouteille = 10 verres)
+var money := 300.0
+var verres := {"gin": 60, "whisky": 60}            # au bar, 1 bouteille = 10 verres
 var prices := {"gin": 0.30, "whisky": 0.40}
-var barmen := 1
-var distillers := 0
-const BARMAN_WAGE := 4.0
-const DISTILLER_WAGE := 5.0
-const RENT := 6.0
+var staff := {"barman": 1, "serveuse": 0, "pianiste": 0, "cave": 0, "entrepot": 0}
+var raw := {"cave": {}, "entrepot": {}}
+var wh_bottles := {"gin": 0, "whisky": 0}          # bouteilles pleines à l'entrepôt
+var warehouse_owned := false
+var own_trucks := 0
 var is_open := true
 var closed_until := -1.0
 var heat := 0.0
 var satisfaction := 0.7
 var reputation := 1.0
-var today := {"clients": 0, "verres": 0, "recette": 0.0, "partis": 0, "produit": 0}
+var prestige := 0
+var today := {}
 
-# matières premières (en unités du catalogue)
-var raw := {"sucre": 2, "mais": 0, "levure": 1, "genievre": 1, "charbon": 1, "bouteilles": 1}
-const ITEMS := {
-	"sucre":      {"nom": "Sac de sucre (25 kg)",            "prix": 3.0,  "info": "Base de tous les alcools"},
-	"mais":       {"nom": "Sac de maïs (25 kg)",             "prix": 2.0,  "info": "Pour le whisky de maïs"},
-	"levure":     {"nom": "Paquet de levure",                "prix": 0.5,  "info": "Fait fermenter le moût"},
-	"genievre":   {"nom": "Sac de baies de genièvre",        "prix": 2.0,  "info": "Donne son goût au gin"},
-	"charbon":    {"nom": "Sac de charbon",                  "prix": 1.0,  "info": "Chauffe l'alambic"},
-	"bouteilles": {"nom": "Caisse de 12 bouteilles vides",   "prix": 1.2,  "info": "Pour mettre en bouteille"},
-	"whisky_ca":  {"nom": "Caisse de whisky canadien (12)",  "prix": 30.0, "info": "Contrebande, prêt à servir"},
-	"alambic":    {"nom": "Alambic en cuivre",               "prix": 60.0, "info": "Un poste de production de plus (4 max)"},
-}
-const RECIPES := {
-	"gin":    {"nom": "Gin de baignoire", "duree": 120.0, "sortie": 12, "besoin": {"sucre": 2, "levure": 1, "genievre": 1, "charbon": 1, "bouteilles": 1}},
-	"whisky": {"nom": "Whisky de maïs",   "duree": 180.0, "sortie": 12, "besoin": {"mais": 3, "sucre": 1, "levure": 1, "charbon": 1, "bouteilles": 1}},
-}
-var stills: Array = []          # [{recipe, running, t, auto, node, fire, label}]
-const STILL_SLOTS := [Vector3(0.6, 0, -11.2), Vector3(3.6, 0, -11.2), Vector3(0.6, 0, -7.6), Vector3(3.6, 0, -7.6)]
-var cart := {}                  # panier du catalogue
+# ------------------------------------------------------------------ objets placés (mode construction)
+var placed: Array = []              # [{id, type, loc, cell: Vector2i, rot, node, fire, label, still}]
+var next_id := 1
+var occupancy := {"bar": {}, "cave": {}, "entrepot": {}}   # Vector2i -> id
+var seats := {}                     # clé -> {pos: Vector3, taken}
 
-# ------------------------------------------------------------------ monde
+# ------------------------------------------------------------------ monde vivant
 var people: Array = []
-var seats: Array = []
 var order_queue: Array = []
 var serving: Array = []
 var barman_nodes: Array = []
-var worker_nodes: Array = []
+var waitress_nodes: Array = []
+var pianist_node = null
+var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
 var cars: Array = []
 var spawn_acc := 0.0
 var car_acc := 0.0
+var note_acc := 0.0
+var autosave_acc := 0.0
 var storage_node: Node3D
 var storage_dirty := true
+var site_node: Node3D               # terrain à vendre ou entrepôt
 var areas0: Array = []
 var areas1: Array = []
 
 const STREET_Z := 0.6
 const STREET_END := 46.0
 const DOOR_X := 0.0
+const WH_X := 14.0                  # centre de l'entrepôt
 var door_front := Vector3(DOOR_X, 0, STREET_Z)
 var door_in := Vector3(DOOR_X, 0, -2.2)
 
 var window_lit_mat: StandardMaterial3D
 var window_dark_mat: StandardMaterial3D
-var neon_mats: Array = []
+var neon_signs: Array = []
 var lamps: Array = []
-
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
 var env: Environment
@@ -96,15 +85,36 @@ var cam_target_rot := 0.0
 var cam_target_y := 0.0
 var dragging := false
 
+# ------------------------------------------------------------------ mode construction
+var build_on := false
+var build_type := ""                # objet en cours de placement
+var build_rot := 0
+var move_id := -1                   # objet qu'on est en train de déplacer
+var sel_id := -1                    # objet sélectionné
+var ghost: MeshInstance3D
+var ghost_mat: StandardMaterial3D
+var hover_loc := ""
+var hover_cell := Vector2i.ZERO
+var hover_ok := false
+
 # ------------------------------------------------------------------ interface
 var ui := {}
 var banner_t := 0.0
 var office_tab := "catalogue"
+var cart := {}
+var cart_dest := "cave"
+var _office_refresh_t := 0.0
 
+
+# ================================================================== DÉMARRAGE
 
 func _ready() -> void:
 	randomize()
 	get_viewport().physics_object_picking = true
+	_reset_today()
+	for loc in ["cave", "entrepot"]:
+		for k in D.RAW_KEYS:
+			raw[loc][k] = 0
 	level0 = Node3D.new()
 	level0.name = "RezDeChaussee"
 	add_child(level0)
@@ -112,128 +122,42 @@ func _ready() -> void:
 	level1.name = "SousSol"
 	add_child(level1)
 	_build_environment()
-	build_root = level0
 	_build_street()
 	_build_bar()
-	build_root = level1
 	_build_basement()
-	build_root = level0
 	_build_camera()
 	_build_ui()
-	_add_still()
+	_build_ghost()
+	var loaded := load_game()
+	if not loaded:
+		_new_game_defaults()
+	_build_site()
+	_rebuild_seats()
+	_update_staff()
+	_update_prestige()
 	set_level(0)
 	for i in 10:
 		_spawn_passerby(true)
-	show_banner("Chicago, 1930 — Descends au sous-sol (Tab) pour distiller tes premières bouteilles")
-
-
-# ================================================================== OUTILS DE CONSTRUCTION
-
-func _mat(c: Color, rough := 0.9) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	return m
-
-
-func _metal(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.metallic = 0.85
-	m.roughness = 0.25
-	return m
-
-
-func _emissive(c: Color, energy := 2.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = energy
-	return m
-
-
-func _box(size: Vector3, pos: Vector3, mat: Material, parent: Node = null) -> MeshInstance3D:
-	if parent == null:
-		parent = build_root
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-func _cyl(r: float, h: float, pos: Vector3, mat: Material, parent: Node = null, r_top := -1.0) -> MeshInstance3D:
-	if parent == null:
-		parent = build_root
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = r if r_top < 0.0 else r_top
-	cm.bottom_radius = r
-	cm.height = h
-	cm.radial_segments = 16
-	mi.mesh = cm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-func _sphere(r: float, pos: Vector3, mat: Material, parent: Node = null, hemi := false) -> MeshInstance3D:
-	if parent == null:
-		parent = build_root
-	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = r
-	sm.height = r * (1.0 if hemi else 2.0)
-	sm.is_hemisphere = hemi
-	sm.radial_segments = 20
-	sm.rings = 10
-	mi.mesh = sm
-	mi.position = pos
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
-
-
-func _label(text: String, pos: Vector3, size := 48, col := Color(1, 0.9, 0.6), parent: Node = null) -> Label3D:
-	if parent == null:
-		parent = build_root
-	var l := Label3D.new()
-	l.text = text
-	l.font_size = size
-	l.pixel_size = 0.01
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.modulate = col
-	l.outline_size = 10
-	l.position = pos
-	parent.add_child(l)
-	return l
-
-
-func _click_area(pos: Vector3, size: Vector3, cb: Callable, parent: Node = null) -> void:
-	if parent == null:
-		parent = build_root
-	var a := Area3D.new()
-	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	cs.shape = shape
-	a.add_child(cs)
-	a.position = pos
-	parent.add_child(a)
-	if level1.is_ancestor_of(a):
-		areas1.append(a)
+	if loaded:
+		show_banner("Partie chargée : jour %d" % day)
 	else:
-		areas0.append(a)
-	a.input_ray_pickable = view_level == (1 if level1.is_ancestor_of(a) else 0)
-	a.input_event.connect(func(_c, ev, _p, _n, _i):
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			cb.call()
-	)
+		show_banner("Chicago, 1930 — Descends au sous-sol (Tab) pour distiller tes premières bouteilles")
+
+
+func _reset_today() -> void:
+	today = {"clients": 0, "verres": 0, "recette": 0.0, "partis": 0, "produit": 0, "pourboires": 0.0}
+
+
+func _new_game_defaults() -> void:
+	raw["cave"] = {"sucre": 2, "mais": 0, "levure": 1, "genievre": 1, "charbon": 1, "bouteilles": 1}
+	for c in [Vector2i(-5, -7), Vector2i(-1, -7), Vector2i(2, -9), Vector2i(1, -5), Vector2i(-5, -4)]:
+		place_object("table2", "bar", c, 0, false)
+	place_object("alambic", "cave", Vector2i(0, -12), 0, false)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_game()
 
 
 # ================================================================== ENVIRONNEMENT ET RUE
@@ -262,18 +186,19 @@ func _build_environment() -> void:
 	moon.light_energy = 0.0
 	moon.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(moon)
-	window_lit_mat = _emissive(Color(1.0, 0.78, 0.4), 1.5)
-	window_dark_mat = _mat(Color(0.12, 0.14, 0.2), 0.2)
+	window_lit_mat = P.emissive(Color(1.0, 0.78, 0.4), 1.5)
+	window_dark_mat = P.mat(Color(0.12, 0.14, 0.2), 0.2)
 
 
 func _build_street() -> void:
-	_box(Vector3(120, 0.1, 60), Vector3(0, -0.06, 10), _mat(Color(0.13, 0.12, 0.12)))
-	_box(Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 0.4), _mat(Color(0.36, 0.33, 0.3)))
-	_box(Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 10.6), _mat(Color(0.36, 0.33, 0.3)))
+	var g := level0
+	P.box(g, Vector3(120, 0.1, 60), Vector3(0, -0.06, 10), P.mat(Color(0.13, 0.12, 0.12)))
+	P.box(g, Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 0.4), P.mat(Color(0.36, 0.33, 0.3)))
+	P.box(g, Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 10.6), P.mat(Color(0.36, 0.33, 0.3)))
 	for z in [4.3, 5.7]:
-		_box(Vector3(120, 0.03, 0.12), Vector3(0, 0.01, z), _mat(Color(0.45, 0.42, 0.4), 0.3))
+		P.box(g, Vector3(120, 0.03, 0.12), Vector3(0, 0.01, z), P.mat(Color(0.45, 0.42, 0.4), 0.3))
 	for mx in range(-56, 60, 6):
-		_box(Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), _mat(Color(0.75, 0.68, 0.45)))
+		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), P.mat(Color(0.75, 0.68, 0.45)))
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
 	var x := -STREET_END
 	while x < STREET_END:
@@ -281,495 +206,644 @@ func _build_street() -> void:
 		if x < 6.5 and x + w > -6.5:
 			x = 6.5
 			continue
+		if x < 19.5 and x + w > 8.5:          # emplacement de l'entrepôt
+			if x < 8.5:
+				w = 8.5 - x
+				if w > 1.5:
+					_building(x + w / 2.0, w - 0.3, randf_range(3.2, 4.5), cols[randi() % cols.size()])
+			x = 19.5
+			continue
 		var h := randf_range(6.0, 16.0)
-		if x > 0.0 and x < 30.0:
+		if x > 0.0 and x < 32.0:
 			h = randf_range(3.2, 4.5)
 		_building(x + w / 2.0, w - 0.3, h, cols[randi() % cols.size()])
 		x += w
 	x = -STREET_END
 	while x < STREET_END:
 		var w2 := randf_range(7.0, 11.0)
-		_box(Vector3(w2 - 0.4, 1.2, 6), Vector3(x + w2 / 2.0, 0.6, 15.5), _mat(Color(0.28, 0.24, 0.2)))
+		P.box(g, Vector3(w2 - 0.4, 1.2, 6), Vector3(x + w2 / 2.0, 0.6, 15.5), P.mat(Color(0.28, 0.24, 0.2)))
 		x += w2
 	for lx in range(-42, 46, 12):
 		_lamp(Vector3(lx, 0, 1.7))
 		_lamp(Vector3(lx + 6, 0, 9.3))
-	_sedan(Vector3(-14, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0, level0)
-	_sedan(Vector3(18, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0, level0)
-	_truck(Vector3(-26, 0, 9.0), 0.0, level0, false)
+	P.sedan(g, Vector3(-14, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
+	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
+	P.truck(g, Vector3(-26, 0, 9.0), 0.0, false)
 
 
 func _building(cx: float, w: float, h: float, col: Color) -> void:
+	var g := level0
 	var depth := 10.0
 	var front_z := -1.2
-	_box(Vector3(w, h, depth), Vector3(cx, h / 2.0, front_z - depth / 2.0), _mat(col))
-	_box(Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(cx, h + 0.15, front_z - depth / 2.0), _mat(col.darkened(0.35)))
+	P.box(g, Vector3(w, h, depth), Vector3(cx, h / 2.0, front_z - depth / 2.0), P.mat(col))
+	P.box(g, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(cx, h + 0.15, front_z - depth / 2.0), P.mat(col.darkened(0.35)))
 	var floors := int((h - 1.5) / 2.6)
-	var ncols := int(w / 1.8)
+	var ncols := maxi(1, int(w / 1.8))
 	for f in floors:
 		for c in ncols:
 			var wx := cx - w / 2.0 + (c + 0.5) * w / ncols
-			_box(Vector3(0.8, 1.2, 0.06), Vector3(wx, 2.4 + f * 2.6, front_z + 0.02), window_lit_mat if randf() < 0.45 else window_dark_mat)
-	_box(Vector3(w * 0.7, 1.4, 0.06), Vector3(cx, 0.95, front_z + 0.03), window_lit_mat if randf() < 0.6 else window_dark_mat)
+			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, 2.4 + f * 2.6, front_z + 0.02), window_lit_mat if randf() < 0.45 else window_dark_mat)
+	P.box(g, Vector3(w * 0.7, 1.4, 0.06), Vector3(cx, 0.95, front_z + 0.03), window_lit_mat if randf() < 0.6 else window_dark_mat)
 
 
 func _lamp(p: Vector3) -> void:
-	_cyl(0.07, 4.2, p + Vector3(0, 2.1, 0), _mat(Color(0.08, 0.08, 0.08), 0.4))
-	var bulb := _cyl(0.22, 0.4, p + Vector3(0, 4.3, 0), _emissive(Color(1.0, 0.85, 0.55), 2.5))
-	var l := OmniLight3D.new()
-	l.position = p + Vector3(0, 4.0, 0)
-	l.omni_range = 8.0
-	l.light_color = Color(1.0, 0.8, 0.5)
-	l.light_energy = 0.0
-	level0.add_child(l)
-	lamps.append({"light": l, "bulb": bulb})
+	P.cyl(level0, 0.07, 4.2, p + Vector3(0, 2.1, 0), P.mat(Color(0.08, 0.08, 0.08), 0.4))
+	P.cyl(level0, 0.22, 0.4, p + Vector3(0, 4.3, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+	var l := P.light(level0, p + Vector3(0, 4.0, 0), 8.0, Color(1.0, 0.8, 0.5), 0.0)
+	lamps.append(l)
 
 
-# ================================================================== VÉHICULES D'ÉPOQUE
-
-func _wheel(parent: Node3D, pos: Vector3, r: float, wheels: Array) -> void:
-	# roue à rayons façon années 30 : pneu, jante, 8 rayons et enjoliveur chromé
-	var pivot := Node3D.new()
-	pivot.position = pos
-	parent.add_child(pivot)
-	var tire := _cyl(r, 0.2, Vector3.ZERO, _mat(Color(0.04, 0.04, 0.04), 0.95), pivot)
-	tire.rotation_degrees = Vector3(90, 0, 0)
-	var rim := _cyl(r * 0.72, 0.22, Vector3.ZERO, _mat(Color(0.12, 0.12, 0.12), 0.6), pivot)
-	rim.rotation_degrees = Vector3(90, 0, 0)
-	for i in 8:
-		var spoke := _box(Vector3(r * 1.3, 0.035, 0.24), Vector3.ZERO, _metal(Color(0.75, 0.75, 0.72)), pivot)
-		spoke.rotation.z = i * PI / 8.0
-	var hub := _cyl(r * 0.22, 0.26, Vector3.ZERO, _metal(Color(0.85, 0.85, 0.8)), pivot)
-	hub.rotation_degrees = Vector3(90, 0, 0)
-	wheels.append(pivot)
-
-
-func _fender(parent: Node3D, pos: Vector3, length: float, mat: Material) -> void:
-	# aile bombée : demi-sphère étirée au-dessus de la roue
-	var f := _sphere(0.5, pos, mat, parent, true)
-	f.scale = Vector3(length, 0.9, 0.62)
+func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> void:
+	var a := Area3D.new()
+	var cs := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	cs.shape = shape
+	a.add_child(cs)
+	a.position = pos
+	parent.add_child(a)
+	if level1.is_ancestor_of(a):
+		areas1.append(a)
+	else:
+		areas0.append(a)
+	a.input_ray_pickable = view_level == (1 if level1.is_ancestor_of(a) else 0)
+	a.input_event.connect(func(_c, ev, _p, _n, _i):
+		if build_on:
+			return
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			cb.call()
+	)
 
 
-func _front_end(car: Node3D, x: float, body: Material, chrome: Material) -> void:
-	# calandre chromée verticale, phares ronds sur barre, pare-chocs
-	_box(Vector3(0.14, 0.82, 0.92), Vector3(x, 1.02, 0), chrome, car)
-	_box(Vector3(0.05, 0.66, 0.74), Vector3(x + 0.06, 1.02, 0), _mat(Color(0.08, 0.08, 0.08), 0.5), car)
-	for i in 7:
-		_box(Vector3(0.06, 0.64, 0.025), Vector3(x + 0.08, 1.02, -0.3 + i * 0.1), chrome, car)
-	_cyl(0.06, 0.12, Vector3(x + 0.02, 1.48, 0), chrome, car)                      # bouchon de radiateur
-	_box(Vector3(0.05, 0.05, 1.2), Vector3(x + 0.12, 1.2, 0), chrome, car)         # barre des phares
-	for z in [-0.58, 0.58]:
-		var lamp := _cyl(0.15, 0.16, Vector3(x + 0.18, 1.28, z), chrome, car)
-		lamp.rotation_degrees = Vector3(0, 0, 90)
-		var glass := _cyl(0.12, 0.02, Vector3(x + 0.27, 1.28, z), _emissive(Color(1, 0.92, 0.7), 1.2), car)
-		glass.rotation_degrees = Vector3(0, 0, 90)
-	_box(Vector3(0.1, 0.1, 1.75), Vector3(x + 0.3, 0.52, 0), chrome, car)           # pare-chocs
-	for z2 in [-0.6, 0.6]:
-		_box(Vector3(0.22, 0.05, 0.05), Vector3(x + 0.18, 0.52, z2), chrome, car)
-
-
-func _sedan(p: Vector3, col: Color, rot_y: float, parent: Node3D) -> Node3D:
-	# berline type Ford Model A (1928-1931)
-	var car := Node3D.new()
-	car.position = p
-	car.rotation.y = rot_y
-	parent.add_child(car)
-	var body := _metal(col)
-	body.metallic = 0.4
-	body.roughness = 0.35
-	var black := _mat(Color(0.03, 0.03, 0.03), 0.4)
-	var chrome := _metal(Color(0.85, 0.85, 0.82))
-	var glass := _mat(Color(0.12, 0.17, 0.22), 0.05)
-	var wheels: Array = []
-	for wx in [1.35, -1.3]:
-		for wz in [-0.74, 0.74]:
-			_wheel(car, Vector3(wx, 0.38, wz), 0.38, wheels)
-	_box(Vector3(3.0, 0.5, 1.36), Vector3(-0.15, 0.88, 0), body, car)                # caisse
-	_box(Vector3(1.25, 0.52, 0.96), Vector3(1.5, 1.0, 0), body, car)                 # capot
-	for i in 4:
-		_box(Vector3(0.5, 0.03, 0.02), Vector3(1.55, 0.95 + i * 0.07, 0.49), black, car)   # ouïes du capot
-		_box(Vector3(0.5, 0.03, 0.02), Vector3(1.55, 0.95 + i * 0.07, -0.49), black, car)
-	_box(Vector3(1.8, 0.82, 1.32), Vector3(-0.45, 1.53, 0), body, car)               # habitacle
-	_box(Vector3(1.98, 0.07, 1.44), Vector3(-0.45, 1.97, 0), black, car)             # toit
-	_box(Vector3(0.6, 0.48, 1.34), Vector3(-0.85, 1.58, 0), glass, car)              # vitres arrière
-	_box(Vector3(0.6, 0.48, 1.34), Vector3(0.0, 1.58, 0), glass, car)                # vitres avant
-	_box(Vector3(0.04, 0.5, 1.15), Vector3(0.47, 1.6, 0), glass, car)                # pare-brise vertical
-	_box(Vector3(0.05, 0.05, 1.36), Vector3(0.47, 1.87, 0), black, car)              # visière
-	_front_end(car, 2.13, body, chrome)
-	_box(Vector3(0.45, 0.55, 1.1), Vector3(-1.85, 0.95, 0), body, car)               # malle arrière
-	var spare := _cyl(0.36, 0.16, Vector3(-2.18, 1.0, 0), black, car)                # roue de secours
-	spare.rotation_degrees = Vector3(0, 0, 90)
-	var spare_hub := _cyl(0.12, 0.18, Vector3(-2.2, 1.0, 0), chrome, car)
-	spare_hub.rotation_degrees = Vector3(0, 0, 90)
-	_box(Vector3(0.08, 0.08, 1.6), Vector3(-2.32, 0.55, 0), chrome, car)             # pare-chocs arrière
-	for z3 in [-0.86, 0.86]:
-		_box(Vector3(1.6, 0.05, 0.24), Vector3(0.05, 0.5, z3), black, car)           # marchepieds
-	for fx in [[1.35, 1.25], [-1.3, 1.0]]:
-		for fz in [-0.74, 0.74]:
-			_fender(car, Vector3(fx[0], 0.62, fz), fx[1], black)
-	for z4 in [-0.56, 0.56]:
-		_box(Vector3(0.05, 0.08, 0.06), Vector3(-2.12, 0.98, z4), _emissive(Color(1, 0.15, 0.1), 1.5), car)  # feux
-	car.set_meta("wheels", wheels)
-	return car
-
-
-func _truck(p: Vector3, rot_y: float, parent: Node3D, loaded: bool) -> Node3D:
-	# camion plateau type Ford Model AA, ridelles en bois
-	var car := Node3D.new()
-	car.position = p
-	car.rotation.y = rot_y
-	parent.add_child(car)
-	var body := _metal(Color(0.16, 0.22, 0.16))
-	body.metallic = 0.3
-	body.roughness = 0.5
-	var black := _mat(Color(0.03, 0.03, 0.03), 0.4)
-	var chrome := _metal(Color(0.85, 0.85, 0.82))
-	var wood := _mat(Color(0.45, 0.32, 0.18))
-	var wheels: Array = []
-	_wheel(car, Vector3(1.6, 0.4, -0.76), 0.4, wheels)
-	_wheel(car, Vector3(1.6, 0.4, 0.76), 0.4, wheels)
-	for wz in [-0.82, -0.6, 0.6, 0.82]:
-		_wheel(car, Vector3(-1.5, 0.4, wz), 0.4, wheels)                              # roues jumelées
-	_box(Vector3(3.8, 0.18, 1.0), Vector3(0.0, 0.62, 0), black, car)                  # châssis
-	_box(Vector3(1.1, 0.52, 0.94), Vector3(1.8, 1.02, 0), body, car)                  # capot
-	_box(Vector3(1.0, 1.15, 1.4), Vector3(0.75, 1.42, 0), body, car)                  # cabine
-	_box(Vector3(1.08, 0.07, 1.5), Vector3(0.75, 2.02, 0), black, car)
-	_box(Vector3(0.5, 0.5, 1.42), Vector3(0.82, 1.6, 0), _mat(Color(0.12, 0.17, 0.22), 0.05), car)
-	_front_end(car, 2.38, body, chrome)
-	for fz in [-0.76, 0.76]:
-		_fender(car, Vector3(1.6, 0.66, fz), 1.15, black)
-	_box(Vector3(2.6, 0.1, 1.7), Vector3(-1.1, 0.96, 0), wood, car)                   # plateau
-	for i in 6:
-		var sx := -2.3 + i * 0.48
-		for z in [-0.83, 0.83]:
-			_box(Vector3(0.06, 0.65, 0.06), Vector3(sx, 1.3, z), wood, car)           # ridelles
-	for z2 in [-0.83, 0.83]:
-		_box(Vector3(2.6, 0.06, 0.05), Vector3(-1.1, 1.58, z2), wood, car)
-		_box(Vector3(2.6, 0.06, 0.05), Vector3(-1.1, 1.25, z2), wood, car)
-	_box(Vector3(0.05, 0.65, 1.7), Vector3(-2.4, 1.3, 0), wood, car)
-	if loaded:
-		for i in 6:
-			_box(Vector3(0.6, 0.45, 0.6), Vector3(-2.0 + (i % 3) * 0.7, 1.24, -0.38 + (i / 3) * 0.76), _mat(Color(0.55, 0.4, 0.22)), car)
-		_cyl(0.3, 0.7, Vector3(-0.3, 1.36, 0.4), wood, car)
-	car.set_meta("wheels", wheels)
-	return car
-
-
-func _spin_wheels(car: Node3D, dist: float) -> void:
-	if car.has_meta("wheels"):
-		for w in car.get_meta("wheels"):
-			w.rotation.z -= dist / 0.39
-
-
-# ================================================================== LE BAR (REZ-DE-CHAUSSÉE)
+# ================================================================== LE BAR (coque fixe)
 
 func _build_bar() -> void:
-	var wall := _mat(Color(0.45, 0.22, 0.16))
-	var low := _mat(Color(0.32, 0.16, 0.12))
-	_box(Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), _mat(Color(0.35, 0.22, 0.12), 0.6))
+	var g := level0
+	var wall := P.mat(Color(0.45, 0.22, 0.16))
+	var low := P.mat(Color(0.32, 0.16, 0.12))
+	P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.mat(Color(0.35, 0.22, 0.12), 0.6))
 	for i in 12:
-		_box(Vector3(0.04, 0.11, 12), Vector3(-5.5 + i, 0.06, -7), _mat(Color(0.25, 0.15, 0.08)))
-	_box(Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)
-	_box(Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
-	_box(Vector3(0.3, 0.6, 12), Vector3(6, 0.3, -7), low)
-	_box(Vector3(5.2, 0.6, 0.3), Vector3(-3.4, 0.3, -1), low)
-	_box(Vector3(5.2, 0.6, 0.3), Vector3(3.4, 0.3, -1), low)
-	_box(Vector3(0.15, 3.2, 0.15), Vector3(-0.8, 1.6, -1), low)
-	_box(Vector3(0.15, 3.2, 0.15), Vector3(0.8, 1.6, -1), low)
-	_box(Vector3(7, 1.1, 0.9), Vector3(-2, 0.55, -10.6), _mat(Color(0.3, 0.17, 0.08), 0.5))
-	_box(Vector3(7.1, 0.08, 1.0), Vector3(-2, 1.12, -10.6), _mat(Color(0.15, 0.1, 0.05), 0.3))
+		P.box(g, Vector3(0.04, 0.11, 12), Vector3(-5.5 + i, 0.06, -7), P.mat(Color(0.25, 0.15, 0.08)))
+	P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)
+	P.box(g, Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
+	P.box(g, Vector3(0.3, 0.6, 12), Vector3(6, 0.3, -7), low)
+	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(-3.4, 0.3, -1), low)
+	P.box(g, Vector3(5.2, 0.6, 0.3), Vector3(3.4, 0.3, -1), low)
+	P.box(g, Vector3(0.15, 3.2, 0.15), Vector3(-0.8, 1.6, -1), low)
+	P.box(g, Vector3(0.15, 3.2, 0.15), Vector3(0.8, 1.6, -1), low)
+	P.box(g, Vector3(7, 1.1, 0.9), Vector3(-2, 0.55, -10.6), P.mat(Color(0.3, 0.17, 0.08), 0.5))
+	P.box(g, Vector3(7.1, 0.08, 1.0), Vector3(-2, 1.12, -10.6), P.mat(Color(0.15, 0.1, 0.05), 0.3))
 	for s in 3:
-		_box(Vector3(7, 0.06, 0.4), Vector3(-2, 1.6 + s * 0.6, -12.7), _mat(Color(0.25, 0.15, 0.08)))
+		P.box(g, Vector3(7, 0.06, 0.4), Vector3(-2, 1.6 + s * 0.6, -12.7), P.mat(Color(0.25, 0.15, 0.08)))
 		for b in 16:
 			var c: Color = [Color(0.6, 0.35, 0.1), Color(0.2, 0.45, 0.2), Color(0.75, 0.75, 0.7)][randi() % 3]
-			_cyl(0.06, 0.32, Vector3(-5.2 + b * 0.42, 1.8 + s * 0.6, -12.7), _emissive(c, 0.35))
+			P.cyl(g, 0.06, 0.32, Vector3(-5.2 + b * 0.42, 1.8 + s * 0.6, -12.7), P.emissive(c, 0.35))
 	for i in 5:
 		var sx := -4.8 + i * 1.3
-		_cyl(0.22, 0.08, Vector3(sx, 0.75, -9.7), _mat(Color(0.5, 0.1, 0.08), 0.5))
-		_cyl(0.05, 0.75, Vector3(sx, 0.37, -9.7), _mat(Color(0.2, 0.2, 0.2), 0.3))
-		seats.append({"pos": Vector3(sx, 0, -9.3), "taken": null})
-	var tables := [Vector3(-3.5, 0, -6.2), Vector3(0.5, 0, -6.2), Vector3(3.2, 0, -8.8), Vector3(1.8, 0, -3.6), Vector3(-3.5, 0, -3.2)]
-	for t in tables:
-		_cyl(0.55, 0.06, t + Vector3(0, 0.8, 0), _mat(Color(0.3, 0.18, 0.1), 0.5))
-		_cyl(0.07, 0.8, t + Vector3(0, 0.4, 0), _mat(Color(0.15, 0.1, 0.05)))
-		_cyl(0.06, 0.25, t + Vector3(0.1, 0.95, 0), _emissive(Color(1, 0.8, 0.4), 0.6))
-		for side in [-1.0, 1.0]:
-			var sp: Vector3 = t + Vector3(side * 0.9, 0, 0)
-			_cyl(0.2, 0.5, sp + Vector3(0, 0.25, 0), _mat(Color(0.35, 0.2, 0.1)))
-			seats.append({"pos": sp, "taken": null})
-	_box(Vector3(1.6, 1.3, 0.7), Vector3(4.6, 0.65, -12.3), _mat(Color(0.05, 0.05, 0.05), 0.2))
-	_box(Vector3(1.0, 1.6, 0.6), Vector3(-5.3, 0.8, -1.9), _emissive(Color(0.9, 0.4, 0.15), 0.8))
+		P.cyl(g, 0.22, 0.08, Vector3(sx, 0.75, -9.7), P.mat(Color(0.5, 0.1, 0.08), 0.5))
+		P.cyl(g, 0.05, 0.75, Vector3(sx, 0.37, -9.7), P.mat(Color(0.2, 0.2, 0.2), 0.3))
+	# piano (le pianiste s'y installe)
+	P.box(g, Vector3(1.6, 1.3, 0.7), Vector3(4.6, 0.65, -12.3), P.mat(Color(0.05, 0.05, 0.05), 0.2))
+	P.box(g, Vector3(1.5, 0.05, 0.3), Vector3(4.6, 0.82, -11.85), P.mat(Color(0.95, 0.95, 0.9), 0.3))
+	P.box(g, Vector3(0.9, 0.45, 0.35), Vector3(4.6, 0.22, -11.25), P.mat(Color(0.1, 0.06, 0.04)))
+	P.box(g, Vector3(1.0, 1.6, 0.6), Vector3(-5.3, 0.8, -1.9), P.emissive(Color(0.9, 0.4, 0.15), 0.8))
 	for lp in [Vector3(-2, 3.2, -9), Vector3(2.5, 3.2, -5)]:
-		var l := OmniLight3D.new()
-		l.position = lp
-		l.omni_range = 7.0
-		l.light_color = Color(1.0, 0.7, 0.4)
-		l.light_energy = 1.4
-		level0.add_child(l)
-		_cyl(0.25, 0.15, lp + Vector3(0, 0.2, 0), _emissive(Color(1, 0.75, 0.4), 2.0))
-	# trappe et escalier vers le sous-sol (coin est)
-	_box(Vector3(1.4, 0.12, 2.6), Vector3(4.9, 0.06, -5.3), _mat(Color(0.02, 0.02, 0.02)))
+		P.light(g, lp, 7.0, Color(1.0, 0.7, 0.4), 1.4)
+		P.cyl(g, 0.25, 0.15, lp + Vector3(0, 0.2, 0), P.emissive(Color(1, 0.75, 0.4), 2.0))
+	# trappe et escalier vers le sous-sol
+	P.box(g, Vector3(1.4, 0.12, 2.6), Vector3(4.9, 0.06, -5.3), P.mat(Color(0.02, 0.02, 0.02)))
 	for i in 5:
-		_box(Vector3(1.2, 0.08, 0.4), Vector3(4.9, -0.05 - i * 0.3, -4.3 - i * 0.45), _mat(Color(0.3, 0.2, 0.1)))
-	_box(Vector3(0.06, 0.9, 2.6), Vector3(4.15, 0.45, -5.3), _mat(Color(0.2, 0.12, 0.06)))
-	_label("▼ Sous-sol", Vector3(4.9, 1.4, -5.3), 36, Color(0.9, 0.8, 0.5))
-	_click_area(Vector3(4.9, 0.6, -5.3), Vector3(1.6, 1.4, 2.8), func(): set_level(1))
+		P.box(g, Vector3(1.2, 0.08, 0.4), Vector3(4.9, -0.05 - i * 0.3, -4.3 - i * 0.45), P.mat(Color(0.3, 0.2, 0.1)))
+	P.box(g, Vector3(0.06, 0.9, 2.6), Vector3(4.15, 0.45, -5.3), P.mat(Color(0.2, 0.12, 0.06)))
+	P.label(g, "▼ Sous-sol", Vector3(4.9, 1.4, -5.3), 36, Color(0.9, 0.8, 0.5))
+	_click_area(g, Vector3(4.9, 0.6, -5.3), Vector3(1.6, 1.4, 2.8), func(): set_level(1))
 	# enseigne néon
-	_box(Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), _mat(Color(0.05, 0.03, 0.03)))
-	var neon_sign := Label3D.new()
-	neon_sign.text = "JOE'S"
-	neon_sign.font_size = 140
-	neon_sign.pixel_size = 0.006
-	neon_sign.position = Vector3(0, 3.6, -0.9)
-	neon_sign.modulate = Color(2.4, 0.5, 0.4)
-	level0.add_child(neon_sign)
-	neon_mats.append(neon_sign)
-	_update_staff()
+	P.box(g, Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), P.mat(Color(0.05, 0.03, 0.03)))
+	var neon := Label3D.new()
+	neon.text = "JOE'S"
+	neon.font_size = 140
+	neon.pixel_size = 0.006
+	neon.position = Vector3(0, 3.6, -0.9)
+	neon.modulate = Color(2.4, 0.5, 0.4)
+	g.add_child(neon)
+	neon_signs.append(neon)
+	# places au comptoir (fixes)
+	for i in 5:
+		seats["c%d" % i] = {"pos": Vector3(-4.8 + i * 1.3, 0, -9.3), "taken": null}
 
 
-# ================================================================== LE SOUS-SOL
+# ================================================================== LE SOUS-SOL (coque fixe)
 
 func _build_basement() -> void:
-	var y := BASE_Y
-	var stone := _mat(Color(0.33, 0.32, 0.3))
-	var stone_low := _mat(Color(0.26, 0.25, 0.24))
-	_box(Vector3(12.4, 0.2, 12.4), Vector3(0, y - 0.1, -7), _mat(Color(0.22, 0.21, 0.2), 0.95))   # dalle
+	var g := level1
+	var y := D.BASE_Y
+	var stone := P.mat(Color(0.33, 0.32, 0.3))
+	var stone_low := P.mat(Color(0.26, 0.25, 0.24))
+	P.box(g, Vector3(12.4, 0.2, 12.4), Vector3(0, y - 0.1, -7), P.mat(Color(0.22, 0.21, 0.2), 0.95))
 	for i in 6:
-		_box(Vector3(12.2, 0.01, 0.03), Vector3(0, y + 0.005, -12 + i * 2.0), _mat(Color(0.15, 0.15, 0.15)))
-	_box(Vector3(12.4, 3.6, 0.4), Vector3(0, y + 1.8, -13.2), stone)        # mur du fond
-	_box(Vector3(0.4, 3.6, 12.4), Vector3(-6.2, y + 1.8, -7), stone)        # mur ouest
-	_box(Vector3(0.4, 0.5, 12.4), Vector3(6.2, y + 0.25, -7), stone_low)    # mur est (coupé)
-	_box(Vector3(12.4, 0.5, 0.4), Vector3(0, y + 0.25, -0.8), stone_low)    # mur avant (coupé)
-	for px in [-1.5, 2.1]:
-		_box(Vector3(0.35, 3.6, 0.35), Vector3(px, y + 1.8, -6.2), _mat(Color(0.4, 0.38, 0.35)))    # piliers
+		P.box(g, Vector3(12.2, 0.01, 0.03), Vector3(0, y + 0.005, -12 + i * 2.0), P.mat(Color(0.15, 0.15, 0.15)))
+	P.box(g, Vector3(12.4, 3.6, 0.4), Vector3(0, y + 1.8, -13.2), stone)
+	P.box(g, Vector3(0.4, 3.6, 12.4), Vector3(-6.2, y + 1.8, -7), stone)
+	P.box(g, Vector3(0.4, 0.5, 12.4), Vector3(6.2, y + 0.25, -7), stone_low)
+	P.box(g, Vector3(12.4, 0.5, 0.4), Vector3(0, y + 0.25, -0.8), stone_low)
+	for px in [-1.5, 2.5]:
+		P.box(g, Vector3(0.35, 3.6, 0.35), Vector3(px, y + 1.8, -6.5), P.mat(Color(0.4, 0.38, 0.35)))
 	for bz in [-11.0, -7.0, -3.0]:
-		_box(Vector3(12.0, 0.25, 0.3), Vector3(0, y + 3.5, bz), _mat(Color(0.3, 0.2, 0.12)))         # poutres
-
-	# ---------- le bureau (coin nord-ouest)
-	_box(Vector3(0.12, 1.2, 5.4), Vector3(-1.6, y + 0.6, -10.4), _mat(Color(0.35, 0.22, 0.12)))    # cloison basse
-	_box(Vector3(0.06, 1.0, 5.4), Vector3(-1.6, y + 1.7, -10.4), _mat(Color(0.7, 0.75, 0.75, 0.35), 0.05))
-	_box(Vector3(4.2, 0.02, 4.8), Vector3(-3.9, y + 0.01, -10.5), _mat(Color(0.45, 0.08, 0.08)))    # tapis
-	_box(Vector3(2.0, 0.08, 1.0), Vector3(-3.8, y + 0.85, -10.6), _mat(Color(0.32, 0.18, 0.08), 0.4))  # bureau
+		P.box(g, Vector3(12.0, 0.25, 0.3), Vector3(0, y + 3.5, bz), P.mat(Color(0.3, 0.2, 0.12)))
+	# bureau
+	P.box(g, Vector3(0.12, 1.2, 5.4), Vector3(-1.6, y + 0.6, -10.4), P.mat(Color(0.35, 0.22, 0.12)))
+	P.box(g, Vector3(0.06, 1.0, 5.4), Vector3(-1.6, y + 1.7, -10.4), P.mat(Color(0.7, 0.75, 0.75, 0.35), 0.05))
+	P.box(g, Vector3(4.2, 0.02, 4.8), Vector3(-3.9, y + 0.01, -10.5), P.mat(Color(0.45, 0.08, 0.08)))
+	P.box(g, Vector3(2.0, 0.08, 1.0), Vector3(-3.8, y + 0.85, -10.6), P.mat(Color(0.32, 0.18, 0.08), 0.4))
 	for dx in [-0.85, 0.85]:
-		_box(Vector3(0.3, 0.8, 0.9), Vector3(-3.8 + dx, y + 0.4, -10.6), _mat(Color(0.28, 0.16, 0.07)))
-	_box(Vector3(0.5, 0.06, 0.35), Vector3(-4.2, y + 0.9, -10.5), _mat(Color(0.9, 0.85, 0.75)))       # registre
-	_cyl(0.06, 0.3, Vector3(-3.2, y + 1.04, -10.8), _metal(Color(0.7, 0.6, 0.3)))                     # lampe
-	_sphere(0.16, Vector3(-3.2, y + 1.2, -10.8), _emissive(Color(0.2, 0.8, 0.3), 0.8), null, true)
-	_box(Vector3(0.2, 0.1, 0.25), Vector3(-4.5, y + 0.94, -10.9), _mat(Color(0.05, 0.05, 0.05), 0.3))  # téléphone
-	_box(Vector3(0.6, 0.06, 0.6), Vector3(-3.8, y + 0.55, -9.7), _mat(Color(0.35, 0.08, 0.06)))       # fauteuil
-	_box(Vector3(0.6, 0.7, 0.08), Vector3(-3.8, y + 0.9, -9.4), _mat(Color(0.35, 0.08, 0.06)))
-	_box(Vector3(0.9, 1.1, 0.8), Vector3(-5.5, y + 0.55, -12.5), _metal(Color(0.25, 0.27, 0.3)))     # coffre-fort
-	var dial := _cyl(0.15, 0.05, Vector3(-5.5, y + 0.65, -12.08), _metal(Color(0.8, 0.7, 0.3)))
+		P.box(g, Vector3(0.3, 0.8, 0.9), Vector3(-3.8 + dx, y + 0.4, -10.6), P.mat(Color(0.28, 0.16, 0.07)))
+	P.box(g, Vector3(0.5, 0.06, 0.35), Vector3(-4.2, y + 0.9, -10.5), P.mat(Color(0.9, 0.85, 0.75)))
+	P.cyl(g, 0.06, 0.3, Vector3(-3.2, y + 1.04, -10.8), P.metal(Color(0.7, 0.6, 0.3)))
+	P.sphere(g, 0.16, Vector3(-3.2, y + 1.2, -10.8), P.emissive(Color(0.2, 0.8, 0.3), 0.8), true)
+	P.box(g, Vector3(0.2, 0.1, 0.25), Vector3(-4.5, y + 0.94, -10.9), P.mat(Color(0.05, 0.05, 0.05), 0.3))
+	P.box(g, Vector3(0.6, 0.06, 0.6), Vector3(-3.8, y + 0.55, -9.7), P.mat(Color(0.35, 0.08, 0.06)))
+	P.box(g, Vector3(0.6, 0.7, 0.08), Vector3(-3.8, y + 0.9, -9.4), P.mat(Color(0.35, 0.08, 0.06)))
+	P.box(g, Vector3(0.9, 1.1, 0.8), Vector3(-5.5, y + 0.55, -12.5), P.metal(Color(0.25, 0.27, 0.3)))
+	var dial := P.cyl(g, 0.15, 0.05, Vector3(-5.5, y + 0.65, -12.08), P.metal(Color(0.8, 0.7, 0.3)))
 	dial.rotation_degrees = Vector3(90, 0, 0)
-	_box(Vector3(0.7, 1.5, 0.6), Vector3(-2.3, y + 0.75, -12.6), _mat(Color(0.3, 0.32, 0.3), 0.6))    # classeur
-	var ol := OmniLight3D.new()
-	ol.position = Vector3(-3.6, y + 2.6, -10.4)
-	ol.omni_range = 5.5
-	ol.light_color = Color(1.0, 0.8, 0.5)
-	ol.light_energy = 1.5
-	level1.add_child(ol)
-	_label("BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
-	_click_area(Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
-
-	# ---------- l'atelier : établi d'embouteillage et étagère des bouteilles pleines
-	_box(Vector3(2.4, 0.9, 0.8), Vector3(2.0, y + 0.45, -3.2), _mat(Color(0.4, 0.28, 0.15)))
+	P.box(g, Vector3(0.7, 1.5, 0.6), Vector3(-2.3, y + 0.75, -12.6), P.mat(Color(0.3, 0.32, 0.3), 0.6))
+	P.light(g, Vector3(-3.6, y + 2.6, -10.4), 5.5, Color(1.0, 0.8, 0.5), 1.5)
+	P.label(g, "BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
+	_click_area(g, Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
+	# établi d'embouteillage et étagère des bouteilles pleines
+	P.box(g, Vector3(2.4, 0.9, 0.8), Vector3(2.0, y + 0.45, -3.2), P.mat(Color(0.4, 0.28, 0.15)))
 	for i in 8:
-		_cyl(0.05, 0.3, Vector3(1.0 + i * 0.28, y + 1.05, -3.2), _mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
-	_box(Vector3(0.5, 2.2, 3.0), Vector3(5.6, y + 1.1, -9.0), _mat(Color(0.3, 0.2, 0.1)))             # étagère
-	_label("ATELIER", Vector3(2.2, y + 3.0, -9.3), 44, Color(1, 0.85, 0.5))
-	var wl := OmniLight3D.new()
-	wl.position = Vector3(2.2, y + 3.0, -8.0)
-	wl.omni_range = 8.0
-	wl.light_color = Color(1.0, 0.75, 0.45)
-	wl.light_energy = 1.6
-	level1.add_child(wl)
-
-	# ---------- stockage des matières premières (coin sud-ouest)
-	_label("RÉSERVE", Vector3(-3.9, y + 2.4, -4.2), 40, Color(0.9, 0.8, 0.5))
+		P.cyl(g, 0.05, 0.3, Vector3(1.0 + i * 0.28, y + 1.05, -3.2), P.mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
+	P.box(g, Vector3(0.5, 2.2, 3.0), Vector3(5.6, y + 1.1, -9.0), P.mat(Color(0.3, 0.2, 0.1)))
+	P.label(g, "ATELIER", Vector3(2.2, y + 3.0, -9.3), 44, Color(1, 0.85, 0.5))
+	P.light(g, Vector3(2.2, y + 3.0, -8.0), 8.0, Color(1.0, 0.75, 0.45), 1.6)
+	P.label(g, "RÉSERVE", Vector3(-3.9, y + 2.4, -4.2), 40, Color(0.9, 0.8, 0.5))
 	storage_node = Node3D.new()
-	level1.add_child(storage_node)
-
-	# ---------- escalier qui remonte
+	g.add_child(storage_node)
 	for i in 8:
-		_box(Vector3(1.2, 0.2, 0.42), Vector3(4.9, y + 0.1 + i * 0.5, -1.6 - i * 0.42), _mat(Color(0.3, 0.2, 0.1)))
-	_label("▲ Bar", Vector3(4.9, y + 1.6, -2.6), 36, Color(0.9, 0.8, 0.5))
-	_click_area(Vector3(4.9, y + 1.0, -2.8), Vector3(1.6, 2.0, 3.0), func(): set_level(0))
+		P.box(g, Vector3(1.2, 0.2, 0.42), Vector3(4.9, y + 0.1 + i * 0.5, -1.6 - i * 0.42), P.mat(Color(0.3, 0.2, 0.1)))
+	P.label(g, "▲ Bar", Vector3(4.9, y + 1.6, -2.6), 36, Color(0.9, 0.8, 0.5))
+	_click_area(g, Vector3(4.9, y + 1.0, -2.8), Vector3(1.6, 2.0, 3.0), func(): set_level(0))
 
 
 func _rebuild_storage() -> void:
 	storage_dirty = false
 	for c in storage_node.get_children():
 		c.queue_free()
-	var y := BASE_Y
+	var y := D.BASE_Y
 	var looks := {
 		"sucre": [Color(0.92, 0.9, 0.85), "sac"], "mais": [Color(0.85, 0.7, 0.3), "sac"], "genievre": [Color(0.3, 0.35, 0.55), "sac"],
 		"charbon": [Color(0.1, 0.1, 0.1), "sac"], "levure": [Color(0.8, 0.75, 0.6), "boite"], "bouteilles": [Color(0.55, 0.42, 0.25), "caisse"]}
 	var col := 0
 	for k in looks:
-		var n: int = mini(raw[k], 9)
+		var n: int = mini(int(raw["cave"][k]), 9)
 		for i in n:
 			var x := -5.4 + col * 0.75
 			var z := -1.8 - (i % 3) * 0.75
-			var h := float(i / 3) * 0.42
+			var h := float(int(i / 3)) * 0.42
 			var c: Color = looks[k][0]
 			if looks[k][1] == "sac":
-				var s := _sphere(0.3, Vector3(x, y + 0.22 + h, z), _mat(c), storage_node)
+				var s := P.sphere(storage_node, 0.3, Vector3(x, y + 0.22 + h, z), P.mat(c))
 				s.scale = Vector3(1.0, 0.7, 0.8)
 			elif looks[k][1] == "boite":
-				_box(Vector3(0.35, 0.25, 0.35), Vector3(x, y + 0.13 + h * 0.6, z), _mat(c), storage_node)
+				P.box(storage_node, Vector3(0.35, 0.25, 0.35), Vector3(x, y + 0.13 + h * 0.6, z), P.mat(c))
 			else:
-				_box(Vector3(0.6, 0.38, 0.5), Vector3(x, y + 0.19 + h, z), _mat(c), storage_node)
+				P.box(storage_node, Vector3(0.6, 0.38, 0.5), Vector3(x, y + 0.19 + h, z), P.mat(c))
 		col += 1
-	# bouteilles pleines sur l'étagère
-	var full := 0
-	for sp in SPIRITS:
-		full += int(verres[sp] / 10)
+	var full := int(verres["gin"] / 10) + int(verres["whisky"] / 10)
 	for i in mini(full, 60):
 		var bc := Color(0.75, 0.75, 0.7) if i % 2 == 0 else Color(0.6, 0.35, 0.1)
-		_cyl(0.05, 0.3, Vector3(5.45, y + 0.4 + (i / 15) * 0.5, -10.3 + (i % 15) * 0.18), _emissive(bc, 0.2), storage_node)
+		P.cyl(storage_node, 0.05, 0.3, Vector3(5.45, y + 0.4 + int(i / 15) * 0.5, -10.3 + (i % 15) * 0.18), P.emissive(bc, 0.2))
+	# entrepôt : sacs et bouteilles visibles
+	if warehouse_owned and site_node != null:
+		var wn: Node3D = site_node.get_node_or_null("Stock")
+		if wn != null:
+			for c in wn.get_children():
+				c.queue_free()
+			var total := 0
+			for k in D.RAW_KEYS:
+				total += int(raw["entrepot"][k])
+			for i in mini(total, 30):
+				var s2 := P.sphere(wn, 0.3, Vector3(-4.2 + (i % 6) * 0.7, 0.25 + int(i / 18) * 0.4, 4.2 - int(i / 6) % 3 * 0.7), P.mat(Color(0.85, 0.8, 0.65)))
+				s2.scale = Vector3(1.0, 0.7, 0.8)
+			var wb := int(wh_bottles["gin"]) + int(wh_bottles["whisky"])
+			for i in mini(int(wb / 12), 20):
+				P.box(wn, Vector3(0.6, 0.4, 0.5), Vector3(3.6 - (i % 4) * 0.7, 0.2 + int(i / 8) * 0.42, 4.4 - int(i / 4) % 2 * 0.6), P.mat(Color(0.5, 0.38, 0.22)))
 
 
-# ------------------------------------------------------------------ alambics
+# ================================================================== L'ENTREPÔT (terrain à acheter)
 
-func _add_still() -> void:
-	if stills.size() >= STILL_SLOTS.size():
+func _build_site() -> void:
+	if site_node != null:
+		site_node.queue_free()
+	site_node = Node3D.new()
+	site_node.position = Vector3(WH_X, 0, -7)
+	level0.add_child(site_node)
+	if warehouse_owned:
+		P.warehouse(site_node)
+		var st := Node3D.new()
+		st.name = "Stock"
+		site_node.add_child(st)
+	else:
+		P.lot_for_sale(site_node)
+		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("catalogue"))
+	storage_dirty = true
+
+
+func buy_warehouse() -> void:
+	if warehouse_owned or money < D.WAREHOUSE_PRICE:
 		return
-	var slot: Vector3 = STILL_SLOTS[stills.size()]
-	var y := BASE_Y
-	var root := Node3D.new()
-	root.position = Vector3(slot.x, y, slot.z)
-	level1.add_child(root)
-	var copper := _metal(Color(0.78, 0.45, 0.25))
-	_box(Vector3(1.1, 0.5, 1.1), Vector3(0, 0.25, 0), _mat(Color(0.2, 0.18, 0.16)), root)          # foyer en briques
-	var fire := _box(Vector3(0.5, 0.25, 0.05), Vector3(0, 0.22, 0.56), _emissive(Color(1, 0.45, 0.1), 0.0), root)
-	_cyl(0.5, 0.9, Vector3(0, 0.95, 0), copper, root)                                                # cuve
-	_sphere(0.5, Vector3(0, 1.4, 0), copper, root, true)                                             # dôme
-	_cyl(0.08, 0.6, Vector3(0, 2.05, 0), copper, root)                                               # col de cygne
-	var pipe := _cyl(0.06, 1.2, Vector3(0.55, 2.2, 0), copper, root)
-	pipe.rotation_degrees = Vector3(0, 0, 70)
-	_cyl(0.32, 1.1, Vector3(1.15, 0.85, 0), _mat(Color(0.4, 0.28, 0.16)), root)                    # tonneau refroidisseur
-	for i in 4:
-		var coil := _cyl(0.34, 0.05, Vector3(1.15, 0.5 + i * 0.25, 0), copper, root)
-		coil.scale = Vector3(1.02, 1, 1.02)
-	_cyl(0.12, 0.22, Vector3(1.15, 0.11, 0.42), _mat(Color(0.3, 0.5, 0.3, 0.8), 0.1), root)         # bocal de récupération
-	var lbl := _label("", Vector3(0.3, 2.9, 0), 40, Color(1, 0.9, 0.6), root)
-	var st := {"recipe": "gin", "running": false, "t": 0.0, "auto": true, "node": root, "fire": fire, "label": lbl}
-	stills.append(st)
-	var idx := stills.size() - 1
-	_click_area(Vector3(0.5, 1.0, 0), Vector3(2.2, 2.2, 1.4), func(): open_office("production"), root)
-	_update_still_label(idx)
+	money -= D.WAREHOUSE_PRICE
+	warehouse_owned = true
+	_build_site()
+	show_banner("L'entrepôt de la 12e rue est à toi ! Installe-y des alambics et des colonnes (mode construction).")
+	_refresh_office()
 
 
-func _missing_for(recipe: String) -> Array:
+func buy_truck() -> void:
+	if money < D.TRUCK_PRICE:
+		return
+	money -= D.TRUCK_PRICE
+	own_trucks += 1
+	show_banner("Nouveau camion : il fera la navette entre l'entrepôt et le bar.")
+	_refresh_office()
+
+
+# ================================================================== OBJETS PLACÉS
+
+func _footprint(type: String, rot: int) -> Vector2i:
+	var s: Vector2i = D.PLACEABLES[type]["size"]
+	return Vector2i(s.y, s.x) if rot % 2 == 1 else s
+
+
+func _cells(type: String, cell: Vector2i, rot: int) -> Array:
+	var fp := _footprint(type, rot)
+	var out := []
+	for i in fp.x:
+		for j in fp.y:
+			out.append(cell + Vector2i(i, j))
+	return out
+
+
+func _center(type: String, loc: String, cell: Vector2i, rot: int) -> Vector3:
+	var fp := _footprint(type, rot)
+	return Vector3(cell.x + fp.x / 2.0, D.LOC_Y[loc], cell.y + fp.y / 2.0)
+
+
+func _cell_blocked(loc: String, c: Vector2i) -> bool:
+	var g: Array = D.LOC_GRID[loc]
+	if c.x < g[0] or c.x >= g[1] or c.y < g[2] or c.y >= g[3]:
+		return true
+	for r in D.LOC_BLOCKED[loc]:
+		if c.x >= r[0] and c.x < r[1] and c.y >= r[2] and c.y < r[3]:
+			return true
+	return false
+
+
+func can_place(type: String, loc: String, cell: Vector2i, rot: int, ignore_id := -1) -> bool:
+	if loc == "" or not (loc in D.PLACEABLES[type]["locs"]):
+		return false
+	if loc == "entrepot" and not warehouse_owned:
+		return false
+	for c in _cells(type, cell, rot):
+		if _cell_blocked(loc, c):
+			return false
+		if occupancy[loc].has(c) and occupancy[loc][c] != ignore_id:
+			return false
+	return true
+
+
+func place_object(type: String, loc: String, cell: Vector2i, rot: int, pay: bool) -> Dictionary:
+	var data: Dictionary = D.PLACEABLES[type]
+	if pay:
+		money -= data["prix"]
+	var node := Node3D.new()
+	var parent: Node3D = level1 if loc == "cave" else level0
+	parent.add_child(node)
+	var o := {"id": next_id, "type": type, "loc": loc, "cell": cell, "rot": rot, "node": node, "fire": null, "label": null, "still": null}
+	next_id += 1
+	_build_model(o)
+	_position_object(o)
+	for c in _cells(type, cell, rot):
+		occupancy[loc][c] = o["id"]
+	if data.has("still"):
+		o["still"] = {"recipe": "gin", "running": false, "t": 0.0, "auto": true}
+		var lbl := P.label(node, "", Vector3(0, 3.3 if type == "colonne" else 2.9, 0), 40, Color(1, 0.9, 0.6))
+		o["label"] = lbl
+		var oid: int = o["id"]
+		_click_area(node, Vector3(0, 1.0, 0), Vector3(2.0, 2.2, 2.0), func(): _select_from_click(oid))
+	placed.append(o)
+	return o
+
+
+func _select_from_click(_oid: int) -> void:
+	open_office("production")
+
+
+func _build_model(o: Dictionary) -> void:
+	var n: Node3D = o["node"]
+	match o["type"]:
+		"table2": P.table2(n)
+		"table4": P.table4(n)
+		"banquette": P.banquette(n)
+		"plante": P.plante(n)
+		"palmier": P.palmier(n)
+		"lampe": P.lampe(n)
+		"paravent": P.paravent(n)
+		"tapis": P.tapis(n)
+		"jukebox": P.jukebox(n)
+		"alambic": o["fire"] = P.alambic(n)
+		"colonne": o["fire"] = P.colonne(n)
+		"cuve": P.cuve(n)
+		"etagere": P.etagere(n)
+
+
+func _position_object(o: Dictionary) -> void:
+	var n: Node3D = o["node"]
+	n.position = _center(o["type"], o["loc"], o["cell"], o["rot"])
+	n.rotation.y = o["rot"] * PI / 2.0
+
+
+func _find(id: int) -> Dictionary:
+	for o in placed:
+		if o["id"] == id:
+			return o
+	return {}
+
+
+func _object_busy(o: Dictionary) -> bool:
+	# une table occupée par des clients ne peut pas être déplacée
+	if D.PLACEABLES[o["type"]].has("seats"):
+		for i in D.PLACEABLES[o["type"]]["seats"].size():
+			var key := "t%d_%d" % [o["id"], i]
+			if seats.has(key) and seats[key]["taken"] != null:
+				return true
+	if o["still"] != null and o["still"]["running"]:
+		return true
+	return false
+
+
+func sell_object(id: int) -> void:
+	var o := _find(id)
+	if o.is_empty():
+		return
+	if _object_busy(o):
+		show_banner("Impossible : l'objet est utilisé (clients assis ou fournée en cours).")
+		return
+	money += D.PLACEABLES[o["type"]]["prix"] * 0.5
+	for c in _cells(o["type"], o["cell"], o["rot"]):
+		occupancy[o["loc"]].erase(c)
+	o["node"].queue_free()
+	placed.erase(o)
+	sel_id = -1
+	_after_layout_change()
+
+
+func _after_layout_change() -> void:
+	_rebuild_seats()
+	_update_prestige()
+	storage_dirty = true
+	_refresh_build_panel()
+
+
+func _rebuild_seats() -> void:
+	var keep := {}
+	for k in seats:
+		keep[k] = seats[k]["taken"]
+	var new_seats := {}
+	for i in 5:
+		new_seats["c%d" % i] = {"pos": Vector3(-4.8 + i * 1.3, 0, -9.3), "taken": keep.get("c%d" % i, null)}
+	for o in placed:
+		var data: Dictionary = D.PLACEABLES[o["type"]]
+		if not data.has("seats"):
+			continue
+		var center: Vector3 = o["node"].position
+		for i in data["seats"].size():
+			var off: Vector3 = data["seats"][i]
+			var wp := center + off.rotated(Vector3.UP, o["rot"] * PI / 2.0)
+			var key := "t%d_%d" % [o["id"], i]
+			new_seats[key] = {"pos": Vector3(wp.x, 0, wp.z), "taken": keep.get(key, null)}
+	seats = new_seats
+
+
+func _update_prestige() -> void:
+	prestige = 0
+	for o in placed:
+		prestige += int(D.PLACEABLES[o["type"]].get("prestige", 0))
+
+
+func _has_jukebox() -> bool:
+	for o in placed:
+		if o["type"] == "jukebox":
+			return true
+	return false
+
+
+func _capacity(loc: String) -> int:
+	var c := D.BASE_CAPACITY
+	for o in placed:
+		if o["type"] == "etagere" and o["loc"] == loc:
+			c += D.SHELF_CAPACITY
+	return c
+
+
+func _stored(loc: String) -> int:
+	var t := 0
+	for k in D.RAW_KEYS:
+		t += int(raw[loc][k])
+	return t
+
+
+# ================================================================== PRODUCTION
+
+func _stills() -> Array:
+	var out := []
+	for o in placed:
+		if o["still"] != null:
+			out.append(o)
+	return out
+
+
+func _batch_mult(o: Dictionary) -> int:
+	return int(D.PLACEABLES[o["type"]]["still"]["lot"] / 12)
+
+
+func _missing_for(o: Dictionary) -> Array:
 	var miss := []
-	var need: Dictionary = RECIPES[recipe]["besoin"]
+	var mult := _batch_mult(o)
+	var need: Dictionary = D.RECIPES[o["still"]["recipe"]]["besoin"]
 	for k in need:
-		if raw[k] < need[k]:
-			miss.append("%s (%d/%d)" % [ITEMS[k]["nom"], raw[k], need[k]])
+		var n: int = int(need[k]) * mult
+		if int(raw[o["loc"]][k]) < n:
+			miss.append("%s (%d/%d)" % [D.ITEMS[k]["nom"], raw[o["loc"]][k], n])
 	return miss
 
 
-func start_still(i: int) -> bool:
-	var st: Dictionary = stills[i]
-	if st["running"]:
+func start_still(o: Dictionary) -> bool:
+	var st: Dictionary = o["still"]
+	if st["running"] or not _missing_for(o).is_empty():
 		return false
-	if not _missing_for(st["recipe"]).is_empty():
-		return false
-	var need: Dictionary = RECIPES[st["recipe"]]["besoin"]
+	var mult := _batch_mult(o)
+	var need: Dictionary = D.RECIPES[st["recipe"]]["besoin"]
 	for k in need:
-		raw[k] -= need[k]
+		raw[o["loc"]][k] = int(raw[o["loc"]][k]) - int(need[k]) * mult
 	st["running"] = true
 	st["t"] = 0.0
 	storage_dirty = true
 	return true
 
 
+func _still_duration(o: Dictionary) -> float:
+	return D.RECIPES[o["still"]["recipe"]]["duree"] * D.PLACEABLES[o["type"]]["still"]["duree"]
+
+
+func _still_speed(o: Dictionary) -> float:
+	# les cuves de fermentation proches accélèrent l'alambic (2 au maximum)
+	var n := 0
+	for c in placed:
+		if c["type"] == "cuve" and c["loc"] == o["loc"] and c["node"].position.distance_to(o["node"].position) < 3.2:
+			n += 1
+	return 1.0 + 0.25 * mini(n, 2)
+
+
 func _production(gdt: float) -> void:
-	var capacity := distillers * 2          # un distillateur s'occupe de deux alambics
-	var active := 0
-	for i in stills.size():
-		var st: Dictionary = stills[i]
-		if not st["running"] and st["auto"] and active < capacity:
-			start_still(i)
+	var active := {"cave": 0, "entrepot": 0}
+	for o in _stills():
+		var st: Dictionary = o["still"]
+		var loc: String = o["loc"]
+		var cap: int = int(staff[loc]) * 2
+		if not st["running"] and st["auto"] and active[loc] < cap:
+			start_still(o)
+		var heating := false
 		if st["running"]:
-			active += 1
-			if active <= capacity:
-				st["t"] += gdt
-				heat = minf(100.0, heat + gdt * 0.01)
-				var r: Dictionary = RECIPES[st["recipe"]]
-				if st["t"] >= r["duree"]:
+			active[loc] += 1
+			if active[loc] <= cap:
+				heating = true
+				st["t"] += gdt * _still_speed(o)
+				heat = minf(100.0, heat + gdt * (0.01 if loc == "cave" else 0.004))
+				if st["t"] >= _still_duration(o):
 					st["running"] = false
-					verres[st["recipe"]] += int(r["sortie"]) * 10
-					today["produit"] += int(r["sortie"])
-					storage_dirty = true
-					if view_level == 1:
-						_float_text(st["node"].global_position + Vector3(0, 3.2, 0), "+%d bouteilles de %s" % [r["sortie"], SPIRIT_NAME[st["recipe"]].to_lower()], Color(0.6, 1, 0.5))
+					var lot: int = int(D.PLACEABLES[o["type"]]["still"]["lot"])
+					if loc == "cave":
+						verres[st["recipe"]] += lot * 10
 					else:
-						show_banner("Production terminée : %d bouteilles de %s" % [r["sortie"], SPIRIT_NAME[st["recipe"]].to_lower()])
-		var on: bool = st["running"] and active <= capacity
-		var fm: StandardMaterial3D = st["fire"].material_override
-		fm.emission_energy_multiplier = (2.5 + randf() * 1.5) if on else 0.0
-		_update_still_label(i)
+						wh_bottles[st["recipe"]] += lot
+					today["produit"] += lot
+					storage_dirty = true
+					var msg := "+%d bouteilles de %s" % [lot, D.SPIRIT_NAME[st["recipe"]].to_lower()]
+					if (loc == "cave" and view_level == 1) or (loc == "entrepot" and view_level == 0):
+						_float_text(o["node"].global_position + Vector3(0, 3.4, 0), msg, Color(0.6, 1, 0.5))
+					else:
+						show_banner("Production terminée (%s) : %s" % [D.LOC_NAME[loc], msg])
+		if o["fire"] != null:
+			var fm: StandardMaterial3D = o["fire"].material_override
+			fm.emission_energy_multiplier = (2.5 + randf() * 1.5) if heating else 0.0
+		_update_still_label(o, heating)
 
 
-func _update_still_label(i: int) -> void:
-	var st: Dictionary = stills[i]
-	var r: Dictionary = RECIPES[st["recipe"]]
+func _update_still_label(o: Dictionary, heating: bool) -> void:
+	var st: Dictionary = o["still"]
+	var r: Dictionary = D.RECIPES[st["recipe"]]
 	var txt := ""
 	if st["running"]:
-		txt = "%s · %d %%" % [r["nom"], int(st["t"] / r["duree"] * 100.0)]
-		if distillers * 2 < _running_index(i) + 1:
-			txt += "\n(pas de distillateur)"
+		txt = "%s · %d %%" % [r["nom"], int(st["t"] / _still_duration(o) * 100.0)]
+		if not heating:
+			txt += "\n(il manque un distillateur)"
 	else:
-		var miss := _missing_for(st["recipe"])
-		txt = "%s · à l'arrêt" % r["nom"] if miss.is_empty() else "%s · il manque des ingrédients" % r["nom"]
-	st["label"].text = txt
+		txt = ("%s · à l'arrêt" % r["nom"]) if _missing_for(o).is_empty() else ("%s · ingrédients manquants" % r["nom"])
+	o["label"].text = txt
 
 
-func _running_index(i: int) -> int:
-	var n := 0
-	for j in i:
-		if stills[j]["running"]:
-			n += 1
-	return n
-
-
-# ------------------------------------------------------------------ personnel
+# ================================================================== PERSONNEL
 
 func _update_staff() -> void:
-	while barman_nodes.size() < barmen:
+	while barman_nodes.size() < int(staff["barman"]):
 		var b = PERSON.new()
 		level0.add_child(b)
-		b.setup(self, "barman", Color(0.92, 0.9, 0.85), Color(0.1, 0.1, 0.1), false)
+		b.setup(self, "barman", Color(0.92, 0.9, 0.85), Color(0.1, 0.1, 0.1), "none")
 		b.state = "idle"
 		b.position = Vector3(-4.5 + barman_nodes.size() * 2.0, 0, -11.6)
 		barman_nodes.append(b)
-	while barman_nodes.size() > barmen:
+	while barman_nodes.size() > int(staff["barman"]):
 		barman_nodes.pop_back().queue_free()
-	while worker_nodes.size() < distillers:
+	while waitress_nodes.size() < int(staff["serveuse"]):
 		var w = PERSON.new()
-		level1.add_child(w)
-		w.setup(self, "ouvrier", Color(0.35, 0.3, 0.22), Color(0.25, 0.2, 0.15), true)
-		w.state = "work"
-		w.position = Vector3(2.0, BASE_Y, -5.0)
-		worker_nodes.append({"node": w, "t": 0.0})
-	while worker_nodes.size() > distillers:
-		worker_nodes.pop_back()["node"].queue_free()
+		level0.add_child(w)
+		w.setup(self, "serveuse", Color(0.08, 0.08, 0.1), Color(0, 0, 0), "bun")
+		w.state = "idle"
+		w.home = Vector3(1.4 - waitress_nodes.size() * 0.6, 0, -9.5)
+		w.position = w.home
+		waitress_nodes.append(w)
+	while waitress_nodes.size() > int(staff["serveuse"]):
+		var wq = waitress_nodes.pop_back()
+		if wq.target != null and is_instance_valid(wq.target):
+			_complete_serve(wq.target)
+		wq.queue_free()
+	if int(staff["pianiste"]) > 0 and pianist_node == null:
+		pianist_node = PERSON.new()
+		level0.add_child(pianist_node)
+		pianist_node.setup(self, "pianiste", Color(0.1, 0.1, 0.12), Color(0.05, 0.05, 0.05), "fedora")
+		pianist_node.state = "idle"
+		pianist_node.position = Vector3(4.6, 0, -11.35)
+		pianist_node.rotation.y = PI
+		pianist_node.sit(true)
+	elif int(staff["pianiste"]) == 0 and pianist_node != null:
+		pianist_node.queue_free()
+		pianist_node = null
+	for loc in ["cave", "entrepot"]:
+		var arr: Array = worker_nodes[loc]
+		var want: int = int(staff[loc]) if (loc == "cave" or warehouse_owned) else 0
+		while arr.size() < want:
+			var wk = PERSON.new()
+			var wparent: Node3D = level1 if loc == "cave" else level0
+			wparent.add_child(wk)
+			wk.setup(self, "ouvrier", Color(0.35, 0.3, 0.22), Color(0.25, 0.2, 0.15), "cap")
+			wk.state = "work"
+			wk.position = Vector3(2.0, D.BASE_Y, -5.0) if loc == "cave" else Vector3(WH_X, 0, -4.0)
+			arr.append({"node": wk, "t": 0.0})
+		while arr.size() > want:
+			arr.pop_back()["node"].queue_free()
 
 
 func _workers(dt: float) -> void:
-	for wd in worker_nodes:
-		var w = wd["node"]
-		if w.path.is_empty():
-			wd["t"] -= dt
-			if wd["t"] <= 0.0:
-				wd["t"] = randf_range(3.0, 7.0)
-				var spots := []
-				for st in stills:
-					var sp: Vector3 = st["node"].position + Vector3(0.0, 0, 1.0)
-					spots.append(sp)
-				spots.append(Vector3(2.0, BASE_Y, -2.6))
-				w.go([spots[randi() % spots.size()] + Vector3(randf_range(-0.3, 0.3), 0, 0)])
+	for loc in ["cave", "entrepot"]:
+		for wd in worker_nodes[loc]:
+			var w = wd["node"]
+			if w.path.is_empty():
+				wd["t"] -= dt
+				if wd["t"] <= 0.0:
+					wd["t"] = randf_range(3.0, 7.0)
+					var spots := []
+					for o in _stills():
+						if o["loc"] == loc:
+							spots.append(o["node"].position + Vector3(0, 0, 1.4))
+					if spots.is_empty():
+						spots.append(w.position)
+					var s: Vector3 = spots[randi() % spots.size()]
+					w.go([s + Vector3(randf_range(-0.4, 0.4), 0, 0)])
+
+
+func pianist_playing() -> bool:
+	if pianist_node == null or not bar_open():
+		return false
+	var h := hour()
+	return h >= 20.0 or h < 2.0
+
+
+func hire(kind: String, d: int) -> void:
+	if kind == "entrepot" and not warehouse_owned:
+		show_banner("Achète d'abord l'entrepôt.")
+		return
+	staff[kind] = clampi(int(staff[kind]) + d, 0, int(D.STAFF[kind]["max"]))
+	_update_staff()
+	_refresh_office()
+
+
+func _daily_costs() -> float:
+	var c := D.RENT + (D.WAREHOUSE_RENT if warehouse_owned else 0.0)
+	for k in staff:
+		c += int(staff[k]) * float(D.STAFF[k]["salaire"])
+	return c
 
 
 # ================================================================== CAMÉRA ET NIVEAUX
@@ -792,13 +866,13 @@ func set_level(l: int) -> void:
 	view_level = l
 	level0.visible = l == 0
 	level1.visible = l == 1
-	cam_target_y = BASE_Y if l == 1 else 0.0
-	if ui.has("banner"):
-		show_banner("Sous-sol de Joe's : bureau, atelier et réserve" if l == 1 else "Retour au bar")
+	cam_target_y = D.BASE_Y if l == 1 else 0.0
 	for a in areas0:
-		a.input_ray_pickable = l == 0
+		if is_instance_valid(a):
+			a.input_ray_pickable = l == 0
 	for a in areas1:
-		a.input_ray_pickable = l == 1
+		if is_instance_valid(a):
+			a.input_ray_pickable = l == 1
 	if l == 1:
 		cam_pivot.position.x = 0.0
 		cam_pivot.position.z = -6.5
@@ -806,6 +880,14 @@ func set_level(l: int) -> void:
 	if ui.has("lvl0"):
 		ui["lvl0"].button_pressed = l == 0
 		ui["lvl1"].button_pressed = l == 1
+		show_banner("Sous-sol de Joe's : bureau, atelier et réserve" if l == 1 else "Rez-de-chaussée")
+	_refresh_build_panel()
+
+
+func focus_warehouse() -> void:
+	set_level(0)
+	cam_pivot.position.x = WH_X
+	cam_pivot.position.z = -6.0
 
 
 func _input(event: InputEvent) -> void:
@@ -831,6 +913,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			cam.size = clampf(cam.size * 1.1, 8.0, 60.0)
 		elif mb.button_index == MOUSE_BUTTON_RIGHT or mb.button_index == MOUSE_BUTTON_MIDDLE:
 			dragging = mb.pressed
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and build_on:
+			_build_click()
 	elif event is InputEventMouseMotion and dragging:
 		var mm := event as InputEventMouseMotion
 		var k := cam.size / get_viewport().get_visible_rect().size.y
@@ -845,8 +929,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			cam_target_rot -= PI / 2.0
 		elif ke.physical_keycode == KEY_SPACE:
 			set_speed(0.0 if speed_mult > 0.0 else 1.0)
+		elif ke.physical_keycode == KEY_R and build_on:
+			build_rot = (build_rot + 1) % 4
+		elif ke.keycode == KEY_B:
+			toggle_build()
 		elif ke.keycode == KEY_ESCAPE:
-			close_office()
+			if build_type != "" or move_id >= 0:
+				_cancel_placement()
+			elif build_on:
+				toggle_build()
+			else:
+				close_office()
+				ui["menu"].visible = false
+		elif ke.keycode == KEY_F5 and ke.ctrl_pressed:
+			save_game()
+			show_banner("Partie sauvegardée.")
 		elif ke.keycode == KEY_F11:
 			var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -884,10 +981,169 @@ func _camera_process(delta: float) -> void:
 	cam_pivot.position.y = lerpf(cam_pivot.position.y, cam_target_y, minf(1.0, delta * 6.0))
 
 
+# ================================================================== MODE CONSTRUCTION
+
+func _build_ghost() -> void:
+	ghost = MeshInstance3D.new()
+	ghost.mesh = BoxMesh.new()
+	ghost_mat = StandardMaterial3D.new()
+	ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.3, 0.4)
+	ghost.material_override = ghost_mat
+	ghost.visible = false
+	add_child(ghost)
+
+
+func toggle_build() -> void:
+	build_on = not build_on
+	_cancel_placement()
+	sel_id = -1
+	ui["build_panel"].visible = build_on
+	ui["build_btn"].button_pressed = build_on
+	if build_on:
+		close_office()
+		show_banner("Mode construction : choisis un objet, R pour tourner, clic pour placer. Clic sur un objet posé pour le déplacer ou le vendre.")
+	_refresh_build_panel()
+
+
+func start_placing(type: String) -> void:
+	if money < D.PLACEABLES[type]["prix"]:
+		show_banner("Pas assez d'argent.")
+		return
+	build_type = type
+	move_id = -1
+	sel_id = -1
+	_refresh_build_panel()
+
+
+func _cancel_placement() -> void:
+	build_type = ""
+	if move_id >= 0:
+		var o := _find(move_id)
+		if not o.is_empty():
+			o["node"].visible = true
+	move_id = -1
+	ghost.visible = false
+	_refresh_build_panel()
+
+
+func _mouse_loc_cell() -> void:
+	# quel lieu et quelle case sont sous la souris ?
+	hover_loc = ""
+	var mp := get_viewport().get_mouse_position()
+	var origin := cam.project_ray_origin(mp)
+	var dir := cam.project_ray_normal(mp)
+	var y := D.BASE_Y if view_level == 1 else 0.0
+	var hit = Plane(Vector3.UP, y).intersects_ray(origin, dir)
+	if hit == null:
+		return
+	var hp: Vector3 = hit
+	var cell := Vector2i(int(floor(hp.x)), int(floor(hp.z)))
+	var locs := ["cave"] if view_level == 1 else ["bar", "entrepot"]
+	for loc in locs:
+		var g: Array = D.LOC_GRID[loc]
+		if cell.x >= g[0] - 2 and cell.x < g[1] + 1 and cell.y >= g[2] - 1 and cell.y < g[3] + 2:
+			hover_loc = loc
+			hover_cell = cell
+			return
+
+
+func _ghost_process() -> void:
+	var type := build_type
+	if move_id >= 0:
+		type = _find(move_id)["type"]
+	if not build_on or type == "":
+		ghost.visible = false
+		return
+	_mouse_loc_cell()
+	if hover_loc == "":
+		ghost.visible = false
+		return
+	var fp := _footprint(type, build_rot)
+	var cell := hover_cell - Vector2i(int(fp.x / 2), int(fp.y / 2))
+	hover_cell = cell
+	hover_ok = can_place(type, hover_loc, cell, build_rot, move_id)
+	if build_type != "" and money < D.PLACEABLES[type]["prix"]:
+		hover_ok = false
+	(ghost.mesh as BoxMesh).size = Vector3(fp.x - 0.1, 0.25, fp.y - 0.1)
+	ghost.position = _center(type, hover_loc, cell, build_rot) + Vector3(0, 0.15, 0)
+	ghost_mat.albedo_color = Color(0.3, 1.0, 0.3, 0.45) if hover_ok else Color(1.0, 0.25, 0.2, 0.45)
+	ghost.visible = true
+
+
+func _build_click() -> void:
+	if build_type != "":
+		if hover_ok:
+			place_object(build_type, hover_loc, hover_cell, build_rot, true)
+			_after_layout_change()
+			if money < D.PLACEABLES[build_type]["prix"]:
+				build_type = ""
+				ghost.visible = false
+		return
+	if move_id >= 0:
+		if hover_ok:
+			var o := _find(move_id)
+			for c in _cells(o["type"], o["cell"], o["rot"]):
+				occupancy[o["loc"]].erase(c)
+			if o["loc"] != hover_loc:
+				var np: Node3D = level1 if hover_loc == "cave" else level0
+				o["node"].reparent(np)
+			o["loc"] = hover_loc
+			o["cell"] = hover_cell
+			o["rot"] = build_rot
+			for c in _cells(o["type"], o["cell"], o["rot"]):
+				occupancy[o["loc"]][c] = o["id"]
+			_position_object(o)
+			o["node"].visible = true
+			move_id = -1
+			ghost.visible = false
+			_after_layout_change()
+		return
+	# sélection d'un objet déjà posé
+	_mouse_loc_cell()
+	sel_id = -1
+	if hover_loc != "" and occupancy[hover_loc].has(hover_cell):
+		sel_id = occupancy[hover_loc][hover_cell]
+	_refresh_build_panel()
+
+
+func start_move(id: int) -> void:
+	var o := _find(id)
+	if o.is_empty():
+		return
+	if _object_busy(o):
+		show_banner("Impossible : l'objet est utilisé (clients assis ou fournée en cours).")
+		return
+	move_id = id
+	build_rot = o["rot"]
+	o["node"].visible = false
+	sel_id = -1
+	_refresh_build_panel()
+
+
+func rotate_selected(id: int) -> void:
+	var o := _find(id)
+	if o.is_empty() or _object_busy(o):
+		return
+	var nr: int = (int(o["rot"]) + 1) % 4
+	if not can_place(o["type"], o["loc"], o["cell"], nr, id):
+		show_banner("Pas assez de place pour tourner cet objet ici.")
+		return
+	for c in _cells(o["type"], o["cell"], o["rot"]):
+		occupancy[o["loc"]].erase(c)
+	o["rot"] = nr
+	for c in _cells(o["type"], o["cell"], o["rot"]):
+		occupancy[o["loc"]][c] = o["id"]
+	_position_object(o)
+	_after_layout_change()
+
+
 # ================================================================== BOUCLE DE JEU
 
 func _process(delta: float) -> void:
 	_camera_process(delta)
+	_ghost_process()
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -896,11 +1152,22 @@ func _process(delta: float) -> void:
 		_production(gdt)
 		_workers(delta * speed_mult)
 		_move_vehicles(delta * speed_mult)
+		_shuttle_dispatch()
 		heat = maxf(0.0, heat - gdt * 0.03)
 		if heat >= 100.0:
 			_police_raid()
+		if pianist_playing():
+			note_acc += delta * speed_mult
+			if note_acc > 1.2:
+				note_acc = 0.0
+				if view_level == 0:
+					_float_text(Vector3(4.6 + randf_range(-0.6, 0.6), 2.0, -12.0), ["♪", "♫", "♬"][randi() % 3], Color(1, 0.9, 0.6))
 	if storage_dirty:
 		_rebuild_storage()
+	autosave_acc += delta
+	if autosave_acc > 120.0:
+		autosave_acc = 0.0
+		save_game()
 	_day_night()
 	_update_ui(delta)
 
@@ -909,11 +1176,12 @@ func _advance_time(gdt: float) -> void:
 	var before := game_min
 	game_min += gdt
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
-		var cost := barmen * BARMAN_WAGE + distillers * DISTILLER_WAGE + RENT
+		var cost := _daily_costs()
 		money -= cost
-		show_banner("Jour %d terminé : %d clients, %s de recette, %d bouteilles produites, %s de frais" % [day, today["clients"], _usd(today["recette"]), today["produit"], _usd(cost)])
+		show_banner("Jour %d : %d clients, %s de recette, %d bouteilles produites, %s de frais" % [day, today["clients"], _usd(today["recette"]), today["produit"], _usd(cost)])
 		day += 1
-		today = {"clients": 0, "verres": 0, "recette": 0.0, "partis": 0, "produit": 0}
+		_reset_today()
+		save_game()
 	if closed_until > 0.0 and game_min >= closed_until:
 		closed_until = -1.0
 		show_banner("La police est partie. Joe's peut rouvrir.")
@@ -952,9 +1220,9 @@ func _day_night() -> void:
 		env.ambient_light_energy = lerpf(0.55, 0.3, n)
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
 	for l in lamps:
-		l["light"].light_energy = n * 2.2
+		l.light_energy = n * 2.2
 	var flick := 1.0 if randf() > 0.01 else 0.3
-	for s in neon_mats:
+	for s in neon_signs:
 		s.modulate = Color(0.6, 0.15, 0.12).lerp(Color(2.4, 0.5, 0.4), maxf(n, 0.2) * flick) if bar_open() else Color(0.2, 0.08, 0.08)
 
 
@@ -962,7 +1230,7 @@ func bar_open() -> bool:
 	return is_open and closed_until < 0.0
 
 
-# ------------------------------------------------------------------ passants et clients
+# ================================================================== CLIENTS
 
 func _spawn(gdt: float) -> void:
 	var h := hour()
@@ -981,15 +1249,33 @@ func _spawn(gdt: float) -> void:
 		_spawn_car()
 
 
+func _client_mix() -> Dictionary:
+	var chic := clampf((prestige - 4) * 0.04, 0.0, 0.35)
+	var gang := 0.18
+	return {"chic": chic, "gangster": gang, "ouvrier": 1.0 - chic - gang}
+
+
+func _pick_ctype() -> String:
+	var mix := _client_mix()
+	var r := randf()
+	for k in mix:
+		r -= mix[k]
+		if r <= 0.0:
+			return k
+	return "ouvrier"
+
+
 func _spawn_passerby(anywhere: bool) -> void:
 	if people.size() > 60:
 		return
+	var ct := _pick_ctype()
+	var cd: Dictionary = D.CLIENTS[ct]
 	var p = PERSON.new()
 	level0.add_child(p)
-	var coats := [Color(0.25, 0.2, 0.15), Color(0.2, 0.2, 0.24), Color(0.35, 0.3, 0.25), Color(0.12, 0.12, 0.12), Color(0.4, 0.15, 0.2), Color(0.2, 0.3, 0.35)]
-	var hats := [Color(0.08, 0.07, 0.06), Color(0.25, 0.2, 0.15), Color(0.3, 0.3, 0.32)]
-	p.setup(self, "passant", coats[randi() % coats.size()], hats[randi() % hats.size()], randf() < 0.85)
-	p.pref = SPIRITS[randi() % SPIRITS.size()]
+	var coats: Array = cd["coats"]
+	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
+	p.ctype = ct
+	p.pref = "gin" if randf() < float(cd["gin"]) else "whisky"
 	var left := randf() < 0.5
 	var z := STREET_Z + randf_range(-0.5, 0.6)
 	var start := Vector3(-STREET_END if left else STREET_END, 0, z)
@@ -1006,14 +1292,13 @@ func _spawn_passerby(anywhere: bool) -> void:
 	people.append(p)
 
 
-func _price_factor() -> float:
-	var f := 0.0
-	for sp in SPIRITS:
-		f += clampf(1.6 - (prices[sp] - REF_PRICE[sp] + 0.05) / 0.35, 0.05, 1.6)
-	return f / SPIRITS.size()
+func _price_ok(ct: String, sp: String) -> float:
+	var cd: Dictionary = D.CLIENTS[ct]
+	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	return clampf(1.5 - (ratio - 0.85) * float(cd["sens"]) * 2.0, 0.05, 1.5)
 
 
-func _entry_chance() -> float:
+func entry_chance(ct: String, sp: String) -> float:
 	if not bar_open():
 		return 0.0
 	var h := hour()
@@ -1022,16 +1307,23 @@ func _entry_chance() -> float:
 		hf = 1.0
 	elif h >= 2.0 and h < 6.0:
 		hf = 0.4
-	return clampf(0.32 * hf * _price_factor() * reputation, 0.0, 0.92)
+	var bonus := 1.0 + prestige * 0.03
+	if pianist_playing():
+		bonus *= 1.35
+	if _has_jukebox():
+		bonus *= 1.08
+	if ct == "chic" and prestige < 6:
+		bonus *= 0.15
+	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus, 0.0, 0.92)
 
 
-func _free_seat() -> int:
+func _free_seat() -> String:
 	var opts := []
-	for i in seats.size():
-		if seats[i]["taken"] == null:
-			opts.append(i)
+	for k in seats:
+		if seats[k]["taken"] == null:
+			opts.append(k)
 	if opts.is_empty():
-		return -1
+		return ""
 	return opts[randi() % opts.size()]
 
 
@@ -1041,7 +1333,7 @@ func on_person_arrived(p) -> void:
 			if not p.checked_door:
 				p.checked_door = true
 				var s := _free_seat()
-				if s >= 0 and randf() < _entry_chance():
+				if s != "" and randf() < entry_chance(p.ctype, p.pref):
 					seats[s]["taken"] = p
 					p.seat = s
 					p.state = "to_seat"
@@ -1054,11 +1346,20 @@ func on_person_arrived(p) -> void:
 		"to_seat":
 			p.state = "wait_order"
 			p.waited = 0.0
-			p.patience = randf_range(20.0, 40.0)
+			p.patience = randf_range(20.0, 40.0) * (1.4 if int(staff["serveuse"]) > 0 else 1.0)
 			p.sit(true)
 			order_queue.append(p)
 		"leaving":
 			_remove(p)
+		"deliver":
+			var c = p.target
+			p.target = null
+			if c != null and is_instance_valid(c):
+				_complete_serve(c)
+			p.state = "return"
+			p.go([p.home])
+		"return":
+			p.state = "idle"
 
 
 func _serve(gdt: float) -> void:
@@ -1067,33 +1368,68 @@ func _serve(gdt: float) -> void:
 		if s["t"] <= 0.0:
 			serving.erase(s)
 			var c = s["client"]
-			if is_instance_valid(c) and c.state == "wait_order":
-				var sp: String = c.pref
-				if verres[sp] <= 0:
-					sp = "whisky" if sp == "gin" else "gin"
-				if verres[sp] > 0:
-					verres[sp] -= 1
-					var pr: float = prices[sp]
-					money += pr
-					today["verres"] += 1
-					today["recette"] += pr
-					heat = minf(100.0, heat + 0.45)
-					c.drinks += 1
-					var happy := clampf(1.15 - c.waited / c.patience * 0.6 - maxf(0.0, pr - REF_PRICE[sp]) * 0.9 - (0.15 if sp != c.pref else 0.0), 0.0, 1.0)
-					satisfaction = lerpf(satisfaction, happy, 0.08)
-					c.state = "drinking"
-					c.timer = randf_range(15.0, 35.0)
-					if int(verres[sp]) % 10 == 0:
-						storage_dirty = true
-					_float_text(c.global_position + Vector3(0, 2.0, 0), "%s +%s" % [SPIRIT_NAME[sp], _usd(pr)], Color(0.6, 1.0, 0.5))
-				else:
-					_float_text(c.global_position + Vector3(0, 2.0, 0), "Plus d'alcool !", Color(1, 0.4, 0.3))
-					_client_leaves(c)
-	while serving.size() < barmen and not order_queue.is_empty():
+			if not (is_instance_valid(c) and c.state == "wait_order"):
+				continue
+			var at_table: bool = not String(c.seat).begins_with("c")
+			var w = _idle_waitress() if at_table else null
+			if w != null:
+				w.state = "deliver"
+				w.target = c
+				var sp: Vector3 = seats[c.seat]["pos"] if seats.has(c.seat) else c.position
+				w.go([sp + Vector3(0, 0, 0.55)])
+				c.state = "served_soon"
+			else:
+				_complete_serve(c)
+	while serving.size() < int(staff["barman"]) and not order_queue.is_empty():
 		var c2 = order_queue.pop_front()
 		if is_instance_valid(c2) and c2.state == "wait_order":
-			serving.append({"client": c2, "t": 3.0})
+			var at_table2: bool = not String(c2.seat).begins_with("c")
+			var t := 2.0
+			if at_table2 and int(staff["serveuse"]) == 0:
+				t = 4.0
+			serving.append({"client": c2, "t": t})
 	reputation = lerpf(reputation, 0.5 + satisfaction, 0.002)
+
+
+func _idle_waitress():
+	for w in waitress_nodes:
+		if w.state == "idle":
+			return w
+	return null
+
+
+func _complete_serve(c) -> void:
+	if not is_instance_valid(c) or c.state == "leaving":
+		return
+	var sp: String = c.pref
+	if verres[sp] <= 0:
+		sp = "whisky" if sp == "gin" else "gin"
+	if verres[sp] <= 0:
+		_float_text(c.global_position + Vector3(0, 2.0, 0), "Plus d'alcool !", Color(1, 0.4, 0.3))
+		_client_leaves(c)
+		return
+	var cd: Dictionary = D.CLIENTS[c.ctype]
+	verres[sp] -= 1
+	var pr: float = prices[sp]
+	var ratio: float = pr / (D.REF_PRICE[sp] * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	var happy: float = 1.15 - c.waited / c.patience * 0.6 - maxf(0.0, ratio - 1.0) * 0.8 * float(cd["sens"]) - (0.15 if sp != c.pref else 0.0)
+	happy += prestige * 0.01
+	if c.ctype == "chic" and pianist_playing():
+		happy += 0.15
+	happy = clampf(happy, 0.0, 1.0)
+	var tip := pr * float(cd["tip"]) * happy
+	money += pr + tip
+	today["verres"] += 1
+	today["recette"] += pr + tip
+	today["pourboires"] += tip
+	heat = minf(100.0, heat + 0.45 + float(cd["heat"]))
+	c.drinks += 1
+	satisfaction = lerpf(satisfaction, happy, 0.08)
+	c.state = "drinking"
+	c.timer = randf_range(15.0, 35.0)
+	if int(verres[sp]) % 10 == 0:
+		storage_dirty = true
+	_float_text(c.global_position + Vector3(0, 2.0, 0), "%s +%s" % [D.SPIRIT_NAME[sp], _usd(pr + tip)], Color(0.6, 1.0, 0.5))
 
 
 func on_client_finished_drink(c) -> void:
@@ -1114,9 +1450,9 @@ func on_client_gave_up(c) -> void:
 
 func _client_leaves(c) -> void:
 	order_queue.erase(c)
-	if c.seat >= 0:
+	if String(c.seat) != "" and seats.has(c.seat):
 		seats[c.seat]["taken"] = null
-		c.seat = -1
+	c.seat = ""
 	c.sit(false)
 	c.state = "leaving"
 	c.go([door_in, door_front, c.exit_point])
@@ -1128,7 +1464,7 @@ func _remove(p) -> void:
 	p.queue_free()
 
 
-# ------------------------------------------------------------------ circulation et livraisons
+# ================================================================== VÉHICULES, LIVRAISONS, NAVETTE
 
 func _spawn_car() -> void:
 	var dir := 1.0 if randf() < 0.5 else -1.0
@@ -1136,9 +1472,9 @@ func _spawn_car() -> void:
 	var z := 6.6 if dir > 0.0 else 3.4
 	var c: Node3D
 	if randf() < 0.2:
-		c = _truck(Vector3(-55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, level0, randf() < 0.5)
+		c = P.truck(level0, Vector3(-55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, randf() < 0.5)
 	else:
-		c = _sedan(Vector3(-55.0 * dir, 0, z), cols[randi() % cols.size()], 0.0 if dir > 0.0 else PI, level0)
+		c = P.sedan(level0, Vector3(-55.0 * dir, 0, z), cols[randi() % cols.size()], 0.0 if dir > 0.0 else PI)
 	cars.append({"node": c, "dir": dir, "speed": randf_range(6.0, 9.0)})
 
 
@@ -1147,96 +1483,149 @@ func _move_vehicles(dt: float) -> void:
 		var n: Node3D = c["node"]
 		var d: float = c["speed"] * dt
 		n.position.x += c["dir"] * d
-		_spin_wheels(n, d)
+		P.spin_wheels(n, d)
 		if absf(n.position.x) > 58.0:
 			n.queue_free()
 			cars.erase(c)
 	for t in trucks.duplicate():
 		var n2: Node3D = t["node"]
+		var before := n2.position.x
 		match t["state"]:
 			"in":
-				var before := n2.position.x
-				n2.position.x = move_toward(n2.position.x, 2.5, 9.0 * dt)
-				_spin_wheels(n2, n2.position.x - before)
-				if is_equal_approx(n2.position.x, 2.5):
+				n2.position.x = move_toward(n2.position.x, t["stop"], 9.0 * dt)
+				if is_equal_approx(n2.position.x, t["stop"]):
 					t["state"] = "unload"
 					t["t"] = 2.5
 			"unload":
 				t["t"] -= dt
 				if t["t"] <= 0.0:
-					var cargo: Dictionary = t["cargo"]
-					for k in cargo:
-						if k == "whisky_ca":
-							verres["whisky"] += int(cargo[k]) * 120
-						elif k == "alambic":
-							for i in int(cargo[k]):
-								_add_still()
-						else:
-							raw[k] += int(cargo[k])
-					storage_dirty = true
-					_float_text(n2.global_position + Vector3(0, 3, 0), "Livraison déchargée", Color(1, 0.85, 0.4))
-					show_banner("La livraison est arrivée au sous-sol.")
+					_unload(t)
 					t["state"] = "out"
 			"out":
-				n2.position.x += 9.0 * dt
-				_spin_wheels(n2, 9.0 * dt)
-				if n2.position.x > 58.0:
+				n2.position.x = move_toward(n2.position.x, t["end"], 9.0 * dt)
+				if is_equal_approx(n2.position.x, t["end"]):
 					n2.queue_free()
 					trucks.erase(t)
+		P.spin_wheels(n2, absf(n2.position.x - before))
+
+
+func _unload(t: Dictionary) -> void:
+	var n2: Node3D = t["node"]
+	var cargo_node = n2.get_node_or_null("Cargo")
+	if cargo_node != null:
+		cargo_node.visible = false
+	if t["kind"] == "shuttle":
+		for sp in D.SPIRITS:
+			verres[sp] += int(t["load"][sp]) * 10
+		_float_text(n2.global_position + Vector3(0, 3, 0), "+%d bouteilles pour le bar" % (int(t["load"]["gin"]) + int(t["load"]["whisky"])), Color(1, 0.85, 0.4))
+	else:
+		var dest: String = t["dest"]
+		var cargo: Dictionary = t["cargo"]
+		for k in cargo:
+			if k == "whisky_ca":
+				verres["whisky"] += int(cargo[k]) * 120
+			else:
+				raw[dest][k] = int(raw[dest][k]) + int(cargo[k])
+		_float_text(n2.global_position + Vector3(0, 3, 0), "Livraison déchargée", Color(1, 0.85, 0.4))
+		show_banner("Livraison arrivée : %s." % D.LOC_NAME[dest])
+	storage_dirty = true
 
 
 func cart_total() -> float:
 	var tot := 0.0
 	for k in cart:
-		tot += ITEMS[k]["prix"] * cart[k]
+		tot += D.ITEMS[k]["prix"] * cart[k]
 	return tot
+
+
+func _cart_raw_units() -> int:
+	var u := 0
+	for k in cart:
+		if k != "whisky_ca":
+			u += int(cart[k])
+	return u
 
 
 func place_order() -> void:
 	var tot := cart_total()
-	if cart.is_empty() or tot <= 0.0:
+	if cart.is_empty():
 		return
 	if money < tot:
 		show_banner("Pas assez d'argent pour cette commande.")
 		return
+	if _stored(cart_dest) + _cart_raw_units() > _capacity(cart_dest):
+		show_banner("Pas assez de place dans la réserve (%s). Ajoute des étagères en mode construction." % D.LOC_NAME[cart_dest])
+		return
 	money -= tot
-	var truck := _truck(Vector3(-55, 0, 2.6), 0.0, level0, true)
-	trucks.append({"node": truck, "state": "in", "t": 0.0, "cargo": cart.duplicate()})
+	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
+	var truck := P.truck(level0, Vector3(-55, 0, 2.6), 0.0, true)
+	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0})
 	cart.clear()
 	show_banner("Commande passée (%s). Le camion est en route." % _usd(tot))
 	_refresh_office()
 
 
-# ------------------------------------------------------------------ police
+func _shuttle_dispatch() -> void:
+	if not warehouse_owned or own_trucks <= 0:
+		return
+	var active := 0
+	for t in trucks:
+		if t["kind"] == "shuttle":
+			active += 1
+	if active >= own_trucks:
+		return
+	if int(verres["gin"]) + int(verres["whisky"]) >= D.SHUTTLE_THRESHOLD:
+		return
+	if int(wh_bottles["gin"]) + int(wh_bottles["whisky"]) < 12:
+		return
+	var cargo_load := {"gin": 0, "whisky": 0}
+	var room := D.SHUTTLE_LOAD
+	var first: String = "gin" if verres["gin"] <= verres["whisky"] else "whisky"
+	for sp in [first, "whisky" if first == "gin" else "gin"]:
+		var n: int = mini(int(wh_bottles[sp]), room)
+		cargo_load[sp] = n
+		wh_bottles[sp] = int(wh_bottles[sp]) - n
+		room -= n
+	var truck := P.truck(level0, Vector3(WH_X, 0, 2.6), PI, true, Color(0.35, 0.1, 0.08))
+	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": -58.0})
+	storage_dirty = true
+
+
+# ================================================================== POLICE
 
 func _police_raid() -> void:
 	heat = 25.0
 	var fine := maxf(20.0, money * 0.25)
 	money -= fine
 	var seized := 0
-	for sp in SPIRITS:
+	for sp in D.SPIRITS:
 		var s := int(verres[sp] * 0.7)
 		verres[sp] -= s
 		seized += s
-	for st in stills:
-		st["running"] = false
+	for o in _stills():
+		if o["loc"] == "cave":
+			o["still"]["running"] = false
 	storage_dirty = true
 	closed_until = game_min + 180.0
 	for p in people.duplicate():
-		if p.state in ["to_seat", "wait_order", "drinking"]:
+		if p.state in ["to_seat", "wait_order", "drinking", "served_soon"]:
 			_client_leaves(p)
 	order_queue.clear()
 	serving.clear()
+	for w in waitress_nodes:
+		w.target = null
+		w.state = "return"
+		w.go([w.home])
 	for i in 3:
 		var cop = PERSON.new()
 		level0.add_child(cop)
-		cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), true)
+		cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
 		cop.position = Vector3(-6.0 + i * 3.0, 0, STREET_Z)
 		cop.state = "leaving"
 		cop.exit_point = Vector3(STREET_END, 0, STREET_Z)
 		cop.go([door_front, door_in + Vector3(i - 1, 0, -2), door_front, cop.exit_point])
 		people.append(cop)
-	show_banner("DESCENTE DE POLICE ! Amende %s, %d verres saisis, alambics arrêtés, fermé 3 h." % [_usd(fine), seized])
+	show_banner("DESCENTE DE POLICE ! Amende %s, %d verres saisis, alambics du sous-sol arrêtés, fermé 3 h." % [_usd(fine), seized])
 
 
 func bribe() -> void:
@@ -1245,6 +1634,77 @@ func bribe() -> void:
 	money -= 15.0
 	heat = maxf(0.0, heat - 35.0)
 	show_banner("L'inspecteur O'Malley regardera ailleurs… (-35 de pression)")
+
+
+# ================================================================== SAUVEGARDE
+
+func save_game() -> void:
+	var objs := []
+	for o in placed:
+		objs.append({"type": o["type"], "loc": o["loc"], "cx": o["cell"].x, "cy": o["cell"].y, "rot": o["rot"], "still": o["still"]})
+	var data := {
+		"version": 3, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
+		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
+		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(data, "  "))
+	f.close()
+
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var parsed = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed
+	money = float(d.get("money", money))
+	game_min = float(d.get("game_min", game_min))
+	day = int(d.get("day", day))
+	for sp in D.SPIRITS:
+		verres[sp] = int(d.get("verres", {}).get(sp, verres[sp]))
+		prices[sp] = float(d.get("prices", {}).get(sp, prices[sp]))
+		wh_bottles[sp] = int(d.get("wh_bottles", {}).get(sp, 0))
+	for k in staff:
+		staff[k] = int(d.get("staff", {}).get(k, staff[k]))
+	for loc in ["cave", "entrepot"]:
+		for k in D.RAW_KEYS:
+			raw[loc][k] = int(d.get("raw", {}).get(loc, {}).get(k, 0))
+	warehouse_owned = bool(d.get("warehouse_owned", false))
+	own_trucks = int(d.get("own_trucks", 0))
+	heat = float(d.get("heat", 0.0))
+	satisfaction = float(d.get("satisfaction", 0.7))
+	reputation = float(d.get("reputation", 1.0))
+	is_open = bool(d.get("is_open", true))
+	for od in d.get("objects", []):
+		var type: String = od.get("type", "")
+		if not D.PLACEABLES.has(type):
+			continue
+		var o := place_object(type, od.get("loc", "bar"), Vector2i(int(od.get("cx", 0)), int(od.get("cy", 0))), int(od.get("rot", 0)), false)
+		var st = od.get("still", null)
+		if o["still"] != null and typeof(st) == TYPE_DICTIONARY:
+			o["still"]["recipe"] = st.get("recipe", "gin")
+			o["still"]["running"] = bool(st.get("running", false))
+			o["still"]["t"] = float(st.get("t", 0.0))
+			o["still"]["auto"] = bool(st.get("auto", true))
+	return true
+
+
+func new_game() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	get_tree().reload_current_scene()
+
+
+func reload_save() -> void:
+	get_tree().reload_current_scene()
 
 
 # ================================================================== INTERFACE
@@ -1281,22 +1741,27 @@ func _btn(text: String, cb: Callable, size := 15) -> Button:
 	return b
 
 
+func _panel(parent: Node) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", _style(Color(0.08, 0.06, 0.04, 0.94), Color(0.79, 0.64, 0.29)))
+	parent.add_child(p)
+	return p
+
+
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
 	# ---------- barre du haut
-	var top := PanelContainer.new()
-	top.add_theme_stylebox_override("panel", _style(Color(0.08, 0.06, 0.04, 0.92), Color(0.79, 0.64, 0.29)))
+	var top := _panel(layer)
 	top.position = Vector2(12, 12)
-	layer.add_child(top)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 24)
+	hb.add_theme_constant_override("separation", 18)
 	top.add_child(hb)
 	ui["money"] = _lbl("", 26, GOLD)
 	ui["clock"] = _lbl("", 18)
-	ui["stock"] = _lbl("", 18)
-	ui["sat"] = _lbl("", 18)
+	ui["stock"] = _lbl("", 17)
+	ui["sat"] = _lbl("", 17)
 	for k in ["money", "clock", "stock", "sat"]:
 		hb.add_child(ui[k])
 	var speeds := HBoxContainer.new()
@@ -1310,20 +1775,24 @@ func _build_ui() -> void:
 	for k in ["lvl0", "lvl1"]:
 		ui[k].toggle_mode = true
 		lv.add_child(ui[k])
+	lv.add_child(_btn("Entrepôt", focus_warehouse))
 	hb.add_child(lv)
 	hb.add_child(_btn("Bureau", func(): open_office(office_tab)))
+	ui["build_btn"] = _btn("Construction (B)", toggle_build)
+	ui["build_btn"].toggle_mode = true
+	hb.add_child(ui["build_btn"])
+	hb.add_child(_btn("Menu", _toggle_menu))
 
 	# ---------- panneau de droite : le bar
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(Color(0.08, 0.06, 0.04, 0.94), Color(0.79, 0.64, 0.29)))
+	var panel := _panel(layer)
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
-	panel.offset_left = -340
+	panel.offset_left = -350
 	panel.offset_right = -12
 	panel.offset_top = 12
-	layer.add_child(panel)
+	ui["bar_panel"] = panel
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 7)
+	vb.add_theme_constant_override("separation", 6)
 	panel.add_child(vb)
 	vb.add_child(_lbl("JOE'S — bar clandestin", 22, GOLD))
 	ui["state"] = _lbl("", 15)
@@ -1331,22 +1800,24 @@ func _build_ui() -> void:
 	vb.add_child(_btn("Ouvrir / Fermer le bar", func(): is_open = not is_open))
 	vb.add_child(HSeparator.new())
 	vb.add_child(_lbl("Prix du verre", 16, GOLD))
-	for sp in SPIRITS:
+	for sp in D.SPIRITS:
 		var row := HBoxContainer.new()
 		var spn: String = sp
-		row.add_child(_lbl("%-7s" % SPIRIT_NAME[sp], 16))
+		row.add_child(_lbl("%-7s" % D.SPIRIT_NAME[sp], 16))
 		row.add_child(_btn("−", func(): prices[spn] = maxf(0.1, snappedf(prices[spn] - 0.05, 0.05))))
 		ui["price_" + sp] = _lbl("", 18)
 		row.add_child(ui["price_" + sp])
 		row.add_child(_btn("+", func(): prices[spn] = minf(2.0, snappedf(prices[spn] + 0.05, 0.05))))
 		vb.add_child(row)
 	ui["entry"] = _lbl("", 13, MUTED)
+	ui["entry"].autowrap_mode = TextServer.AUTOWRAP_WORD
+	ui["entry"].custom_minimum_size = Vector2(310, 0)
 	vb.add_child(ui["entry"])
 	vb.add_child(HSeparator.new())
-	vb.add_child(_lbl("Réserve d'alcool", 16, GOLD))
-	ui["stock2"] = _lbl("", 15)
-	vb.add_child(ui["stock2"])
-	vb.add_child(_btn("Descendre au sous-sol", func(): set_level(1)))
+	ui["ambiance"] = _lbl("", 14)
+	ui["ambiance"].autowrap_mode = TextServer.AUTOWRAP_WORD
+	ui["ambiance"].custom_minimum_size = Vector2(310, 0)
+	vb.add_child(ui["ambiance"])
 	vb.add_child(HSeparator.new())
 	vb.add_child(_lbl("Police", 16, GOLD))
 	ui["heat"] = ProgressBar.new()
@@ -1358,11 +1829,31 @@ func _build_ui() -> void:
 	vb.add_child(HSeparator.new())
 	ui["today"] = _lbl("", 14, Color(0.75, 0.7, 0.6))
 	ui["today"].autowrap_mode = TextServer.AUTOWRAP_WORD
-	ui["today"].custom_minimum_size = Vector2(300, 0)
+	ui["today"].custom_minimum_size = Vector2(310, 0)
 	vb.add_child(ui["today"])
 
+	# ---------- panneau de construction (remplace celui du bar)
+	var bp := _panel(layer)
+	bp.anchor_left = 1.0
+	bp.anchor_right = 1.0
+	bp.anchor_bottom = 1.0
+	bp.offset_left = -380
+	bp.offset_right = -12
+	bp.offset_top = 12
+	bp.offset_bottom = -44
+	bp.visible = false
+	ui["build_panel"] = bp
+	var bscroll := ScrollContainer.new()
+	bscroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bp.add_child(bscroll)
+	var bv := VBoxContainer.new()
+	bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bv.add_theme_constant_override("separation", 6)
+	bscroll.add_child(bv)
+	ui["build_list"] = bv
+
 	# ---------- aide et bandeau
-	var help := _lbl("ZQSD / clic droit : déplacer · Molette : zoom · A / E : tourner · Tab : bar ⇄ sous-sol · Clic sur le bureau ou un alambic : gérer · Espace : pause · F11 : plein écran", 13, Color(0.8, 0.75, 0.65))
+	var help := _lbl("ZQSD / clic droit : déplacer · Molette : zoom · A / E : tourner · Tab : bar ⇄ sous-sol · B : construction (R : tourner l'objet) · Espace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, Color(0.8, 0.75, 0.65))
 	help.anchor_top = 1.0
 	help.anchor_bottom = 1.0
 	help.offset_top = -30
@@ -1371,25 +1862,38 @@ func _build_ui() -> void:
 	ui["banner"] = _lbl("", 22, Color(1, 0.9, 0.6))
 	ui["banner"].anchor_right = 1.0
 	ui["banner"].offset_top = 90
-	ui["banner"].offset_right = -350
+	ui["banner"].offset_right = -390
 	ui["banner"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui["banner"].autowrap_mode = TextServer.AUTOWRAP_WORD
 	ui["banner"].add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	ui["banner"].add_theme_constant_override("outline_size", 6)
 	layer.add_child(ui["banner"])
 
+	# ---------- menu (sauvegarde)
+	var menu := _panel(layer)
+	menu.position = Vector2(12, 80)
+	menu.visible = false
+	ui["menu"] = menu
+	var mv := VBoxContainer.new()
+	menu.add_child(mv)
+	mv.add_child(_lbl("Menu", 20, GOLD))
+	mv.add_child(_btn("Sauvegarder", _save_now))
+	mv.add_child(_btn("Recharger la dernière sauvegarde", reload_save))
+	mv.add_child(_btn("Nouvelle partie (efface la sauvegarde)", new_game))
+	mv.add_child(_btn("Sauvegarder et quitter", _save_and_quit))
+	mv.add_child(_lbl("Sauvegarde auto : toutes les 2 min et chaque matin.", 12, MUTED))
+
 	# ---------- la fenêtre du bureau
-	var office := PanelContainer.new()
-	office.add_theme_stylebox_override("panel", _style(Color(0.1, 0.075, 0.05, 0.97), Color(0.91, 0.78, 0.45)))
+	var office := _panel(layer)
 	office.anchor_left = 0.5
 	office.anchor_right = 0.5
 	office.anchor_top = 0.5
 	office.anchor_bottom = 0.5
-	office.offset_left = -470
-	office.offset_right = 470
-	office.offset_top = -300
-	office.offset_bottom = 300
+	office.offset_left = -500
+	office.offset_right = 500
+	office.offset_top = -320
+	office.offset_bottom = 320
 	office.visible = false
-	layer.add_child(office)
 	ui["office"] = office
 	var ov := VBoxContainer.new()
 	ov.add_theme_constant_override("separation", 10)
@@ -1420,7 +1924,81 @@ func _build_ui() -> void:
 	ui["office_content"] = content
 
 
+func _save_now() -> void:
+	save_game()
+	show_banner("Partie sauvegardée.")
+
+
+func _toggle_menu() -> void:
+	ui["menu"].visible = not ui["menu"].visible
+
+
+func _set_dest(loc: String) -> void:
+	cart_dest = loc
+	_refresh_office()
+
+
+func _save_and_quit() -> void:
+	save_game()
+	get_tree().quit()
+
+
+func _refresh_build_panel() -> void:
+	if not ui.has("build_list"):
+		return
+	ui["bar_panel"].visible = not build_on
+	var box: VBoxContainer = ui["build_list"]
+	for c in box.get_children():
+		c.queue_free()
+	if not build_on:
+		return
+	box.add_child(_lbl("Construction", 22, GOLD))
+	var where := "sous-sol de Joe's" if view_level == 1 else "salle de Joe's et entrepôt"
+	box.add_child(_lbl("Ici : " + where, 14, MUTED))
+	if build_type != "":
+		box.add_child(_lbl("Placement : " + D.PLACEABLES[build_type]["nom"], 15))
+		box.add_child(_lbl("Clic pour poser · R pour tourner · Échap pour arrêter", 13, MUTED))
+		box.add_child(_btn("Arrêter de placer", _cancel_placement))
+	elif move_id >= 0:
+		box.add_child(_lbl("Déplacement en cours : clic pour poser, R pour tourner, Échap pour annuler.", 14))
+		box.add_child(_btn("Annuler", _cancel_placement))
+	elif sel_id >= 0:
+		var o := _find(sel_id)
+		if not o.is_empty():
+			var oid: int = sel_id
+			box.add_child(_lbl("Sélection : " + D.PLACEABLES[o["type"]]["nom"], 15, GOLD))
+			var r := HBoxContainer.new()
+			r.add_child(_btn("Déplacer", func(): start_move(oid)))
+			r.add_child(_btn("Tourner", func(): rotate_selected(oid)))
+			r.add_child(_btn("Vendre (+%s)" % _usd(D.PLACEABLES[o["type"]]["prix"] * 0.5), func(): sell_object(oid)))
+			box.add_child(r)
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Prestige du bar : %d" % prestige, 15, GOLD))
+	box.add_child(_lbl("Le prestige attire plus de monde, fait accepter des prix plus hauts et fait venir les gens chics (à partir de 6).", 12, MUTED))
+	for t in D.PLACEABLES:
+		var data: Dictionary = D.PLACEABLES[t]
+		var here := false
+		for l in data["locs"]:
+			if (view_level == 1 and l == "cave") or (view_level == 0 and l != "cave"):
+				here = true
+		if not here:
+			continue
+		var tt: String = t
+		var extra := ""
+		if int(data.get("prestige", 0)) > 0:
+			extra = " · prestige +%d" % int(data["prestige"])
+		if data["locs"] == ["entrepot"]:
+			extra += " · entrepôt"
+		var b := _btn("%s — %s%s" % [data["nom"], _usd(data["prix"]), extra], func(): start_placing(tt), 14)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = money < data["prix"] or (data["locs"] == ["entrepot"] and not warehouse_owned)
+		b.custom_minimum_size = Vector2(340, 0)
+		box.add_child(b)
+
+
 func open_office(tab: String) -> void:
+	if build_on:
+		toggle_build()
 	office_tab = tab
 	ui["office"].visible = true
 	for t in ["catalogue", "production", "personnel", "stocks"]:
@@ -1446,6 +2024,13 @@ func _fixed(l: Control, w: float) -> Control:
 	return l
 
 
+func _wrap(text: String, size: int, col: Color, w := 930.0) -> Label:
+	var l := _lbl(text, size, col)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.custom_minimum_size = Vector2(w, 0)
+	return l
+
+
 func _refresh_office() -> void:
 	if not ui.has("office") or not ui["office"].visible:
 		return
@@ -1454,99 +2039,142 @@ func _refresh_office() -> void:
 		c.queue_free()
 	match office_tab:
 		"catalogue":
-			box.add_child(_lbl("Fournisseur : Moretti & Fils, import-export. Livraison par camion dans la rue, déchargée au sous-sol.", 14, MUTED))
-			for k in ITEMS:
-				var key: String = k
-				var it: Dictionary = ITEMS[k]
-				var q: int = cart.get(k, 0)
-				var owned := ""
-				if raw.has(k):
-					owned = "en réserve : %d" % raw[k]
-				elif k == "alambic":
-					owned = "installés : %d/%d" % [stills.size(), STILL_SLOTS.size()]
-				var minus := _btn("−", func(): _cart_add(key, -1))
-				var plus := _btn("+", func(): _cart_add(key, 1))
-				var plus5 := _btn("+5", func(): _cart_add(key, 5))
-				if k == "alambic" and stills.size() + q >= STILL_SLOTS.size():
-					plus.disabled = true
-					plus5.disabled = true
-				_row(box, [_fixed(_lbl(it["nom"], 16), 330), _fixed(_lbl(_usd(it["prix"]), 16, GOLD), 80), _fixed(_lbl(owned, 13, MUTED), 130),
-					minus, _fixed(_lbl(str(q), 18), 30), plus, plus5])
-				box.add_child(_lbl("      " + it["info"], 12, MUTED))
-			box.add_child(HSeparator.new())
-			var tot := cart_total()
-			var order := _btn("Passer commande · " + _usd(tot), place_order, 18)
-			order.disabled = cart.is_empty() or money < tot
-			_row(box, [_lbl("Total du panier : " + _usd(tot), 18, GOLD), order, _btn("Vider", _cart_clear)])
+			_office_catalogue(box)
 		"production":
-			box.add_child(_lbl("Chaque alambic produit 12 bouteilles par fournée (1 bouteille = 10 verres). Un distillateur s'occupe de deux alambics.", 14, MUTED))
-			for r in RECIPES:
-				var rec: Dictionary = RECIPES[r]
-				var parts := []
-				for k in rec["besoin"]:
-					parts.append("%d × %s" % [rec["besoin"][k], ITEMS[k]["nom"]])
-				box.add_child(_lbl("%s (%d h) : %s" % [rec["nom"], int(rec["duree"] / 60.0), ", ".join(parts)], 13, CREAM))
-			box.add_child(HSeparator.new())
-			for i in stills.size():
-				var idx: int = i
-				var st: Dictionary = stills[i]
-				var rec2: Dictionary = RECIPES[st["recipe"]]
-				var status := ""
-				if st["running"]:
-					status = "En cours : %d %%" % int(st["t"] / rec2["duree"] * 100.0)
-				else:
-					var miss := _missing_for(st["recipe"])
-					status = "Prêt à lancer" if miss.is_empty() else "Il manque : " + ", ".join(miss)
-				var rg := _btn("Gin", func(): _set_recipe(idx, "gin"))
-				var rw := _btn("Whisky", func(): _set_recipe(idx, "whisky"))
-				rg.toggle_mode = true
-				rw.toggle_mode = true
-				rg.button_pressed = st["recipe"] == "gin"
-				rw.button_pressed = st["recipe"] == "whisky"
-				rg.disabled = st["running"]
-				rw.disabled = st["running"]
-				var auto := CheckBox.new()
-				auto.text = "Relancer tout seul"
-				auto.focus_mode = Control.FOCUS_NONE
-				auto.button_pressed = st["auto"]
-				auto.toggled.connect(func(on): stills[idx]["auto"] = on)
-				var go := _btn("Lancer", func(): _launch(idx))
-				go.disabled = st["running"]
-				_row(box, [_fixed(_lbl("Alambic n°%d" % (i + 1), 17, GOLD), 120), rg, rw, auto, go])
-				var sl := _lbl("      " + status, 13, MUTED)
-				sl.autowrap_mode = TextServer.AUTOWRAP_WORD
-				sl.custom_minimum_size = Vector2(880, 0)
-				box.add_child(sl)
-			if distillers == 0:
-				box.add_child(_lbl("⚠ Aucun distillateur : embauche-en un dans l'onglet Personnel, sinon rien ne chauffe.", 15, Color(1, 0.55, 0.4)))
+			_office_production(box)
 		"personnel":
-			_row(box, [_fixed(_lbl("Barmans (au bar)", 17, GOLD), 260), _fixed(_lbl("%d · %s / jour chacun" % [barmen, _usd(BARMAN_WAGE)], 15), 260),
-				_btn("Embaucher", func(): _hire("barman", 1)), _btn("Renvoyer", func(): _hire("barman", -1))])
-			box.add_child(_lbl("      Servent les clients. Sans assez de barmans, les clients attendent et partent fâchés.", 12, MUTED))
-			_row(box, [_fixed(_lbl("Distillateurs (sous-sol)", 17, GOLD), 260), _fixed(_lbl("%d · %s / jour chacun" % [distillers, _usd(DISTILLER_WAGE)], 15), 260),
-				_btn("Embaucher", func(): _hire("distiller", 1)), _btn("Renvoyer", func(): _hire("distiller", -1))])
-			box.add_child(_lbl("      Font tourner les alambics : un distillateur pour deux alambics.", 12, MUTED))
-			box.add_child(HSeparator.new())
-			box.add_child(_lbl("Frais quotidiens (payés à 6 h) : %s" % _usd(barmen * BARMAN_WAGE + distillers * DISTILLER_WAGE + RENT), 16, CREAM))
+			_office_staff(box)
 		"stocks":
-			box.add_child(_lbl("Matières premières", 18, GOLD))
-			for k in raw:
-				_row(box, [_fixed(_lbl(ITEMS[k]["nom"], 15), 330), _lbl(str(raw[k]), 16, GOLD)])
-			box.add_child(HSeparator.new())
-			box.add_child(_lbl("Alcool prêt à servir", 18, GOLD))
-			for sp in SPIRITS:
-				_row(box, [_fixed(_lbl(SPIRIT_NAME[sp], 15), 330), _lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), verres[sp]], 16, GOLD)])
-			box.add_child(HSeparator.new())
-			var cost_gin := _batch_cost("gin") / 120.0
-			var cost_wh := _batch_cost("whisky") / 120.0
-			box.add_child(_lbl("Coût de revient d'un verre : gin %s, whisky %s (sans les salaires)." % [_usd(cost_gin), _usd(cost_wh)], 14, MUTED))
+			_office_stocks(box)
+
+
+func _office_catalogue(box: VBoxContainer) -> void:
+	box.add_child(_wrap("Fournisseur : Moretti & Fils, import-export. Livraison par camion dans la rue.", 14, MUTED))
+	var dr := HBoxContainer.new()
+	dr.add_child(_lbl("Livrer à : ", 16, GOLD))
+	for loc in ["cave", "entrepot"]:
+		var l2: String = loc
+		var b := _btn("%s (%d/%d places)" % [D.LOC_NAME[loc], _stored(loc), _capacity(loc)], func(): _set_dest(l2))
+		b.toggle_mode = true
+		b.button_pressed = cart_dest == loc
+		b.disabled = loc == "entrepot" and not warehouse_owned
+		dr.add_child(b)
+	box.add_child(dr)
+	for k in D.ITEMS:
+		var key: String = k
+		var it: Dictionary = D.ITEMS[k]
+		var q: int = cart.get(k, 0)
+		var owned := ""
+		if raw[cart_dest].has(k):
+			owned = "en réserve : %d" % int(raw[cart_dest][k])
+		_row(box, [_fixed(_lbl(it["nom"], 16), 340), _fixed(_lbl(_usd(it["prix"]), 16, GOLD), 80), _fixed(_lbl(owned, 13, MUTED), 130),
+			_btn("−", func(): _cart_add(key, -1)), _fixed(_lbl(str(q), 18), 30), _btn("+", func(): _cart_add(key, 1)), _btn("+5", func(): _cart_add(key, 5))])
+		box.add_child(_lbl("      " + it["info"], 12, MUTED))
+	box.add_child(HSeparator.new())
+	var tot := cart_total()
+	var order := _btn("Passer commande · " + _usd(tot), place_order, 18)
+	order.disabled = cart.is_empty() or money < tot
+	_row(box, [_lbl("Total : " + _usd(tot) + " · %d places utilisées" % _cart_raw_units(), 18, GOLD), order, _btn("Vider", _cart_clear)])
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Immobilier et véhicules", 18, GOLD))
+	if warehouse_owned:
+		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
+	else:
+		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
+		wb.disabled = money < D.WAREHOUSE_PRICE
+		box.add_child(wb)
+		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
+	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
+	tb.disabled = money < D.TRUCK_PRICE
+	box.add_child(tb)
+	box.add_child(_wrap("Les camions font la navette : ils emportent les bouteilles de l'entrepôt au bar dès que le bar a moins de %d verres." % D.SHUTTLE_THRESHOLD, 12, MUTED))
+
+
+func _office_production(box: VBoxContainer) -> void:
+	box.add_child(_wrap("Recettes pour 12 bouteilles (une colonne fait 36 bouteilles et consomme trois fois plus). Un distillateur fait tourner deux appareils dans son lieu. Une cuve de fermentation proche accélère un alambic de 25 %.", 13, MUTED))
+	for r in D.RECIPES:
+		var rec: Dictionary = D.RECIPES[r]
+		var parts := []
+		for k in rec["besoin"]:
+			parts.append("%d × %s" % [rec["besoin"][k], D.ITEMS[k]["nom"]])
+		box.add_child(_wrap("%s (%d h) : %s" % [rec["nom"], int(rec["duree"] / 60.0), ", ".join(parts)], 13, CREAM))
+	box.add_child(HSeparator.new())
+	var list := _stills()
+	if list.is_empty():
+		box.add_child(_lbl("Aucun alambic : installe-en un en mode construction (B).", 15, Color(1, 0.55, 0.4)))
+	var num := 1
+	for o in list:
+		var oo: Dictionary = o
+		var st: Dictionary = o["still"]
+		var status := ""
+		if st["running"]:
+			status = "En cours : %d %% (vitesse ×%.2f)" % [int(st["t"] / _still_duration(o) * 100.0), _still_speed(o)]
+		else:
+			var miss := _missing_for(o)
+			status = "Prêt à lancer" if miss.is_empty() else "Il manque : " + ", ".join(miss)
+		var rg := _btn("Gin", func(): _set_recipe(oo, "gin"))
+		var rw := _btn("Whisky", func(): _set_recipe(oo, "whisky"))
+		for pair in [[rg, "gin"], [rw, "whisky"]]:
+			pair[0].toggle_mode = true
+			pair[0].button_pressed = st["recipe"] == pair[1]
+			pair[0].disabled = st["running"]
+		var auto := CheckBox.new()
+		auto.text = "Relancer tout seul"
+		auto.focus_mode = Control.FOCUS_NONE
+		auto.button_pressed = st["auto"]
+		auto.toggled.connect(func(on): oo["still"]["auto"] = on)
+		var launch := _btn("Lancer", func(): _launch(oo))
+		launch.disabled = st["running"]
+		var nm := "%s n°%d — %s" % ["Colonne" if o["type"] == "colonne" else "Alambic", num, D.LOC_NAME[o["loc"]]]
+		_row(box, [_fixed(_lbl(nm, 16, GOLD), 300), rg, rw, auto, launch])
+		box.add_child(_lbl("      " + status, 13, MUTED))
+		num += 1
+	for loc in ["cave", "entrepot"]:
+		if loc == "entrepot" and not warehouse_owned:
+			continue
+		var n := 0
+		for o in list:
+			if o["loc"] == loc:
+				n += 1
+		if n > 0 and int(staff[loc]) * 2 < n:
+			box.add_child(_lbl("⚠ %s : %d appareils mais seulement %d distillateur(s). Embauches-en dans l'onglet Personnel." % [D.LOC_NAME[loc], n, int(staff[loc])], 14, Color(1, 0.55, 0.4)))
+
+
+func _office_staff(box: VBoxContainer) -> void:
+	for k in D.STAFF:
+		var kk: String = k
+		var sd: Dictionary = D.STAFF[k]
+		var b1 := _btn("Embaucher", func(): hire(kk, 1))
+		var b2 := _btn("Renvoyer", func(): hire(kk, -1))
+		b1.disabled = int(staff[k]) >= int(sd["max"]) or (k == "entrepot" and not warehouse_owned)
+		_row(box, [_fixed(_lbl(sd["nom"], 17, GOLD), 300), _fixed(_lbl("%d / %d · %s par jour chacun" % [int(staff[k]), int(sd["max"]), _usd(sd["salaire"])], 15), 280), b1, b2])
+		box.add_child(_lbl("      " + sd["info"], 12, MUTED))
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Frais quotidiens (payés à 6 h, loyers compris) : %s" % _usd(_daily_costs()), 16, CREAM))
+
+
+func _office_stocks(box: VBoxContainer) -> void:
+	for loc in ["cave", "entrepot"]:
+		if loc == "entrepot" and not warehouse_owned:
+			continue
+		box.add_child(_lbl("%s — réserve %d / %d places" % [D.LOC_NAME[loc], _stored(loc), _capacity(loc)], 18, GOLD))
+		for k in D.RAW_KEYS:
+			_row(box, [_fixed(_lbl(D.ITEMS[k]["nom"], 15), 340), _lbl(str(raw[loc][k]), 16, GOLD)])
+		box.add_child(HSeparator.new())
+	box.add_child(_lbl("Alcool prêt à servir au bar", 18, GOLD))
+	for sp in D.SPIRITS:
+		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[sp], 15), 340), _lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), int(verres[sp])], 16, GOLD)])
+	if warehouse_owned:
+		box.add_child(_lbl("Bouteilles en attente à l'entrepôt : gin %d, whisky %d" % [int(wh_bottles["gin"]), int(wh_bottles["whisky"])], 15))
+	box.add_child(HSeparator.new())
+	box.add_child(_wrap("Coût de revient d'un verre (ingrédients seuls) : gin %s, whisky %s." % [_usd(_batch_cost("gin") / 120.0), _usd(_batch_cost("whisky") / 120.0)], 14, MUTED))
 
 
 func _batch_cost(recipe: String) -> float:
 	var c := 0.0
-	var need: Dictionary = RECIPES[recipe]["besoin"]
+	var need: Dictionary = D.RECIPES[recipe]["besoin"]
 	for k in need:
-		c += ITEMS[k]["prix"] * need[k]
+		c += D.ITEMS[k]["prix"] * need[k]
 	return c
 
 
@@ -1556,9 +2184,7 @@ func _cart_clear() -> void:
 
 
 func _cart_add(k: String, d: int) -> void:
-	var q: int = maxi(0, cart.get(k, 0) + d)
-	if k == "alambic":
-		q = mini(q, STILL_SLOTS.size() - stills.size())
+	var q: int = maxi(0, int(cart.get(k, 0)) + d)
 	if q == 0:
 		cart.erase(k)
 	else:
@@ -1566,27 +2192,17 @@ func _cart_add(k: String, d: int) -> void:
 	_refresh_office()
 
 
-func _set_recipe(i: int, r: String) -> void:
-	if not stills[i]["running"]:
-		stills[i]["recipe"] = r
-		_update_still_label(i)
+func _set_recipe(o: Dictionary, r: String) -> void:
+	if not o["still"]["running"]:
+		o["still"]["recipe"] = r
 	_refresh_office()
 
 
-func _launch(i: int) -> void:
-	if not start_still(i):
+func _launch(o: Dictionary) -> void:
+	if not start_still(o):
 		show_banner("Impossible de lancer : il manque des ingrédients.")
-	elif distillers == 0:
-		show_banner("Fournée lancée… mais il faut un distillateur pour chauffer l'alambic.")
-	_refresh_office()
-
-
-func _hire(kind: String, d: int) -> void:
-	if kind == "barman":
-		barmen = clampi(barmen + d, 0, 4)
-	else:
-		distillers = clampi(distillers + d, 0, 4)
-	_update_staff()
+	elif int(staff[o["loc"]]) == 0:
+		show_banner("Fournée lancée… mais il faut un distillateur pour chauffer.")
 	_refresh_office()
 
 
@@ -1594,34 +2210,37 @@ func set_speed(s: float) -> void:
 	speed_mult = s
 
 
-var _office_refresh_t := 0.0
-
-
 func _update_ui(delta: float) -> void:
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
 	ui["clock"].text = "Jour %d · %02d:%02d %s" % [day, h, m, "☾" if night_factor() > 0.5 else "☀"]
-	ui["stock"].text = "Gin : %d · Whisky : %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
-	ui["sat"].text = "Satisfaction : %d %%" % int(satisfaction * 100)
-	for sp in SPIRITS:
+	ui["stock"].text = "Gin %d · Whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
+	ui["sat"].text = "Satisfaction %d %%" % int(satisfaction * 100)
+	for sp in D.SPIRITS:
 		ui["price_" + sp].text = "  %s  " % _usd(prices[sp])
-	ui["entry"].text = "Chance qu'un passant entre : %d %%" % int(_entry_chance() * 100)
+	var mix := _client_mix()
+	ui["entry"].text = "Chance d'entrer — ouvriers %d %% · gangsters %d %% · gens chics %d %%\nClientèle dans la rue : %d %% d'ouvriers, %d %% de gangsters, %d %% de gens chics" % [
+		int(entry_chance("ouvrier", "gin") * 100), int(entry_chance("gangster", "whisky") * 100), int(entry_chance("chic", "whisky") * 100),
+		int(mix["ouvrier"] * 100), int(mix["gangster"] * 100), int(mix["chic"] * 100)]
 	var occ := 0
-	for s in seats:
-		if s["taken"] != null:
+	for k in seats:
+		if seats[k]["taken"] != null:
 			occ += 1
 	if closed_until > 0.0:
 		ui["state"].text = "Fermé par la police"
 	else:
 		ui["state"].text = ("Ouvert" if is_open else "Fermé") + " · %d/%d places · %d en attente" % [occ, seats.size(), order_queue.size()]
-	ui["stock2"].text = "Gin : %d verres · Whisky : %d verres" % [verres["gin"], verres["whisky"]]
+	var piano := "pas de pianiste"
+	if pianist_node != null:
+		piano = "le pianiste joue ♪" if pianist_playing() else "pianiste (joue de 20 h à 2 h)"
+	ui["ambiance"].text = "Prestige %d · %s · %d serveuse(s) · %d barman(s)" % [prestige, piano, int(staff["serveuse"]), int(staff["barman"])]
 	ui["heat"].value = heat
-	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s · %d bouteilles produites · %d partis fâchés" % [today["clients"], today["verres"], _usd(today["recette"]), today["produit"], today["partis"]]
+	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s (dont %s de pourboires) · %d bouteilles produites · %d partis fâchés" % [
+		today["clients"], today["verres"], _usd(today["recette"]), _usd(today["pourboires"]), today["produit"], today["partis"]]
 	if banner_t > 0.0:
 		banner_t -= delta
 		ui["banner"].modulate.a = clampf(banner_t, 0.0, 1.0)
-	# la page Production se met à jour toute seule (barres d'avancement)
 	_office_refresh_t -= delta
 	if _office_refresh_t <= 0.0 and ui["office"].visible and office_tab == "production":
 		_office_refresh_t = 1.0
@@ -1629,6 +2248,8 @@ func _update_ui(delta: float) -> void:
 
 
 func show_banner(t: String) -> void:
+	if not ui.has("banner"):
+		return
 	ui["banner"].text = t
 	banner_t = 6.0
 

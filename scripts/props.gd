@@ -1,0 +1,397 @@
+extends RefCounted
+## Fabrique de modèles 3D simples (formes de base) : matériaux, véhicules d'époque, mobilier, appareils.
+## Toutes les fonctions sont statiques : Props.box(parent, ...) etc.
+
+
+# ================================================================== MATÉRIAUX
+
+static func mat(c: Color, rough := 0.9) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	if c.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
+static func metal(c: Color, rough := 0.25) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.metallic = 0.85
+	m.roughness = rough
+	return m
+
+
+static func emissive(c: Color, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = energy
+	return m
+
+
+# ================================================================== FORMES DE BASE
+
+static func box(parent: Node, size: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.position = pos
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
+
+
+static func cyl(parent: Node, r: float, h: float, pos: Vector3, m: Material, r_top := -1.0) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r if r_top < 0.0 else r_top
+	cm.bottom_radius = r
+	cm.height = h
+	cm.radial_segments = 16
+	mi.mesh = cm
+	mi.position = pos
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
+
+
+static func sphere(parent: Node, r: float, pos: Vector3, m: Material, hemi := false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * (1.0 if hemi else 2.0)
+	sm.is_hemisphere = hemi
+	sm.radial_segments = 20
+	sm.rings = 10
+	mi.mesh = sm
+	mi.position = pos
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
+
+
+static func label(parent: Node, text: String, pos: Vector3, size := 48, col := Color(1, 0.9, 0.6)) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.01
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.modulate = col
+	l.outline_size = 10
+	l.position = pos
+	parent.add_child(l)
+	return l
+
+
+static func light(parent: Node, pos: Vector3, rng: float, col: Color, energy: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.position = pos
+	l.omni_range = rng
+	l.light_color = col
+	l.light_energy = energy
+	parent.add_child(l)
+	return l
+
+
+# ================================================================== VÉHICULES D'ÉPOQUE
+
+static func wheel(parent: Node3D, pos: Vector3, r: float, wheels: Array) -> void:
+	var pivot := Node3D.new()
+	pivot.position = pos
+	parent.add_child(pivot)
+	var tire := cyl(pivot, r, 0.2, Vector3.ZERO, mat(Color(0.04, 0.04, 0.04), 0.95))
+	tire.rotation_degrees = Vector3(90, 0, 0)
+	var rim := cyl(pivot, r * 0.72, 0.22, Vector3.ZERO, mat(Color(0.12, 0.12, 0.12), 0.6))
+	rim.rotation_degrees = Vector3(90, 0, 0)
+	var spoke_mat := metal(Color(0.75, 0.75, 0.72))
+	for i in 8:
+		var spoke := box(pivot, Vector3(r * 1.3, 0.035, 0.24), Vector3.ZERO, spoke_mat)
+		spoke.rotation.z = i * PI / 8.0
+	var hub := cyl(pivot, r * 0.22, 0.26, Vector3.ZERO, metal(Color(0.85, 0.85, 0.8)))
+	hub.rotation_degrees = Vector3(90, 0, 0)
+	wheels.append(pivot)
+
+
+static func fender(parent: Node3D, pos: Vector3, length: float, m: Material) -> void:
+	var f := sphere(parent, 0.5, pos, m, true)
+	f.scale = Vector3(length, 0.9, 0.62)
+
+
+static func front_end(car: Node3D, x: float, chrome: Material) -> void:
+	box(car, Vector3(0.14, 0.82, 0.92), Vector3(x, 1.02, 0), chrome)
+	box(car, Vector3(0.05, 0.66, 0.74), Vector3(x + 0.06, 1.02, 0), mat(Color(0.08, 0.08, 0.08), 0.5))
+	for i in 7:
+		box(car, Vector3(0.06, 0.64, 0.025), Vector3(x + 0.08, 1.02, -0.3 + i * 0.1), chrome)
+	cyl(car, 0.06, 0.12, Vector3(x + 0.02, 1.48, 0), chrome)
+	box(car, Vector3(0.05, 0.05, 1.2), Vector3(x + 0.12, 1.2, 0), chrome)
+	for z in [-0.58, 0.58]:
+		var lamp := cyl(car, 0.15, 0.16, Vector3(x + 0.18, 1.28, z), chrome)
+		lamp.rotation_degrees = Vector3(0, 0, 90)
+		var glass := cyl(car, 0.12, 0.02, Vector3(x + 0.27, 1.28, z), emissive(Color(1, 0.92, 0.7), 1.2))
+		glass.rotation_degrees = Vector3(0, 0, 90)
+	box(car, Vector3(0.1, 0.1, 1.75), Vector3(x + 0.3, 0.52, 0), chrome)
+	for z2 in [-0.6, 0.6]:
+		box(car, Vector3(0.22, 0.05, 0.05), Vector3(x + 0.18, 0.52, z2), chrome)
+
+
+static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3D:
+	# berline type Ford Model A (1928-1931)
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var body := metal(col, 0.35)
+	body.metallic = 0.4
+	var black := mat(Color(0.03, 0.03, 0.03), 0.4)
+	var chrome := metal(Color(0.85, 0.85, 0.82))
+	var glass := mat(Color(0.12, 0.17, 0.22), 0.05)
+	var wheels: Array = []
+	for wx in [1.35, -1.3]:
+		for wz in [-0.74, 0.74]:
+			wheel(car, Vector3(wx, 0.38, wz), 0.38, wheels)
+	box(car, Vector3(3.0, 0.5, 1.36), Vector3(-0.15, 0.88, 0), body)
+	box(car, Vector3(1.25, 0.52, 0.96), Vector3(1.5, 1.0, 0), body)
+	for i in 4:
+		box(car, Vector3(0.5, 0.03, 0.02), Vector3(1.55, 0.95 + i * 0.07, 0.49), black)
+		box(car, Vector3(0.5, 0.03, 0.02), Vector3(1.55, 0.95 + i * 0.07, -0.49), black)
+	box(car, Vector3(1.8, 0.82, 1.32), Vector3(-0.45, 1.53, 0), body)
+	box(car, Vector3(1.98, 0.07, 1.44), Vector3(-0.45, 1.97, 0), black)
+	box(car, Vector3(0.6, 0.48, 1.34), Vector3(-0.85, 1.58, 0), glass)
+	box(car, Vector3(0.6, 0.48, 1.34), Vector3(0.0, 1.58, 0), glass)
+	box(car, Vector3(0.04, 0.5, 1.15), Vector3(0.47, 1.6, 0), glass)
+	box(car, Vector3(0.05, 0.05, 1.36), Vector3(0.47, 1.87, 0), black)
+	front_end(car, 2.13, chrome)
+	box(car, Vector3(0.45, 0.55, 1.1), Vector3(-1.85, 0.95, 0), body)
+	var spare := cyl(car, 0.36, 0.16, Vector3(-2.18, 1.0, 0), black)
+	spare.rotation_degrees = Vector3(0, 0, 90)
+	var spare_hub := cyl(car, 0.12, 0.18, Vector3(-2.2, 1.0, 0), chrome)
+	spare_hub.rotation_degrees = Vector3(0, 0, 90)
+	box(car, Vector3(0.08, 0.08, 1.6), Vector3(-2.32, 0.55, 0), chrome)
+	for z3 in [-0.86, 0.86]:
+		box(car, Vector3(1.6, 0.05, 0.24), Vector3(0.05, 0.5, z3), black)
+	for fx in [[1.35, 1.25], [-1.3, 1.0]]:
+		for fz in [-0.74, 0.74]:
+			fender(car, Vector3(fx[0], 0.62, fz), fx[1], black)
+	for z4 in [-0.56, 0.56]:
+		box(car, Vector3(0.05, 0.08, 0.06), Vector3(-2.12, 0.98, z4), emissive(Color(1, 0.15, 0.1), 1.5))
+	car.set_meta("wheels", wheels)
+	return car
+
+
+static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_col := Color(0.16, 0.22, 0.16)) -> Node3D:
+	# camion plateau type Ford Model AA, ridelles en bois
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var body := metal(cab_col, 0.5)
+	body.metallic = 0.3
+	var black := mat(Color(0.03, 0.03, 0.03), 0.4)
+	var chrome := metal(Color(0.85, 0.85, 0.82))
+	var wood := mat(Color(0.45, 0.32, 0.18))
+	var wheels: Array = []
+	wheel(car, Vector3(1.6, 0.4, -0.76), 0.4, wheels)
+	wheel(car, Vector3(1.6, 0.4, 0.76), 0.4, wheels)
+	for wz in [-0.82, -0.6, 0.6, 0.82]:
+		wheel(car, Vector3(-1.5, 0.4, wz), 0.4, wheels)
+	box(car, Vector3(3.8, 0.18, 1.0), Vector3(0.0, 0.62, 0), black)
+	box(car, Vector3(1.1, 0.52, 0.94), Vector3(1.8, 1.02, 0), body)
+	box(car, Vector3(1.0, 1.15, 1.4), Vector3(0.75, 1.42, 0), body)
+	box(car, Vector3(1.08, 0.07, 1.5), Vector3(0.75, 2.02, 0), black)
+	box(car, Vector3(0.5, 0.5, 1.42), Vector3(0.82, 1.6, 0), mat(Color(0.12, 0.17, 0.22), 0.05))
+	front_end(car, 2.38, chrome)
+	for fz in [-0.76, 0.76]:
+		fender(car, Vector3(1.6, 0.66, fz), 1.15, black)
+	box(car, Vector3(2.6, 0.1, 1.7), Vector3(-1.1, 0.96, 0), wood)
+	for i in 6:
+		var sx := -2.3 + i * 0.48
+		for z in [-0.83, 0.83]:
+			box(car, Vector3(0.06, 0.65, 0.06), Vector3(sx, 1.3, z), wood)
+	for z2 in [-0.83, 0.83]:
+		box(car, Vector3(2.6, 0.06, 0.05), Vector3(-1.1, 1.58, z2), wood)
+		box(car, Vector3(2.6, 0.06, 0.05), Vector3(-1.1, 1.25, z2), wood)
+	box(car, Vector3(0.05, 0.65, 1.7), Vector3(-2.4, 1.3, 0), wood)
+	var cargo := Node3D.new()
+	cargo.name = "Cargo"
+	car.add_child(cargo)
+	for i in 6:
+		box(cargo, Vector3(0.6, 0.45, 0.6), Vector3(-2.0 + (i % 3) * 0.7, 1.24, -0.38 + int(i / 3) * 0.76), mat(Color(0.55, 0.4, 0.22)))
+	cyl(cargo, 0.3, 0.7, Vector3(-0.3, 1.36, 0.4), wood)
+	cargo.visible = loaded
+	car.set_meta("wheels", wheels)
+	return car
+
+
+static func spin_wheels(car: Node3D, dist: float) -> void:
+	if car.has_meta("wheels"):
+		for w in car.get_meta("wheels"):
+			w.rotation.z -= dist / 0.39
+
+
+# ================================================================== MOBILIER DU BAR
+
+static func table2(n: Node3D) -> void:
+	cyl(n, 0.55, 0.06, Vector3(0, 0.8, 0), mat(Color(0.3, 0.18, 0.1), 0.5))
+	cyl(n, 0.07, 0.8, Vector3(0, 0.4, 0), mat(Color(0.15, 0.1, 0.05)))
+	cyl(n, 0.05, 0.22, Vector3(0.1, 0.94, 0), emissive(Color(1, 0.8, 0.4), 0.6))
+	for s in [-0.85, 0.85]:
+		cyl(n, 0.2, 0.5, Vector3(s, 0.25, 0), mat(Color(0.35, 0.2, 0.1)))
+
+
+static func table4(n: Node3D) -> void:
+	box(n, Vector3(1.0, 0.06, 1.0), Vector3(0, 0.8, 0), mat(Color(0.28, 0.16, 0.08), 0.45))
+	box(n, Vector3(0.12, 0.8, 0.12), Vector3(0, 0.4, 0), mat(Color(0.15, 0.1, 0.05)))
+	box(n, Vector3(0.9, 0.01, 0.9), Vector3(0, 0.835, 0), mat(Color(0.85, 0.82, 0.75)))    # nappe
+	cyl(n, 0.05, 0.22, Vector3(0, 0.95, 0), emissive(Color(1, 0.8, 0.4), 0.6))
+	for p in [Vector3(-0.85, 0, 0), Vector3(0.85, 0, 0), Vector3(0, 0, -0.85), Vector3(0, 0, 0.85)]:
+		box(n, Vector3(0.4, 0.06, 0.4), p + Vector3(0, 0.48, 0), mat(Color(0.35, 0.2, 0.1)))
+		box(n, Vector3(0.06, 0.48, 0.06), p + Vector3(0, 0.24, 0), mat(Color(0.2, 0.12, 0.06)))
+
+
+static func banquette(n: Node3D) -> void:
+	var leather := mat(Color(0.45, 0.08, 0.07), 0.45)
+	box(n, Vector3(2.8, 0.45, 0.55), Vector3(0, 0.22, -0.2), leather)
+	box(n, Vector3(2.8, 0.75, 0.15), Vector3(0, 0.75, -0.42), leather)
+	box(n, Vector3(2.2, 0.06, 0.55), Vector3(0, 0.78, 0.25), mat(Color(0.28, 0.16, 0.08), 0.45))
+	box(n, Vector3(0.1, 0.78, 0.1), Vector3(0, 0.39, 0.25), mat(Color(0.15, 0.1, 0.05)))
+
+
+static func plante(n: Node3D) -> void:
+	cyl(n, 0.22, 0.4, Vector3(0, 0.2, 0), mat(Color(0.55, 0.3, 0.2)), 0.28)
+	for i in 5:
+		var leaf := sphere(n, 0.25, Vector3(cos(i * 1.26) * 0.12, 0.62 + (i % 2) * 0.12, sin(i * 1.26) * 0.12), mat(Color(0.15, 0.4, 0.15)))
+		leaf.scale = Vector3(0.8, 1.2, 0.8)
+
+
+static func palmier(n: Node3D) -> void:
+	box(n, Vector3(0.6, 0.5, 0.6), Vector3(0, 0.25, 0), mat(Color(0.2, 0.15, 0.1)))
+	cyl(n, 0.07, 1.5, Vector3(0, 1.2, 0), mat(Color(0.4, 0.3, 0.15)))
+	for i in 7:
+		var leaf := box(n, Vector3(0.9, 0.03, 0.22), Vector3(cos(i * 0.9) * 0.4, 1.95, sin(i * 0.9) * 0.4), mat(Color(0.18, 0.45, 0.18)))
+		leaf.rotation = Vector3(0, -i * 0.9, -0.4)
+
+
+static func lampe(n: Node3D) -> void:
+	var brass := metal(Color(0.8, 0.65, 0.3))
+	cyl(n, 0.2, 0.05, Vector3(0, 0.03, 0), brass)
+	cyl(n, 0.03, 1.6, Vector3(0, 0.8, 0), brass)
+	cyl(n, 0.08, 0.35, Vector3(0, 1.7, 0), emissive(Color(1, 0.85, 0.6), 1.5), 0.25)
+	light(n, Vector3(0, 1.8, 0), 4.0, Color(1, 0.8, 0.55), 0.9)
+
+
+static func paravent(n: Node3D) -> void:
+	for i in 4:
+		var panel := box(n, Vector3(0.48, 1.6, 0.04), Vector3(-0.75 + i * 0.5, 0.8, 0), mat(Color(0.5, 0.08, 0.06), 0.4))
+		panel.rotation.y = 0.25 if i % 2 == 0 else -0.25
+		box(n, Vector3(0.3, 0.3, 0.05), Vector3(-0.75 + i * 0.5, 1.1, 0.01), mat(Color(0.85, 0.7, 0.3)))
+
+
+static func tapis(n: Node3D) -> void:
+	box(n, Vector3(1.9, 0.02, 1.9), Vector3(0, 0.01, 0), mat(Color(0.5, 0.1, 0.1)))
+	box(n, Vector3(1.6, 0.025, 1.6), Vector3(0, 0.012, 0), mat(Color(0.15, 0.15, 0.35)))
+	box(n, Vector3(1.0, 0.03, 1.0), Vector3(0, 0.014, 0), mat(Color(0.75, 0.55, 0.25)))
+
+
+static func jukebox(n: Node3D) -> void:
+	box(n, Vector3(0.8, 1.3, 0.55), Vector3(0, 0.65, 0), mat(Color(0.35, 0.18, 0.08), 0.4))
+	sphere(n, 0.4, Vector3(0, 1.3, 0), emissive(Color(1.0, 0.5, 0.15), 1.4), true)
+	box(n, Vector3(0.6, 0.4, 0.02), Vector3(0, 0.95, 0.28), emissive(Color(0.9, 0.7, 0.3), 0.8))
+	light(n, Vector3(0, 1.2, 0.5), 3.0, Color(1, 0.55, 0.2), 0.6)
+
+
+# ================================================================== APPAREILS DE PRODUCTION
+
+static func alambic(n: Node3D) -> MeshInstance3D:
+	# retourne le foyer (pour l'allumer quand l'alambic chauffe)
+	var copper := metal(Color(0.78, 0.45, 0.25))
+	box(n, Vector3(1.1, 0.5, 1.1), Vector3(-0.3, 0.25, 0), mat(Color(0.2, 0.18, 0.16)))
+	var fire := box(n, Vector3(0.5, 0.25, 0.05), Vector3(-0.3, 0.22, 0.56), emissive(Color(1, 0.45, 0.1), 0.0))
+	cyl(n, 0.5, 0.9, Vector3(-0.3, 0.95, 0), copper)
+	sphere(n, 0.5, Vector3(-0.3, 1.4, 0), copper, true)
+	cyl(n, 0.08, 0.6, Vector3(-0.3, 2.05, 0), copper)
+	var pipe := cyl(n, 0.06, 1.2, Vector3(0.25, 2.2, 0), copper)
+	pipe.rotation_degrees = Vector3(0, 0, 70)
+	cyl(n, 0.32, 1.1, Vector3(0.6, 0.55, 0), mat(Color(0.4, 0.28, 0.16)))
+	for i in 4:
+		cyl(n, 0.34, 0.05, Vector3(0.6, 0.2 + i * 0.25, 0), copper)
+	cyl(n, 0.12, 0.22, Vector3(0.6, 0.11, 0.42), mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
+	return fire
+
+
+static func colonne(n: Node3D) -> MeshInstance3D:
+	var copper := metal(Color(0.78, 0.45, 0.25))
+	box(n, Vector3(1.6, 0.6, 1.6), Vector3(0, 0.3, 0), mat(Color(0.25, 0.22, 0.2)))
+	var fire := box(n, Vector3(0.8, 0.3, 0.05), Vector3(0, 0.28, 0.81), emissive(Color(1, 0.45, 0.1), 0.0))
+	cyl(n, 0.6, 1.0, Vector3(-0.3, 1.1, -0.2), copper)
+	cyl(n, 0.28, 3.2, Vector3(0.45, 2.2, 0.2), copper)
+	for i in 6:
+		cyl(n, 0.32, 0.06, Vector3(0.45, 0.9 + i * 0.5, 0.2), metal(Color(0.6, 0.35, 0.2)))
+	sphere(n, 0.28, Vector3(0.45, 3.8, 0.2), copper, true)
+	var pipe := cyl(n, 0.05, 1.0, Vector3(0.1, 3.4, 0.2), copper)
+	pipe.rotation_degrees = Vector3(0, 0, 60)
+	return fire
+
+
+static func cuve(n: Node3D) -> void:
+	cyl(n, 0.45, 1.3, Vector3(0, 0.65, 0), mat(Color(0.45, 0.3, 0.16)), 0.4)
+	for y in [0.2, 0.65, 1.1]:
+		cyl(n, 0.47, 0.06, Vector3(0, y, 0), mat(Color(0.2, 0.2, 0.2), 0.5))
+	cyl(n, 0.4, 0.02, Vector3(0, 1.31, 0), mat(Color(0.75, 0.6, 0.3), 0.2))
+
+
+static func etagere(n: Node3D) -> void:
+	var wood := mat(Color(0.35, 0.24, 0.12))
+	for x in [-0.9, 0.9]:
+		box(n, Vector3(0.06, 2.0, 0.6), Vector3(x, 1.0, 0), wood)
+	for y in [0.1, 0.75, 1.4, 1.95]:
+		box(n, Vector3(1.86, 0.05, 0.6), Vector3(0, y, 0), wood)
+
+
+# ================================================================== BÂTIMENTS
+
+static func lot_for_sale(n: Node3D) -> void:
+	# terrain vague avec palissade et panneau « À vendre »
+	box(n, Vector3(10, 0.05, 12), Vector3(0, 0.02, 0), mat(Color(0.22, 0.2, 0.15)))
+	var wood := mat(Color(0.35, 0.26, 0.16))
+	for i in 20:
+		box(n, Vector3(0.45, 1.5, 0.06), Vector3(-4.75 + i * 0.5, 0.75, 5.9), wood)
+	box(n, Vector3(0.12, 2.6, 0.12), Vector3(0, 1.3, 4.5), wood)
+	box(n, Vector3(2.4, 0.9, 0.08), Vector3(0, 2.5, 4.55), mat(Color(0.5, 0.12, 0.08)))
+	var l := Label3D.new()
+	l.text = "À VENDRE\n400 $"
+	l.font_size = 64
+	l.pixel_size = 0.008
+	l.position = Vector3(0, 2.5, 4.61)
+	l.modulate = Color(0.95, 0.9, 0.8)
+	n.add_child(l)
+	for i in 4:
+		box(n, Vector3(0.6, 0.5, 0.6), Vector3(-3 + i * 1.6, 0.25, -2 + (i % 2)), mat(Color(0.4, 0.3, 0.18)))
+
+
+static func warehouse(n: Node3D) -> void:
+	# entrepôt en coupe : murs bas côté rue et côtés, mur du fond haut, grande porte
+	var brick := mat(Color(0.38, 0.2, 0.15))
+	var low := mat(Color(0.3, 0.16, 0.12))
+	box(n, Vector3(10, 0.1, 12), Vector3(0, 0.05, 0), mat(Color(0.32, 0.31, 0.3), 0.95))
+	box(n, Vector3(10.4, 6, 0.4), Vector3(0, 3, -6.0), brick)
+	box(n, Vector3(0.4, 0.8, 12), Vector3(-5.0, 0.4, 0), low)
+	box(n, Vector3(0.4, 0.8, 12), Vector3(5.0, 0.4, 0), low)
+	box(n, Vector3(3.0, 0.8, 0.4), Vector3(-3.5, 0.4, 6.0), low)
+	box(n, Vector3(3.0, 0.8, 0.4), Vector3(3.5, 0.4, 6.0), low)
+	for x in [-2.0, 2.0]:
+		box(n, Vector3(0.3, 4.2, 0.3), Vector3(x, 2.1, 6.0), low)
+	box(n, Vector3(4.3, 0.5, 0.35), Vector3(0, 4.2, 6.0), low)
+	for x in [-3.0, 0.0, 3.0]:
+		box(n, Vector3(0.12, 0.25, 12), Vector3(x, 5.8, 0), metal(Color(0.3, 0.3, 0.32), 0.5))
+	var sgn := Label3D.new()
+	sgn.text = "ENTREPÔT\nMORETTI & FILS"
+	sgn.font_size = 72
+	sgn.pixel_size = 0.008
+	sgn.position = Vector3(0, 4.9, 6.2)
+	sgn.modulate = Color(0.95, 0.85, 0.6)
+	n.add_child(sgn)
+	light(n, Vector3(-2, 4.5, -1), 9.0, Color(1, 0.85, 0.6), 1.4)
+	light(n, Vector3(2.5, 4.5, -2), 9.0, Color(1, 0.85, 0.6), 1.4)

@@ -1,13 +1,14 @@
 extends Node3D
-## Un personnage : passant, client du bar, barman ou policier.
+## Un personnage : passant, client, barman, serveuse, pianiste, distillateur ou policier.
 ## Il suit une liste de points (path). Quand il arrive au bout, il prévient le script principal.
 
 var main                  # script principal (main.gd)
-var kind := "passant"     # passant, barman, flic
+var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic
+var ctype := "ouvrier"    # type de client : ouvrier, gangster, chic
 var speed := 1.3          # mètres par seconde (à vitesse x1)
 var path: Array[Vector3] = []
-var state := "walk"       # walk, to_seat, wait_order, drinking, leaving, exit, idle
-var seat := -1
+var state := "walk"       # walk, to_seat, wait_order, drinking, leaving, idle, work, deliver, return
+var seat = ""             # clé de la place occupée (vide = aucune)
 var timer := 0.0          # en minutes de jeu
 var patience := 0.0       # en minutes de jeu
 var waited := 0.0
@@ -15,19 +16,22 @@ var checked_door := false
 var exit_point := Vector3.ZERO
 var drinks := 0
 var pref := "gin"         # alcool préféré du client
+var target = null         # pour une serveuse : le client à servir
+var home := Vector3.ZERO  # poste de travail
 
 var _phase := 0.0
 var _leg_l: Node3D
 var _leg_r: Node3D
 var _body: Node3D
+var _arm: Node3D
 var _sitting := false
 
 
-func setup(m: Node, k: String, coat: Color, hat_color: Color, with_hat := true) -> void:
+func setup(m, k: String, coat: Color, hat_color: Color, hat_style := "fedora") -> void:
 	main = m
 	kind = k
 	speed = randf_range(1.1, 1.6)
-	_build(coat, hat_color, with_hat)
+	_build(coat, hat_color, hat_style)
 
 
 func _mat(c: Color) -> StandardMaterial3D:
@@ -37,68 +41,87 @@ func _mat(c: Color) -> StandardMaterial3D:
 	return m
 
 
-func _build(coat: Color, hat_color: Color, with_hat: bool) -> void:
+func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.position = pos
+	mi.material_override = _mat(c)
+	parent.add_child(mi)
+	return mi
+
+
+func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var skin := _mat(Color(0.85, 0.68, 0.52))
-	# jambes (pivot à la hanche pour pouvoir les balancer)
+	var skin := Color(0.85, 0.68, 0.52)
+	var dress := kind == "serveuse"
 	for i in 2:
 		var pivot := Node3D.new()
 		pivot.position = Vector3(-0.08 if i == 0 else 0.08, 0.5, 0)
-		var leg := MeshInstance3D.new()
 		var lm := BoxMesh.new()
-		lm.size = Vector3(0.1, 0.5, 0.12)
-		leg.mesh = lm
-		leg.position = Vector3(0, -0.25, 0)
-		leg.material_override = _mat(Color(0.08, 0.07, 0.06))
-		pivot.add_child(leg)
+		lm.size = Vector3(0.09 if dress else 0.1, 0.5, 0.11)
+		_mesh(lm, Vector3(0, -0.25, 0), skin.darkened(0.2) if dress else Color(0.08, 0.07, 0.06), pivot)
 		_body.add_child(pivot)
 		if i == 0:
 			_leg_l = pivot
 		else:
 			_leg_r = pivot
-	# manteau
-	var torso := MeshInstance3D.new()
 	var tm := CylinderMesh.new()
 	tm.top_radius = 0.16
-	tm.bottom_radius = 0.22
+	tm.bottom_radius = 0.3 if dress else 0.22
 	tm.height = 0.7
 	tm.radial_segments = 10
-	torso.mesh = tm
-	torso.position = Vector3(0, 0.85, 0)
-	torso.material_override = _mat(coat)
-	_body.add_child(torso)
-	# tête
-	var head := MeshInstance3D.new()
+	_mesh(tm, Vector3(0, 0.85, 0), coat, _body)
+	if dress:
+		var apron := BoxMesh.new()
+		apron.size = Vector3(0.28, 0.4, 0.04)
+		_mesh(apron, Vector3(0, 0.78, 0.22), Color(0.95, 0.95, 0.92), _body)
+	# bras (pour tenir un plateau ou jouer du piano)
+	_arm = Node3D.new()
+	_arm.position = Vector3(0.2, 1.1, 0)
+	var am := BoxMesh.new()
+	am.size = Vector3(0.08, 0.45, 0.08)
+	_mesh(am, Vector3(0, -0.22, 0), coat, _arm)
+	_body.add_child(_arm)
 	var hm := SphereMesh.new()
 	hm.radius = 0.12
 	hm.height = 0.24
-	head.mesh = hm
-	head.position = Vector3(0, 1.32, 0)
-	head.material_override = skin
-	_body.add_child(head)
-	# chapeau (fedora ou casquette de flic)
-	if with_hat:
-		var brim := MeshInstance3D.new()
-		var bm := CylinderMesh.new()
-		bm.top_radius = 0.2
-		bm.bottom_radius = 0.2
-		bm.height = 0.025
-		bm.radial_segments = 12
-		brim.mesh = bm
-		brim.position = Vector3(0, 1.4, 0)
-		brim.material_override = _mat(hat_color)
-		_body.add_child(brim)
-		var crown := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.1
-		cm.bottom_radius = 0.12
-		cm.height = 0.13
-		cm.radial_segments = 10
-		crown.mesh = cm
-		crown.position = Vector3(0, 1.47, 0)
-		crown.material_override = _mat(hat_color)
-		_body.add_child(crown)
+	_mesh(hm, Vector3(0, 1.32, 0), skin, _body)
+	match hat_style:
+		"fedora":
+			var bm := CylinderMesh.new()
+			bm.top_radius = 0.2
+			bm.bottom_radius = 0.2
+			bm.height = 0.025
+			bm.radial_segments = 12
+			_mesh(bm, Vector3(0, 1.4, 0), hat_color, _body)
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.1
+			cm.bottom_radius = 0.12
+			cm.height = 0.13
+			cm.radial_segments = 10
+			_mesh(cm, Vector3(0, 1.47, 0), hat_color, _body)
+		"cap":
+			var cap := CylinderMesh.new()
+			cap.top_radius = 0.14
+			cap.bottom_radius = 0.13
+			cap.height = 0.07
+			cap.radial_segments = 10
+			_mesh(cap, Vector3(0, 1.43, 0), hat_color, _body)
+			var visor := BoxMesh.new()
+			visor.size = Vector3(0.14, 0.02, 0.12)
+			_mesh(visor, Vector3(0, 1.41, 0.15), hat_color.darkened(0.3), _body)
+		"bun":
+			var hair := SphereMesh.new()
+			hair.radius = 0.13
+			hair.height = 0.2
+			_mesh(hair, Vector3(0, 1.38, -0.02), Color(0.25, 0.14, 0.08), _body)
+			var b2 := SphereMesh.new()
+			b2.radius = 0.07
+			b2.height = 0.14
+			_mesh(b2, Vector3(0, 1.4, -0.14), Color(0.25, 0.14, 0.08), _body)
+		_:
+			pass
 
 
 func sit(on: bool) -> void:
@@ -123,13 +146,18 @@ func _process(delta: float) -> void:
 	var spd: float = main.speed_mult
 	if spd <= 0.0:
 		return
-	var gdt: float = delta * main.min_per_sec * spd   # minutes de jeu écoulées
+	var gdt: float = delta * main.min_per_sec * spd
 	if path.size() > 0:
 		_walk(delta * spd)
+	elif not _sitting:
+		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
+		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
+	if kind == "pianiste" and main.pianist_playing():
+		_arm.rotation.x = -1.2 + sin(Time.get_ticks_msec() * 0.02) * 0.25
+	elif kind == "serveuse" and state == "deliver":
+		_arm.rotation.x = -1.3
 	else:
-		if not _sitting:
-			_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
-			_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
+		_arm.rotation.x = lerpf(_arm.rotation.x, 0.0, 0.2)
 	match state:
 		"wait_order":
 			waited += gdt
@@ -142,13 +170,13 @@ func _process(delta: float) -> void:
 
 
 func _walk(dt: float) -> void:
-	var target: Vector3 = path[0]
-	var to := target - position
+	var target_pos: Vector3 = path[0]
+	var to := target_pos - position
 	to.y = 0.0
 	var dist := to.length()
 	var step := speed * dt
 	if dist <= step:
-		position = Vector3(target.x, position.y, target.z)
+		position = Vector3(target_pos.x, position.y, target_pos.z)
 		path.remove_at(0)
 		if path.is_empty():
 			main.on_person_arrived(self)

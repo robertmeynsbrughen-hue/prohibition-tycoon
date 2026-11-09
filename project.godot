@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Prohibition Tycoon"
-config/description="Prototype : bar clandestin et distillerie à Chicago, 1930."
+config/description="Jeu de gestion : bar clandestin, distillerie et entrepôt à Chicago, 1930."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Forward Plus")
 

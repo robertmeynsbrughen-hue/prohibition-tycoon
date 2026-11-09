@@ -5233,7 +5233,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		if raw[cart_dest].has(k):
 			owned = "en réserve : %d" % int(raw[cart_dest][k])
 		_row(box, [_fixed(_lbl(it["nom"], 16), 340), _fixed(_lbl(_usd(item_price(key)), 16, GOLD), 80), _fixed(_lbl(owned, 13, MUTED), 130),
-			_btn("−", func(): _cart_add(key, -1)), _fixed(_lbl(str(q), 18), 30), _btn("+", func(): _cart_add(key, 1)), _btn("+5", func(): _cart_add(key, 5))])
+			_btn("−5", func(): _cart_add(key, -5)), _btn("−", func(): _cart_add(key, -1)), _fixed(_lbl(str(q), 18), 30), _btn("+", func(): _cart_add(key, 1)), _btn("+5", func(): _cart_add(key, 5))])
 		box.add_child(_lbl("      " + it["info"], 12, MUTED))
 	box.add_child(HSeparator.new())
 	var tot := cart_total()

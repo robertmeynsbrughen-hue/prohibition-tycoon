@@ -2284,18 +2284,29 @@ func place_order() -> void:
 	_refresh_office()
 
 
-func _shuttle_dispatch() -> void:
+func _shuttle_dispatch(force := false) -> void:
 	if not warehouse_owned or own_trucks <= 0:
+		if force:
+			show_banner("Il faut l'entrepôt et au moins un camion (Catalogue → Immobilier et véhicules).")
 		return
 	var active := 0
 	for t in trucks:
 		if t["kind"] == "shuttle":
 			active += 1
 	if active >= own_trucks:
+		if force:
+			show_banner("Tous tes camions sont déjà sur la route.")
 		return
-	if _sum_dict(verres) >= D.SHUTTLE_THRESHOLD:
+	# départ si le bar manque d'alcool en général, ou d'un alcool précis disponible à l'entrepôt
+	var short := _sum_dict(verres) < D.SHUTTLE_THRESHOLD
+	for spc in D.SPIRITS:
+		if int(verres[spc]) < 150 and int(wh_bottles[spc]) >= 6:
+			short = true
+	if not short and not force:
 		return
-	if _sum_dict(wh_bottles) < 12:
+	if _sum_dict(wh_bottles) < (1 if force else 12):
+		if force:
+			show_banner("Aucune bouteille à l'entrepôt.")
 		return
 	var cargo_load := {}
 	var room := D.SHUTTLE_LOAD
@@ -2309,6 +2320,9 @@ func _shuttle_dispatch() -> void:
 	var truck := P.truck(level0, Vector3(WH_X, 0, 4.6), PI, true, Color(0.35, 0.1, 0.08))
 	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": -58.0})
 	storage_dirty = true
+	if force:
+		show_banner("Le camion part de l'entrepôt avec %d bouteilles." % _sum_dict(cargo_load))
+	_refresh_office()
 
 
 # ================================================================== POLICE
@@ -5320,7 +5334,9 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
 	box.add_child(tb)
-	box.add_child(_wrap("Les camions font la navette : ils emportent les bouteilles de l'entrepôt au bar dès que le bar a moins de %d verres." % D.SHUTTLE_THRESHOLD, 12, MUTED))
+	box.add_child(_wrap("Les camions font la navette : ils emportent jusqu'à %d bouteilles de l'entrepôt au bar dès que le bar a moins de %d bouteilles, ou moins de 15 bouteilles d'un alcool disponible à l'entrepôt." % [D.SHUTTLE_LOAD, int(D.SHUTTLE_THRESHOLD / 10)], 12, MUTED))
+	if warehouse_owned and own_trucks > 0:
+		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 
 
 func _office_production(box: VBoxContainer) -> void:
@@ -5504,6 +5520,8 @@ func _office_stocks(box: VBoxContainer) -> void:
 	for sp in D.SPIRITS:
 		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[sp], 15), 200), _fixed(_lbl("%d bouteilles (%d verres)" % [int(verres[sp] / 10), int(verres[sp])], 16, GOLD), 260),
 			_lbl("qualité " + _stars(float(quality[sp])), 15, CREAM)])
+	if warehouse_owned and own_trucks > 0:
+		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 	if warehouse_owned:
 		var whp := []
 		for spw2 in D.SPIRITS:

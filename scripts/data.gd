@@ -54,7 +54,7 @@ const TRUCK_PRICE := 80.0
 const WAREHOUSE_PRICE := 400.0
 const WAREHOUSE_RENT := 4.0
 const SHUTTLE_LOAD := 48           # bouteilles par voyage de la navette
-const SHUTTLE_THRESHOLD := 300     # la navette part quand le bar a moins de verres que ça
+const SHUTTLE_THRESHOLD := 800     # la navette part quand le bar a moins de verres que ça (80 bouteilles)
 
 # ------------------------------------------------------------------ recettes (pour une fournée de 12 bouteilles)
 const RECIPES := {

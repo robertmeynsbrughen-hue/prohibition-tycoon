@@ -274,7 +274,7 @@ func owner_col(o: String) -> Color:
 func racket_income(k: String) -> float:
 	var dd: Dictionary = E.DISTRICTS[k]
 	var g := mini(men_at(k).size(), 3)
-	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult()
+	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket")
 
 
 func _district_def(k: String) -> float:
@@ -633,7 +633,7 @@ func _rivals_day() -> void:
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
 			main.show_banner("%s est anéanti : ses derniers hommes ont quitté la ville." % E.RIVALS[r]["nom"])
 			continue
-		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3:
+		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3 * float(main.mod("rivaux")):
 			continue
 		var mine := owned()
 		var neutral := []
@@ -700,7 +700,7 @@ func on_hour() -> void:
 	for r in alive:
 		if float(rivals[r]["men"]) > 2.0:
 			p += float(E.RIVALS[r]["aggr"])
-	p *= 0.012 * (1.0 + owned().size() * 0.15)
+	p *= 0.012 * (1.0 + owned().size() * 0.15) * float(main.mod("rivaux"))
 	if randf() < p:
 		var r2: String = alive[randi() % alive.size()]
 		if main.annex_level >= 2 and randf() < 0.25:

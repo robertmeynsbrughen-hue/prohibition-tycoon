@@ -83,6 +83,10 @@ var road_mat: StandardMaterial3D
 var walk_mat: StandardMaterial3D
 var puddles: Node3D
 var wholesale_rate := 1.0            # cours du jour chez le grossiste
+var mods: Array = []                # effets du journal du matin : {titre, until, effets}
+var news_queue: Array = []
+var news_recent: Array = []
+var daily_news_on := true
 var deco_mats := {}
 var shop_neons: Array = []
 var smoke_count := 0
@@ -1699,6 +1703,7 @@ func _advance_time(gdt: float) -> void:
 		day += 1
 		_reset_today()
 		_new_calendar_day()
+		_daily_news()
 		for a in ads_active:
 			heat = minf(100.0, heat + float(D.ADS[a]["heat"]) * heat_mult())
 		save_game()
@@ -1776,7 +1781,7 @@ func _spawn(gdt: float) -> void:
 		rate *= 1.1
 	if weather != "clair":
 		rate *= 0.75
-	rate *= 1.0 + (ad_mult("ouvrier") - 1.0) * 0.4
+	rate *= (1.0 + (ad_mult("ouvrier") - 1.0) * 0.4) * mod("passants")
 	spawn_acc += gdt * rate
 	while spawn_acc >= 1.0:
 		spawn_acc -= 1.0
@@ -1854,7 +1859,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.35
 	if _has_jukebox():
 		bonus *= 1.08
-	bonus *= 1.0 + 0.08 * sk("charisme")
+	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients")
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
 	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct) * ad_mult(ct), 0.0, 0.92)
@@ -2407,11 +2412,11 @@ func era_price_mult() -> float:
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return 0.3 if repealed() else 1.0
+	return (0.3 if repealed() else 1.0) * mod("heat")
 
 
 func item_price(k: String) -> float:
-	var p: float = D.ITEMS[k]["prix"] * (1.0 - 0.08 * sk("negociant"))
+	var p: float = D.ITEMS[k]["prix"] * (1.0 - 0.08 * sk("negociant")) * mod("prix_" + k)
 	if _after(1942, 5, 5):
 		if k == "sucre":
 			p *= 2.5
@@ -2421,7 +2426,7 @@ func item_price(k: String) -> float:
 
 
 func wage_mult() -> float:
-	return 1.3 if _after(1941, 12, 7) else 1.0
+	return (1.3 if _after(1941, 12, 7) else 1.0) * mod("salaires")
 
 
 func _new_calendar_day() -> void:
@@ -2664,7 +2669,7 @@ func _newspaper(e: Dictionary) -> void:
 	if not ui.has("paper"):
 		return
 	var dd: Array = e["date"]
-	ui["np_date"].text = "ÉDITION SPÉCIALE · %d %s %d · 2 CENTS" % [dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
+	ui["np_date"].text = "%s · %d %s %d · 2 CENTS" % [e.get("edition", "ÉDITION SPÉCIALE"), dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
 	ui["np_title"].text = e["titre"]
 	ui["np_text"].text = e["texte"]
 	ui["paper"].visible = true
@@ -2677,6 +2682,8 @@ func _close_newspaper() -> void:
 	ui["paper"].visible = false
 	speed_mult = paused_speed if paused_speed > 0.0 else 1.0
 	_check_events()                                    # un autre journal en attente ?
+	if not ui["paper"].visible and not news_queue.is_empty():
+		_newspaper(news_queue.pop_front())
 
 
 func buy_license() -> void:
@@ -2701,6 +2708,8 @@ func _refresh_menu() -> void:
 		return
 	for s in ui["cal_btns"]:
 		ui["cal_btns"][s].button_pressed = s == cal_step
+	if ui.has("news_cb"):
+		ui["news_cb"].set_pressed_no_signal(daily_news_on)
 
 
 # ================================================================== ARRIÈRE-COUR ET MAISON CLOSE
@@ -2803,7 +2812,7 @@ func _salon_enter(p) -> void:
 		p.state = "leaving"
 		p.go([Vector3(0, 0, D.BACK_Z + 4.0), Vector3(-STREET_END, 0, D.BACK_Z + 4.0)])
 		return
-	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult()
+	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult() * mod("salon")
 	money += price
 	today["salon"] += price
 	today["visites"] += 1
@@ -3131,6 +3140,86 @@ func _close_dialog() -> void:
 
 
 
+# ================================================================== LE JOURNAL DU MATIN (événements aléatoires)
+
+func mod(key: String) -> float:
+	var v := 1.0
+	for md in mods:
+		if md["effets"].has(key):
+			v *= float(md["effets"][key])
+	return v
+
+
+func _daily_news() -> void:
+	mods = mods.filter(func(md): return int(md["until"]) > day)
+	if not daily_news_on:
+		return
+	var idx := randi() % D.DAILY_NEWS.size()
+	for tries in 8:
+		if not news_recent.has(idx):
+			break
+		idx = randi() % D.DAILY_NEWS.size()
+	news_recent.append(idx)
+	while news_recent.size() > 10:
+		news_recent.pop_front()
+	var e: Dictionary = D.DAILY_NEWS[idx]
+	var eff: Dictionary = e["effets"]
+	var lines := []
+	var era := era_price_mult()
+	for k in eff:
+		var v := float(eff[k])
+		match k:
+			"argent":
+				var a := v * era
+				money += a
+				lines.append("%s%s en caisse" % ["+" if a >= 0.0 else "", _usd(a)])
+			"pression":
+				heat = clampf(heat + v, 0.0, 100.0)
+				lines.append("pression policière %+d" % int(v))
+			"preuves":
+				if empire.fed_active:
+					empire.evidence = clampf(empire.evidence + v, 0.0, 100.0)
+					lines.append("preuves fédérales %+d %%" % int(v))
+			"reputation":
+				reputation = clampf(reputation + v, 0.3, 1.6)
+				lines.append("réputation %+d %%" % int(v * 100))
+			"rival_men":
+				for r in empire.rivals:
+					if empire.rivals[r]["alive"]:
+						empire.rivals[r]["men"] = maxf(0.0, float(empire.rivals[r]["men"]) + v)
+				lines.append("familles rivales %s%d homme(s) chacune" % ["+" if v >= 0.0 else "", int(v)])
+			_:
+				var pct := int(round((v - 1.0) * 100.0))
+				lines.append("%s %s%d %%" % [D.NEWS_LABELS.get(k, k), "+" if pct >= 0 else "", pct])
+	var dur := int(e["duree"])
+	var has_mult := false
+	for k2 in eff:
+		if not (k2 in ["argent", "pression", "preuves", "reputation", "rival_men"]):
+			has_mult = true
+	if dur > 0 and has_mult:
+		mods.append({"titre": e["titre"], "until": day + dur, "effets": eff})
+	var ton: String = e["ton"]
+	var head := {"bon": "▲ BONNE NOUVELLE POUR LES AFFAIRES", "neutre": "● FAITS DIVERS", "mauvais": "▼ MAUVAISE NOUVELLE POUR LES AFFAIRES"}
+	var effet := ""
+	if not lines.is_empty():
+		effet = "\n\n%s\nEffets : %s%s." % [head[ton], ", ".join(lines), (" pendant %d jour(s)" % dur) if dur > 0 and has_mult else ""]
+	else:
+		effet = "\n\n%s\nAucun effet sur tes affaires… mais ça fait parler au comptoir." % head[ton]
+	var paper := {"date": cal_date(), "titre": e["titre"], "texte": String(e["texte"]) + effet, "edition": "ÉDITION DU MATIN"}
+	if ui["paper"].visible or ui["dialog"].visible:
+		news_queue.append(paper)
+	else:
+		_newspaper(paper)
+
+
+func mods_text() -> String:
+	var out := []
+	for md in mods:
+		out.append("%s (encore %d j)" % [String(md["titre"]).capitalize(), int(md["until"]) - day])
+	return "\n".join(out)
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -3148,7 +3237,7 @@ func play_sfx(id: String, vol := 0.0) -> void:
 
 
 func tolerance() -> float:
-	return 1.0 + 0.06 * sk("mixologue")
+	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance")
 
 
 func panic_clients() -> void:
@@ -3169,7 +3258,7 @@ func panic_clients() -> void:
 
 func wholesale_price(sp: String) -> float:
 	var base := 3.0 if sp == "gin" else 4.2
-	return snappedf(base * era_price_mult() * wholesale_rate * tolerance(), 0.05)
+	return snappedf(base * era_price_mult() * wholesale_rate * tolerance() * mod("grossiste") / mod("tolerance"), 0.05)
 
 
 func sell_bottles(sp: String, loc: String, n: int) -> void:
@@ -3253,7 +3342,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(),
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -3301,6 +3390,11 @@ func load_game() -> bool:
 	licensed = bool(d.get("licensed", false))
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
+	daily_news_on = bool(d.get("news_on", true))
+	mods = []
+	for md in d.get("mods", []):
+		if typeof(md) == TYPE_DICTIONARY and md.has("effets"):
+			mods.append({"titre": String(md.get("titre", "")), "until": int(md.get("until", 0)), "effets": md["effets"]})
 	var emp_d = d.get("empire", {})
 	if typeof(emp_d) == TYPE_DICTIONARY:
 		empire.load_data(emp_d)
@@ -3570,6 +3664,13 @@ func _build_ui() -> void:
 	mus.focus_mode = Control.FOCUS_NONE
 	mus.toggled.connect(func(on): audio.set_music(on))
 	mv.add_child(mus)
+	var news_cb := CheckBox.new()
+	news_cb.text = "Journal du matin (événement chaque jour)"
+	news_cb.button_pressed = daily_news_on
+	news_cb.focus_mode = Control.FOCUS_NONE
+	news_cb.toggled.connect(func(on): daily_news_on = on)
+	mv.add_child(news_cb)
+	ui["news_cb"] = news_cb
 	var film := CheckBox.new()
 	film.text = "Filtre pellicule d'époque"
 	film.button_pressed = true
@@ -4031,6 +4132,8 @@ func _update_ui(delta: float) -> void:
 		piano = "le pianiste joue ♪" if pianist_playing() else "pianiste (joue de 20 h à 2 h)"
 	ui["ambiance"].text = "Prestige %d · %s · %d serveuse(s) · %d barman(s) · pub +%d %%" % [prestige, piano, int(staff["serveuse"]), int(staff["barman"]), int((ad_mult("ouvrier") - 1.0) * 100)]
 	ui["heat"].value = heat
+	if not mods.is_empty():
+		ui["ambiance"].text += "\nÀ la une : " + mods_text().replace("\n", " · ")
 	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s (dont %s de pourboires) · %d bouteilles produites · %d partis fâchés" % [
 		today["clients"], today["verres"], _usd(today["recette"]), _usd(today["pourboires"]), today["produit"], today["partis"]]
 	if banner_t > 0.0:

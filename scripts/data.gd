@@ -165,3 +165,49 @@ const BACK_Z := -28.0               # la ruelle derrière le bar
 const ANNEX_Z := -18.5              # centre de l'arrière-cour
 const TRIPOT_PRICE := 700.0         # tripot clandestin dans la cour
 const TRIPOT_RAKE := 1.3            # part de la maison par joueur et par heure (1930)
+
+# ------------------------------------------------------------------ le journal du matin : événements aléatoires
+# effets : multiplicateurs pendant « duree » jours (prix_<ingrédient>, clients, passants, heat, salaires,
+# tolerance, salon, racket, grossiste, rivaux) ; effets immédiats : argent, pression, preuves, reputation, satisfaction, rival_men
+const DAILY_NEWS := [
+	{"ton": "bon", "titre": "RÉCOLTE RECORD DE MAÏS DANS L'IOWA", "texte": "Les silos débordent, les fermiers bradent leurs stocks. Les grossistes de Chicago baissent leurs prix.", "duree": 4, "effets": {"prix_mais": 0.6}},
+	{"ton": "bon", "titre": "UNE RAFFINERIE INONDE LE MARCHÉ DE SUCRE", "texte": "La raffinerie Sweetwater a produit trois fois trop : le sucre se vend à prix cassé.", "duree": 3, "effets": {"prix_sucre": 0.65}},
+	{"ton": "bon", "titre": "CANICULE SUR CHICAGO : TOUT LE MONDE A SOIF", "texte": "Le thermomètre affiche 38 °C. Les citadins cherchent désespérément un endroit frais… et un verre.", "duree": 2, "effets": {"clients": 1.25, "passants": 1.2}},
+	{"ton": "bon", "titre": "LE CHEF DE LA POLICE PART PÊCHER EN FLORIDE", "texte": "Le commissaire principal s'offre deux semaines de vacances à Miami. Ses adjoints semblent soudain beaucoup moins zélés.", "duree": 3, "effets": {"heat": 0.5}},
+	{"ton": "bon", "titre": "UN CRITIQUE MONDAIN ENCENSE LES BARS DU QUARTIER", "texte": "« L'ambiance la plus vivante de la ville », écrit le chroniqueur du Herald, sans citer de nom. Tout le monde a compris.", "duree": 3, "effets": {"clients": 1.15, "reputation": 0.08}},
+	{"ton": "bon", "titre": "FIN DE LA GRÈVE DES DOCKERS : LES PAIES TOMBENT", "texte": "Après six semaines, les dockers reprennent le travail avec une augmentation. Ils ont de l'argent à dépenser.", "duree": 3, "effets": {"tolerance": 1.15, "clients": 1.1}},
+	{"ton": "bon", "titre": "UN MILLIONNAIRE EXCENTRIQUE JETTE DES BILLETS DEPUIS SON AUTOMOBILE", "texte": "Le vieux Cornelius Bratt a traversé la ville en lançant des billets par la fenêtre. Tes gars en ont ramassé une bonne poignée.", "duree": 0, "effets": {"argent": 120.0}},
+	{"ton": "bon", "titre": "AMNISTIE FISCALE : LE TRÉSOR PERD DES DOSSIERS", "texte": "Un incendie « accidentel » a ravagé les archives fédérales de Chicago. Des milliers de dossiers sont partis en fumée.", "duree": 0, "effets": {"preuves": -15.0}},
+	{"ton": "bon", "titre": "GUERRE OUVERTE ENTRE LES DOYLE ET LES LOMBARDI", "texte": "Les deux familles se déchirent pour un champ de courses. Elles ont d'autres chats à fouetter que toi.", "duree": 4, "effets": {"rivaux": 0.4, "rival_men": -2.0}},
+	{"ton": "bon", "titre": "CONGRÈS NATIONAL DES VENDEURS D'ASPIRATEURS EN VILLE", "texte": "Trois mille représentants de commerce envahissent les hôtels. Leur slogan : « Le jour on vend, la nuit on boit. »", "duree": 2, "effets": {"clients": 1.3, "passants": 1.15}},
+	{"ton": "bon", "titre": "PÉNURIE DE GIN À NEW YORK", "texte": "Les bars de Manhattan sont à sec. Les grossistes du Midwest rachètent tout ce qu'ils trouvent, à prix d'or.", "duree": 3, "effets": {"grossiste": 1.4}},
+	{"ton": "bon", "titre": "LES DAMES DE LA HAUTE SOCIÉTÉ DÉCOUVRENT LES SPEAKEASIES", "texte": "C'est la nouvelle lubie de Gold Coast : s'encanailler dans un bar clandestin. Les tenues de soirée envahissent les bas quartiers.", "duree": 3, "effets": {"tolerance": 1.2, "salon": 1.2}},
+	{"ton": "neutre", "titre": "UNE BALEINE AURAIT ÉTÉ APERÇUE DANS LE LAC MICHIGAN", "texte": "Trois pêcheurs jurent l'avoir vue. Les scientifiques de l'université haussent les épaules ; les badauds se pressent sur les quais.", "duree": 1, "effets": {"passants": 1.05}},
+	{"ton": "neutre", "titre": "MARATHON DE DANSE : 41E JOUR, ILS TIENNENT TOUJOURS", "texte": "Les deux derniers couples du marathon de l'Aragon Ballroom dorment debout mais refusent d'abandonner. Le prix : 500 dollars et une Ford.", "duree": 0, "effets": {}},
+	{"ton": "neutre", "titre": "ÉLECTION DU CHAT LE PLUS LAID DE CHICAGO", "texte": "Le jury a sacré « Monsieur Patate », un matou borgne de Bridgeport. Son propriétaire a fondu en larmes.", "duree": 0, "effets": {}},
+	{"ton": "neutre", "titre": "UN INVENTEUR PRÉSENTE SA VOITURE VOLANTE", "texte": "L'engin a décollé de vingt centimètres avant de s'écraser dans un étal de choux. Personne n'est blessé, sauf les choux.", "duree": 1, "effets": {"passants": 1.05}},
+	{"ton": "neutre", "titre": "ÉPAIS BROUILLARD SUR LA VILLE", "texte": "On n'y voit pas à trois mètres. Les passants rasent les murs… et les policiers ne voient pas grand-chose non plus.", "duree": 1, "effets": {"passants": 0.85, "heat": 0.8}},
+	{"ton": "neutre", "titre": "LA MODE EST AUX GUÊTRES À CARREAUX", "texte": "Les élégants ne jurent plus que par elles. Les tailleurs du Loop sont débordés de commandes.", "duree": 0, "effets": {}},
+	{"ton": "neutre", "titre": "LE MAIRE FAIT INSTALLER DES RÉVERBÈRES PARTOUT", "texte": "Des rues plus sûres, plus de promeneurs le soir… mais aussi moins d'ombres pour les affaires discrètes.", "duree": 4, "effets": {"passants": 1.1, "heat": 1.15}},
+	{"ton": "mauvais", "titre": "LE PRIX DU SUCRE S'ENVOLE", "texte": "Une maladie ravage les plantations de Cuba. Les cours du sucre doublent à la bourse de Chicago.", "duree": 4, "effets": {"prix_sucre": 1.7}},
+	{"ton": "mauvais", "titre": "LEVURE CONTAMINÉE : RAPPEL GÉNÉRAL", "texte": "Un lot de levure avariée a été retiré de la vente. Les rares paquets sains se vendent à prix d'or.", "duree": 3, "effets": {"prix_levure": 2.2}},
+	{"ton": "mauvais", "titre": "NOUVELLE LOI : AMENDES DOUBLÉES POUR LES DÉBITS CLANDESTINS", "texte": "Le conseil municipal vote la « loi Hargrove ». Les patrouilles sont renforcées dans tous les quartiers.", "duree": 5, "effets": {"heat": 1.5}},
+	{"ton": "mauvais", "titre": "CROISADE DES LIGUES DE TEMPÉRANCE", "texte": "Cinq cents militantes défilent en chantant des cantiques devant les bars suspects. Les clients hésitent à pousser la porte.", "duree": 3, "effets": {"clients": 0.8}},
+	{"ton": "mauvais", "titre": "VAGUE DE FROID SIBÉRIENNE", "texte": "Moins vingt-cinq degrés au petit matin : tout le monde reste calfeutré chez soi.", "duree": 2, "effets": {"passants": 0.7}},
+	{"ton": "mauvais", "titre": "LES SYNDICATS EXIGENT DES HAUSSES DE SALAIRE", "texte": "Barmans, serveuses et ouvriers menacent de débrayer. Il faudra payer plus cher pour garder tout le monde.", "duree": 4, "effets": {"salaires": 1.25}},
+	{"ton": "mauvais", "titre": "UN JUGE INCORRUPTIBLE NOMMÉ À LA COUR FÉDÉRALE", "texte": "Le juge Ambrose Whitlock refuse les enveloppes et lit tous les dossiers. Les avocats de la pègre en perdent le sommeil.", "duree": 3, "effets": {"preuves": 10.0, "heat": 1.2}},
+	{"ton": "mauvais", "titre": "SCANDALE : DE L'ALCOOL FRELATÉ REND AVEUGLE", "texte": "Une gnôle de baignoire a envoyé vingt personnes à l'hôpital. Les buveurs se méfient de tout ce qu'on leur sert.", "duree": 3, "effets": {"tolerance": 0.85, "clients": 0.9}},
+	{"ton": "mauvais", "titre": "LES NOVAK RECRUTENT EN MASSE DANS LES ABATTOIRS", "texte": "Les Novak embauchent tous les gros bras de Back of the Yards. Ça sent la poudre.", "duree": 3, "effets": {"rivaux": 1.7, "rival_men": 2.0}},
+	{"ton": "mauvais", "titre": "INSPECTION SANITAIRE SURPRISE DANS TOUT LE QUARTIER", "texte": "Des inspecteurs municipaux fouinent dans toutes les arrière-boutiques de Maxwell Street.", "duree": 0, "effets": {"pression": 12.0}},
+	{"ton": "mauvais", "titre": "CHARBON RATIONNÉ APRÈS UNE GRÈVE DES MINEURS", "texte": "Les mines de l'Illinois sont à l'arrêt. Le charbon devient rare et cher.", "duree": 3, "effets": {"prix_charbon": 1.9}},
+	{"ton": "mauvais", "titre": "LE GROSSISTE KAMINSKI DERRIÈRE LES BARREAUX", "texte": "Arrêté pour une sombre histoire de chevaux volés, Kaminski a laissé les affaires à son neveu, qui paie beaucoup moins bien.", "duree": 3, "effets": {"grossiste": 0.6}},
+	{"ton": "mauvais", "titre": "NOUVELLE TAXE SUR LES BOUTEILLES EN VERRE", "texte": "La ville taxe le verre pour financer ses égouts. Les verreries répercutent la hausse.", "duree": 4, "effets": {"prix_bouteilles": 1.5}},
+	{"ton": "mauvais", "titre": "INCENDIE SUR MAXWELL STREET : LA QUÊTE DES POMPIERS", "texte": "Un entrepôt de chapeaux a brûlé toute la nuit. Les commerçants du quartier sont priés de « donner généreusement » aux pompiers.", "duree": 0, "effets": {"argent": -40.0}},
+	{"ton": "mauvais", "titre": "LES BOOKMAKERS FONT LA LOI : LE RACKET RAPPORTE MOINS", "texte": "Les commerçants préfèrent payer les bookmakers. Tes collecteurs reviennent les poches moins pleines.", "duree": 3, "effets": {"racket": 0.6}},
+]
+const NEWS_LABELS := {
+	"prix_mais": "prix du maïs", "prix_sucre": "prix du sucre", "prix_levure": "prix de la levure", "prix_charbon": "prix du charbon",
+	"prix_bouteilles": "prix des bouteilles vides", "prix_genievre": "prix du genièvre", "clients": "clients qui entrent", "passants": "passants dans la rue",
+	"heat": "pression policière", "salaires": "salaires", "tolerance": "prix acceptés par les clients", "salon": "recettes du Salon Rouge",
+	"racket": "revenus du racket", "grossiste": "prix du grossiste", "rivaux": "agressivité des familles rivales",
+}

@@ -144,6 +144,11 @@ Chaque niveau donne un point à dépenser dans trois branches de cinq compétenc
 - **L'ambiance** : tonemapping ACES, ombres de contact (SSAO), ombres adoucies, légère brume (plus dense la nuit et sous la pluie) et un étalonnage « vieille pellicule ». Un filtre sépia avec grain et vignettage se coupe dans le Menu.
 - **Personnages** : deux bras qui balancent en marchant, des mains, des chaussures, une chemise et une cravate.
 
+### Le journal du matin
+Chaque matin à 6 h, *Le Crieur de Chicago* paraît avec un événement tiré au hasard parmi 34. Certains sont bons pour les affaires : récolte record de maïs, canicule, chef de la police en vacances, millionnaire qui jette des billets, guerre entre deux familles rivales… D'autres sont neutres : la baleine du lac Michigan, le marathon de danse… D'autres encore sont mauvais : flambée du sucre, nouvelle loi qui double les amendes, ligues de tempérance, juge incorruptible, alcool frelaté…
+
+Le journal indique les effets et leur durée (1 à 5 jours). Les effets en cours sont rappelés dans le panneau du bar (« À la une »). On peut couper le journal dans le Menu.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

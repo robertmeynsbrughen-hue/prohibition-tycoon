@@ -699,9 +699,9 @@ func on_day() -> String:
 		parts.append("racket +%s" % main._usd(rk))
 	# speakeasies
 	var sk := _speakeasies_day()
-	last_income = rk + sk
+	last_income = rk
 	if sk > 0.0:
-		parts.append("speakeasies +%s" % main._usd(sk))
+		parts.append("%d camion(s) vers les speakeasies" % int(sk))
 	# blanchiment
 	var cap := launder_capacity()
 	if cap > 0.0 and dirty > 0.0:
@@ -724,31 +724,46 @@ func on_day() -> String:
 
 
 func _speakeasies_day() -> float:
-	var total := 0.0
-	var avg: float = (float(main.prices["gin"]) + float(main.prices["whisky"])) / 2.0
+	# chaque matin, un camion part livrer chaque speakeasy ; la recette tombe à la livraison
+	var trucks_out := 0
 	for k in owned():
 		if not districts[k]["speakeasy"]:
 			continue
 		var r := int(E.DISTRICTS[k]["richesse"])
 		var need := E.SPEAKEASY_BOTTLES + 5 * r
-		var sold := 0
+		var load := {}
+		var taken := 0
 		for sp in D.SPIRITS:
-			var n: int = mini(int(main.wh_bottles[sp]), need - sold)
+			var n: int = mini(int(main.wh_bottles[sp]), need - taken)
 			main.wh_bottles[sp] = int(main.wh_bottles[sp]) - n
-			sold += n
-		for sp in D.SPIRITS:
-			var n2: int = mini(int(main.verres[sp] / 10), need - sold)
-			main.verres[sp] = int(main.verres[sp]) - n2 * 10
-			sold += n2
-		var rev: float = sold * 10.0 * avg * (0.7 + 0.25 * r) * clampf(main.reputation, 0.5, 1.5)
-		total += rev
-		main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
-		if sold < need:
-			_log("Le speakeasy de %s manque d'alcool (%d/%d bouteilles)." % [E.DISTRICTS[k]["nom"], sold, need])
-	main.money += total
-	dirty_income(total)
+			taken += n
+			load[sp] = int(load.get(sp, 0)) + n
+		for sp2 in D.SPIRITS:
+			var n2: int = mini(int(main.verres[sp2] / 10), need - taken)
+			main.verres[sp2] = int(main.verres[sp2]) - n2 * 10
+			taken += n2
+			load[sp2] = int(load.get(sp2, 0)) + n2
+		if taken < need:
+			_log("Le speakeasy de %s manque d'alcool (%d/%d bouteilles)." % [E.DISTRICTS[k]["nom"], taken, need])
+		if taken > 0:
+			main.dispatch_speak_truck(k, taken)
+			trucks_out += 1
 	main.storage_dirty = true
-	return total
+	return float(trucks_out)
+
+
+func speak_delivered(k: String, bottles: int) -> float:
+	if not districts.has(k) or districts[k]["owner"] != "joueur" or not districts[k]["speakeasy"]:
+		return 0.0
+	var r := int(E.DISTRICTS[k]["richesse"])
+	var avg: float = (float(main.prices["gin"]) + float(main.prices["whisky"])) / 2.0
+	var rev: float = bottles * 10.0 * avg * (0.7 + 0.25 * r) * clampf(main.reputation, 0.5, 1.5)
+	main.money += rev
+	dirty_income(rev)
+	last_income += rev
+	main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
+	main.show_banner("Livraison arrivée au speakeasy de %s : %d bouteilles vendues, +%s." % [E.DISTRICTS[k]["nom"], bottles, main._usd(rev)])
+	return rev
 
 
 func _alive_rivals() -> Array:
@@ -900,15 +915,18 @@ func _salon_smash(r: String) -> void:
 
 # ------------------------------------------------------------------ embuscades sur les camions de livraison
 
-func maybe_ambush(t: Dictionary) -> void:
-	var alive := _alive_rivals()
+func maybe_ambush(t: Dictionary, xmin := -32.0, xmax := -14.0) -> void:
+	var alive := []
+	for ra in _alive_rivals():
+		if pol == null or not pol.at_peace(ra):
+			alive.append(ra)
 	if alive.is_empty():
 		return
 	var chance := 0.1 * (1.0 + owned().size() * 0.1)
 	if not men_at("escorte").is_empty():
 		chance *= 0.6
 	if randf() < chance:
-		t["ambush_x"] = randf_range(-32.0, -14.0)
+		t["ambush_x"] = randf_range(xmin, xmax)
 		t["ambush_rival"] = alive[randi() % alive.size()]
 
 
@@ -1212,6 +1230,7 @@ func _ambush_result() -> void:
 			_free_node(g)
 		scene["gunmen"] = []
 		t["cargo"] = {}
+		t["load_n"] = 0
 		var truck: Node3D = t["node"]
 		var cargo_node = truck.get_node_or_null("Cargo")
 		if cargo_node != null:

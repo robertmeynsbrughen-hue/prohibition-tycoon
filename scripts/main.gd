@@ -2232,6 +2232,9 @@ func _unload(t: Dictionary) -> void:
 	var cargo_node = n2.get_node_or_null("Cargo")
 	if cargo_node != null:
 		cargo_node.visible = false
+	if t["kind"] == "speak":
+		_speak_truck_arrived(t)
+		return
 	if t["kind"] == "shuttle":
 		for sp in D.SPIRITS:
 			verres[sp] += int(t["load"][sp]) * 10
@@ -2349,6 +2352,29 @@ func _shuttle_dispatch(force := false) -> void:
 	if force:
 		show_banner("Le camion part de l'entrepôt avec %d bouteilles." % _sum_dict(cargo_load))
 	_refresh_office()
+
+
+# ------------------------------------------------------------------ livraisons vers les speakeasies
+
+func dispatch_speak_truck(k: String, bottles: int) -> void:
+	var x0 := WH_X + 1.0 if warehouse_owned else 3.0
+	var truck := P.truck(level0, Vector3(x0, 0, 4.6), 0.0, true, Color(0.2, 0.25, 0.35))
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "stop": 60.0, "end": 60.0}
+	trucks.append(td)
+	empire.maybe_ambush(td, 22.0, 45.0)
+
+
+func _speak_truck_arrived(t: Dictionary) -> void:
+	var n := int(t.get("load_n", 0))
+	if n <= 0:
+		return
+	var k: String = t["k"]
+	empire.speak_delivered(k, n)
+	if speak_sites.has(k):
+		var s: Dictionary = speak_sites[k]
+		var sx: float = s["x"]
+		var arr := P.truck(level0, Vector3(sx - 50.0, 0, 4.6), 0.0, true, Color(0.2, 0.25, 0.35))
+		s["delivery"] = {"node": arr, "state": "in", "t": 0.0}
 
 
 # ================================================================== POLICE
@@ -4191,6 +4217,29 @@ func _speak_life(dt: float) -> void:
 	for k in speak_sites:
 		var s: Dictionary = speak_sites[k]
 		var sx: float = s["x"]
+		if s.has("delivery"):
+			var dv: Dictionary = s["delivery"]
+			var tn: Node3D = dv["node"]
+			var bx := tn.position.x
+			match dv["state"]:
+				"in":
+					tn.position.x = move_toward(tn.position.x, sx + 2.5, 9.0 * dt)
+					if absf(tn.position.x - sx - 2.5) < 0.05:
+						dv["state"] = "unload"
+						dv["t"] = 3.0
+				"unload":
+					dv["t"] = float(dv["t"]) - dt
+					if float(dv["t"]) <= 0.0:
+						var cg = tn.get_node_or_null("Cargo")
+						if cg != null:
+							cg.visible = false
+						dv["state"] = "out"
+				_:
+					tn.position.x += 9.0 * dt
+					if tn.position.x > sx + 50.0:
+						tn.queue_free()
+						s.erase("delivery")
+			P.spin_wheels(tn, absf(tn.position.x - bx))
 		for c in (s["sitters"] as Array).duplicate():
 			c["t"] = float(c["t"]) - dt
 			var p = c["p"]

@@ -1,4 +1,4 @@
-# Prohibition Tycoon — prototype n°3
+# Prohibition Tycoon — prototype n°4
 
 Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, **Joe's**, son sous-sol où l'on distille, un entrepôt à acheter, un mode construction et la sauvegarde.
 
@@ -48,6 +48,13 @@ Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, 
 ### L'entrepôt
 - Un terrain à vendre à côté du bar. Une fois acheté, on y installe des appareils, dont la **colonne de distillation** (36 bouteilles par fournée).
 - Les bouteilles produites restent à l'entrepôt. Avec un **camion**, une navette les apporte au bar dès que celui-ci a moins de 300 verres.
+
+### Le calendrier historique (1930 → 1945)
+- Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
+- **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).
+- **Fêtes**, avec décoration de la façade : Saint-Patrick, 4 Juillet (feu d'artifice la nuit), Halloween, Noël (guirlandes, sapin), Nouvel An. Elles attirent plus de monde.
+- **Grands événements** en une du journal : la Grande Dépression (les ouvriers ont moins d'argent), la condamnation de Capone, Wall Street au plus bas, l'élection de Roosevelt, la bière légale, **la fin de la Prohibition le 5 décembre 1933** (prix plus bas, police moins présente, **licence** de débit de boissons à acheter), la guerre en 1939 et 1941 (salaires +30 %), le rationnement du sucre en 1942, la fin de la guerre en 1945.
+- Vitesse jusqu'à **x8**.
 
 ### Sauvegarde
 - Sauvegarde automatique toutes les 2 minutes, chaque matin et en quittant. La partie se recharge au lancement.

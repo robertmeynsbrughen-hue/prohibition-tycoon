@@ -36,6 +36,18 @@ var satisfaction := 0.7
 var reputation := 1.0
 var prestige := 0
 var today := {}
+var cal_days := 0				   # jours depuis le 1er janvier 1930
+var cal_step := 7				   # jours de calendrier par journée de jeu
+var events_seen: Array = []
+var licensed := false
+var weather := "clair"
+var weather_fx := {}
+var snow_cover: Node3D
+var decor_node: Node3D
+var deco_lights: Array = []
+var deco_t := 0.0
+var fw_acc := 0.0
+var paused_speed := 1.0
 
 # ------------------------------------------------------------------ objets placés (mode construction)
 var placed: Array = []              # [{id, type, loc, cell: Vector2i, rot, node, fire, label, still}]
@@ -126,8 +138,11 @@ func _ready() -> void:
 	_build_bar()
 	_build_basement()
 	_build_camera()
+	_build_weather()
 	_build_ui()
+	_build_newspaper()
 	_build_ghost()
+	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
 	if not loaded:
 		_new_game_defaults()
@@ -136,12 +151,18 @@ func _ready() -> void:
 	_update_staff()
 	_update_prestige()
 	set_level(0)
+	if not loaded:
+		_roll_weather()
+	_apply_weather()
+	_update_decorations()
+	_refresh_menu()
 	for i in 10:
 		_spawn_passerby(true)
 	if loaded:
 		show_banner("Partie chargée : jour %d" % day)
 	else:
 		show_banner("Chicago, 1930 — Descends au sous-sol (Tab) pour distiller tes premières bouteilles")
+	_check_events()
 
 
 func _reset_today() -> void:
@@ -720,7 +741,7 @@ func _production(gdt: float) -> void:
 			if active[loc] <= cap:
 				heating = true
 				st["t"] += gdt * _still_speed(o)
-				heat = minf(100.0, heat + gdt * (0.01 if loc == "cave" else 0.004))
+				heat = minf(100.0, heat + gdt * (0.01 if loc == "cave" else 0.004) * heat_mult())
 				if st["t"] >= _still_duration(o):
 					st["running"] = false
 					var lot: int = int(D.PLACEABLES[o["type"]]["still"]["lot"])
@@ -842,7 +863,7 @@ func hire(kind: String, d: int) -> void:
 func _daily_costs() -> float:
 	var c := D.RENT + (D.WAREHOUSE_RENT if warehouse_owned else 0.0)
 	for k in staff:
-		c += int(staff[k]) * float(D.STAFF[k]["salaire"])
+		c += int(staff[k]) * float(D.STAFF[k]["salaire"]) * wage_mult()
 	return c
 
 
@@ -1144,6 +1165,8 @@ func rotate_selected(id: int) -> void:
 func _process(delta: float) -> void:
 	_camera_process(delta)
 	_ghost_process()
+	_weather_follow()
+	_animate_decorations(delta * maxf(speed_mult, 0.5))
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -1154,7 +1177,7 @@ func _process(delta: float) -> void:
 		_move_vehicles(delta * speed_mult)
 		_shuttle_dispatch()
 		heat = maxf(0.0, heat - gdt * 0.03)
-		if heat >= 100.0:
+		if heat >= 100.0 and not licensed:
 			_police_raid()
 		if pianist_playing():
 			note_acc += delta * speed_mult
@@ -1178,9 +1201,10 @@ func _advance_time(gdt: float) -> void:
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		money -= cost
-		show_banner("Jour %d : %d clients, %s de recette, %d bouteilles produites, %s de frais" % [day, today["clients"], _usd(today["recette"]), today["produit"], _usd(cost)])
+		show_banner("%s : %d clients, %s de recette, %d bouteilles produites, %s de frais" % [date_text(), today["clients"], _usd(today["recette"]), today["produit"], _usd(cost)])
 		day += 1
 		_reset_today()
+		_new_calendar_day()
 		save_game()
 	if closed_until > 0.0 and game_min >= closed_until:
 		closed_until = -1.0
@@ -1192,20 +1216,24 @@ func hour() -> float:
 
 
 func night_factor() -> float:
+	var st := _sun_times()
 	var h := hour()
-	if h >= 20.0 or h < 5.0:
+	if h < st.x - 1.0 or h > st.y + 1.0:
 		return 1.0
-	if h >= 7.0 and h < 18.0:
+	if h > st.x + 1.0 and h < st.y - 1.0:
 		return 0.0
-	if h < 7.0:
-		return 1.0 - (h - 5.0) / 2.0
-	return (h - 18.0) / 2.0
+	if h <= st.x + 1.0:
+		return clampf(1.0 - (h - (st.x - 1.0)) / 2.0, 0.0, 1.0)
+	return clampf((h - (st.y - 1.0)) / 2.0, 0.0, 1.0)
 
 
 func _day_night() -> void:
 	var n := night_factor()
 	var h := hour()
-	var elev := sin((h - 6.0) / 12.0 * PI)
+	var stt := _sun_times()
+	var elev := sin(clampf((h - stt.x) / (stt.y - stt.x), -0.3, 1.3) * PI)
+	if weather != "clair":
+		elev *= 0.45
 	sun.rotation = Vector3(-maxf(0.08, elev) * 1.2, deg_to_rad(-30.0 + (h - 12.0) * 6.0), 0)
 	sun.light_energy = clampf(elev * 1.3, 0.0, 1.2) if view_level == 0 else 0.0
 	sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.55, 0.3), clampf(1.0 - elev * 2.0, 0.0, 1.0))
@@ -1239,6 +1267,12 @@ func _spawn(gdt: float) -> void:
 		rate = 0.32
 	elif h >= 2.0 and h < 7.0:
 		rate = 0.05
+	if season() == "hiver":
+		rate *= 0.8
+	elif season() == "été":
+		rate *= 1.1
+	if weather != "clair":
+		rate *= 0.75
 	spawn_acc += gdt * rate
 	while spawn_acc >= 1.0:
 		spawn_acc -= 1.0
@@ -1294,7 +1328,7 @@ func _spawn_passerby(anywhere: bool) -> void:
 
 func _price_ok(ct: String, sp: String) -> float:
 	var cd: Dictionary = D.CLIENTS[ct]
-	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	var ratio: float = prices[sp] / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02))
 	return clampf(1.5 - (ratio - 0.85) * float(cd["sens"]) * 2.0, 0.05, 1.5)
 
 
@@ -1314,7 +1348,7 @@ func entry_chance(ct: String, sp: String) -> float:
 		bonus *= 1.08
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
-	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus, 0.0, 0.92)
+	return clampf(0.32 * hf * _price_ok(ct, sp) * reputation * bonus * _era_entry_mult(ct), 0.0, 0.92)
 
 
 func _free_seat() -> String:
@@ -1411,18 +1445,19 @@ func _complete_serve(c) -> void:
 	var cd: Dictionary = D.CLIENTS[c.ctype]
 	verres[sp] -= 1
 	var pr: float = prices[sp]
-	var ratio: float = pr / (D.REF_PRICE[sp] * float(cd["budget"]) * (1.0 + prestige * 0.02))
+	var ratio: float = pr / (D.REF_PRICE[sp] * era_price_mult() * float(cd["budget"]) * (1.0 + prestige * 0.02))
 	var happy: float = 1.15 - c.waited / c.patience * 0.6 - maxf(0.0, ratio - 1.0) * 0.8 * float(cd["sens"]) - (0.15 if sp != c.pref else 0.0)
 	happy += prestige * 0.01
 	if c.ctype == "chic" and pianist_playing():
 		happy += 0.15
 	happy = clampf(happy, 0.0, 1.0)
 	var tip := pr * float(cd["tip"]) * happy
-	money += pr + tip
+	var tax := (pr + tip) * D.LICENSE_TAX if licensed else 0.0
+	money += pr + tip - tax
 	today["verres"] += 1
-	today["recette"] += pr + tip
+	today["recette"] += pr + tip - tax
 	today["pourboires"] += tip
-	heat = minf(100.0, heat + 0.45 + float(cd["heat"]))
+	heat = minf(100.0, heat + (0.45 + float(cd["heat"])) * heat_mult())
 	c.drinks += 1
 	satisfaction = lerpf(satisfaction, happy, 0.08)
 	c.state = "drinking"
@@ -1534,7 +1569,7 @@ func _unload(t: Dictionary) -> void:
 func cart_total() -> float:
 	var tot := 0.0
 	for k in cart:
-		tot += D.ITEMS[k]["prix"] * cart[k]
+		tot += item_price(k) * cart[k]
 	return tot
 
 
@@ -1636,6 +1671,412 @@ func bribe() -> void:
 	show_banner("L'inspecteur O'Malley regardera ailleurs… (-35 de pression)")
 
 
+# ================================================================== CALENDRIER, SAISONS, MÉTÉO, ÉVÉNEMENTS
+
+func _is_leap(y: int) -> bool:
+	return (y % 4 == 0 and y % 100 != 0) or y % 400 == 0
+
+
+func _month_len(y: int, m: int) -> int:
+	var lens := [31, 29 if _is_leap(y) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+	return lens[m - 1]
+
+
+func days_from_date(y: int, m: int, d: int) -> int:
+	# nombre de jours depuis le 1er janvier 1930
+	var n := 0
+	for yy in range(1930, y):
+		n += 366 if _is_leap(yy) else 365
+	for mm in range(1, m):
+		n += _month_len(y, mm)
+	return n + d - 1
+
+
+func date_from_days(n: int) -> Array:
+	var y := 1930
+	while true:
+		var yl := 366 if _is_leap(y) else 365
+		if n < yl:
+			break
+		n -= yl
+		y += 1
+	var m := 1
+	while n >= _month_len(y, m):
+		n -= _month_len(y, m)
+		m += 1
+	return [y, m, n + 1]
+
+
+func cal_date() -> Array:
+	return date_from_days(cal_days)
+
+
+func _after(y: int, m: int, d: int) -> bool:
+	return cal_days >= days_from_date(y, m, d)
+
+
+func date_text() -> String:
+	var dt := cal_date()
+	var mname: String = D.MONTHS[dt[1] - 1]
+	if cal_step == 1:
+		return "%s %d %s %d" % [D.WEEKDAYS[(2 + cal_days) % 7], dt[2], mname, dt[0]]
+	if cal_step == 7:
+		return "Semaine du %d %s %d" % [dt[2], mname, dt[0]]
+	return "%s %d" % [mname.capitalize(), dt[0]]
+
+
+func season() -> String:
+	var mo: int = cal_date()[1]
+	if mo == 12 or mo <= 2:
+		return "hiver"
+	if mo <= 5:
+		return "printemps"
+	if mo <= 8:
+		return "été"
+	return "automne"
+
+
+func _day_of_year() -> int:
+	var dt := cal_date()
+	return cal_days - days_from_date(dt[0], 1, 1)
+
+
+func _sun_times() -> Vector2:
+	# lever et coucher du soleil selon la saison (Chicago : ~9 h de jour en hiver, ~15 h en été)
+	var length := 12.0 + 3.0 * cos((_day_of_year() - 172) / 365.0 * TAU)
+	return Vector2(12.5 - length / 2.0, 12.5 + length / 2.0)
+
+
+func holiday() -> String:
+	# une fête tombe-t-elle pendant la période affichée ?
+	for i in cal_step:
+		var dt := date_from_days(cal_days + i)
+		for h in D.HOLIDAYS:
+			if h[0] == dt[1] and h[1] == dt[2]:
+				return h[2]
+	return ""
+
+
+func depression() -> float:
+	var y: int = cal_date()[0]
+	if y <= 1930:
+		return 0.9
+	if y <= 1932:
+		return 0.75 if y == 1932 else 0.82
+	if y == 1933:
+		return 0.85
+	if y <= 1936:
+		return 0.92
+	return 1.0
+
+
+func repealed() -> bool:
+	return _after(1933, 12, 5)
+
+
+func _era_entry_mult(ct: String) -> float:
+	var m := 1.0
+	if ct == "ouvrier":
+		m *= depression()
+	if _after(1933, 4, 7) and not repealed():
+		m *= 0.9
+	if licensed:
+		m *= 1.15
+	if _after(1945, 8, 15):
+		m *= 1.2
+	var s := season()
+	if s == "hiver":
+		m *= 1.1
+	if weather != "clair":
+		m *= 1.1                                  # on se réfugie au chaud
+	var h := holiday()
+	if h != "":
+		m *= float(D.HOLIDAY_BONUS[h])
+	return m
+
+
+func era_price_mult() -> float:
+	return 0.75 if repealed() else 1.0
+
+
+func heat_mult() -> float:
+	if licensed:
+		return 0.0
+	return 0.3 if repealed() else 1.0
+
+
+func item_price(k: String) -> float:
+	var p: float = D.ITEMS[k]["prix"]
+	if _after(1942, 5, 5):
+		if k == "sucre":
+			p *= 2.5
+		elif k == "mais":
+			p *= 1.5
+	return p
+
+
+func wage_mult() -> float:
+	return 1.3 if _after(1941, 12, 7) else 1.0
+
+
+func _new_calendar_day() -> void:
+	cal_days += cal_step
+	_roll_weather()
+	_check_events()
+	var h := holiday()
+	if h != "":
+		show_banner("C'est %s ! Plus de monde au bar cette %s." % [D.HOLIDAY_NAME[h], "semaine" if cal_step == 7 else "période"])
+	_update_decorations()
+
+
+func _check_events() -> void:
+	for i in D.HIST_EVENTS.size():
+		if i in events_seen:
+			continue
+		var e: Dictionary = D.HIST_EVENTS[i]
+		var dd: Array = e["date"]
+		if cal_days >= days_from_date(dd[0], dd[1], dd[2]):
+			events_seen.append(i)
+			if i == 1:
+				heat = minf(100.0, heat + 25.0)
+			_newspaper(e)
+			break                                     # un seul journal à la fois
+
+
+func _roll_weather() -> void:
+	var s := season()
+	var r := randf()
+	weather = "clair"
+	if s == "hiver":
+		if r < 0.55:
+			weather = "neige"
+		elif r < 0.7:
+			weather = "pluie"
+	elif s == "printemps" or s == "automne":
+		if r < 0.35:
+			weather = "pluie"
+	elif r < 0.12:
+		weather = "pluie"
+	_apply_weather()
+
+
+# ------------------------------------------------------------------ effets visuels de la météo
+
+func _build_weather() -> void:
+	for kind in ["neige", "pluie"]:
+		var p := GPUParticles3D.new()
+		p.amount = 2500 if kind == "neige" else 3500
+		p.lifetime = 7.0 if kind == "neige" else 1.4
+		p.visibility_aabb = AABB(Vector3(-50, -30, -50), Vector3(100, 60, 100))
+		var pm := ParticleProcessMaterial.new()
+		pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		pm.emission_box_extents = Vector3(38, 0.5, 30)
+		pm.direction = Vector3(0, -1, 0)
+		pm.spread = 12.0 if kind == "neige" else 3.0
+		pm.initial_velocity_min = 1.2 if kind == "neige" else 16.0
+		pm.initial_velocity_max = 2.4 if kind == "neige" else 20.0
+		pm.gravity = Vector3(0.3, -0.4, 0) if kind == "neige" else Vector3(0, -9.8, 0)
+		p.process_material = pm
+		var q := QuadMesh.new()
+		q.size = Vector2(0.09, 0.09) if kind == "neige" else Vector2(0.025, 0.6)
+		var qm := StandardMaterial3D.new()
+		qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED if kind == "neige" else BaseMaterial3D.BILLBOARD_FIXED_Y
+		qm.albedo_color = Color(1, 1, 1, 0.9) if kind == "neige" else Color(0.7, 0.8, 0.95, 0.45)
+		q.material = qm
+		p.draw_pass_1 = q
+		p.emitting = false
+		level0.add_child(p)
+		weather_fx[kind] = p
+	# couche de neige sur les trottoirs et la chaussée
+	snow_cover = Node3D.new()
+	level0.add_child(snow_cover)
+	var sm := P.mat(Color(0.95, 0.96, 1.0, 0.75), 0.9)
+	P.box(snow_cover, Vector3(120, 0.02, 3.0), Vector3(0, 0.17, 0.4), sm)
+	P.box(snow_cover, Vector3(120, 0.02, 3.0), Vector3(0, 0.17, 10.6), sm)
+	P.box(snow_cover, Vector3(120, 0.02, 2.2), Vector3(0, 0.02, 8.0), P.mat(Color(0.9, 0.9, 0.95, 0.45), 0.9))
+	snow_cover.visible = false
+	decor_node = Node3D.new()
+	level0.add_child(decor_node)
+
+
+func _apply_weather() -> void:
+	if weather_fx.is_empty():
+		return
+	weather_fx["neige"].emitting = weather == "neige"
+	weather_fx["pluie"].emitting = weather == "pluie"
+	snow_cover.visible = weather == "neige" or (season() == "hiver" and randf() < 0.5 and snow_cover.visible)
+
+
+func _weather_follow() -> void:
+	for k in weather_fx:
+		var p: GPUParticles3D = weather_fx[k]
+		p.position = Vector3(cam_pivot.position.x, 18.0, cam_pivot.position.z + 6.0)
+
+
+# ------------------------------------------------------------------ décorations de fête
+
+func _update_decorations() -> void:
+	if decor_node == null:
+		return
+	for c in decor_node.get_children():
+		c.queue_free()
+	deco_lights.clear()
+	var dt := cal_date()
+	var mo: int = dt[1]
+	var h := holiday()
+	if mo == 12:
+		# guirlandes lumineuses sur la façade de Joe's et sur les réverbères
+		var cols := [Color(1, 0.2, 0.15), Color(0.2, 1, 0.3), Color(1, 0.85, 0.2), Color(0.3, 0.5, 1)]
+		for i in 25:
+			var x := -6.0 + i * 0.5
+			var y := 3.0 - sin(float(i % 5) / 4.0 * PI) * 0.25
+			var b := P.sphere(decor_node, 0.07, Vector3(x, y, -0.85), P.emissive(cols[i % 4], 2.5))
+			deco_lights.append(b)
+		var tree := Node3D.new()
+		tree.position = Vector3(3.6, 0, -2.4)
+		decor_node.add_child(tree)
+		for j in 4:
+			P.cyl(tree, 0.6 - j * 0.13, 0.55, Vector3(0, 0.45 + j * 0.42, 0), P.mat(Color(0.1, 0.35, 0.15)), 0.1)
+		P.sphere(tree, 0.1, Vector3(0, 2.2, 0), P.emissive(Color(1, 0.9, 0.3), 3.0))
+		for k in 8:
+			var bb := P.sphere(tree, 0.06, Vector3(cos(k) * 0.4, 0.7 + (k % 4) * 0.35, sin(k) * 0.4), P.emissive(cols[k % 4], 2.0))
+			deco_lights.append(bb)
+	elif h == "stpatrick":
+		for i in 12:
+			var flag := P.box(decor_node, Vector3(0.35, 0.4, 0.02), Vector3(-5.5 + i, 3.0, -0.85), P.mat(Color(0.1, 0.6, 0.2) if i % 2 == 0 else Color(0.95, 0.95, 0.9)))
+			flag.rotation.z = PI / 4.0
+	elif h == "juillet":
+		var cols2 := [Color(0.8, 0.1, 0.1), Color(0.95, 0.95, 0.95), Color(0.1, 0.2, 0.7)]
+		for i in 12:
+			var flag2 := P.box(decor_node, Vector3(0.35, 0.4, 0.02), Vector3(-5.5 + i, 3.0, -0.85), P.mat(cols2[i % 3]))
+			flag2.rotation.z = PI / 4.0
+	elif mo == 10:
+		for px in [-1.6, 1.6]:
+			var pumpkin := P.sphere(decor_node, 0.35, Vector3(px, 0.3, -0.4), P.mat(Color(0.9, 0.45, 0.08), 0.6))
+			pumpkin.scale = Vector3(1.0, 0.8, 1.0)
+			P.box(decor_node, Vector3(0.25, 0.08, 0.02), Vector3(px, 0.32, -0.04), P.emissive(Color(1, 0.8, 0.2), 3.0))
+
+
+func _animate_decorations(delta: float) -> void:
+	deco_t += delta
+	for i in deco_lights.size():
+		var b = deco_lights[i]
+		if is_instance_valid(b):
+			var m: StandardMaterial3D = b.material_override
+			m.emission_energy_multiplier = 2.8 if int(deco_t * 2.0 + i) % 2 == 0 else 0.6
+	# feu d'artifice la nuit du 4 Juillet
+	if holiday() == "juillet" and night_factor() > 0.8 and view_level == 0:
+		fw_acc += delta
+		if fw_acc > 1.3:
+			fw_acc = 0.0
+			_firework(Vector3(cam_pivot.position.x + randf_range(-14, 14), randf_range(14, 20), cam_pivot.position.z - randf_range(8, 18)))
+
+
+func _firework(center: Vector3) -> void:
+	var col: Color = [Color(1, 0.3, 0.2), Color(0.3, 0.6, 1), Color(1, 0.9, 0.4), Color(1, 1, 1)][randi() % 4]
+	var mat := P.emissive(col, 4.0)
+	for i in 18:
+		var s := P.sphere(self, 0.12, center, mat)
+		var dir := Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)).normalized()
+		var tw := create_tween()
+		tw.tween_property(s, "position", center + dir * randf_range(3.0, 5.0), 1.2).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(s, "scale", Vector3(0.1, 0.1, 0.1), 1.2)
+		tw.tween_callback(s.queue_free)
+
+
+# ------------------------------------------------------------------ la une du journal
+
+func _build_newspaper() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 5
+	add_child(layer)
+	var paper := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.93, 0.89, 0.78)
+	sb.border_color = Color(0.1, 0.08, 0.06)
+	sb.set_border_width_all(3)
+	sb.set_content_margin_all(26)
+	paper.add_theme_stylebox_override("panel", sb)
+	paper.anchor_left = 0.5
+	paper.anchor_right = 0.5
+	paper.anchor_top = 0.5
+	paper.anchor_bottom = 0.5
+	paper.offset_left = -360
+	paper.offset_right = 360
+	paper.offset_top = -250
+	paper.offset_bottom = 250
+	paper.rotation_degrees = -1.5
+	paper.visible = false
+	layer.add_child(paper)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	paper.add_child(v)
+	var ink := Color(0.1, 0.08, 0.06)
+	var mast := _lbl("LE CRIEUR DE CHICAGO", 38, ink)
+	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(mast)
+	ui["np_date"] = _lbl("", 14, ink)
+	ui["np_date"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ui["np_date"])
+	v.add_child(HSeparator.new())
+	ui["np_title"] = _wrap("", 30, ink, 660)
+	ui["np_title"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ui["np_title"])
+	ui["np_text"] = _wrap("", 17, ink, 660)
+	v.add_child(ui["np_text"])
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(spacer)
+	var ok := _btn("Continuer", _close_newspaper, 18)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ok)
+	ui["paper"] = paper
+
+
+func _newspaper(e: Dictionary) -> void:
+	if not ui.has("paper"):
+		return
+	var dd: Array = e["date"]
+	ui["np_date"].text = "ÉDITION SPÉCIALE · %d %s %d · 2 CENTS" % [dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
+	ui["np_title"].text = e["titre"]
+	ui["np_text"].text = e["texte"]
+	ui["paper"].visible = true
+	if speed_mult > 0.0:
+		paused_speed = speed_mult
+	speed_mult = 0.0
+
+
+func _close_newspaper() -> void:
+	ui["paper"].visible = false
+	speed_mult = paused_speed if paused_speed > 0.0 else 1.0
+	_check_events()                                    # un autre journal en attente ?
+
+
+func buy_license() -> void:
+	if licensed or not repealed() or money < D.LICENSE_PRICE:
+		return
+	money -= D.LICENSE_PRICE
+	licensed = true
+	heat = 0.0
+	show_banner("Joe's est désormais un bar légal ! Plus de descentes, mais 15 % de taxes sur chaque verre.")
+	_refresh_office()
+
+
+func set_cal_step(s: int) -> void:
+	cal_step = s
+	show_banner("Rythme du calendrier : " + D.CAL_STEPS[s])
+	_refresh_menu()
+
+
+func _refresh_menu() -> void:
+	if not ui.has("cal_btns"):
+		return
+	for s in ui["cal_btns"]:
+		ui["cal_btns"][s].button_pressed = s == cal_step
+
+
 # ================================================================== SAUVEGARDE
 
 func save_game() -> void:
@@ -1643,9 +2084,10 @@ func save_game() -> void:
 	for o in placed:
 		objs.append({"type": o["type"], "loc": o["loc"], "cx": o["cell"].x, "cy": o["cell"].y, "rot": o["rot"], "still": o["still"]})
 	var data := {
-		"version": 3, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
+		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -1683,6 +2125,15 @@ func load_game() -> bool:
 	satisfaction = float(d.get("satisfaction", 0.7))
 	reputation = float(d.get("reputation", 1.0))
 	is_open = bool(d.get("is_open", true))
+	cal_days = int(d.get("cal_days", cal_days))
+	cal_step = int(d.get("cal_step", 7))
+	if not D.CAL_STEPS.has(cal_step):
+		cal_step = 7
+	events_seen = []
+	for e in d.get("events_seen", []):
+		events_seen.append(int(e))
+	licensed = bool(d.get("licensed", false))
+	weather = String(d.get("weather", "clair"))
 	for od in d.get("objects", []):
 		var type: String = od.get("type", "")
 		if not D.PLACEABLES.has(type):
@@ -1765,7 +2216,7 @@ func _build_ui() -> void:
 	for k in ["money", "clock", "stock", "sat"]:
 		hb.add_child(ui[k])
 	var speeds := HBoxContainer.new()
-	for s in [[0.0, "❚❚"], [1.0, "▶"], [2.0, "▶▶"], [4.0, "▶▶▶"]]:
+	for s in [[0.0, "❚❚"], [1.0, "▶"], [2.0, "▶▶"], [4.0, "▶▶▶"], [8.0, "x8"]]:
 		var sv: float = s[0]
 		speeds.add_child(_btn(s[1], func(): set_speed(sv)))
 	hb.add_child(speeds)
@@ -1882,6 +2333,15 @@ func _build_ui() -> void:
 	mv.add_child(_btn("Nouvelle partie (efface la sauvegarde)", new_game))
 	mv.add_child(_btn("Sauvegarder et quitter", _save_and_quit))
 	mv.add_child(_lbl("Sauvegarde auto : toutes les 2 min et chaque matin.", 12, MUTED))
+	mv.add_child(HSeparator.new())
+	mv.add_child(_lbl("Rythme du calendrier", 16, GOLD))
+	ui["cal_btns"] = {}
+	for s in D.CAL_STEPS:
+		var csv: int = s
+		var cb := _btn(D.CAL_STEPS[s], func(): set_cal_step(csv))
+		cb.toggle_mode = true
+		ui["cal_btns"][s] = cb
+		mv.add_child(cb)
 
 	# ---------- la fenêtre du bureau
 	var office := _panel(layer)
@@ -2067,7 +2527,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		var owned := ""
 		if raw[cart_dest].has(k):
 			owned = "en réserve : %d" % int(raw[cart_dest][k])
-		_row(box, [_fixed(_lbl(it["nom"], 16), 340), _fixed(_lbl(_usd(it["prix"]), 16, GOLD), 80), _fixed(_lbl(owned, 13, MUTED), 130),
+		_row(box, [_fixed(_lbl(it["nom"], 16), 340), _fixed(_lbl(_usd(item_price(key)), 16, GOLD), 80), _fixed(_lbl(owned, 13, MUTED), 130),
 			_btn("−", func(): _cart_add(key, -1)), _fixed(_lbl(str(q), 18), 30), _btn("+", func(): _cart_add(key, 1)), _btn("+5", func(): _cart_add(key, 5))])
 		box.add_child(_lbl("      " + it["info"], 12, MUTED))
 	box.add_child(HSeparator.new())
@@ -2076,6 +2536,16 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	order.disabled = cart.is_empty() or money < tot
 	_row(box, [_lbl("Total : " + _usd(tot) + " · %d places utilisées" % _cart_raw_units(), 18, GOLD), order, _btn("Vider", _cart_clear)])
 	box.add_child(HSeparator.new())
+	if repealed():
+		box.add_child(_lbl("Licence de débit de boissons", 18, GOLD))
+		if licensed:
+			box.add_child(_lbl("Joe's est un bar légal : plus de descentes, 15 % de taxes sur chaque verre.", 15))
+		else:
+			var lb := _btn("Acheter la licence · %s" % _usd(D.LICENSE_PRICE), buy_license, 16)
+			lb.disabled = money < D.LICENSE_PRICE
+			box.add_child(lb)
+			box.add_child(_wrap("Depuis la fin de la Prohibition, un bar avec licence ne craint plus la police et attire 15 % de clients en plus, mais l'État prélève 15 % sur chaque verre.", 12, MUTED))
+		box.add_child(HSeparator.new())
 	box.add_child(_lbl("Immobilier et véhicules", 18, GOLD))
 	if warehouse_owned:
 		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
@@ -2174,7 +2644,7 @@ func _batch_cost(recipe: String) -> float:
 	var c := 0.0
 	var need: Dictionary = D.RECIPES[recipe]["besoin"]
 	for k in need:
-		c += D.ITEMS[k]["prix"] * need[k]
+		c += item_price(k) * need[k]
 	return c
 
 
@@ -2214,7 +2684,8 @@ func _update_ui(delta: float) -> void:
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
-	ui["clock"].text = "Jour %d · %02d:%02d %s" % [day, h, m, "☾" if night_factor() > 0.5 else "☀"]
+	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
+	ui["clock"].text = "%s · %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
 	ui["stock"].text = "Gin %d · Whisky %d bouteilles" % [int(verres["gin"] / 10), int(verres["whisky"] / 10)]
 	ui["sat"].text = "Satisfaction %d %%" % int(satisfaction * 100)
 	for sp in D.SPIRITS:

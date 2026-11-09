@@ -93,3 +93,41 @@ const CLIENTS := {
 	"chic":     {"nom": "Gens chics", "budget": 1.9, "sens": 0.3, "gin": 0.5, "heat": 0.0, "tip": 0.25,
 				 "coats": [Color(0.85, 0.82, 0.74), Color(0.55, 0.15, 0.22), Color(0.2, 0.25, 0.45)], "hat": "fedora", "hat_col": Color(0.75, 0.72, 0.65)},
 }
+
+# ------------------------------------------------------------------ calendrier historique
+const MONTHS := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+const WEEKDAYS := ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+const START_DATE := [1930, 3, 3]          # lundi 3 mars 1930
+# rythme : combien de jours du calendrier passent à chaque journée de jeu
+const CAL_STEPS := {1: "1 jour par journée (réaliste)", 7: "1 semaine par journée (conseillé)", 30: "1 mois par journée (rapide)"}
+const LICENSE_PRICE := 500.0
+const LICENSE_TAX := 0.15
+
+# grands événements, affichés en une du journal à leur date
+const HIST_EVENTS := [
+	{"date": [1930, 3, 3], "titre": "La Grande Dépression s'installe",
+	 "texte": "Depuis le krach d'octobre 1929, les usines ferment une à une. Les ouvriers comptent chaque cent : ils regarderont tes prix de près.\n\nEffet : les ouvriers ont moins d'argent (jusqu'en 1936 environ)."},
+	{"date": [1931, 10, 17], "titre": "Le roi de la pègre condamné pour fraude fiscale",
+	 "texte": "Le plus célèbre gangster de Chicago, Al Capone, tombe… pour ses impôts impayés. Les agents du Trésor épluchent désormais les comptes de tous les bars de la ville.\n\nEffet : la pression policière monte d'un coup."},
+	{"date": [1932, 7, 8], "titre": "Wall Street touche le fond",
+	 "texte": "La Bourse a perdu près de 90 % de sa valeur depuis 1929. Un Américain sur quatre est sans emploi.\n\nEffet : c'est l'année la plus dure pour les ouvriers."},
+	{"date": [1932, 11, 8], "titre": "Roosevelt élu président",
+	 "texte": "Franklin D. Roosevelt remporte l'élection. Il a promis d'abroger la Prohibition. Les jours des bars clandestins sont peut-être comptés…"},
+	{"date": [1933, 4, 7], "titre": "La bière légère redevient légale",
+	 "texte": "Une nouvelle loi autorise la bière à 3,2 % d'alcool. Les brasseries rouvrent au grand jour.\n\nEffet : un peu moins de clients jusqu'à la fin de la Prohibition."},
+	{"date": [1933, 12, 5], "titre": "LA PROHIBITION EST ABOLIE !",
+	 "texte": "Le 21e amendement est ratifié : l'alcool redevient légal dans tout le pays. Les bars légaux font baisser les prix.\n\nEffets : les clients attendent des prix plus bas, la police s'intéresse beaucoup moins à toi. Tu peux acheter une licence de débit de boissons (500 $) dans le catalogue : plus aucune descente, plus de clients, mais 15 % de taxes sur chaque verre."},
+	{"date": [1939, 9, 1], "titre": "La guerre éclate en Europe",
+	 "texte": "L'Allemagne envahit la Pologne. L'Amérique reste neutre… pour l'instant."},
+	{"date": [1941, 12, 7], "titre": "Pearl Harbor : l'Amérique entre en guerre",
+	 "texte": "Les hommes partent au front. Il devient difficile de trouver du personnel.\n\nEffet : les salaires augmentent de 30 %."},
+	{"date": [1942, 5, 5], "titre": "Le sucre est rationné",
+	 "texte": "Chaque famille reçoit des tickets de rationnement. Le sucre devient rare et cher, le maïs aussi.\n\nEffet : sucre ×2,5 et maïs ×1,5 dans le catalogue."},
+	{"date": [1945, 8, 15], "titre": "LA GUERRE EST FINIE !",
+	 "texte": "Le Japon capitule. Toute l'Amérique fait la fête, les soldats rentrent.\n\nEffet : 20 % de clients en plus."},
+]
+
+# fêtes : [mois, jour, clé]
+const HOLIDAYS := [[3, 17, "stpatrick"], [7, 4, "juillet"], [10, 31, "halloween"], [12, 24, "noel"], [12, 25, "noel"], [12, 31, "nouvelan"]]
+const HOLIDAY_NAME := {"stpatrick": "la Saint-Patrick", "juillet": "le 4 Juillet", "halloween": "Halloween", "noel": "Noël", "nouvelan": "le Nouvel An"}
+const HOLIDAY_BONUS := {"stpatrick": 1.25, "juillet": 1.3, "halloween": 1.15, "noel": 1.4, "nouvelan": 1.5}

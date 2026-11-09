@@ -260,6 +260,7 @@ func _ready() -> void:
 	_update_decorations()
 	_update_ad_visuals()
 	empire.update_guards()
+	build_boss_car()
 	pol.skip_past_elections()
 	empire._show_missions()
 	refresh_speakeasy_sites()
@@ -388,7 +389,7 @@ func _build_street() -> void:
 		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
 	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var main_excl := [[-12.4, 6.5], [8.5, 19.5], [cx - 5.0, cx + 5.0]]
+	var main_excl := [[-12.4, 6.5], [8.5, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0]]
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
 	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0]]):
@@ -421,6 +422,7 @@ func _build_street() -> void:
 	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
 	P.truck(g, Vector3(28, 0, bz - 1.6), PI, false)
 	_street_props()
+	_build_garage()
 
 
 func _free_spans(a: float, b: float, excl: Array) -> Array:
@@ -849,7 +851,6 @@ func _build_bar() -> void:
 	g.add_child(neon)
 	neon_signs.append(neon)
 	# la Cadillac du patron, garée devant la porte, et deux gardes du corps en costume noir
-	cadillac = P.cadillac(g, Vector3(-2.6, 0, 2.6), PI)
 	for gx in [-1.3, 1.3]:
 		var gd = PERSON.new()
 		g.add_child(gd)
@@ -4459,6 +4460,51 @@ func _office_cabaret(box: VBoxContainer) -> void:
 		bt.button_pressed = act == a
 		box.add_child(bt)
 		box.add_child(_lbl("      %s — %s" % [ad["info"], ", ".join(eff)], 12, MUTED))
+
+
+
+# ================================================================== GARAGE MALONE (au bout de State Street)
+
+func _build_garage() -> void:
+	var n := Node3D.new()
+	level0.add_child(n)
+	var cx := 39.1
+	P.box(n, Vector3(10.6, 5.0, 10), Vector3(cx, 2.5, -6.2), P.tmat(Color(0.5, 0.4, 0.32), "brique"))
+	P.box(n, Vector3(10.9, 0.35, 10.3), Vector3(cx, 5.15, -6.2), P.mat(Color(0.3, 0.24, 0.2)))
+	P.box(n, Vector3(4.2, 3.3, 0.08), Vector3(cx - 1.8, 1.65, -1.17), P.mat(Color(0.06, 0.06, 0.07)))
+	for i in 8:
+		P.box(n, Vector3(4.2, 0.05, 0.1), Vector3(cx - 1.8, 0.4 + i * 0.4, -1.12), P.metal(Color(0.35, 0.36, 0.38), 0.5))
+	P.box(n, Vector3(2.4, 1.6, 0.06), Vector3(cx + 3.0, 1.6, -1.17), window_lit_mat)
+	P.box(n, Vector3(10.0, 0.9, 0.12), Vector3(cx, 4.2, -1.1), P.mat(Color(0.08, 0.15, 0.25)))
+	var sgn := Label3D.new()
+	sgn.text = "GARAGE MALONE · AUTOMOBILES"
+	sgn.font_size = 64
+	sgn.pixel_size = 0.006
+	sgn.position = Vector3(cx, 4.2, -1.02)
+	sgn.modulate = Color(0.95, 0.85, 0.55)
+	n.add_child(sgn)
+	shop_neons.append({"label": sgn, "col": Color(2.2, 1.8, 0.8), "flick": false})
+	# pompe à essence d'époque
+	P.cyl(n, 0.22, 1.9, Vector3(cx + 4.6, 0.95, 0.3), P.mat(Color(0.75, 0.1, 0.08), 0.5))
+	P.sphere(n, 0.24, Vector3(cx + 4.6, 2.1, 0.3), P.emissive(Color(1, 0.95, 0.85), 1.2))
+	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))
+
+
+func build_boss_car() -> void:
+	if cadillac != null and is_instance_valid(cadillac):
+		cadillac.queue_free()
+	var vd: Dictionary = ED.VEHICLES.get(empire.boss_car, ED.VEHICLES["cadillac"])
+	var col: Color = vd["col"]
+	var pos := Vector3(-2.6, 0, 2.6)
+	match String(vd["modele"]):
+		"sedan":
+			cadillac = P.sedan(level0, pos, col, PI)
+		"jeep":
+			cadillac = P.jeep(level0, pos, PI, col)
+		"truck":
+			cadillac = P.truck(level0, pos, PI, false, col)
+		_:
+			cadillac = P.cadillac(level0, pos, PI, col)
 
 
 

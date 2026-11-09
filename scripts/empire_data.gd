@@ -158,3 +158,15 @@ const ACTS := {
 	"boxe":      {"nom": "Boxe clandestine", "prix": 30.0, "clients": 1.2, "heat": 1.3, "paris": true, "info": "Combats à mains nues et paris : les gangsters adorent, la maison prend sa part."},
 	"vedette":   {"nom": "Vedette : Miss Ruby Lane", "prix": 90.0, "clients": 1.45, "tolerance": 1.2, "chic": 0.25, "info": "La plus belle voix de Chicago : les gens chics se battent pour une table."},
 }
+
+# ------------------------------------------------------------------ garage : voitures du boss (bonus quand il part en mission)
+# attaque : points de pourcentage ajoutés aux chances de réussite ; protection : réduit les blessures du boss et les pertes
+const VEHICLES := {
+	"cadillac": {"nom": "Cadillac V-16 noire", "prix": 0.0, "attaque": 0, "protection": 0, "modele": "cadillac", "col": Color(0.02, 0.02, 0.025), "info": "La voiture de prestige du boss, offerte par la maison."},
+	"model_a":  {"nom": "Ford Model A", "prix": 120.0, "attaque": 1, "protection": 0, "modele": "sedan", "col": Color(0.12, 0.2, 0.14), "info": "Increvable et passe-partout."},
+	"ford_v8":  {"nom": "Ford V8 « Flathead »", "prix": 260.0, "attaque": 2, "protection": 0, "modele": "sedan", "col": Color(0.05, 0.05, 0.06), "info": "Le moteur préféré des braqueurs : rien ne la rattrape."},
+	"jeep":     {"nom": "Jeep de reconnaissance", "prix": 350.0, "attaque": 1, "protection": 3, "modele": "jeep", "col": Color(0.3, 0.33, 0.2), "info": "Tout-terrain, robuste : on s'y abrite bien."},
+	"gmc":      {"nom": "Fourgon blindé GMC", "prix": 700.0, "attaque": 2, "protection": 10, "modele": "truck", "col": Color(0.22, 0.24, 0.26), "info": "Un coffre-fort sur roues, volé à une banque."},
+	"packard":  {"nom": "Packard Twelve blindée", "prix": 900.0, "attaque": 4, "protection": 8, "modele": "cadillac", "col": Color(0.06, 0.14, 0.1), "info": "Vitres pare-balles et plaques d'acier dans les portières."},
+	"duesenberg": {"nom": "Duesenberg Model J", "prix": 1500.0, "attaque": 6, "protection": 4, "modele": "cadillac", "col": Color(0.82, 0.78, 0.66), "info": "La plus belle voiture d'Amérique. Les rivaux pâlissent d'envie."},
+}

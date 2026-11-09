@@ -223,6 +223,21 @@ Une scène avec rideau de velours, rampe lumineuse et projecteur. Chaque soir de
 
 Chaque numéro a son cachet et ses effets sur les clients, les prix acceptés, les gens chics et la pression. Les artistes s'animent sur scène.
 
+### Garage Malone (au bout de State Street, ou Famille → Garage)
+Le garage vend les voitures du boss. La voiture choisie est garée devant Joe's et part avec lui en mission :
+
+| Voiture | Attaque | Protection |
+|---|---|---|
+| Cadillac V-16 (offerte) | +0 % | +0 % |
+| Ford Model A | +1 % | +0 % |
+| Ford V8 | +2 % | +0 % |
+| Jeep | +1 % | +3 % |
+| Fourgon blindé GMC | +2 % | +10 % |
+| Packard Twelve blindée | +4 % | +8 % |
+| Duesenberg Model J | +6 % | +4 % |
+
+L'attaque s'ajoute aux chances de réussite. La protection réduit les blessures du boss et les pertes de ses hommes.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

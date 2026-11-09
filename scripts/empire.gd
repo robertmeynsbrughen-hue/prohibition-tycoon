@@ -38,6 +38,8 @@ var log_lines: Array = []
 var armory := {}                # équipement en stock : id -> nombre
 var boss := {"arme": "", "protection": "", "blesse": 0}
 var offer_boss := false
+var owned_cars: Array = ["cadillac"]
+var boss_car := "cadillac"
 var last_income := 0.0          # racket + speakeasies de la dernière journée
 var missions: Array = []        # missions en cours (racket) : {type, k, ids, start, end}
 var offer := {}                 # camion rival repéré (notification à gauche)
@@ -304,7 +306,7 @@ func win_chance(k: String, with_boss := false) -> float:
 		atk *= 1.15
 	if atk <= 0.0:
 		return 0.0
-	return clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
+	return clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
 
 
 func act_racket(k: String) -> void:
@@ -1105,10 +1107,11 @@ func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	var atk := (power(attackers) + (boss_power() if with_boss else 0.0)) * (1.15 if pol.at_war(r) else 1.0)
 	pol.offend(r, 25.0)
 	var def := _district_def(k) * randf_range(0.8, 1.2)
-	var win := randf() < clampf(atk / (atk + def), 0.05, 0.92)
+	var win := randf() < clampf(atk / (atk + def) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
 	var our_dead := []
+	var shield := (1.0 - car_bonus("protection")) if with_boss else 1.0
 	for m in attackers:
-		if dies(m, 0.12 if win else 0.35):
+		if dies(m, (0.12 if win else 0.35) * shield):
 			our_dead.append(m)
 	var their_dead := int(districts[k]["defense"]) if win else randi_range(0, int(int(districts[k]["defense"]) / 2))
 	var bz := D.BACK_Z
@@ -1347,7 +1350,7 @@ func _heist_chance(n: int) -> float:
 	var atk := power(team) + (boss_power() if offer_boss else 0.0)
 	# un camion est escorté par peu d'hommes, surpris en pleine rue : l'avantage est aux braqueurs
 	var def := int(offer.get("guards", 2)) * 3.0 + 2.0
-	return clampf(atk / (atk + def) + 0.12, 0.15, 0.97)
+	return clampf(atk / (atk + def) + 0.12 + (car_bonus("attaque") if offer_boss and not boss_wounded() else 0.0), 0.15, 0.97)
 
 
 func _heist_team(n: int) -> Array:
@@ -1377,7 +1380,7 @@ func _show_offer() -> void:
 		box.add_child(b)
 	box.add_child(main._btn("Laisser passer", ignore_offer, 14))
 	var bcb := CheckBox.new()
-	bcb.text = "Le boss vient (Cadillac)" if not boss_wounded() else "Le boss est blessé"
+	bcb.text = ("Le boss vient (%s)" % car_name()) if not boss_wounded() else "Le boss est blessé"
 	bcb.button_pressed = offer_boss and not boss_wounded()
 	bcb.disabled = boss_wounded() or main.cadillac == null
 	bcb.focus_mode = Control.FOCUS_NONE
@@ -1400,8 +1403,9 @@ func send_heist(n: int) -> void:
 	pol.offend(String(offer["rival"]), 15.0)
 	var win := randf() < _heist_chance(n)
 	var our_dead := []
+	var shield := (1.0 - car_bonus("protection")) if offer_boss and not boss_wounded() else 1.0
 	for m in team:
-		if dies(m, 0.04 if win else 0.2):
+		if dies(m, (0.04 if win else 0.2) * shield):
 			our_dead.append(m)
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
@@ -1415,7 +1419,7 @@ func send_heist(n: int) -> void:
 	_show_offer()
 	main.set_level(0)
 	main.cam_pivot.position = Vector3(14, 0, 3)
-	main.show_banner(("Le boss démarre la Cadillac : " if with_boss else "") + "tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
+	main.show_banner(("Le boss démarre sa %s : " % car_name() if with_boss else "") + "tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
 
 
 func _heist_process(dt: float) -> void:
@@ -1617,7 +1621,7 @@ func boss_power() -> float:
 
 func _boss_after_fight(win: bool) -> String:
 	# le boss ne meurt jamais, mais il peut être blessé et rester alité quelques jours
-	var chance := (0.1 if win else 0.35) * (1.0 - equip_prot(boss))
+	var chance := (0.1 if win else 0.35) * (1.0 - equip_prot(boss)) * (1.0 - car_bonus("protection") * 2.0)
 	if randf() < chance:
 		var days := randi_range(2, 4)
 		boss["blesse"] = int(main.day) + days
@@ -1775,7 +1779,7 @@ func _boss_panel(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Le Boss", 20, GOLD))
 	var st := "en pleine forme" if not boss_wounded() else "BLESSÉ, au lit jusqu'au jour %d" % int(boss["blesse"])
 	c.add_child(main._lbl("Force au combat %d · %s" % [int(boss_power()) if not boss_wounded() else 0, st], 15, RED if boss_wounded() else CREAM))
-	c.add_child(main._wrap("Le boss peut accompagner ses hommes pour attaquer un quartier ou braquer un camion : il part avec sa Cadillac. Il ne meurt jamais, mais il peut être blessé et rester alité quelques jours.", 12, MUTED))
+	c.add_child(main._wrap("Le boss peut accompagner ses hommes pour attaquer un quartier ou braquer un camion : il part avec sa voiture (à choisir au garage, au bout de State Street). Il ne meurt jamais, mais il peut être blessé et rester alité quelques jours.", 12, MUTED))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.add_child(main._lbl("Arme :", 14, MUTED))
@@ -1823,6 +1827,63 @@ func _park_cadillac() -> void:
 		main.cadillac.rotation.y = PI
 
 
+# ================================================================== GARAGE : LES VOITURES DU BOSS
+
+func car_bonus(key: String) -> float:
+	return float(E.VEHICLES[boss_car].get(key, 0)) / 100.0
+
+
+func car_name() -> String:
+	return String(E.VEHICLES[boss_car]["nom"])
+
+
+func buy_car(id: String) -> void:
+	var cost := float(E.VEHICLES[id]["prix"]) * float(main.era_price_mult())
+	if owned_cars.has(id) or main.money < cost:
+		return
+	main.money -= cost
+	owned_cars.append(id)
+	main.xp_gain("investissement")
+	main.play_sfx("horn", -4.0)
+	main.show_banner("Malone te tend les clés : %s est à toi." % E.VEHICLES[id]["nom"])
+	use_car(id)
+
+
+func use_car(id: String) -> void:
+	if not owned_cars.has(id):
+		return
+	if scene.get("boss", false):
+		main.show_banner("Le boss est en mission avec sa voiture : attends son retour.")
+		return
+	boss_car = id
+	main.build_boss_car()
+	refresh()
+
+
+func _tab_garage(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Garage Malone — automobiles neuves et d'occasion", 20, GOLD))
+	c.add_child(main._wrap("Au bout de State Street, le vieux Malone vend des voitures « sans poser de questions ». La voiture choisie est garée devant Joe's et part avec le boss quand il accompagne ses hommes : l'attaque augmente les chances de réussite, la protection réduit les blessures du boss et les pertes.", 13, MUTED))
+	c.add_child(main._lbl("En service : %s (+%d %% d'attaque, +%d %% de protection)" % [car_name(), int(car_bonus("attaque") * 100), int(car_bonus("protection") * 100)], 15, GREEN))
+	for id in E.VEHICLES:
+		var vid: String = id
+		var vd: Dictionary = E.VEHICLES[id]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(_fixed(main._lbl(vd["nom"], 15, GOLD if id == boss_car else CREAM), 260))
+		r.add_child(_fixed(main._lbl("attaque +%d %% · protection +%d %%" % [int(vd["attaque"]), int(vd["protection"])], 13, GREEN), 240))
+		if id == boss_car:
+			r.add_child(main._lbl("✓ garée devant Joe's", 13, GREEN))
+		elif owned_cars.has(id):
+			r.add_child(main._btn("Prendre cette voiture", func(): use_car(vid), 13))
+		else:
+			var cost := float(vd["prix"]) * float(main.era_price_mult())
+			var b = main._btn("Acheter · %s" % main._usd(cost), func(): buy_car(vid), 13)
+			b.disabled = main.money < cost
+			r.add_child(b)
+		r.add_child(main._lbl(vd["info"], 12, MUTED))
+		c.add_child(r)
+
+
 # ================================================================== FENÊTRE « LA FAMILLE »
 
 func _build_ui() -> void:
@@ -1862,7 +1923,7 @@ func _build_ui() -> void:
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 8)
 	h2.alignment = BoxContainer.ALIGNMENT_END
-	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"]]:
+	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"]]:
 		var tid2: String = t2[0]
 		var b2 = main._btn(t2[1], func(): open(tid2), 15)
 		b2.toggle_mode = true
@@ -1938,7 +1999,7 @@ func toggle(t: String) -> void:
 func refresh() -> void:
 	if not _visible():
 		return
-	for k in ["carte", "hommes", "boss", "marche", "finances", "reseau", "contrebande", "lieutenants", "diplomatie", "affaires"]:
+	for k in ["carte", "hommes", "boss", "marche", "finances", "reseau", "contrebande", "lieutenants", "diplomatie", "affaires", "garage"]:
 		ui["tab_" + k].button_pressed = tab == k
 	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
 	var c: VBoxContainer = ui["content"]
@@ -1963,6 +2024,8 @@ func refresh() -> void:
 			pol.tab_diplomacy(c)
 		"affaires":
 			pol.tab_business(c)
+		"garage":
+			_tab_garage(c)
 		"finances":
 			_tab_finances(c)
 
@@ -2104,7 +2167,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			var b5 = main._btn("Attaquer (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_attack(k), 14)
 			b5.disabled = idle_men.is_empty()
 			side.add_child(b5)
-			var b6 = main._btn("Attaquer avec le boss et la Cadillac (%d %%)" % int(win_chance(k, true) * 100), func(): act_attack(k, true), 14)
+			var b6 = main._btn("Attaquer avec le boss et sa %s (%d %%)" % [car_name(), int(win_chance(k, true) * 100)], func(): act_attack(k, true), 14)
 			b6.disabled = idle_men.is_empty() or boss_wounded()
 			side.add_child(b6)
 	if idle_men.is_empty():
@@ -2245,7 +2308,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car}
 
 
 func load_data(d: Dictionary) -> void:
@@ -2297,6 +2360,13 @@ func load_data(d: Dictionary) -> void:
 	var boss_d = d.get("boss", {})
 	if typeof(boss_d) == TYPE_DICTIONARY:
 		boss = {"arme": String(boss_d.get("arme", "")), "protection": String(boss_d.get("protection", "")), "blesse": int(boss_d.get("blesse", 0))}
+	owned_cars = ["cadillac"]
+	for cid in d.get("cars", []):
+		if E.VEHICLES.has(cid) and not owned_cars.has(cid):
+			owned_cars.append(String(cid))
+	boss_car = String(d.get("boss_car", "cadillac"))
+	if not owned_cars.has(boss_car):
+		boss_car = "cadillac"
 	missions = []
 	for ms in d.get("missions", []):
 		var ids := []

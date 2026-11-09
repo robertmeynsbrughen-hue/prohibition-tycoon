@@ -636,13 +636,13 @@ static func salon(n: Node3D) -> Label3D:
 	return sgn
 
 
-static func cadillac(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
+static func cadillac(parent: Node3D, p: Vector3, rot_y: float, col := Color(0.02, 0.02, 0.025)) -> Node3D:
 	# grande berline noire type Cadillac V-16 (1930) : long capot, calandre haute, roues de secours sur les ailes
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
 	parent.add_child(car)
-	var body := metal(Color(0.02, 0.02, 0.025), 0.15)
+	var body := metal(col, 0.15)
 	body.metallic = 0.6
 	var black := mat(Color(0.03, 0.03, 0.03), 0.4)
 	var chrome := metal(Color(0.9, 0.9, 0.86), 0.15)
@@ -723,3 +723,34 @@ static func poker_corner(n: Node3D) -> void:
 	light(n, c + Vector3(0, 1.8, 0), 4.0, Color(1, 0.85, 0.5), 1.4)
 	var sg := label(n, "♠ ♥ TRIPOT ♣ ♦", c + Vector3(0, 3.0, 0), 34, Color(0.95, 0.85, 0.5))
 	sg.pixel_size = 0.008
+
+
+static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D:
+	# jeep de reconnaissance : caisse ouverte, pare-brise rabattable, roue de secours à l'arrière
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var body := mat(col, 0.8)
+	var black := mat(Color(0.04, 0.04, 0.04), 0.9)
+	var wheels: Array = []
+	for wx in [1.2, -1.15]:
+		for wz in [-0.72, 0.72]:
+			wheel(car, Vector3(wx, 0.42, wz), 0.42, wheels)
+	box(car, Vector3(3.2, 0.55, 1.5), Vector3(0, 0.9, 0), body)
+	box(car, Vector3(1.0, 0.35, 1.3), Vector3(1.2, 1.3, 0), body)
+	box(car, Vector3(0.06, 0.12, 1.3), Vector3(1.75, 1.0, 0), black)
+	for i in 7:
+		box(car, Vector3(0.04, 0.4, 0.04), Vector3(1.72, 1.0, -0.45 + i * 0.15), black)
+	var ws := box(car, Vector3(0.05, 0.6, 1.4), Vector3(0.6, 1.5, 0), mat(Color(0.5, 0.6, 0.65, 0.4), 0.05))
+	ws.rotation.z = 0.2
+	box(car, Vector3(0.5, 0.45, 1.2), Vector3(-0.6, 1.4, 0), mat(Color(0.25, 0.2, 0.12)))
+	for fz in [-0.75, 0.75]:
+		fender(car, Vector3(1.2, 0.72, fz), 0.9, body)
+		fender(car, Vector3(-1.15, 0.72, fz), 0.9, body)
+	var sp := cyl(car, 0.38, 0.18, Vector3(-1.7, 1.0, 0), black)
+	sp.rotation_degrees = Vector3(0, 0, 90)
+	var star := label(car, "★", Vector3(0, 1.0, 0.78), 60, Color(0.95, 0.95, 0.9))
+	star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	car.set_meta("wheels", wheels)
+	return car

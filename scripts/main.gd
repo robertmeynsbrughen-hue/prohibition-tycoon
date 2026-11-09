@@ -6015,8 +6015,11 @@ func _float_text(pos: Vector3, t: String, col: Color) -> void:
 	l.pixel_size = 0.01
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
+	l.render_priority = 20
+	l.outline_render_priority = 19
 	l.modulate = col
 	l.outline_size = 8
+	pos += Vector3(randf_range(-0.6, 0.6), randf_range(-0.3, 0.5), randf_range(-0.6, 0.6))   # évite que deux gains se superposent
 	l.position = pos
 	add_child(l)
 	var tw := create_tween()

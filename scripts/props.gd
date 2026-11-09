@@ -216,6 +216,9 @@ static func label(parent: Node, text: String, pos: Vector3, size := 48, col := C
 	l.font_size = size
 	l.pixel_size = 0.01
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true          # les étiquettes restent lisibles devant les poutres et les murs
+	l.render_priority = 10
+	l.outline_render_priority = 9
 	l.modulate = col
 	l.outline_size = 10
 	l.position = pos
@@ -652,6 +655,8 @@ static func salon(n: Node3D) -> Label3D:
 	sgn.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sgn.position = Vector3(0, 7.6, -2)
 	sgn.modulate = Color(2.4, 0.4, 0.8)
+	sgn.no_depth_test = true
+	sgn.render_priority = 10
 	n.add_child(sgn)
 	return sgn
 
@@ -813,10 +818,12 @@ static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D
 	for side in [-1.0, 1.0]:
 		var star := label(car, "★", Vector3(-0.42, 0.88, 0.665 * side), 70, Color(0.95, 0.95, 0.9))
 		star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		star.no_depth_test = false
 		star.outline_size = 0
 		star.rotation.y = 0.0 if side > 0.0 else PI
 	var hood_star := label(car, "★", Vector3(0.95, 1.19, 0), 80, Color(0.95, 0.95, 0.9))
 	hood_star.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	hood_star.no_depth_test = false
 	hood_star.outline_size = 0
 	hood_star.rotation_degrees = Vector3(-90, 0, 0)
 	car.set_meta("wheels", wheels)

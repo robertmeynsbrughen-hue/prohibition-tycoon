@@ -3156,11 +3156,18 @@ func _daily_news() -> void:
 	mods = mods.filter(func(md): return int(md["until"]) > day)
 	if not daily_news_on:
 		return
-	var idx := randi() % D.DAILY_NEWS.size()
-	for tries in 8:
-		if not news_recent.has(idx):
-			break
-		idx = randi() % D.DAILY_NEWS.size()
+	# plus de bonnes nouvelles que de mauvaises : 55 % bonnes, 25 % neutres, 20 % mauvaises
+	var r := randf()
+	var want := "bon" if r < 0.55 else ("neutre" if r < 0.8 else "mauvais")
+	var pool := []
+	for i in D.DAILY_NEWS.size():
+		if D.DAILY_NEWS[i]["ton"] == want and not news_recent.has(i):
+			pool.append(i)
+	if pool.is_empty():
+		for i2 in D.DAILY_NEWS.size():
+			if D.DAILY_NEWS[i2]["ton"] == want:
+				pool.append(i2)
+	var idx: int = pool[randi() % pool.size()]
 	news_recent.append(idx)
 	while news_recent.size() > 10:
 		news_recent.pop_front()
@@ -3591,6 +3598,19 @@ func _build_ui() -> void:
 	ui["today"].custom_minimum_size = Vector2(310, 0)
 	vb.add_child(ui["today"])
 
+	# ---------- petit bouton « +20 $ » en bas à droite (coup de pouce)
+	var cash_btn := _btn("+20 $", _cheat_cash, 14)
+	cash_btn.anchor_left = 1.0
+	cash_btn.anchor_right = 1.0
+	cash_btn.anchor_top = 1.0
+	cash_btn.anchor_bottom = 1.0
+	cash_btn.offset_left = -78
+	cash_btn.offset_right = -12
+	cash_btn.offset_top = -46
+	cash_btn.offset_bottom = -12
+	cash_btn.tooltip_text = "Ajoute 20 $ à chaque clic"
+	layer.add_child(cash_btn)
+
 	# ---------- panneau de construction (remplace celui du bar)
 	var bp := _panel(layer)
 	bp.anchor_left = 1.0
@@ -3737,6 +3757,11 @@ func _build_ui() -> void:
 	content.add_theme_constant_override("separation", 8)
 	scroll.add_child(content)
 	ui["office_content"] = content
+
+
+func _cheat_cash() -> void:
+	money += 20.0
+	play_sfx("cash", -12.0)
 
 
 func _save_now() -> void:

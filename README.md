@@ -57,13 +57,25 @@ Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, 
   - après la fin de la Prohibition : annonce dans le journal (8 $/jour, +50 %) et réclame à la radio (15 $/jour, +80 %).
 - Plus de visibilité, c'est plus de passants dans la rue et plus de chances qu'ils entrent.
 
-### Les patrouilles de police
-De temps en temps, une voiture de police passe devant le bar, et elle passe plus souvent quand la pression policière monte. Parfois elle s'arrête, gyrophare allumé, et un agent vient à la porte réclamer un pot-de-vin (10 $ + 0,3 × la pression). Le jeu se met en pause et tu as trois choix :
-- **Payer** : la pression baisse de 15.
-- **Négocier** : une chance sur deux de payer moitié prix (pression -8), sinon la pression monte de 10.
-- **Refuser** : risque de descente immédiate (45 % + pression/2), sinon la pression monte de 15.
+### Le quartier
+Joe's se trouve sur **State Street**. La rue croise **Maxwell Street** à gauche, et la **ruelle O'Leary** passe derrière le bar. On y trouve des arrière-cours avec palissades, cabanes et cordes à linge, des immeubles de l'autre côté de la ruelle, des passants et des voitures dans les trois rues, ainsi que des passages piétons et des plaques de rue.
 
-Avec la licence, la police te laisse tranquille.
+### L'arrière-cour et le Salon Rouge (Bureau → Catalogue → Immobilier)
+- **Arrière-cour (600 $, loyer 3 $ par jour)** : une cour pavée, une porte de service percée au fond du bar et un local vide côté ruelle.
+- **Le Salon Rouge (1 500 $, charges 4 $ par jour)** : une maison close de deux étages, avec lanternes rouges et néon. Elle est ouverte de 20 h à 4 h.
+  - Les clients qui quittent le bar peuvent y filer par la porte de service, surtout les gangsters. Les passants de la ruelle entrent par la façade.
+  - Une visite coûte 3, 6 ou 10 $ selon le client (ouvrier, gangster ou chic). Chaque hôtesse reçoit un visiteur à la fois.
+  - On embauche les hôtesses dans Bureau → Personnel. Chaque visite fait monter la pression.
+
+### Les patrouilles de police
+De temps en temps, une voiture de police passe devant le bar.
+- **Pendant la Prohibition** : parfois elle s'arrête, gyrophare allumé, et l'agent réclame un pot-de-vin (10 $ + 0,3 × la pression). Tu peux :
+  - **payer** : la pression baisse de 15 ;
+  - **négocier** : une chance sur deux de payer moitié prix (pression -8), sinon la pression monte de 10 ;
+  - **refuser** : risque de descente (45 % + pression/2), sinon la pression monte de 15.
+- **Après l'abrogation** : l'agent entre, s'assoit au comptoir et boit un verre offert par la maison. Ça coûte un verre, puis il repart et la pression baisse de 5 à 8.
+
+Le jeu tourne aussi un peu mieux en journée : il y a un peu plus de passants et ils entrent un peu plus souvent.
 
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).

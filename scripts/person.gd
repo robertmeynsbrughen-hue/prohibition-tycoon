@@ -3,7 +3,7 @@ extends Node3D
 ## Il suit une liste de points (path). Quand il arrive au bout, il prévient le script principal.
 
 var main                  # script principal (main.gd)
-var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic
+var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic, hotesse
 var ctype := "ouvrier"    # type de client : ouvrier, gangster, chic
 var speed := 1.3          # mètres par seconde (à vitesse x1)
 var path: Array[Vector3] = []
@@ -54,7 +54,7 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	var skin := Color(0.85, 0.68, 0.52)
-	var dress := kind == "serveuse"
+	var dress := kind == "serveuse" or kind == "hotesse"
 	for i in 2:
 		var pivot := Node3D.new()
 		pivot.position = Vector3(-0.08 if i == 0 else 0.08, 0.5, 0)
@@ -72,7 +72,7 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	tm.height = 0.7
 	tm.radial_segments = 10
 	_mesh(tm, Vector3(0, 0.85, 0), coat, _body)
-	if dress:
+	if kind == "serveuse":
 		var apron := BoxMesh.new()
 		apron.size = Vector3(0.28, 0.4, 0.04)
 		_mesh(apron, Vector3(0, 0.78, 0.22), Color(0.95, 0.95, 0.92), _body)

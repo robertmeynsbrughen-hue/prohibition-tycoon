@@ -24,7 +24,7 @@ var level1: Node3D
 var money := 300.0
 var verres := {"gin": 60, "whisky": 60}            # au bar, 1 bouteille = 10 verres
 var prices := {"gin": 0.30, "whisky": 0.40}
-var staff := {"barman": 1, "serveuse": 0, "pianiste": 0, "cave": 0, "entrepot": 0}
+var staff := {"barman": 1, "serveuse": 0, "pianiste": 0, "cave": 0, "entrepot": 0, "hotesse": 0}
 var raw := {"cave": {}, "entrepot": {}}
 var wh_bottles := {"gin": 0, "whisky": 0}          # bouteilles pleines à l'entrepôt
 var warehouse_owned := false
@@ -50,6 +50,12 @@ var fw_acc := 0.0
 var paused_speed := 1.0
 var ads_active: Array = []
 var sandwich_man = null
+var annex_level := 0                # 0 = terrain à vendre, 1 = arrière-cour, 2 = maison close
+var annex_node: Node3D
+var salon_sign: Label3D
+var salon_slots: Array = []         # visites en cours : {end, ctype}
+var salon_pending := 0              # visiteurs en route
+var side_acc := 0.0
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
 
@@ -65,6 +71,7 @@ var order_queue: Array = []
 var serving: Array = []
 var barman_nodes: Array = []
 var waitress_nodes: Array = []
+var hostess_nodes: Array = []
 var pianist_node = null
 var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
@@ -152,6 +159,7 @@ func _ready() -> void:
 	if not loaded:
 		_new_game_defaults()
 	_build_site()
+	_build_annex()
 	_rebuild_seats()
 	_update_staff()
 	_update_prestige()
@@ -172,7 +180,7 @@ func _ready() -> void:
 
 
 func _reset_today() -> void:
-	today = {"clients": 0, "verres": 0, "recette": 0.0, "partis": 0, "produit": 0, "pourboires": 0.0}
+	today = {"clients": 0, "verres": 0, "recette": 0.0, "partis": 0, "produit": 0, "pourboires": 0.0, "salon": 0.0, "visites": 0}
 
 
 func _new_game_defaults() -> void:
@@ -218,50 +226,155 @@ func _build_environment() -> void:
 
 
 func _build_street() -> void:
+	# le quartier : State Street (rue du bar), Maxwell Street (perpendiculaire) et la ruelle derrière
 	var g := level0
-	P.box(g, Vector3(120, 0.1, 60), Vector3(0, -0.06, 10), P.mat(Color(0.13, 0.12, 0.12)))
-	P.box(g, Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 0.4), P.mat(Color(0.36, 0.33, 0.3)))
-	P.box(g, Vector3(120, 0.2, 3.0), Vector3(0, 0.05, 10.6), P.mat(Color(0.36, 0.33, 0.3)))
+	var cx := D.CROSS_X
+	var bz := D.BACK_Z
+	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), P.mat(Color(0.13, 0.12, 0.12)))
+	var walk := P.mat(Color(0.36, 0.33, 0.3))
+	var cross_road := [[cx - 3.0, cx + 3.0]]
+	# trottoirs de State Street et de la ruelle (coupés au carrefour)
+	for s in _free_spans(-60.0, 60.0, cross_road):
+		var w: float = s[1] - s[0]
+		var mx: float = (s[0] + s[1]) / 2.0
+		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 0.4), walk)
+		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 10.6), walk)
+		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz + 4.0), walk)
+		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz - 4.0), walk)
+	# trottoirs de Maxwell Street (coupés par State Street et la ruelle)
+	for s in _free_spans(-55.0, 45.0, [[1.9, 9.1], [bz - 3.0, bz + 3.0]]):
+		var l: float = s[1] - s[0]
+		var mz: float = (s[0] + s[1]) / 2.0
+		P.box(g, Vector3(2.0, 0.2, l), Vector3(cx - 4.0, 0.05, mz), walk)
+		P.box(g, Vector3(2.0, 0.2, l), Vector3(cx + 4.0, 0.05, mz), walk)
+	# marquages au sol
+	var line := P.mat(Color(0.45, 0.42, 0.4), 0.3)
 	for z in [4.3, 5.7]:
-		P.box(g, Vector3(120, 0.03, 0.12), Vector3(0, 0.01, z), P.mat(Color(0.45, 0.42, 0.4), 0.3))
-	for mx in range(-56, 60, 6):
-		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), P.mat(Color(0.75, 0.68, 0.45)))
+		P.box(g, Vector3(120, 0.03, 0.12), Vector3(0, 0.01, z), line)
+	var yellow := P.mat(Color(0.75, 0.68, 0.45))
+	for mx2 in range(-56, 60, 6):
+		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx2, 0.01, 7.4), yellow)
+		if absf(mx2 - cx) > 4.0:
+			P.box(g, Vector3(2.0, 0.02, 0.12), Vector3(mx2, 0.01, bz), yellow)
+	for mz2 in range(-52, 44, 6):
+		if (mz2 < 1 or mz2 > 10) and absf(mz2 - bz) > 4.0:
+			P.box(g, Vector3(0.12, 0.02, 2.0), Vector3(cx, 0.01, mz2), yellow)
+	var zebra := P.mat(Color(0.8, 0.78, 0.72), 0.4)
+	for i in 7:
+		P.box(g, Vector3(2.2, 0.02, 0.5), Vector3(cx + 4.6, 0.012, 2.3 + i * 0.95), zebra)
+		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
+	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var x := -STREET_END
-	while x < STREET_END:
-		var w := randf_range(6.0, 10.0)
-		if x < 6.5 and x + w > -6.5:
-			x = 6.5
-			continue
-		if x < 19.5 and x + w > 8.5:          # emplacement de l'entrepôt
-			if x < 8.5:
-				w = 8.5 - x
-				if w > 1.5:
-					_building(x + w / 2.0, w - 0.3, randf_range(3.2, 4.5), cols[randi() % cols.size()])
-			x = 19.5
-			continue
-		var h := randf_range(6.0, 16.0)
-		if x > 0.0 and x < 32.0:
-			h = randf_range(3.2, 4.5)
-		_building(x + w / 2.0, w - 0.3, h, cols[randi() % cols.size()])
-		x += w
-	x = -STREET_END
-	while x < STREET_END:
-		var w2 := randf_range(7.0, 11.0)
-		P.box(g, Vector3(w2 - 0.4, 1.2, 6), Vector3(x + w2 / 2.0, 0.6, 15.5), P.mat(Color(0.28, 0.24, 0.2)))
-		x += w2
+	var main_excl := [[-6.5, 6.5], [8.5, 19.5], [cx - 5.0, cx + 5.0]]
+	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
+	# façades basses en face (coupées pour laisser voir la rue)
+	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0]]):
+		var x: float = s[0]
+		while float(s[1]) - x > 1.0:
+			var w2 := minf(randf_range(7.0, 11.0), float(s[1]) - x)
+			P.box(g, Vector3(w2 - 0.4, 1.2, 6), Vector3(x + w2 / 2.0, 0.6, 15.5), P.mat(Color(0.28, 0.24, 0.2)))
+			x += w2
+	# immeubles de l'autre côté de la ruelle
+	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
+	# arrière-cours des immeubles de State Street
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3]]))
+	# réverbères
 	for lx in range(-42, 46, 12):
-		_lamp(Vector3(lx, 0, 1.7))
-		_lamp(Vector3(lx + 6, 0, 9.3))
-	P.sedan(g, Vector3(-14, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
+		if absf(lx - cx) > 5.0:
+			_lamp(Vector3(lx, 0, 1.7))
+		if absf(lx + 6 - cx) > 5.0:
+			_lamp(Vector3(lx + 6, 0, 9.3))
+	for lx2 in [-36.0, -8.0, 12.0, 34.0]:
+		_lamp(Vector3(lx2, 0, bz + 3.4))
+	for lz in [-12.0, 20.0, -42.0]:
+		_lamp(Vector3(cx + 3.4, 0, lz))
+	# plaques de rues
+	_street_sign(Vector3(cx + 3.6, 0, -0.6), "STATE ST. ↔\n↕ MAXWELL ST.")
+	_street_sign(Vector3(cx + 3.6, 0, bz + 3.6), "RUELLE O'LEARY ↔\n↕ MAXWELL ST.")
+	# voitures garées
+	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
-	P.truck(g, Vector3(-26, 0, 9.0), 0.0, false)
+	P.truck(g, Vector3(-38, 0, 9.0), 0.0, false)
+	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
+	P.truck(g, Vector3(28, 0, bz - 1.6), PI, false)
 
 
-func _building(cx: float, w: float, h: float, col: Color) -> void:
+func _free_spans(a: float, b: float, excl: Array) -> Array:
+	# morceaux de [a, b] qui ne touchent aucun intervalle exclu
+	var spans := [[a, b]]
+	for e in excl:
+		var out := []
+		for s in spans:
+			if float(e[1]) <= float(s[0]) or float(e[0]) >= float(s[1]):
+				out.append(s)
+			else:
+				if float(e[0]) > float(s[0]):
+					out.append([s[0], e[0]])
+				if float(e[1]) < float(s[1]):
+					out.append([e[1], s[1]])
+		spans = out
+	return spans
+
+
+func _fill_buildings(spans: Array, front_z: float, hmin: float, hmax: float, low: Vector2, cols: Array) -> void:
+	for s in spans:
+		var x: float = s[0]
+		var end: float = s[1]
+		while end - x > 1.5:
+			var w := minf(randf_range(6.0, 10.0), end - x)
+			if end - x - w < 3.0:
+				w = end - x
+			var mid := x + w / 2.0
+			var h := randf_range(hmin, hmax)
+			if mid > low.x and mid < low.y:
+				h = randf_range(3.2, 4.5)
+			_building(mid, w - 0.3, h, cols[randi() % cols.size()], front_z)
+			x += w
+
+
+func _back_yards(spans: Array) -> void:
+	# cours, palissades, cabanes, poubelles et cordes à linge derrière les immeubles
+	var g := level0
+	var dirt := P.mat(Color(0.22, 0.2, 0.16))
+	var wood := P.mat(Color(0.33, 0.25, 0.16))
+	var z0 := D.BACK_Z + 5.0          # palissade le long de la ruelle
+	var zc := (z0 - 13.4) / 2.0
+	var depth := -13.4 - z0
+	for s in spans:
+		var x: float = s[0]
+		var end: float = s[1]
+		while end - x > 1.0:
+			var w := minf(randf_range(7.0, 10.0), end - x)
+			if end - x - w < 3.0:
+				w = end - x
+			var mid := x + w / 2.0
+			P.box(g, Vector3(w - 0.1, 0.02, depth), Vector3(mid, 0.01, zc), dirt)
+			P.box(g, Vector3(w - 1.6, 1.6, 0.08), Vector3(mid - 0.7, 0.8, z0), wood)
+			P.box(g, Vector3(0.08, 1.4, depth), Vector3(x + 0.05, 0.7, zc), wood)
+			if randf() < 0.5:
+				P.box(g, Vector3(2.4, 2.0, 1.8), Vector3(mid + randf_range(-1.5, 1.5), 1.0, z0 + 1.6), P.mat(Color(0.3, 0.27, 0.22)))
+			for i in randi_range(1, 3):
+				P.cyl(g, 0.25, 0.7, Vector3(x + 0.6 + i * 0.6, 0.35, z0 + 0.5), P.metal(Color(0.35, 0.36, 0.36), 0.6))
+			if randf() < 0.55:
+				var lz := zc + randf_range(-1.5, 2.0)
+				P.cyl(g, 0.04, 2.4, Vector3(x + 1.0, 1.2, lz), wood)
+				P.cyl(g, 0.04, 2.4, Vector3(x + w - 1.0, 1.2, lz), wood)
+				P.box(g, Vector3(w - 2.0, 0.015, 0.015), Vector3(mid, 2.3, lz), P.mat(Color(0.8, 0.8, 0.75)))
+				for k in randi_range(2, 5):
+					var lc: Color = [Color(0.9, 0.9, 0.85), Color(0.6, 0.65, 0.8), Color(0.8, 0.5, 0.4)][randi() % 3]
+					P.box(g, Vector3(0.45, 0.6, 0.02), Vector3(x + 1.6 + k * (w - 3.2) / 5.0, 1.98, lz), P.mat(lc))
+			x += w
+
+
+func _street_sign(p: Vector3, txt: String) -> void:
+	P.cyl(level0, 0.05, 3.0, p + Vector3(0, 1.5, 0), P.mat(Color(0.1, 0.25, 0.15), 0.5))
+	var l := P.label(level0, txt, p + Vector3(0, 3.3, 0), 30, Color(0.95, 0.95, 0.85))
+	l.outline_modulate = Color(0.05, 0.25, 0.12)
+
+
+func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> void:
 	var g := level0
 	var depth := 10.0
-	var front_z := -1.2
 	P.box(g, Vector3(w, h, depth), Vector3(cx, h / 2.0, front_z - depth / 2.0), P.mat(col))
 	P.box(g, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(cx, h + 0.15, front_z - depth / 2.0), P.mat(col.darkened(0.35)))
 	var floors := int((h - 1.5) / 2.6)
@@ -806,6 +919,18 @@ func _update_staff() -> void:
 		if wq.target != null and is_instance_valid(wq.target):
 			_complete_serve(wq.target)
 		wq.queue_free()
+	var want_h: int = mini(int(staff["hotesse"]), 2) if annex_level >= 2 else 0
+	while hostess_nodes.size() < want_h:
+		var hn = PERSON.new()
+		level0.add_child(hn)
+		var dress_col: Color = [Color(0.6, 0.05, 0.15), Color(0.35, 0.05, 0.35)][hostess_nodes.size() % 2]
+		hn.setup(self, "hotesse", dress_col, Color(0, 0, 0), "bun")
+		hn.state = "idle"
+		hn.position = Vector3(-1.6 + hostess_nodes.size() * 3.2, 0, D.ANNEX_Z - 4.9)
+		hn.rotation.y = PI
+		hostess_nodes.append(hn)
+	while hostess_nodes.size() > want_h:
+		hostess_nodes.pop_back().queue_free()
 	if int(staff["pianiste"]) > 0 and pianist_node == null:
 		pianist_node = PERSON.new()
 		level0.add_child(pianist_node)
@@ -861,6 +986,9 @@ func hire(kind: String, d: int) -> void:
 	if kind == "entrepot" and not warehouse_owned:
 		show_banner("Achète d'abord l'entrepôt.")
 		return
+	if kind == "hotesse" and annex_level < 2:
+		show_banner("Ouvre d'abord la maison close (Bureau → Catalogue → Immobilier).")
+		return
 	staff[kind] = clampi(int(staff[kind]) + d, 0, int(D.STAFF[kind]["max"]))
 	_update_staff()
 	_refresh_office()
@@ -868,6 +996,10 @@ func hire(kind: String, d: int) -> void:
 
 func _daily_costs() -> float:
 	var c := D.RENT + (D.WAREHOUSE_RENT if warehouse_owned else 0.0)
+	if annex_level >= 1:
+		c += D.ANNEX_RENT
+	if annex_level >= 2:
+		c += D.SALON_RENT
 	for k in staff:
 		c += int(staff[k]) * float(D.STAFF[k]["salaire"]) * wage_mult()
 	c += ad_cost()
@@ -990,7 +1122,7 @@ func _pan(v: Vector2) -> void:
 		cam_pivot.position.z = clampf(cam_pivot.position.z, -14.0, 1.0)
 	else:
 		cam_pivot.position.x = clampf(cam_pivot.position.x, -45.0, 45.0)
-		cam_pivot.position.z = clampf(cam_pivot.position.z, -15.0, 15.0)
+		cam_pivot.position.z = clampf(cam_pivot.position.z, -42.0, 18.0)
 
 
 func _camera_process(delta: float) -> void:
@@ -1183,6 +1315,7 @@ func _process(delta: float) -> void:
 		_workers(delta * speed_mult)
 		_move_vehicles(delta * speed_mult)
 		_patrol_process(delta * speed_mult)
+		_salon_process()
 		_shuttle_dispatch()
 		heat = maxf(0.0, heat - gdt * 0.03)
 		if heat >= 100.0 and not licensed:
@@ -1211,7 +1344,10 @@ func _advance_time(gdt: float) -> void:
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		money -= cost
-		show_banner("%s : %d clients, %s de recette, %d bouteilles produites, %s de frais" % [date_text(), today["clients"], _usd(today["recette"]), today["produit"], _usd(cost)])
+		var salon_txt := ""
+		if annex_level >= 2:
+			salon_txt = ", Salon Rouge : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
+		show_banner("%s : %d clients, %s de recette%s, %d bouteilles produites, %s de frais" % [date_text(), today["clients"], _usd(today["recette"]), salon_txt, today["produit"], _usd(cost)])
 		day += 1
 		_reset_today()
 		_new_calendar_day()
@@ -1274,7 +1410,7 @@ func bar_open() -> bool:
 
 func _spawn(gdt: float) -> void:
 	var h := hour()
-	var rate := 0.18
+	var rate := 0.22
 	if h >= 18.0 or h < 2.0:
 		rate = 0.32
 	elif h >= 2.0 and h < 7.0:
@@ -1290,7 +1426,11 @@ func _spawn(gdt: float) -> void:
 	while spawn_acc >= 1.0:
 		spawn_acc -= 1.0
 		_spawn_passerby(false)
-	car_acc += gdt * 0.06
+	side_acc += gdt * (rate * 0.55 + (0.12 if salon_open() else 0.0))
+	while side_acc >= 1.0:
+		side_acc -= 1.0
+		_spawn_side_walker()
+	car_acc += gdt * 0.08
 	if car_acc >= 1.0:
 		car_acc = 0.0
 		_spawn_car()
@@ -1313,7 +1453,7 @@ func _pick_ctype() -> String:
 
 
 func _spawn_passerby(anywhere: bool) -> void:
-	if people.size() > 60:
+	if people.size() > 75:
 		return
 	var ct := _pick_ctype()
 	var cd: Dictionary = D.CLIENTS[ct]
@@ -1349,7 +1489,7 @@ func entry_chance(ct: String, sp: String) -> float:
 	if not bar_open():
 		return 0.0
 	var h := hour()
-	var hf := 0.25
+	var hf := 0.32
 	if h >= 18.0 or h < 2.0:
 		hf = 1.0
 	elif h >= 2.0 and h < 6.0:
@@ -1409,10 +1549,16 @@ func on_person_arrived(p) -> void:
 			p.state = "idle"
 		"pub":
 			p.go([Vector3(-p.position.x, 0, 1.6)])
+		"side_walk":
+			_side_walker_arrived(p)
+		"to_salon":
+			_salon_enter(p)
 		"cop_talk":
 			_patrol_cop_arrived(p)
 		"cop_back":
 			_patrol_cop_back(p)
+		"cop_drink_go":
+			_patrol_cop_seated(p)
 
 
 func _serve(gdt: float) -> void:
@@ -1491,6 +1637,8 @@ func on_client_finished_drink(c) -> void:
 		c.state = "wait_order"
 		c.waited = 0.0
 		order_queue.append(c)
+	elif _salon_wants(c.ctype, 1.0 + c.drinks * 0.2):
+		_send_bar_client_to_salon(c)
 	else:
 		_client_leaves(c)
 
@@ -1523,22 +1671,35 @@ func _remove(p) -> void:
 func _spawn_car() -> void:
 	var dir := 1.0 if randf() < 0.5 else -1.0
 	var cols := [Color(0.06, 0.06, 0.06), Color(0.06, 0.06, 0.06), Color(0.3, 0.08, 0.06), Color(0.1, 0.2, 0.12), Color(0.1, 0.12, 0.25), Color(0.4, 0.35, 0.25)]
-	var z := 6.6 if dir > 0.0 else 3.4
+	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
+	var r := randf()
+	var axis := "x"
+	var pos := Vector3(-55.0 * dir, 0, 6.6 if dir > 0.0 else 3.4)
+	var rot := 0.0 if dir > 0.0 else PI
+	if r > 0.85:
+		pos = Vector3(-55.0 * dir, 0, D.BACK_Z + (1.5 if dir > 0.0 else -1.5))
+	elif r > 0.6:
+		axis = "z"
+		pos = Vector3(D.CROSS_X + (-1.5 if dir > 0.0 else 1.5), 0, -56.0 if dir > 0.0 else 46.0)
+		rot = -PI / 2.0 if dir > 0.0 else PI / 2.0
 	var c: Node3D
 	if randf() < 0.2:
-		c = P.truck(level0, Vector3(-55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, randf() < 0.5)
+		c = P.truck(level0, pos, rot, randf() < 0.5)
 	else:
-		c = P.sedan(level0, Vector3(-55.0 * dir, 0, z), cols[randi() % cols.size()], 0.0 if dir > 0.0 else PI)
-	cars.append({"node": c, "dir": dir, "speed": randf_range(6.0, 9.0)})
+		c = P.sedan(level0, pos, cols[randi() % cols.size()], rot)
+	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
 
 
 func _move_vehicles(dt: float) -> void:
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
 		var d: float = c["speed"] * dt
-		n.position.x += c["dir"] * d
+		if c["axis"] == "z":
+			n.position.z += c["dir"] * d
+		else:
+			n.position.x += c["dir"] * d
 		P.spin_wheels(n, d)
-		if absf(n.position.x) > 58.0:
+		if absf(n.position.x) > 58.0 or n.position.z > 48.0 or n.position.z < -58.0:
 			n.queue_free()
 			cars.erase(c)
 	for t in trucks.duplicate():
@@ -2150,23 +2311,196 @@ func _refresh_menu() -> void:
 		ui["cal_btns"][s].button_pressed = s == cal_step
 
 
+# ================================================================== ARRIÈRE-COUR ET MAISON CLOSE
+
+func _build_annex() -> void:
+	if annex_node != null:
+		annex_node.queue_free()
+	annex_node = Node3D.new()
+	annex_node.position = Vector3(0, 0, D.ANNEX_Z)
+	level0.add_child(annex_node)
+	if salon_sign != null:
+		neon_signs.erase(salon_sign)
+		salon_sign = null
+	if annex_level == 0:
+		P.annex_lot(annex_node, D.ANNEX_PRICE)
+		_click_area(annex_node, Vector3(0, 2.4, -3.8), Vector3(3.0, 2.0, 1.0), func(): open_office("catalogue"))
+		return
+	P.courtyard(annex_node)
+	if annex_level == 1:
+		P.annex_shell(annex_node)
+		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("catalogue"))
+	else:
+		salon_sign = P.salon(annex_node)
+		_click_area(annex_node, Vector3(0, 3.3, -2), Vector3(11.6, 6.6, 5), func(): open_office("personnel"))
+
+
+func buy_annex() -> void:
+	if annex_level > 0 or money < D.ANNEX_PRICE:
+		return
+	money -= D.ANNEX_PRICE
+	annex_level = 1
+	_build_annex()
+	focus_annex()
+	show_banner("L'arrière-cour est à toi : une porte de service relie maintenant le bar à la cour. Le local côté ruelle attend d'être aménagé.")
+	_refresh_office()
+
+
+func buy_salon() -> void:
+	if annex_level != 1 or money < D.SALON_PRICE:
+		return
+	money -= D.SALON_PRICE
+	annex_level = 2
+	_build_annex()
+	if int(staff["hotesse"]) == 0:
+		staff["hotesse"] = 2
+	_update_staff()
+	focus_annex()
+	show_banner("Le Salon Rouge ouvre ses portes sur la ruelle ! Ouvert de 20 h à 4 h. Deux hôtesses sont déjà embauchées (Bureau → Personnel).")
+	_refresh_office()
+
+
+func _view_annex() -> void:
+	close_office()
+	focus_annex()
+
+
+func focus_annex() -> void:
+	set_level(0)
+	cam_pivot.position.x = 0.0
+	cam_pivot.position.z = D.ANNEX_Z - 2.0
+
+
+func salon_open() -> bool:
+	if annex_level < 2 or closed_until > 0.0 or int(staff["hotesse"]) <= 0:
+		return false
+	var h := hour()
+	return h >= 20.0 or h < 4.0
+
+
+func salon_free() -> int:
+	return int(staff["hotesse"]) - salon_slots.size() - salon_pending
+
+
+func _salon_wants(ct: String, mult := 1.0) -> bool:
+	if not salon_open() or salon_free() <= 0:
+		return false
+	return randf() < float(D.SALON_CHANCE[ct]) * mult
+
+
+func _send_bar_client_to_salon(c) -> void:
+	# le client passe par la porte de service, traverse la cour et entre par derrière
+	order_queue.erase(c)
+	if String(c.seat) != "" and seats.has(c.seat):
+		seats[c.seat]["taken"] = null
+	c.seat = ""
+	c.sit(false)
+	c.state = "to_salon"
+	salon_pending += 1
+	var z := D.ANNEX_Z
+	c.go([Vector3(2.8, 0, -12.3), Vector3(2.8, 0, -13.8), Vector3(2.0, 0, z + 1.4), Vector3(2.0, 0, z + 0.4)])
+
+
+func _salon_enter(p) -> void:
+	salon_pending = maxi(0, salon_pending - 1)
+	if not salon_open():
+		p.state = "leaving"
+		p.go([Vector3(0, 0, D.BACK_Z + 4.0), Vector3(-STREET_END, 0, D.BACK_Z + 4.0)])
+		return
+	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult()
+	money += price
+	today["salon"] += price
+	today["visites"] += 1
+	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult())
+	salon_slots.append({"end": game_min + D.SALON_TIME * randf_range(0.8, 1.3), "ctype": p.ctype})
+	_float_text(p.global_position + Vector3(0, 2.2, 0), "Salon Rouge +%s" % _usd(price), Color(1, 0.5, 0.65))
+	_remove(p)
+
+
+func _salon_process() -> void:
+	for s in salon_slots.duplicate():
+		if game_min >= float(s["end"]):
+			salon_slots.erase(s)
+			# le visiteur ressort côté ruelle, le chapeau bien enfoncé
+			var p = _make_walker(String(s["ctype"]))
+			var exit_x := STREET_END if randf() < 0.5 else -STREET_END
+			p.position = Vector3(0, 0, D.ANNEX_Z - 4.4)
+			p.state = "leaving"
+			p.go([Vector3(0, 0, D.BACK_Z + 4.0), Vector3(exit_x, 0, D.BACK_Z + 4.0)])
+
+
+func _make_walker(ct: String):
+	var cd: Dictionary = D.CLIENTS[ct]
+	var p = PERSON.new()
+	level0.add_child(p)
+	var coats: Array = cd["coats"]
+	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
+	p.ctype = ct
+	p.pref = "gin" if randf() < float(cd["gin"]) else "whisky"
+	people.append(p)
+	return p
+
+
+func _spawn_side_walker() -> void:
+	# passants de Maxwell Street et de la ruelle : ils animent le quartier, et la nuit certains filent au Salon Rouge
+	if people.size() > 90:
+		return
+	var p = _make_walker(_pick_ctype())
+	p.state = "side_walk"
+	var fwd := randf() < 0.5
+	if randf() < 0.5:
+		var sx := D.CROSS_X + (4.0 if randf() < 0.5 else -4.0) + randf_range(-0.5, 0.5)
+		var z0 := 44.0 if fwd else -54.0
+		p.position = Vector3(sx, 0, z0)
+		p.exit_point = Vector3(sx, 0, -54.0 if fwd else 44.0)
+		p.checked_door = true
+		p.go([p.exit_point])
+	else:
+		var sz := D.BACK_Z + (4.0 if randf() < 0.65 else -4.0) + randf_range(-0.4, 0.4)
+		var x0 := -STREET_END if fwd else STREET_END
+		p.position = Vector3(x0, 0, sz)
+		p.exit_point = Vector3(-x0, 0, sz)
+		if sz > D.BACK_Z and annex_level >= 2:
+			p.go([Vector3(0, 0, sz)])
+		else:
+			p.checked_door = true
+			p.go([p.exit_point])
+
+
+func _side_walker_arrived(p) -> void:
+	if p.checked_door:
+		_remove(p)
+		return
+	p.checked_door = true
+	if _salon_wants(p.ctype, 1.6):
+		p.state = "to_salon"
+		salon_pending += 1
+		p.go([Vector3(0, 0, D.ANNEX_Z - 4.4)])
+	else:
+		p.go([p.exit_point])
+
+
 # ================================================================== PATROUILLE DE POLICE
 
 func _hourly() -> void:
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
-	if patrol.size() > 0 or licensed or ui["paper"].visible or ui["dialog"].visible:
+	# avant l'abrogation : l'agent réclame un pot-de-vin ; après : il vient boire un verre aux frais de la maison
+	if patrol.size() > 0 or ui["paper"].visible or ui["dialog"].visible:
 		return
-	var p_pass := 0.12 + heat / 100.0 * 0.12
+	var after := repealed()
+	if licensed and not after:
+		return
+	var p_pass := (0.10 + heat / 100.0 * 0.10) if after else (0.12 + heat / 100.0 * 0.12)
 	if randf() > p_pass:
 		return
 	var stop_chance := 0.25 + heat / 100.0 * 0.55
-	if repealed():
-		stop_chance *= 0.5
-	if not bar_open():
+	if after:
+		stop_chance = 0.35 if bar_open() else 0.0
+	elif not bar_open():
 		stop_chance *= 0.3
 	var stops := randf() < stop_chance
 	var car := P.police_car(level0, Vector3(58, 0, 3.0), PI)
-	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0}
+	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 
 
 func _patrol_process(dt: float) -> void:
@@ -2195,6 +2529,10 @@ func _patrol_process(dt: float) -> void:
 				patrol["cop"] = cop
 				if view_level == 0:
 					show_banner("Une voiture de police s'arrête devant Joe's…")
+		"drink":
+			patrol["t"] -= dt
+			if float(patrol["t"]) <= 0.0:
+				_patrol_cop_done()
 		"leave":
 			car.position.x -= minf(8.0, 2.0 + patrol["t"] * 3.0) * dt
 			patrol["t"] += dt
@@ -2203,7 +2541,7 @@ func _patrol_process(dt: float) -> void:
 				return
 	P.spin_wheels(car, absf(car.position.x - before))
 	# gyrophare : il clignote quand la voiture est arrêtée
-	var on: bool = patrol["state"] in ["cop_out", "talk", "cop_back"] and int(Time.get_ticks_msec() / 350) % 2 == 0
+	var on: bool = patrol["mode"] == "bribe" and patrol["state"] in ["cop_out", "talk", "cop_back"] and int(Time.get_ticks_msec() / 350) % 2 == 0
 	var sm: MeshInstance3D = car.get_meta("siren")
 	(sm.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0 if on else 0.2
 	var sl: OmniLight3D = car.get_meta("siren_light")
@@ -2221,6 +2559,9 @@ func bribe_demand() -> float:
 
 
 func _patrol_cop_arrived(cop) -> void:
+	if patrol["mode"] == "drink":
+		_patrol_cop_enter(cop)
+		return
 	patrol["state"] = "talk"
 	var amount := bribe_demand()
 	var names := ["O'Malley", "Murphy", "Kowalski", "Russo", "Callahan"]
@@ -2265,6 +2606,57 @@ func _patrol_answer(choice: String, amount: float) -> void:
 	if cop != null and is_instance_valid(cop):
 		cop.state = "cop_back"
 		cop.go([Vector3(0.8, 0, 1.3), Vector3(2.4, 0, 2.2)])
+	else:
+		patrol["state"] = "leave"
+
+
+func _patrol_cop_enter(cop) -> void:
+	# après l'abrogation : l'agent entre, s'installe au comptoir et boit aux frais de la maison
+	var s := ""
+	for i in 5:
+		var k := "c%d" % i
+		if seats.has(k) and seats[k]["taken"] == null:
+			s = k
+			break
+	if s == "":
+		s = _free_seat()
+	var spot := Vector3(-1.5, 0, -9.4)
+	if s != "":
+		seats[s]["taken"] = cop
+		spot = seats[s]["pos"]
+	patrol["seat"] = s
+	patrol["state"] = "inside"
+	cop.state = "cop_drink_go"
+	cop.go([door_in, spot])
+	if view_level == 0:
+		show_banner("L'agent entre boire un verre chez Joe's… sur le compte de la maison.")
+
+
+func _patrol_cop_seated(cop) -> void:
+	if String(patrol.get("seat", "")) != "":
+		cop.sit(true)
+	var sp := "whisky" if int(verres["whisky"]) > 0 else "gin"
+	if int(verres[sp]) > 0:
+		verres[sp] -= 1
+		_float_text(cop.global_position + Vector3(0, 2.0, 0), "%s offert à l'agent" % D.SPIRIT_NAME[sp], Color(0.6, 0.75, 1.0))
+	patrol["state"] = "drink"
+	patrol["t"] = randf_range(6.0, 10.0)
+
+
+func _patrol_cop_done() -> void:
+	var cop = patrol.get("cop", null)
+	var s := String(patrol.get("seat", ""))
+	if s != "" and seats.has(s):
+		seats[s]["taken"] = null
+	patrol["seat"] = ""
+	var drop := randi_range(5, 8)
+	heat = maxf(0.0, heat - drop)
+	show_banner("L'agent repose son verre, salue Joe et repart. Bons rapports avec la police : pression -%d." % drop)
+	patrol["state"] = "cop_back"
+	if cop != null and is_instance_valid(cop):
+		cop.sit(false)
+		cop.state = "cop_back"
+		cop.go([door_in, door_front, Vector3(0.8, 0, 1.3), Vector3(2.4, 0, 2.2)])
 	else:
 		patrol["state"] = "leave"
 
@@ -2339,7 +2731,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -2385,6 +2777,7 @@ func load_game() -> bool:
 	for e in d.get("events_seen", []):
 		events_seen.append(int(e))
 	licensed = bool(d.get("licensed", false))
+	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	weather = String(d.get("weather", "clair"))
 	ads_active = []
 	for a in d.get("ads", []):
@@ -2839,6 +3232,20 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		wb.disabled = money < D.WAREHOUSE_PRICE
 		box.add_child(wb)
 		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
+	if annex_level == 0:
+		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
+		ab.disabled = money < D.ANNEX_PRICE
+		box.add_child(ab)
+		box.add_child(_wrap("Le terrain entre Joe's et la ruelle O'Leary : une cour, une porte de service et un local à aménager côté ruelle. Loyer %s / jour." % _usd(D.ANNEX_RENT), 12, MUTED))
+	elif annex_level == 1:
+		box.add_child(_lbl("Arrière-cour : achetée (loyer %s / jour)." % _usd(D.ANNEX_RENT), 15))
+		var sb := _btn("Aménager une maison close, « Le Salon Rouge » · %s" % _usd(D.SALON_PRICE), buy_salon, 16)
+		sb.disabled = money < D.SALON_PRICE
+		box.add_child(sb)
+		box.add_child(_wrap("Ouverte de 20 h à 4 h. Les clients du bar (surtout les gangsters) y filent par la porte de service, les passants de la ruelle entrent par la façade. Chaque hôtesse reçoit un visiteur à la fois. Rapporte gros, mais chaque visite fait monter la pression. Charges %s / jour." % _usd(D.SALON_RENT), 12, MUTED))
+	else:
+		box.add_child(_lbl("Le Salon Rouge : %s · %d hôtesse(s), %d occupée(s) · aujourd'hui %d visites, %s" % ["ouvert" if salon_open() else "fermé", int(staff["hotesse"]), salon_slots.size(), int(today["visites"]), _usd(today["salon"])], 15))
+	box.add_child(_btn("Voir l'arrière-cour", _view_annex))
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
 	box.add_child(tb)
@@ -2901,7 +3308,7 @@ func _office_staff(box: VBoxContainer) -> void:
 		var sd: Dictionary = D.STAFF[k]
 		var b1 := _btn("Embaucher", func(): hire(kk, 1))
 		var b2 := _btn("Renvoyer", func(): hire(kk, -1))
-		b1.disabled = int(staff[k]) >= int(sd["max"]) or (k == "entrepot" and not warehouse_owned)
+		b1.disabled = int(staff[k]) >= int(sd["max"]) or (k == "entrepot" and not warehouse_owned) or (k == "hotesse" and annex_level < 2)
 		_row(box, [_fixed(_lbl(sd["nom"], 17, GOLD), 300), _fixed(_lbl("%d / %d · %s par jour chacun" % [int(staff[k]), int(sd["max"]), _usd(sd["salaire"])], 15), 280), b1, b2])
 		box.add_child(_lbl("      " + sd["info"], 12, MUTED))
 	box.add_child(HSeparator.new())

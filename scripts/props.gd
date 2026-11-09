@@ -416,3 +416,106 @@ static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 	var siren_light := light(car, Vector3(-0.3, 2.4, 0), 6.0, Color(1, 0.15, 0.1), 0.0)
 	car.set_meta("siren_light", siren_light)
 	return car
+
+
+# ================================================================== ARRIÈRE-COUR ET MAISON CLOSE
+# repère local : x de -6 à 6, z de -4.5 (côté ruelle) à +4.5 (côté bar)
+
+static func annex_lot(n: Node3D, price: float) -> void:
+	box(n, Vector3(12, 0.05, 9), Vector3(0, 0.02, 0), mat(Color(0.24, 0.21, 0.15)))
+	var wood := mat(Color(0.33, 0.25, 0.16))
+	for i in 24:
+		if i == 11 or i == 12:
+			continue
+		box(n, Vector3(0.45, 1.5, 0.06), Vector3(-5.75 + i * 0.5, 0.75, -4.4), wood)
+	box(n, Vector3(0.12, 2.6, 0.12), Vector3(0, 1.3, -3.8), wood)
+	box(n, Vector3(2.8, 1.0, 0.08), Vector3(0, 2.5, -3.8), mat(Color(0.5, 0.12, 0.08)))
+	var l := label(n, "À VENDRE\nARRIÈRE-COUR · %d $" % int(price), Vector3(0, 3.4, -3.8), 56, Color(0.95, 0.9, 0.8))
+	l.pixel_size = 0.008
+	for i in 5:
+		box(n, Vector3(0.6, 0.5, 0.6), Vector3(-4 + i * 1.9, 0.25, 1.0 + (i % 2) * 1.3), mat(Color(0.4, 0.3, 0.18)))
+	for i in 7:
+		var s := sphere(n, 0.25, Vector3(randf_range(-5, 5), 0.1, randf_range(-3.5, 4)), mat(Color(0.25, 0.35, 0.15)))
+		s.scale = Vector3(1, 0.5, 1)
+
+
+static func courtyard(n: Node3D) -> void:
+	# cour pavée, murets, porte de service percée dans le mur du fond du bar
+	box(n, Vector3(12, 0.06, 9), Vector3(0, 0.03, 0), mat(Color(0.3, 0.29, 0.28), 0.95))
+	for i in 8:
+		box(n, Vector3(11.8, 0.01, 0.03), Vector3(0, 0.065, 0.8 + i * 0.5), mat(Color(0.2, 0.2, 0.2)))
+	var brick := mat(Color(0.36, 0.2, 0.15))
+	for x in [-6.0, 6.0]:
+		box(n, Vector3(0.3, 1.4, 9), Vector3(x, 0.7, 0), brick)
+	var door := mat(Color(0.22, 0.12, 0.06), 0.6)
+	box(n, Vector3(1.0, 2.2, 0.06), Vector3(2.8, 1.1, 5.67), door)
+	box(n, Vector3(1.0, 2.2, 0.06), Vector3(2.8, 1.1, 5.33), door)
+	box(n, Vector3(0.3, 0.2, 0.2), Vector3(2.8, 2.5, 5.2), emissive(Color(1, 0.8, 0.5), 1.5))
+	light(n, Vector3(2.8, 2.6, 4.6), 5.0, Color(1, 0.8, 0.5), 0.9)
+	var barrel := mat(Color(0.35, 0.22, 0.1), 0.7)
+	for p in [Vector3(-4.6, 0.45, 3.6), Vector3(-3.8, 0.45, 3.9), Vector3(-4.2, 0.45, 2.9)]:
+		cyl(n, 0.32, 0.9, p, barrel)
+	for i in 3:
+		box(n, Vector3(0.6, 0.45, 0.5), Vector3(4.6, 0.23 + i * 0.46, 2.8), mat(Color(0.45, 0.33, 0.2)))
+
+
+static func annex_shell(n: Node3D) -> void:
+	# petit bâtiment vide côté ruelle, en attente d'aménagement
+	var brick := mat(Color(0.34, 0.24, 0.2))
+	box(n, Vector3(11.6, 3.6, 5), Vector3(0, 1.8, -2), brick)
+	box(n, Vector3(11.9, 0.3, 5.3), Vector3(0, 3.7, -2), mat(Color(0.22, 0.16, 0.13)))
+	var plank := mat(Color(0.4, 0.3, 0.18))
+	for zf in [-4.53, 0.53]:
+		box(n, Vector3(1.2, 2.2, 0.06), Vector3(0, 1.1, zf), mat(Color(0.18, 0.1, 0.05)))
+		for wx in [-3.8, -2.0, 2.0, 3.8]:
+			box(n, Vector3(1.0, 1.0, 0.06), Vector3(wx, 1.9, zf), mat(Color(0.1, 0.1, 0.12)))
+			box(n, Vector3(1.2, 0.15, 0.08), Vector3(wx, 1.9, zf + (0.03 if zf > 0.0 else -0.03)), plank)
+	label(n, "LOCAL À AMÉNAGER", Vector3(0, 4.4, -2), 44, Color(0.9, 0.8, 0.55))
+
+
+static func salon(n: Node3D) -> Label3D:
+	# « Le Salon Rouge » : deux étages, fenêtres rosées, lanternes rouges
+	var brick := mat(Color(0.42, 0.14, 0.13))
+	box(n, Vector3(11.6, 6.6, 5), Vector3(0, 3.3, -2), brick)
+	box(n, Vector3(11.9, 0.35, 5.3), Vector3(0, 6.7, -2), mat(Color(0.2, 0.08, 0.08)))
+	box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 3.4, -2), mat(Color(0.25, 0.09, 0.09)))
+	var glow := emissive(Color(1.0, 0.35, 0.45), 1.3)
+	var curtain := mat(Color(0.55, 0.05, 0.12))
+	for zf in [-4.53, 0.53]:
+		var off := 0.03 if zf > 0.0 else -0.03
+		for f in 2:
+			for c in 5:
+				var wx := -4.6 + c * 2.3
+				if f == 0 and absf(wx) < 1.0:
+					continue
+				var wy := 1.8 + f * 3.0
+				box(n, Vector3(1.0, 1.3, 0.06), Vector3(wx, wy, zf), glow)
+				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx - 0.4, wy, zf + off), curtain)
+				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx + 0.4, wy, zf + off), curtain)
+	# porte d'entrée côté ruelle, marquise et lanternes
+	box(n, Vector3(1.3, 2.3, 0.08), Vector3(0, 1.15, -4.56), mat(Color(0.3, 0.04, 0.06), 0.4))
+	box(n, Vector3(2.4, 0.1, 1.1), Vector3(0, 2.6, -5.0), mat(Color(0.45, 0.04, 0.08)))
+	for lx in [-1.0, 1.0]:
+		cyl(n, 0.02, 0.4, Vector3(lx, 2.35, -5.3), metal(Color(0.2, 0.2, 0.2)))
+		sphere(n, 0.17, Vector3(lx, 2.05, -5.3), emissive(Color(1, 0.1, 0.1), 3.0))
+	light(n, Vector3(0, 2.4, -5.6), 7.0, Color(1, 0.2, 0.25), 1.6)
+	# balcon du premier étage
+	box(n, Vector3(4.4, 0.12, 0.9), Vector3(0, 3.5, -4.95), mat(Color(0.15, 0.15, 0.15)))
+	for i in 12:
+		box(n, Vector3(0.04, 0.6, 0.04), Vector3(-2.1 + i * 0.38, 3.85, -5.35), metal(Color(0.15, 0.15, 0.15)))
+	box(n, Vector3(4.4, 0.05, 0.05), Vector3(0, 4.15, -5.35), metal(Color(0.15, 0.15, 0.15)))
+	# porte de derrière, côté cour
+	box(n, Vector3(1.0, 2.1, 0.08), Vector3(2.0, 1.05, 0.56), mat(Color(0.3, 0.04, 0.06), 0.4))
+	sphere(n, 0.14, Vector3(2.0, 2.4, 0.75), emissive(Color(1, 0.1, 0.1), 2.5))
+	light(n, Vector3(0, 4.5, 2.0), 8.0, Color(1, 0.3, 0.4), 1.0)
+	# enseigne néon sur le toit
+	box(n, Vector3(5.6, 1.2, 0.12), Vector3(0, 7.6, -2), mat(Color(0.05, 0.02, 0.03)))
+	var sgn := Label3D.new()
+	sgn.text = "LE SALON ROUGE"
+	sgn.font_size = 110
+	sgn.pixel_size = 0.006
+	sgn.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sgn.position = Vector3(0, 7.6, -2)
+	sgn.modulate = Color(2.4, 0.4, 0.8)
+	n.add_child(sgn)
+	return sgn

@@ -80,6 +80,7 @@ const STAFF := {
 	"pianiste":  {"nom": "Pianiste",      "salaire": 6.0, "max": 1, "info": "Joue de 20 h à 2 h : attire du monde et plaît aux gens chics."},
 	"cave":      {"nom": "Distillateurs du sous-sol", "salaire": 5.0, "max": 4, "info": "Un distillateur fait tourner deux alambics du sous-sol."},
 	"entrepot":  {"nom": "Distillateurs de l'entrepôt", "salaire": 5.0, "max": 6, "info": "Un distillateur fait tourner deux appareils de l'entrepôt."},
+	"hotesse":   {"nom": "Hôtesses du Salon Rouge", "salaire": 5.0, "max": 6, "info": "Chaque hôtesse reçoit un visiteur à la fois, de 20 h à 4 h (maison close requise)."},
 }
 const RENT := 6.0
 
@@ -146,3 +147,19 @@ const ADS := {
 	"radio":   {"nom": "Réclame à la radio",                "cout": 15.0, "bonus": 0.80, "chic": 0.20, "heat": 0.0, "legal": true,
 				"info": "« Chez Joe's, le meilleur swing de Chicago ! » Toute la ville l'entend (après la fin de la Prohibition)."},
 }
+
+
+# ------------------------------------------------------------------ arrière-cour et maison close
+const ANNEX_PRICE := 600.0          # terrain derrière le bar
+const ANNEX_RENT := 3.0
+const SALON_PRICE := 1500.0         # aménagement de la maison close
+const SALON_RENT := 4.0
+const SALON_TIME := 60.0            # minutes de jeu par visite
+const SALON_VISIT := {"ouvrier": 3.0, "gangster": 6.0, "chic": 10.0}      # prix d'une visite (1930)
+const SALON_CHANCE := {"ouvrier": 0.05, "gangster": 0.22, "chic": 0.15}   # client du bar qui file au salon
+const SALON_HEAT := 0.8             # pression ajoutée par visite
+
+# ------------------------------------------------------------------ le quartier
+const CROSS_X := -17.0              # Maxwell Street (perpendiculaire)
+const BACK_Z := -28.0               # la ruelle derrière le bar
+const ANNEX_Z := -18.5              # centre de l'arrière-cour

@@ -125,6 +125,7 @@ var daily_news_on := true
 var deco_mats := {}
 var shop_neons: Array = []
 var smoke_count := 0
+var dialog_queue: Array = []
 var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
@@ -3032,10 +3033,10 @@ func _hourly() -> void:
 	var after := repealed()
 	if licensed and not after:
 		return
-	var p_pass := (0.06 + heat / 100.0 * 0.06) if after else (0.07 + heat / 100.0 * 0.08)
+	var p_pass := (0.06 + heat / 100.0 * 0.06) if after else (0.08 + heat / 100.0 * 0.17)
 	if randf() > p_pass:
 		return
-	var stop_chance := 0.12 + heat / 100.0 * 0.33
+	var stop_chance := 0.12 + heat / 100.0 * 0.6
 	if after:
 		stop_chance = 0.3 if bar_open() else 0.0
 	elif not bar_open():
@@ -3044,7 +3045,8 @@ func _hourly() -> void:
 		stop_chance = 0.0
 	var stops := randf() < stop_chance
 	if stops:
-		patrol_cooldown = game_min + 1440.0 * randf_range(2.0, 4.0)
+		# répit après une visite : plus court quand la pression est forte
+		patrol_cooldown = game_min + 60.0 * lerpf(30.0, 8.0, clampf(heat / 100.0, 0.0, 1.0))
 	var car := P.police_car(level0, Vector3(58, 0, 4.6), PI)
 	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 
@@ -3054,6 +3056,19 @@ func _patrol_process(dt: float) -> void:
 		return
 	var car: Node3D = patrol["node"]
 	var before := car.position.x
+	# sécurité : si la discussion s'est perdue (fenêtre fermée par autre chose), l'agent repart
+	if patrol["state"] in ["talk", "inside", "drink", "cop_out", "cop_back"]:
+		patrol["age"] = float(patrol.get("age", 0.0)) + dt
+		if float(patrol["age"]) > 90.0 and not ui["dialog"].visible:
+			var cop = patrol.get("cop", null)
+			if cop != null and is_instance_valid(cop):
+				cop.queue_free()
+			var s := String(patrol.get("seat", ""))
+			if s != "" and seats.has(s):
+				seats[s]["taken"] = null
+			patrol["cop"] = null
+			patrol["state"] = "leave"
+			patrol["t"] = 0.0
 	match patrol["state"]:
 		"pass":
 			car.position.x -= 6.0 * dt
@@ -3247,6 +3262,10 @@ func _build_dialog() -> void:
 
 
 func _event_dialog(title: String, text: String, options: Array) -> void:
+	if ui["dialog"].visible:
+		# une autre décision est déjà à l'écran : celle-ci attendra son tour
+		dialog_queue.append([title, text, options])
+		return
 	ui["dlg_title"].text = title
 	ui["dlg_text"].text = text
 	var hb: VBoxContainer = ui["dlg_buttons"]
@@ -3264,6 +3283,9 @@ func _event_dialog(title: String, text: String, options: Array) -> void:
 func _dialog_pick(cb: Callable) -> void:
 	_close_dialog()
 	cb.call()
+	if not ui["dialog"].visible and not dialog_queue.is_empty():
+		var nxt: Array = dialog_queue.pop_front()
+		_event_dialog(nxt[0], nxt[1], nxt[2])
 
 
 func _close_dialog() -> void:

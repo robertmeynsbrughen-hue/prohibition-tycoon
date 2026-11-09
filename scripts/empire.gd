@@ -1616,6 +1616,61 @@ func auto_equip() -> void:
 	refresh()
 
 
+func _equip_menu(man_id: int, slot: String, current: String) -> OptionButton:
+	# menu déroulant : « aucune » + ce qui est en stock dans l'armurerie (avec la quantité) + l'objet porté
+	var ob := OptionButton.new()
+	ob.focus_mode = Control.FOCUS_NONE
+	ob.custom_minimum_size = Vector2(250, 0)
+	ob.add_theme_font_size_override("font_size", 13)
+	ob.add_item("Aucune" if slot == "arme" else "Aucune protection")
+	ob.set_item_metadata(0, "")
+	var sel_i := 0
+	for id in E.EQUIP:
+		var ed: Dictionary = E.EQUIP[id]
+		if ed["slot"] != slot:
+			continue
+		var n := int(armory.get(id, 0))
+		if n <= 0 and id != current:
+			continue
+		var eff := ("+%d" % int(ed["combat"])) if slot == "arme" else ("−%d %%" % int(float(ed["protection"]) * 100))
+		var txt := "%s (%s)" % [ed["nom"], eff]
+		if id == current:
+			txt += " — porté" + (", %d en stock" % n if n > 0 else "")
+		else:
+			txt += " — %d en stock" % n
+		ob.add_item(txt)
+		var idx := ob.item_count - 1
+		ob.set_item_metadata(idx, id)
+		if id == current:
+			sel_i = idx
+	ob.select(sel_i)
+	ob.disabled = ob.item_count <= 1
+	ob.item_selected.connect(func(i): _equip_pick(man_id, slot, String(ob.get_item_metadata(i))))
+	return ob
+
+
+func _equip_pick(man_id: int, slot: String, id: String) -> void:
+	var target: Dictionary = boss
+	if man_id >= 0:
+		target = {}
+		for m in men:
+			if int(m["id"]) == man_id:
+				target = m
+		if target.is_empty():
+			return
+	var cur := String(target.get(slot, ""))
+	if cur == id:
+		return
+	if id != "" and int(armory.get(id, 0)) <= 0:
+		return
+	if cur != "":
+		armory[cur] = int(armory.get(cur, 0)) + 1
+	if id != "":
+		armory[id] = int(armory.get(id, 0)) - 1
+	target[slot] = id
+	refresh()
+
+
 func _equip_name(id: String) -> String:
 	return String(E.EQUIP[id]["nom"]) if E.EQUIP.has(id) else "aucune"
 
@@ -1649,8 +1704,10 @@ func _boss_panel(c: VBoxContainer) -> void:
 	c.add_child(main._wrap("Le boss peut accompagner ses hommes pour attaquer un quartier ou braquer un camion : il part avec sa Cadillac. Il ne meurt jamais, mais il peut être blessé et rester alité quelques jours.", 12, MUTED))
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
-	r.add_child(main._btn("Arme : %s ▸" % _equip_name(String(boss.get("arme", ""))), func(): cycle_equip(boss, "arme"), 14))
-	r.add_child(main._btn("Protection : %s ▸" % _equip_name(String(boss.get("protection", ""))), func(): cycle_equip(boss, "protection"), 14))
+	r.add_child(main._lbl("Arme :", 14, MUTED))
+	r.add_child(_equip_menu(-1, "arme", String(boss.get("arme", ""))))
+	r.add_child(main._lbl("Protection :", 14, MUTED))
+	r.add_child(_equip_menu(-1, "protection", String(boss.get("protection", ""))))
 	c.add_child(r)
 
 
@@ -1982,8 +2039,10 @@ func _tab_men(c: VBoxContainer) -> void:
 		var r3 := HBoxContainer.new()
 		r3.add_theme_constant_override("separation", 10)
 		r3.add_child(_fixed(main._lbl("", 12), 40))
-		r3.add_child(main._btn("Arme : %s ▸" % _equip_name(String(m.get("arme", ""))), func(): cycle_man_equip(mid, "arme"), 12))
-		r3.add_child(main._btn("Protection : %s ▸" % _equip_name(String(m.get("protection", ""))), func(): cycle_man_equip(mid, "protection"), 12))
+		r3.add_child(main._lbl("Arme :", 12, MUTED))
+		r3.add_child(_equip_menu(mid, "arme", String(m.get("arme", ""))))
+		r3.add_child(main._lbl("Protection :", 12, MUTED))
+		r3.add_child(_equip_menu(mid, "protection", String(m.get("protection", ""))))
 		c.add_child(r3)
 	var bb = main._btn("Une enveloppe pour chacun (+10 loyauté) · %s" % main._usd(5.0 * men.size()), bonus_all, 14)
 	bb.disabled = men.is_empty() or main.money < 5.0 * men.size()

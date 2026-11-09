@@ -71,7 +71,7 @@ const SKILLS := {
 const XP := {
 	"verre": 1, "commande": 6, "production": 12, "visite": 3, "tripot": 2, "pot_de_vin": 5, "jour": 10,
 	"investissement": 25, "racket": 40, "quartier": 120, "defense": 60, "embuscade": 40, "attaque_subie": 15,
-	"speakeasy": 60, "proces": 150, "preuves": 15, "recrue": 8, "braquage": 50,
+	"speakeasy": 60, "proces": 150, "preuves": 15, "recrue": 8, "braquage": 50, "objectif": 1,
 }
 
 

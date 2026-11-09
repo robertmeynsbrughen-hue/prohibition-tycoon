@@ -225,3 +225,29 @@ const NEWS_LABELS := {
 	"heat": "pression policière", "salaires": "salaires", "tolerance": "prix acceptés par les clients", "salon": "recettes du Salon Rouge",
 	"racket": "revenus du racket", "grossiste": "prix du grossiste", "rivaux": "agressivité des familles rivales",
 }
+
+# ------------------------------------------------------------------ objectifs (tutoriel puis conquête de Chicago)
+# stat : compteur à atteindre ; aide : ce qu'il faut faire ; argent / xp : récompense
+const OBJECTIVES := [
+	{"id": "fournee", "nom": "Premières bouteilles", "stat": "fournees", "but": 1, "argent": 40, "xp": 20, "aide": "Descends au sous-sol (Tab), clique sur l'alambic et lance une fournée de gin. Il faut un distillateur (Bureau → Personnel) ou lancer à la main."},
+	{"id": "verres20", "nom": "Ouvrir le bal", "stat": "verres", "but": 20, "argent": 40, "xp": 20, "aide": "Garde le bar ouvert le soir avec des prix raisonnables : les passants entrent et commandent."},
+	{"id": "commande", "nom": "Faire ses courses", "stat": "commandes", "but": 1, "argent": 30, "xp": 15, "aide": "Bureau → Catalogue : achète du sucre, de la levure, du genièvre et des bouteilles, puis passe commande."},
+	{"id": "deco", "nom": "Embellir Joe's", "stat": "prestige", "but": 3, "argent": 50, "xp": 20, "aide": "Mode construction (B) : ajoute des plantes, des lampes ou un tapis. Le prestige attire du monde."},
+	{"id": "serveuse", "nom": "Une serveuse en salle", "stat": "serveuses", "but": 1, "argent": 30, "xp": 15, "aide": "Bureau → Personnel : embauche une serveuse, les clients aux tables patienteront plus."},
+	{"id": "verres100", "nom": "Cent verres", "stat": "verres", "but": 100, "argent": 80, "xp": 40, "aide": "Continue à servir ! Ajoute des tables en mode construction pour accueillir plus de monde."},
+	{"id": "pianiste", "nom": "Un pianiste le soir", "stat": "pianiste", "but": 1, "argent": 60, "xp": 30, "aide": "Bureau → Personnel : un pianiste joue de 20 h à 2 h et attire les gens chics."},
+	{"id": "entrepot", "nom": "L'entrepôt de la 12e rue", "stat": "entrepot", "but": 1, "argent": 100, "xp": 50, "aide": "Bureau → Catalogue → Immobilier : achète l'entrepôt, puis installe-y des alambics et des colonnes."},
+	{"id": "fournees15", "nom": "Production industrielle", "stat": "fournees", "but": 15, "argent": 120, "xp": 60, "aide": "Plus d'alambics, plus de distillateurs : vise quinze fournées."},
+	{"id": "camion", "nom": "Un camion à soi", "stat": "camions", "but": 1, "argent": 60, "xp": 30, "aide": "Bureau → Catalogue : un camion fait la navette entre l'entrepôt et le bar."},
+	{"id": "hommes", "nom": "Recruter des hommes de main", "stat": "hommes", "but": 4, "argent": 80, "xp": 40, "aide": "Famille (M) → Hommes de main : recrute deux candidats."},
+	{"id": "racket", "nom": "Premier racket", "stat": "quartiers", "but": 2, "argent": 150, "xp": 60, "aide": "Famille (M) → Carte : choisis un quartier indépendant et envoie tes hommes libres racketter."},
+	{"id": "annexe", "nom": "L'arrière-cour", "stat": "annexe", "but": 1, "argent": 100, "xp": 40, "aide": "Bureau → Catalogue → Immobilier : achète le terrain derrière le bar."},
+	{"id": "salon", "nom": "Le Salon Rouge", "stat": "annexe", "but": 2, "argent": 200, "xp": 80, "aide": "Bureau → Catalogue : aménage la maison close dans l'arrière-cour."},
+	{"id": "braquage", "nom": "Braqueur", "stat": "braquages", "but": 1, "argent": 150, "xp": 60, "aide": "Quand un camion rival est signalé à gauche de l'écran, envoie 2 à 4 hommes libres."},
+	{"id": "facade", "nom": "Blanchir son argent", "stat": "facades", "but": 1, "argent": 200, "xp": 80, "aide": "Famille → Argent sale & fédéraux : achète une façade avant que l'agent Kane ne s'intéresse à toi."},
+	{"id": "quartiers4", "nom": "Un empire en marche", "stat": "quartiers", "but": 4, "argent": 300, "xp": 120, "aide": "Rackette les quartiers indépendants ou attaque les rivaux avec assez d'hommes libres."},
+	{"id": "speakeasy", "nom": "Un deuxième bar", "stat": "speakeasies", "but": 1, "argent": 250, "xp": 100, "aide": "Sur la carte, ouvre un speakeasy dans un quartier que tu contrôles."},
+	{"id": "niveau8", "nom": "Boss confirmé", "stat": "niveau", "but": 8, "argent": 300, "xp": 0, "aide": "Tout rapporte de l'expérience : dépense tes points dans l'arbre du Boss (K)."},
+	{"id": "quartiers6", "nom": "La moitié de Chicago", "stat": "quartiers", "but": 6, "argent": 500, "xp": 200, "aide": "Affaiblis les familles rivales : braquages, attaques, garnisons solides."},
+	{"id": "chicago", "nom": "Le maître de Chicago", "stat": "quartiers", "but": 12, "argent": 2000, "xp": 500, "aide": "Prends les douze quartiers de la ville. Plus personne ne te résistera.", "final": true},
+]

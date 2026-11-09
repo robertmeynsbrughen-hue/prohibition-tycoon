@@ -83,6 +83,10 @@ var road_mat: StandardMaterial3D
 var walk_mat: StandardMaterial3D
 var puddles: Node3D
 var wholesale_rate := 1.0            # cours du jour chez le grossiste
+var stats := {}                     # compteurs pour les objectifs
+var objectives_done: Array = []
+var obj_open := true
+var _obj_t := 0.0
 var mods: Array = []                # effets du journal du matin : {titre, until, effets}
 var news_queue: Array = []
 var news_recent: Array = []
@@ -1203,6 +1207,7 @@ func _production(gdt: float) -> void:
 						wh_bottles[st["recipe"]] += lot
 					today["produit"] += lot
 					xp_gain("production", lot / 12.0)
+					stat_add("fournees")
 					play_sfx("cash", -10.0)
 					storage_dirty = true
 					var msg := "+%d bouteilles de %s" % [lot, D.SPIRIT_NAME[st["recipe"]].to_lower()]
@@ -1986,6 +1991,7 @@ func _complete_serve(c) -> void:
 	today["recette"] += pr + tip - tax
 	today["pourboires"] += tip
 	xp_gain("verre")
+	stat_add("verres")
 	if not licensed:
 		empire.dirty_income(pr + tip)
 	if view_level == 0 and randf() < 0.5:
@@ -2152,6 +2158,7 @@ func place_order() -> void:
 	trucks.append(td)
 	empire.maybe_ambush(td)
 	xp_gain("commande")
+	stat_add("commandes")
 	cart.clear()
 	show_banner("Commande passée (%s). Le camion est en route." % _usd(tot))
 	_refresh_office()
@@ -3229,6 +3236,91 @@ func mods_text() -> String:
 
 
 
+# ================================================================== OBJECTIFS
+
+func obj_stat(s: String) -> int:
+	match s:
+		"prestige":
+			return prestige
+		"serveuses":
+			return int(staff["serveuse"])
+		"pianiste":
+			return int(staff["pianiste"])
+		"entrepot":
+			return 1 if warehouse_owned else 0
+		"camions":
+			return own_trucks
+		"hommes":
+			return empire.men.size()
+		"quartiers":
+			return empire.owned(false).size()
+		"annexe":
+			return annex_level
+		"facades":
+			return empire.fronts.size()
+		"speakeasies":
+			var n := 0
+			for k in empire.districts:
+				if empire.districts[k]["speakeasy"]:
+					n += 1
+			return n
+		"niveau":
+			return empire.level
+	return int(stats.get(s, 0))
+
+
+func stat_add(s: String, n := 1) -> void:
+	stats[s] = int(stats.get(s, 0)) + n
+
+
+func _check_objectives() -> void:
+	for o in D.OBJECTIVES:
+		var id: String = o["id"]
+		if objectives_done.has(id):
+			continue
+		if obj_stat(o["stat"]) >= int(o["but"]):
+			objectives_done.append(id)
+			money += float(o["argent"])
+			if int(o["xp"]) > 0:
+				empire.add_xp("objectif", float(o["xp"]))
+			play_sfx("cash")
+			show_banner("Objectif atteint : %s ! Récompense : %s%s." % [o["nom"], _usd(float(o["argent"])), (" et %d XP" % int(o["xp"])) if int(o["xp"]) > 0 else ""])
+			if o.get("final", false):
+				_event_dialog("Le maître de Chicago", "Les douze quartiers de la ville paient leur tribut à ta famille. Les journaux t'appellent « le Roi de Chicago », les rivaux ont fui ou se sont rendus. Tu as gagné !\n\nTu peux continuer à faire prospérer ton empire aussi longtemps que tu veux.", [["Continuer à régner", func(): show_banner("Longue vie au Roi de Chicago !")]])
+	_refresh_objectives()
+
+
+func _refresh_objectives() -> void:
+	if not ui.has("obj_list"):
+		return
+	var box: VBoxContainer = ui["obj_list"]
+	for c in box.get_children():
+		c.queue_free()
+	ui["obj_title"].text = "Objectifs  (%d / %d)" % [objectives_done.size(), D.OBJECTIVES.size()]
+	if not obj_open:
+		return
+	var shown := 0
+	for o in D.OBJECTIVES:
+		if objectives_done.has(o["id"]):
+			continue
+		var cur := mini(obj_stat(o["stat"]), int(o["but"]))
+		var l := _lbl("• %s — %d / %d   (%s)" % [o["nom"], cur, int(o["but"]), _usd(float(o["argent"]))], 14, GOLD if shown == 0 else CREAM)
+		box.add_child(l)
+		if shown == 0:
+			box.add_child(_wrap(o["aide"], 12, MUTED, 400))
+		shown += 1
+		if shown >= 3:
+			break
+	if shown == 0:
+		box.add_child(_lbl("Tous les objectifs sont atteints. Chapeau, patron !", 14, GOLD))
+
+
+func _toggle_objectives() -> void:
+	obj_open = not obj_open
+	_refresh_objectives()
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -3351,7 +3443,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "empire": empire.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done,
 	}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
@@ -3400,6 +3492,13 @@ func load_game() -> bool:
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
 	daily_news_on = bool(d.get("news_on", true))
+	stats = {}
+	var stats_d: Dictionary = d.get("stats", {})
+	for sk_name in stats_d:
+		stats[sk_name] = int(stats_d[sk_name])
+	objectives_done = []
+	for oid in d.get("objectifs", []):
+		objectives_done.append(String(oid))
 	mods = []
 	for md in d.get("mods", []):
 		if typeof(md) == TYPE_DICTIONARY and md.has("effets"):
@@ -3597,6 +3696,28 @@ func _build_ui() -> void:
 	ui["today"].autowrap_mode = TextServer.AUTOWRAP_WORD
 	ui["today"].custom_minimum_size = Vector2(310, 0)
 	vb.add_child(ui["today"])
+
+	# ---------- objectifs en bas à gauche
+	var op := _panel(layer)
+	op.anchor_top = 1.0
+	op.anchor_bottom = 1.0
+	op.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	op.offset_left = 12
+	op.offset_bottom = -12
+	op.custom_minimum_size = Vector2(420, 0)
+	var ov2 := VBoxContainer.new()
+	ov2.add_theme_constant_override("separation", 4)
+	op.add_child(ov2)
+	var oh2 := HBoxContainer.new()
+	ui["obj_title"] = _lbl("Objectifs", 16, GOLD)
+	ui["obj_title"].size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	oh2.add_child(ui["obj_title"])
+	oh2.add_child(_btn("▾ / ▸", _toggle_objectives, 12))
+	ov2.add_child(oh2)
+	var ol := VBoxContainer.new()
+	ol.add_theme_constant_override("separation", 2)
+	ov2.add_child(ol)
+	ui["obj_list"] = ol
 
 	# ---------- petit bouton « +20 $ » en bas à droite (coup de pouce)
 	var cash_btn := _btn("+20 $", _cheat_cash, 14)
@@ -4163,6 +4284,10 @@ func _update_ui(delta: float) -> void:
 		ui["ambiance"].text += "\nÀ la une : " + mods_text().replace("\n", " · ")
 	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s (dont %s de pourboires) · %d bouteilles produites · %d partis fâchés" % [
 		today["clients"], today["verres"], _usd(today["recette"]), _usd(today["pourboires"]), today["produit"], today["partis"]]
+	_obj_t -= delta
+	if _obj_t <= 0.0:
+		_obj_t = 1.0
+		_check_objectives()
 	if banner_t > 0.0:
 		banner_t -= delta
 		ui["banner"].modulate.a = clampf(banner_t, 0.0, 1.0)

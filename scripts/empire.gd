@@ -1427,6 +1427,7 @@ func _heist_result() -> void:
 			cargo_node.visible = false
 		rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - float(int(o["guards"])) * 0.5)
 		add_xp("braquage")
+		main.stat_add("braquages")
 		main.play_sfx("cash")
 		main._float_text(truck.position + Vector3(0, 3.0, 0), "+ " + got, Color(0.6, 1, 0.5))
 		main.show_banner("Braquage réussi ! Tu ramènes %s, volés à %s.%s" % [got, rn, dead_txt])

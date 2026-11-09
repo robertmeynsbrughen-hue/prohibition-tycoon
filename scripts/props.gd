@@ -31,6 +31,123 @@ static func emissive(c: Color, energy := 2.0) -> StandardMaterial3D:
 	return m
 
 
+# ================================================================== TEXTURES PROCÉDURALES
+# images générées une seule fois puis gardées en cache ; matériaux en projection triplanaire « monde »
+
+static var _tex_cache := {}
+
+
+static func _val_noise(x: int, y: int, seed_v: int) -> float:
+	var h := (x * 374761393 + y * 668265263 + seed_v * 1442695041) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return float(h % 1000) / 1000.0
+
+
+static func _make_tex(kind: String) -> Array:
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var hgt := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(kind)
+	match kind:
+		"brique":
+			var bw := 32
+			var bh := 12
+			var tones := {}
+			for y in n:
+				var row := int(y / bh)
+				var off := (bw / 2) if row % 2 == 1 else 0
+				for x in n:
+					var col := int((x + off) / bw)
+					var key := Vector2i(col % 4, row)
+					if not tones.has(key):
+						tones[key] = rng.randf_range(0.72, 1.0)
+					var mortar := (y % bh) < 2 or ((x + off) % bw) < 2
+					var nz := _val_noise(x, y, 3) * 0.12
+					var v: float = 0.86 + nz if mortar else float(tones[key]) - nz
+					img.set_pixel(x, y, Color(v, v * 0.97, v * 0.95))
+					var hv := 0.2 if mortar else 0.8 + nz
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		"planche":
+			for y in n:
+				var plank := int(y / 32)
+				var base := 0.78 + 0.18 * _val_noise(plank, 0, 7)
+				for x in n:
+					var grain := sin(float(x) * 0.15 + sin(float(y) * 0.4 + plank) * 2.0) * 0.06
+					var joint := (y % 32) < 1 or ((x + plank * 53) % 128) < 1
+					var v := 0.45 if joint else base + grain + (_val_noise(x, y, 9) - 0.5) * 0.06
+					img.set_pixel(x, y, Color(v, v, v))
+					var hv := 0.1 if joint else 0.7
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		"pave":
+			var s := 16
+			for y in n:
+				var row := int(y / s)
+				var off := (s / 2) if row % 2 == 1 else 0
+				for x in n:
+					var cx := ((x + off) % s) - s / 2
+					var cy := (y % s) - s / 2
+					var d := sqrt(float(cx * cx + cy * cy)) / (s / 2.0)
+					var tone := 0.75 + 0.2 * _val_noise(int((x + off) / s), row, 5)
+					var joint := d > 0.92
+					var v := 0.35 if joint else tone - d * 0.12 + (_val_noise(x, y, 1) - 0.5) * 0.08
+					img.set_pixel(x, y, Color(v, v, v))
+					var hv := 0.0 if joint else 1.0 - d * d
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		"dalle":
+			for y in n:
+				for x in n:
+					var joint := (x % 64) < 2 or (y % 64) < 2
+					var tone := 0.85 + 0.1 * _val_noise(int(x / 64), int(y / 64), 2)
+					var v := 0.55 if joint else tone + (_val_noise(x, y, 4) - 0.5) * 0.08
+					img.set_pixel(x, y, Color(v, v, v))
+					var hv := 0.1 if joint else 0.8
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		"pierre":
+			for y in n:
+				var row := int(y / 32)
+				var off := 32 if row % 2 == 1 else 0
+				for x in n:
+					var joint := (y % 32) < 2 or ((x + off) % 64) < 2
+					var tone := 0.75 + 0.2 * _val_noise(int((x + off) / 64), row, 8)
+					var v := 0.5 if joint else tone + (_val_noise(x, y, 6) - 0.5) * 0.14
+					img.set_pixel(x, y, Color(v, v, v))
+					var hv := 0.1 if joint else 0.6 + _val_noise(int(x / 4), int(y / 4), 2) * 0.3
+					hgt.set_pixel(x, y, Color(hv, hv, hv))
+		_:
+			# asphalte / terre : grain fin et taches
+			for y in n:
+				for x in n:
+					var big := _val_noise(int(x / 16), int(y / 16), 11) * 0.12
+					var v := 0.82 + big + (_val_noise(x, y, 12) - 0.5) * 0.22
+					if kind == "asphalte" and _val_noise(x, y, 13) > 0.985:
+						v = 0.6
+					img.set_pixel(x, y, Color(v, v, v))
+					hgt.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	hgt.bump_map_to_normal_map(4.0 if kind in ["brique", "pave", "pierre"] else 1.5)
+	hgt.generate_mipmaps()
+	return [ImageTexture.create_from_image(img), ImageTexture.create_from_image(hgt)]
+
+
+static func tmat(c: Color, kind: String, tile := 1.0, rough := 0.9) -> StandardMaterial3D:
+	if not _tex_cache.has(kind):
+		_tex_cache[kind] = _make_tex(kind)
+	var t: Array = _tex_cache[kind]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.albedo_texture = t[0]
+	m.normal_enabled = true
+	m.normal_texture = t[1]
+	m.normal_scale = 0.8
+	m.roughness = rough
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.uv1_scale = Vector3.ONE / tile
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return m
+
+
 # ================================================================== FORMES DE BASE
 
 static func box(parent: Node, size: Vector3, pos: Vector3, m: Material) -> MeshInstance3D:
@@ -373,9 +490,9 @@ static func lot_for_sale(n: Node3D) -> void:
 
 static func warehouse(n: Node3D) -> void:
 	# entrepôt en coupe : murs bas côté rue et côtés, mur du fond haut, grande porte
-	var brick := mat(Color(0.38, 0.2, 0.15))
-	var low := mat(Color(0.3, 0.16, 0.12))
-	box(n, Vector3(10, 0.1, 12), Vector3(0, 0.05, 0), mat(Color(0.32, 0.31, 0.3), 0.95))
+	var brick := tmat(Color(0.52, 0.28, 0.21), "brique")
+	var low := tmat(Color(0.42, 0.23, 0.17), "brique")
+	box(n, Vector3(10, 0.1, 12), Vector3(0, 0.05, 0), tmat(Color(0.42, 0.41, 0.4), "dalle", 2.0, 0.95))
 	box(n, Vector3(10.4, 6, 0.4), Vector3(0, 3, -6.0), brick)
 	box(n, Vector3(0.4, 0.8, 12), Vector3(-5.0, 0.4, 0), low)
 	box(n, Vector3(0.4, 0.8, 12), Vector3(5.0, 0.4, 0), low)
@@ -422,7 +539,7 @@ static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 # repère local : x de -6 à 6, z de -4.5 (côté ruelle) à +4.5 (côté bar)
 
 static func annex_lot(n: Node3D, price: float) -> void:
-	box(n, Vector3(12, 0.05, 9), Vector3(0, 0.02, 0), mat(Color(0.24, 0.21, 0.15)))
+	box(n, Vector3(12, 0.05, 9), Vector3(0, 0.02, 0), tmat(Color(0.32, 0.28, 0.2), "terre", 3.0))
 	var wood := mat(Color(0.33, 0.25, 0.16))
 	for i in 24:
 		if i == 11 or i == 12:
@@ -441,10 +558,8 @@ static func annex_lot(n: Node3D, price: float) -> void:
 
 static func courtyard(n: Node3D) -> void:
 	# cour pavée, murets, porte de service percée dans le mur du fond du bar
-	box(n, Vector3(12, 0.06, 9), Vector3(0, 0.03, 0), mat(Color(0.3, 0.29, 0.28), 0.95))
-	for i in 8:
-		box(n, Vector3(11.8, 0.01, 0.03), Vector3(0, 0.065, 0.8 + i * 0.5), mat(Color(0.2, 0.2, 0.2)))
-	var brick := mat(Color(0.36, 0.2, 0.15))
+	box(n, Vector3(12, 0.06, 9), Vector3(0, 0.03, 0), tmat(Color(0.4, 0.39, 0.37), "pave", 1.0, 0.95))
+	var brick := tmat(Color(0.5, 0.28, 0.21), "brique")
 	for x in [-6.0, 6.0]:
 		box(n, Vector3(0.3, 1.4, 9), Vector3(x, 0.7, 0), brick)
 	var door := mat(Color(0.22, 0.12, 0.06), 0.6)
@@ -461,7 +576,7 @@ static func courtyard(n: Node3D) -> void:
 
 static func annex_shell(n: Node3D) -> void:
 	# petit bâtiment vide côté ruelle, en attente d'aménagement
-	var brick := mat(Color(0.34, 0.24, 0.2))
+	var brick := tmat(Color(0.46, 0.33, 0.27), "brique")
 	box(n, Vector3(11.6, 3.6, 5), Vector3(0, 1.8, -2), brick)
 	box(n, Vector3(11.9, 0.3, 5.3), Vector3(0, 3.7, -2), mat(Color(0.22, 0.16, 0.13)))
 	var plank := mat(Color(0.4, 0.3, 0.18))
@@ -475,7 +590,7 @@ static func annex_shell(n: Node3D) -> void:
 
 static func salon(n: Node3D) -> Label3D:
 	# « Le Salon Rouge » : deux étages, fenêtres rosées, lanternes rouges
-	var brick := mat(Color(0.42, 0.14, 0.13))
+	var brick := tmat(Color(0.58, 0.2, 0.18), "brique")
 	box(n, Vector3(11.6, 6.6, 5), Vector3(0, 3.3, -2), brick)
 	box(n, Vector3(11.9, 0.35, 5.3), Vector3(0, 6.7, -2), mat(Color(0.2, 0.08, 0.08)))
 	box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 3.4, -2), mat(Color(0.25, 0.09, 0.09)))

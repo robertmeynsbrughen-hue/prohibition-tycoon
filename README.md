@@ -136,6 +136,13 @@ Chaque niveau donne un point à dépenser dans trois branches de cinq compétenc
   On les coupe dans le Menu.
 - **Pluie** : la chaussée devient brillante, il y a des flaques et les néons se reflètent (réflexions SSR).
 
+### Graphismes
+- **Textures générées par le code** (aucun fichier image), avec relief (normal maps) : briques des façades, pierre de taille, planches du bar, pavés de la ruelle et de la cour, dalles des trottoirs, asphalte et terre battue.
+- **Immeubles plus riches** : appuis de fenêtres, bandeau de pierre, boutiques avec auvents rayés et enseignes au néon (barbier, hôtel, diner, billard, dancing…), affiches d'époque, escaliers de secours en fer, cheminées qui fument et châteaux d'eau sur les toits.
+- **La rue** : bouches d'incendie, plaques d'égout fumantes, kiosque à journaux, boîte aux lettres, poteaux télégraphiques et fils dans la ruelle.
+- **L'ambiance** : tonemapping ACES, ombres de contact (SSAO), ombres adoucies, légère brume (plus dense la nuit et sous la pluie) et un étalonnage « vieille pellicule ». Un filtre sépia avec grain et vignettage se coupe dans le Menu.
+- **Personnages** : deux bras qui balancent en marchant, des mains, des chaussures, une chemise et une cravate.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

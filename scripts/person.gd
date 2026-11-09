@@ -24,6 +24,7 @@ var _leg_l: Node3D
 var _leg_r: Node3D
 var _body: Node3D
 var _arm: Node3D
+var _arm2: Node3D
 var _sitting := false
 
 
@@ -61,6 +62,9 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		var lm := BoxMesh.new()
 		lm.size = Vector3(0.09 if dress else 0.1, 0.5, 0.11)
 		_mesh(lm, Vector3(0, -0.25, 0), skin.darkened(0.2) if dress else Color(0.08, 0.07, 0.06), pivot)
+		var shoe := BoxMesh.new()
+		shoe.size = Vector3(0.11, 0.06, 0.2)
+		_mesh(shoe, Vector3(0, -0.48, 0.04), Color(0.05, 0.04, 0.03) if not dress else Color(0.3, 0.05, 0.05), pivot)
 		_body.add_child(pivot)
 		if i == 0:
 			_leg_l = pivot
@@ -83,6 +87,24 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	am.size = Vector3(0.08, 0.45, 0.08)
 	_mesh(am, Vector3(0, -0.22, 0), coat, _arm)
 	_body.add_child(_arm)
+	_arm2 = Node3D.new()
+	_arm2.position = Vector3(-0.2, 1.1, 0)
+	_mesh(am, Vector3(0, -0.22, 0), coat, _arm2)
+	_body.add_child(_arm2)
+	# mains, et cravate ou col pour les hommes
+	var hand := SphereMesh.new()
+	hand.radius = 0.045
+	hand.height = 0.09
+	_mesh(hand, Vector3(0, -0.46, 0), skin, _arm)
+	_mesh(hand, Vector3(0, -0.46, 0), skin, _arm2)
+	if not dress:
+		var shirt := BoxMesh.new()
+		shirt.size = Vector3(0.1, 0.22, 0.02)
+		_mesh(shirt, Vector3(0, 1.08, 0.175), Color(0.9, 0.88, 0.82), _body)
+		var tie := BoxMesh.new()
+		tie.size = Vector3(0.04, 0.2, 0.025)
+		var tie_col := Color(0.45, 0.05, 0.06) if randf() < 0.5 else Color(0.12, 0.12, 0.3)
+		_mesh(tie, Vector3(0, 1.06, 0.19), tie_col, _body)
 	var hm := SphereMesh.new()
 	hm.radius = 0.12
 	hm.height = 0.24
@@ -187,3 +209,4 @@ func _walk(dt: float) -> void:
 	_phase += dt * speed * 6.0
 	_leg_l.rotation.x = sin(_phase) * 0.5
 	_leg_r.rotation.x = -sin(_phase) * 0.5
+	_arm2.rotation.x = sin(_phase) * 0.4

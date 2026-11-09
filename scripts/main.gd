@@ -9,6 +9,23 @@ const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
 const SAVE_PATH := "user://sauvegarde.json"
 const EMPIRE := preload("res://scripts/empire.gd")
+const FILM_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
+uniform float sepia = 0.22;
+uniform float grain = 0.045;
+uniform float vignette = 0.55;
+void fragment() {
+	vec3 c = textureLod(screen_tex, SCREEN_UV, 0.0).rgb;
+	float l = dot(c, vec3(0.299, 0.587, 0.114));
+	c = mix(c, vec3(l * 1.08, l * 0.95, l * 0.78), sepia);
+	float n = fract(sin(dot(SCREEN_UV * vec2(12.9898, 78.233) + vec2(TIME * 0.37, TIME * 0.71), vec2(1.0, 1.0))) * 43758.5453);
+	c += (n - 0.5) * grain;
+	vec2 d = SCREEN_UV - 0.5;
+	c *= 1.0 - dot(d, d) * vignette * 1.4;
+	COLOR = vec4(c, 1.0);
+}
+"""
 const AUDIO := preload("res://scripts/audio.gd")
 
 # ------------------------------------------------------------------ temps
@@ -66,6 +83,9 @@ var road_mat: StandardMaterial3D
 var walk_mat: StandardMaterial3D
 var puddles: Node3D
 var wholesale_rate := 1.0            # cours du jour chez le grossiste
+var deco_mats := {}
+var shop_neons: Array = []
+var smoke_count := 0
 var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
@@ -223,15 +243,33 @@ func _build_environment() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.5, 0.5, 0.6)
 	env.ambient_light_energy = 0.4
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.05
+	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.15
-	env.glow_hdr_threshold = 0.9
+	env.glow_intensity = 0.85
+	env.glow_strength = 1.1
+	env.glow_bloom = 0.12
+	env.glow_hdr_threshold = 0.85
+	# ombres de contact (coins, pieds des murs) et un peu de brume
+	env.ssao_enabled = true
+	env.ssao_radius = 1.2
+	env.ssao_intensity = 1.8
+	env.ssao_power = 1.4
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.55, 0.6, 0.7)
+	env.fog_density = 0.0035
+	env.fog_sky_affect = 0.0
+	# étalonnage « vieille pellicule » : couleurs un peu désaturées et chaudes
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 0.88
+	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.0
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
+	sun.shadow_blur = 1.5
 	sun.directional_shadow_max_distance = 220.0
 	add_child(sun)
 	moon = DirectionalLight3D.new()
@@ -248,9 +286,12 @@ func _build_street() -> void:
 	var g := level0
 	var cx := D.CROSS_X
 	var bz := D.BACK_Z
-	road_mat = P.mat(Color(0.13, 0.12, 0.12))
+	road_mat = P.tmat(Color(0.17, 0.16, 0.16), "asphalte", 4.0)
 	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), road_mat)
-	walk_mat = P.mat(Color(0.36, 0.33, 0.3))
+	walk_mat = P.tmat(Color(0.48, 0.45, 0.41), "dalle", 1.6)
+	# la ruelle est pavée de briques
+	P.box(g, Vector3(120, 0.02, 6.0), Vector3(0, 0.0, bz), P.tmat(Color(0.42, 0.26, 0.2), "pave", 1.2, 0.8))
+	P.box(g, Vector3(6.0, 0.021, 100), Vector3(cx, 0.002, -5), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 4.0))
 	var walk := walk_mat
 	var cross_road := [[cx - 3.0, cx + 3.0]]
 	# trottoirs de State Street et de la ruelle (coupés au carrefour)
@@ -317,6 +358,7 @@ func _build_street() -> void:
 	P.truck(g, Vector3(-38, 0, 9.0), 0.0, false)
 	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
 	P.truck(g, Vector3(28, 0, bz - 1.6), PI, false)
+	_street_props()
 
 
 func _free_spans(a: float, b: float, excl: Array) -> Array:
@@ -355,8 +397,8 @@ func _fill_buildings(spans: Array, front_z: float, hmin: float, hmax: float, low
 func _back_yards(spans: Array) -> void:
 	# cours, palissades, cabanes, poubelles et cordes à linge derrière les immeubles
 	var g := level0
-	var dirt := P.mat(Color(0.22, 0.2, 0.16))
-	var wood := P.mat(Color(0.33, 0.25, 0.16))
+	var dirt := P.tmat(Color(0.3, 0.27, 0.21), "terre", 3.0)
+	var wood := P.tmat(Color(0.45, 0.35, 0.22), "planche", 1.2)
 	var z0 := D.BACK_Z + 5.0          # palissade le long de la ruelle
 	var zc := (z0 - 13.4) / 2.0
 	var depth := -13.4 - z0
@@ -392,18 +434,277 @@ func _street_sign(p: Vector3, txt: String) -> void:
 	l.outline_modulate = Color(0.05, 0.25, 0.12)
 
 
+func _deco_mat(key: String) -> StandardMaterial3D:
+	# matériaux partagés par les détails du décor
+	if not deco_mats.has(key):
+		match key:
+			"fer":
+				deco_mats[key] = P.metal(Color(0.12, 0.12, 0.13), 0.6)
+			"pierre_claire":
+				deco_mats[key] = P.tmat(Color(0.7, 0.67, 0.6), "pierre", 2.0)
+			"bois_cuve":
+				deco_mats[key] = P.tmat(Color(0.42, 0.3, 0.2), "planche", 1.0)
+			"brique_sombre":
+				deco_mats[key] = P.tmat(Color(0.35, 0.2, 0.16), "brique")
+			"rouge":
+				deco_mats[key] = P.mat(Color(0.65, 0.08, 0.06), 0.5)
+			_:
+				deco_mats[key] = P.mat(Color(0.5, 0.5, 0.5))
+	return deco_mats[key]
+
+
 func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> void:
 	var g := level0
 	var depth := 10.0
-	P.box(g, Vector3(w, h, depth), Vector3(cx, h / 2.0, front_z - depth / 2.0), P.mat(col))
+	var stone_b := randf() < 0.25
+	var facade := P.tmat(col.lightened(0.3) if stone_b else col.lightened(0.2), "pierre" if stone_b else "brique", 2.0 if stone_b else 1.0)
+	P.box(g, Vector3(w, h, depth), Vector3(cx, h / 2.0, front_z - depth / 2.0), facade)
 	P.box(g, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(cx, h + 0.15, front_z - depth / 2.0), P.mat(col.darkened(0.35)))
+	# bandeau de pierre au-dessus du rez-de-chaussée
+	P.box(g, Vector3(w + 0.08, 0.18, 0.12), Vector3(cx, 1.9, front_z + 0.06), _deco_mat("pierre_claire"))
 	var floors := int((h - 1.5) / 2.6)
 	var ncols := maxi(1, int(w / 1.8))
 	for f in floors:
 		for c in ncols:
 			var wx := cx - w / 2.0 + (c + 0.5) * w / ncols
-			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, 2.4 + f * 2.6, front_z + 0.02), window_lit_mat if randf() < 0.45 else window_dark_mat)
+			var wy := 2.4 + f * 2.6
+			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, wy, front_z + 0.02), window_lit_mat if randf() < 0.45 else window_dark_mat)
+			P.box(g, Vector3(1.0, 0.08, 0.14), Vector3(wx, wy - 0.66, front_z + 0.07), _deco_mat("pierre_claire"))
 	P.box(g, Vector3(w * 0.7, 1.4, 0.06), Vector3(cx, 0.95, front_z + 0.03), window_lit_mat if randf() < 0.6 else window_dark_mat)
+	# boutique au rez-de-chaussée : auvent rayé et enseigne
+	if w > 4.0 and randf() < 0.7:
+		_awning(Vector3(cx, 1.78, front_z), w * 0.72)
+		if randf() < 0.6:
+			_shop_sign(Vector3(cx, 1.5, front_z + 0.97))
+	elif randf() < 0.35:
+		_poster(Vector3(cx + randf_range(-w * 0.3, w * 0.3), 1.0, front_z + 0.035))
+	# escalier de secours en fer sur les immeubles hauts
+	if floors >= 3 and randf() < 0.55:
+		_fire_escape(cx + randf_range(-w * 0.2, w * 0.2), front_z, floors)
+	# toit : cheminées, château d'eau
+	var roof := h + 0.3
+	for i in randi_range(1, 2):
+		var chx := cx + randf_range(-w * 0.4, w * 0.4)
+		var chz := front_z - randf_range(2.0, 8.0)
+		P.box(g, Vector3(0.6, 1.2, 0.6), Vector3(chx, roof + 0.6, chz), _deco_mat("brique_sombre"))
+		if smoke_count < 7 and randf() < 0.35:
+			_smoke(Vector3(chx, roof + 1.3, chz))
+	if h > 9.0 and randf() < 0.45:
+		_water_tower(Vector3(cx + randf_range(-w * 0.25, w * 0.25), roof, front_z - randf_range(4.0, 7.0)))
+
+
+func _awning(p: Vector3, w: float) -> void:
+	var pivot := Node3D.new()
+	pivot.position = p + Vector3(0, 0, 0.5)
+	pivot.rotation.x = 0.38
+	level0.add_child(pivot)
+	var cols := [[Color(0.6, 0.1, 0.08), Color(0.9, 0.86, 0.75)], [Color(0.1, 0.32, 0.18), Color(0.9, 0.86, 0.75)], [Color(0.12, 0.2, 0.45), Color(0.9, 0.86, 0.75)]]
+	var pair: Array = cols[randi() % cols.size()]
+	var n := int(w / 0.5)
+	var a := P.mat(pair[0], 0.95)
+	var b := P.mat(pair[1], 0.95)
+	for i in n:
+		P.box(pivot, Vector3(w / n, 0.04, 1.0), Vector3(-w / 2.0 + (i + 0.5) * w / n, 0, 0), a if i % 2 == 0 else b)
+	P.box(pivot, Vector3(w, 0.22, 0.03), Vector3(0, -0.1, 0.5), a)
+
+
+func _shop_sign(p: Vector3) -> void:
+	var names := [["BARBIER", Color(0.4, 1.6, 2.4)], ["HÔTEL", Color(2.4, 1.4, 0.4)], ["PRÊTEUR SUR GAGES", Color(2.2, 2.0, 0.5)], ["DINER", Color(2.4, 0.4, 0.5)],
+		["TAILLEUR", Color(0.6, 2.2, 0.8)], ["PHARMACIE", Color(0.4, 2.4, 1.2)], ["CIGARES", Color(2.4, 1.0, 0.3)], ["BILLARD", Color(1.2, 0.6, 2.4)],
+		["BOUCHERIE", Color(2.4, 0.5, 0.4)], ["CINÉMA", Color(2.4, 2.0, 0.6)], ["DANCING", Color(2.2, 0.5, 1.8)], ["CAFÉ", Color(2.4, 1.6, 0.6)]]
+	var e: Array = names[randi() % names.size()]
+	var l := Label3D.new()
+	l.text = e[0]
+	l.font_size = 56
+	l.pixel_size = 0.005
+	l.position = p
+	l.outline_size = 0
+	level0.add_child(l)
+	shop_neons.append({"label": l, "col": e[1], "flick": randf() < 0.2})
+
+
+func _poster(p: Vector3) -> void:
+	var ads := [["SODA KOLA\n5 ¢", Color(0.75, 0.15, 0.1)], ["CIGARES\nEL REY", Color(0.25, 0.2, 0.12)], ["VOTEZ\nMcGRATH", Color(0.15, 0.2, 0.45)],
+		["BOXE\nSAMEDI 20 H", Color(0.7, 0.6, 0.2)], ["LESSIVE\nBLANCHOR", Color(0.2, 0.45, 0.6)], ["ON RECRUTE\nAUX ABATTOIRS", Color(0.4, 0.35, 0.3)]]
+	var e: Array = ads[randi() % ads.size()]
+	P.box(level0, Vector3(0.9, 1.25, 0.02), p, P.mat(e[1], 0.95))
+	var l := Label3D.new()
+	l.text = e[0]
+	l.font_size = 40
+	l.pixel_size = 0.005
+	l.modulate = Color(0.95, 0.92, 0.82)
+	l.outline_size = 4
+	l.position = p + Vector3(0, 0, 0.02)
+	level0.add_child(l)
+
+
+func _fire_escape(x: float, front_z: float, floors: int) -> void:
+	var m := _deco_mat("fer")
+	var z := front_z + 0.45
+	for f in range(1, floors):
+		var y := 2.4 + f * 2.6 - 0.75
+		P.box(level0, Vector3(2.2, 0.05, 0.8), Vector3(x, y, z), m)
+		P.box(level0, Vector3(2.2, 0.04, 0.04), Vector3(x, y + 0.85, z + 0.4), m)
+		for k in 5:
+			P.box(level0, Vector3(0.03, 0.85, 0.03), Vector3(x - 1.05 + k * 0.525, y + 0.42, z + 0.4), m)
+		if f < floors - 1:
+			var st := P.box(level0, Vector3(3.16, 0.05, 0.5), Vector3(x, y + 1.3, z), m)
+			st.rotation.z = 0.965
+	# échelle repliée sous la première plateforme
+	P.box(level0, Vector3(0.45, 1.3, 0.04), Vector3(x - 0.8, 2.4 + 2.6 - 0.75 - 0.7, z + 0.35), m)
+
+
+func _water_tower(p: Vector3) -> void:
+	var m := _deco_mat("fer")
+	for dx in [-0.6, 0.6]:
+		for dz in [-0.6, 0.6]:
+			P.cyl(level0, 0.05, 1.6, p + Vector3(dx, 0.8, dz), m)
+	P.box(level0, Vector3(1.6, 0.08, 1.6), p + Vector3(0, 1.6, 0), m)
+	P.cyl(level0, 0.95, 1.8, p + Vector3(0, 2.55, 0), _deco_mat("bois_cuve"))
+	for i in 3:
+		P.cyl(level0, 0.97, 0.05, p + Vector3(0, 1.85 + i * 0.7, 0), m)
+	P.cyl(level0, 1.0, 0.7, p + Vector3(0, 3.8, 0), m, 0.05)
+
+
+func _smoke(p: Vector3) -> void:
+	smoke_count += 1
+	var pt := GPUParticles3D.new()
+	pt.amount = 24
+	pt.lifetime = 5.0
+	pt.position = p
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.3, 1, 0)
+	pm.spread = 12.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 0.9
+	pm.gravity = Vector3(0.25, 0.08, 0)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.2
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 2.2))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.55, 0.55, 0.55, 0.45))
+	grad.set_color(1, Color(0.6, 0.6, 0.6, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	pt.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.8, 0.8)
+	var qm := StandardMaterial3D.new()
+	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	qm.vertex_color_use_as_albedo = true
+	var gt2 := GradientTexture2D.new()
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(1, 1, 1, 1))
+	g2.set_color(1, Color(1, 1, 1, 0))
+	gt2.gradient = g2
+	gt2.fill = GradientTexture2D.FILL_RADIAL
+	gt2.fill_from = Vector2(0.5, 0.5)
+	gt2.fill_to = Vector2(0.5, 0.0)
+	qm.albedo_texture = gt2
+	q.material = qm
+	pt.draw_pass_1 = q
+	level0.add_child(pt)
+
+
+func _street_props() -> void:
+	var g := level0
+	var cx := D.CROSS_X
+	var bz := D.BACK_Z
+	var red := _deco_mat("rouge")
+	# bouches d'incendie
+	for hx in [-40.0, -27.0, -9.0, 10.0, 24.0, 38.0]:
+		for hz in [1.55, 9.45]:
+			if randf() < 0.6:
+				P.cyl(g, 0.14, 0.55, Vector3(hx, 0.42, hz), red)
+				P.sphere(g, 0.15, Vector3(hx, 0.7, hz), red, true)
+				var nz := P.cyl(g, 0.06, 0.4, Vector3(hx, 0.5, hz), red)
+				nz.rotation.z = PI / 2.0
+	# plaques d'égout fumantes
+	for mp in [Vector3(-34, 0.012, 5.0), Vector3(14, 0.012, 5.6), Vector3(cx, 0.014, -14.0), Vector3(-6, 0.012, bz)]:
+		P.cyl(g, 0.45, 0.02, mp, P.metal(Color(0.15, 0.15, 0.15), 0.5))
+		_steam(mp)
+	# kiosque à journaux au coin de Maxwell Street
+	var kp := Vector3(cx + 7.0, 0, 11.0)
+	P.box(g, Vector3(1.8, 2.0, 1.2), kp + Vector3(0, 1.0, 0), P.tmat(Color(0.2, 0.32, 0.22), "planche", 1.0))
+	P.box(g, Vector3(2.2, 0.08, 1.6), kp + Vector3(0, 2.05, 0.1), _deco_mat("fer"))
+	P.box(g, Vector3(1.6, 0.5, 0.1), kp + Vector3(0, 1.1, -0.62), P.mat(Color(0.9, 0.88, 0.8)))
+	var kl := P.label(g, "JOURNAUX · TRIBUNE · HERALD", kp + Vector3(0, 2.4, 0), 26, Color(0.95, 0.9, 0.7))
+	kl.pixel_size = 0.008
+	# boîte aux lettres
+	P.box(g, Vector3(0.5, 0.9, 0.45), Vector3(cx + 5.0, 0.6, -0.2), P.mat(Color(0.12, 0.2, 0.4), 0.5))
+	P.cyl(g, 0.25, 0.45, Vector3(cx + 5.0, 1.05, -0.2), P.mat(Color(0.12, 0.2, 0.4), 0.5))
+	# poteaux télégraphiques et fils dans la ruelle
+	var pole := P.tmat(Color(0.35, 0.26, 0.18), "planche", 1.0)
+	var prev := Vector3.ZERO
+	var first := true
+	for px in range(-44, 48, 11):
+		if absf(px - cx) < 4.0:
+			continue
+		var pp := Vector3(px, 0, bz - 4.6)
+		P.cyl(g, 0.12, 8.0, pp + Vector3(0, 4.0, 0), pole)
+		P.box(g, Vector3(0.1, 0.12, 1.8), pp + Vector3(0, 7.4, 0), pole)
+		if not first:
+			for wz in [-0.75, 0.75]:
+				var a := prev + Vector3(0, 7.5, wz)
+				var b := pp + Vector3(0, 7.5, wz)
+				P.box(g, Vector3(b.x - a.x, 0.015, 0.015), (a + b) / 2.0 - Vector3(0, 0.25, 0), _deco_mat("fer"))
+		prev = pp
+		first = false
+
+
+func _steam(p: Vector3) -> void:
+	var pt := GPUParticles3D.new()
+	pt.amount = 18
+	pt.lifetime = 3.0
+	pt.position = p
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 20.0
+	pm.initial_velocity_min = 0.4
+	pm.initial_velocity_max = 0.8
+	pm.gravity = Vector3(0.1, 0.1, 0)
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.3
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.5))
+	curve.add_point(Vector2(1, 2.5))
+	var ct := CurveTexture.new()
+	ct.curve = curve
+	pm.scale_curve = ct
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.9, 0.9, 0.92, 0.35))
+	grad.set_color(1, Color(0.9, 0.9, 0.92, 0.0))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	pm.color_ramp = gt
+	pt.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.7, 0.7)
+	var qm := StandardMaterial3D.new()
+	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	qm.vertex_color_use_as_albedo = true
+	var gt2 := GradientTexture2D.new()
+	var g2 := Gradient.new()
+	g2.set_color(0, Color(1, 1, 1, 1))
+	g2.set_color(1, Color(1, 1, 1, 0))
+	gt2.gradient = g2
+	gt2.fill = GradientTexture2D.FILL_RADIAL
+	gt2.fill_from = Vector2(0.5, 0.5)
+	gt2.fill_to = Vector2(0.5, 0.0)
+	qm.albedo_texture = gt2
+	q.material = qm
+	pt.draw_pass_1 = q
+	level0.add_child(pt)
 
 
 func _lamp(p: Vector3) -> void:
@@ -439,11 +740,9 @@ func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> voi
 
 func _build_bar() -> void:
 	var g := level0
-	var wall := P.mat(Color(0.45, 0.22, 0.16))
-	var low := P.mat(Color(0.32, 0.16, 0.12))
-	P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.mat(Color(0.35, 0.22, 0.12), 0.6))
-	for i in 12:
-		P.box(g, Vector3(0.04, 0.11, 12), Vector3(-5.5 + i, 0.06, -7), P.mat(Color(0.25, 0.15, 0.08)))
+	var wall := P.tmat(Color(0.62, 0.33, 0.25), "brique")
+	var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
+	P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))
 	P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)
 	P.box(g, Vector3(0.3, 4, 12), Vector3(-6, 2, -7), wall)
 	P.box(g, Vector3(0.3, 0.6, 12), Vector3(6, 0.3, -7), low)
@@ -507,9 +806,9 @@ func _build_bar() -> void:
 func _build_basement() -> void:
 	var g := level1
 	var y := D.BASE_Y
-	var stone := P.mat(Color(0.33, 0.32, 0.3))
-	var stone_low := P.mat(Color(0.26, 0.25, 0.24))
-	P.box(g, Vector3(12.4, 0.2, 12.4), Vector3(0, y - 0.1, -7), P.mat(Color(0.22, 0.21, 0.2), 0.95))
+	var stone := P.tmat(Color(0.45, 0.43, 0.4), "pierre", 2.0)
+	var stone_low := P.tmat(Color(0.36, 0.34, 0.32), "pierre", 2.0)
+	P.box(g, Vector3(12.4, 0.2, 12.4), Vector3(0, y - 0.1, -7), P.tmat(Color(0.3, 0.29, 0.28), "dalle", 2.0, 0.95))
 	for i in 6:
 		P.box(g, Vector3(12.2, 0.01, 0.03), Vector3(0, y + 0.005, -12 + i * 2.0), P.mat(Color(0.15, 0.15, 0.15)))
 	P.box(g, Vector3(12.4, 3.6, 0.4), Vector3(0, y + 1.8, -13.2), stone)
@@ -1439,14 +1738,21 @@ func _day_night() -> void:
 		env.background_color = Color(0.02, 0.02, 0.025)
 		env.ambient_light_color = Color(0.45, 0.42, 0.4)
 		env.ambient_light_energy = 0.35
+		env.fog_density = 0.0
 	else:
 		env.background_color = Color(0.55, 0.68, 0.85).lerp(Color(0.03, 0.04, 0.09), n)
 		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.25, 0.3, 0.5), n)
 		env.ambient_light_energy = lerpf(0.55, 0.3, n)
+		env.fog_light_color = Color(0.75, 0.72, 0.66).lerp(Color(0.12, 0.14, 0.22), n)
+		env.fog_density = (0.006 if weather != "clair" else 0.0035) * lerpf(1.0, 1.6, n)
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
 	for l in lamps:
 		l.light_energy = n * 2.2
 	var flick := 1.0 if randf() > 0.01 else 0.3
+	for e in shop_neons:
+		var sc: Color = e["col"]
+		var k := (0.3 + n * 0.8) * (0.25 if e["flick"] and randf() < 0.04 else 1.0)
+		e["label"].modulate = Color(sc.r * k, sc.g * k, sc.b * k, 1.0)
 	for s in neon_signs:
 		s.modulate = Color(0.6, 0.15, 0.12).lerp(Color(2.4, 0.5, 0.4), maxf(n, 0.2) * flick) if bar_open() else Color(0.2, 0.08, 0.08)
 
@@ -3209,6 +3515,22 @@ func _build_ui() -> void:
 	bscroll.add_child(bv)
 	ui["build_list"] = bv
 
+	# ---------- filtre « pellicule d'époque » (sépia léger, grain, vignettage)
+	var fl := CanvasLayer.new()
+	fl.layer = 0
+	add_child(fl)
+	var fr := ColorRect.new()
+	fr.anchor_right = 1.0
+	fr.anchor_bottom = 1.0
+	fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh := Shader.new()
+	sh.code = FILM_SHADER
+	var smat := ShaderMaterial.new()
+	smat.shader = sh
+	fr.material = smat
+	fl.add_child(fr)
+	ui["film"] = fr
+
 	# ---------- aide et bandeau
 	ui["banner"] = _lbl("", 22, Color(1, 0.9, 0.6))
 	ui["banner"].anchor_right = 1.0
@@ -3245,6 +3567,12 @@ func _build_ui() -> void:
 	mus.focus_mode = Control.FOCUS_NONE
 	mus.toggled.connect(func(on): audio.set_music(on))
 	mv.add_child(mus)
+	var film := CheckBox.new()
+	film.text = "Filtre pellicule d'époque"
+	film.button_pressed = true
+	film.focus_mode = Control.FOCUS_NONE
+	film.toggled.connect(func(on): ui["film"].visible = on)
+	mv.add_child(film)
 	var sfx := CheckBox.new()
 	sfx.text = "Bruitages"
 	sfx.button_pressed = true

@@ -57,6 +57,14 @@ Chicago, 1930. Jeu de gestion en 3D isométrique (Godot 4) : un bar clandestin, 
   - après la fin de la Prohibition : annonce dans le journal (8 $/jour, +50 %) et réclame à la radio (15 $/jour, +80 %).
 - Plus de visibilité, c'est plus de passants dans la rue et plus de chances qu'ils entrent.
 
+### Les patrouilles de police
+De temps en temps, une voiture de police passe devant le bar, et elle passe plus souvent quand la pression policière monte. Parfois elle s'arrête, gyrophare allumé, et un agent vient à la porte réclamer un pot-de-vin (10 $ + 0,3 × la pression). Le jeu se met en pause et tu as trois choix :
+- **Payer** : la pression baisse de 15.
+- **Négocier** : une chance sur deux de payer moitié prix (pression -8), sinon la pression monte de 10.
+- **Refuser** : risque de descente immédiate (45 % + pression/2), sinon la pression monte de 15.
+
+Avec la licence, la police te laisse tranquille.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

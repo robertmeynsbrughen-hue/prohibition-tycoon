@@ -50,6 +50,8 @@ var fw_acc := 0.0
 var paused_speed := 1.0
 var ads_active: Array = []
 var sandwich_man = null
+var patrol := {}                    # voiture de police en cours
+var dlg_speed := 1.0
 
 # ------------------------------------------------------------------ objets placés (mode construction)
 var placed: Array = []              # [{id, type, loc, cell: Vector2i, rot, node, fire, label, still}]
@@ -143,6 +145,7 @@ func _ready() -> void:
 	_build_weather()
 	_build_ui()
 	_build_newspaper()
+	_build_dialog()
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -1179,6 +1182,7 @@ func _process(delta: float) -> void:
 		_production(gdt)
 		_workers(delta * speed_mult)
 		_move_vehicles(delta * speed_mult)
+		_patrol_process(delta * speed_mult)
 		_shuttle_dispatch()
 		heat = maxf(0.0, heat - gdt * 0.03)
 		if heat >= 100.0 and not licensed:
@@ -1202,6 +1206,8 @@ func _process(delta: float) -> void:
 func _advance_time(gdt: float) -> void:
 	var before := game_min
 	game_min += gdt
+	if int(before / 60.0) != int(game_min / 60.0):
+		_hourly()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		money -= cost
@@ -1403,6 +1409,10 @@ func on_person_arrived(p) -> void:
 			p.state = "idle"
 		"pub":
 			p.go([Vector3(-p.position.x, 0, 1.6)])
+		"cop_talk":
+			_patrol_cop_arrived(p)
+		"cop_back":
+			_patrol_cop_back(p)
 
 
 func _serve(gdt: float) -> void:
@@ -2138,6 +2148,185 @@ func _refresh_menu() -> void:
 		return
 	for s in ui["cal_btns"]:
 		ui["cal_btns"][s].button_pressed = s == cal_step
+
+
+# ================================================================== PATROUILLE DE POLICE
+
+func _hourly() -> void:
+	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
+	if patrol.size() > 0 or licensed or ui["paper"].visible or ui["dialog"].visible:
+		return
+	var p_pass := 0.12 + heat / 100.0 * 0.12
+	if randf() > p_pass:
+		return
+	var stop_chance := 0.25 + heat / 100.0 * 0.55
+	if repealed():
+		stop_chance *= 0.5
+	if not bar_open():
+		stop_chance *= 0.3
+	var stops := randf() < stop_chance
+	var car := P.police_car(level0, Vector3(58, 0, 3.0), PI)
+	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0}
+
+
+func _patrol_process(dt: float) -> void:
+	if patrol.is_empty():
+		return
+	var car: Node3D = patrol["node"]
+	var before := car.position.x
+	match patrol["state"]:
+		"pass":
+			car.position.x -= 6.0 * dt
+			if car.position.x < -58.0:
+				_patrol_end()
+				return
+		"stop":
+			car.position.x = move_toward(car.position.x, 3.0, maxf(1.5, absf(car.position.x - 3.0)) * 0.9 * dt + 0.2 * dt)
+			if absf(car.position.x - 3.0) < 0.05:
+				car.position.x = 3.0
+				patrol["state"] = "cop_out"
+				var cop = PERSON.new()
+				level0.add_child(cop)
+				cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
+				cop.position = Vector3(2.4, 0, 2.2)
+				cop.state = "cop_talk"
+				cop.speed = 1.1
+				cop.go([Vector3(0.8, 0, 1.3), door_front + Vector3(0.6, 0, 0)])
+				patrol["cop"] = cop
+				if view_level == 0:
+					show_banner("Une voiture de police s'arrête devant Joe's…")
+		"leave":
+			car.position.x -= minf(8.0, 2.0 + patrol["t"] * 3.0) * dt
+			patrol["t"] += dt
+			if car.position.x < -58.0:
+				_patrol_end()
+				return
+	P.spin_wheels(car, absf(car.position.x - before))
+	# gyrophare : il clignote quand la voiture est arrêtée
+	var on: bool = patrol["state"] in ["cop_out", "talk", "cop_back"] and int(Time.get_ticks_msec() / 350) % 2 == 0
+	var sm: MeshInstance3D = car.get_meta("siren")
+	(sm.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0 if on else 0.2
+	var sl: OmniLight3D = car.get_meta("siren_light")
+	sl.light_energy = 2.5 if on else 0.0
+
+
+func _patrol_end() -> void:
+	if patrol.has("node") and is_instance_valid(patrol["node"]):
+		patrol["node"].queue_free()
+	patrol = {}
+
+
+func bribe_demand() -> float:
+	return snappedf(10.0 + heat * 0.3, 1.0)
+
+
+func _patrol_cop_arrived(cop) -> void:
+	patrol["state"] = "talk"
+	var amount := bribe_demand()
+	var names := ["O'Malley", "Murphy", "Kowalski", "Russo", "Callahan"]
+	var nm: String = names[randi() % names.size()]
+	var txt := "L'agent %s descend de sa voiture et s'approche de la porte. « Joli petit commerce, Joe… Ce serait dommage que mes collègues s'y intéressent. Disons %s, et je n'ai rien vu. »" % [nm, _usd(amount)]
+	txt += "\n\nPression policière actuelle : %d %%." % int(heat)
+	var risk := clampi(int((0.45 + heat / 200.0) * 100.0), 0, 95)
+	_event_dialog("La police est à la porte", txt, [
+		["Payer %s" % _usd(amount), func(): _patrol_answer("pay", amount)],
+		["Négocier (moitié prix, 50 % de chances)", func(): _patrol_answer("haggle", amount)],
+		["Refuser (risque de descente : %d %%)" % risk, func(): _patrol_answer("refuse", amount)],
+	])
+
+
+func _patrol_answer(choice: String, amount: float) -> void:
+	match choice:
+		"pay":
+			if money >= amount:
+				money -= amount
+				heat = maxf(0.0, heat - 15.0)
+				show_banner("L'agent empoche l'enveloppe et touche son chapeau. (-%s, pression -15)" % _usd(amount))
+			else:
+				show_banner("Tu n'as pas assez d'argent… L'agent n'apprécie pas.")
+				choice = "refuse"
+		"haggle":
+			var half := snappedf(amount / 2.0, 1.0)
+			if randf() < 0.5 and money >= half:
+				money -= half
+				heat = maxf(0.0, heat - 8.0)
+				show_banner("« Bon, ça ira pour cette fois. » L'agent accepte %s. (pression -8)" % _usd(half))
+			else:
+				heat = minf(100.0, heat + 10.0)
+				show_banner("« Tu me prends pour un pigeon ? » L'agent repart furieux. (pression +10)")
+	if choice == "refuse":
+		var risk := 0.45 + heat / 200.0
+		if randf() < risk:
+			_police_raid()
+		else:
+			heat = minf(100.0, heat + 15.0)
+			show_banner("L'agent note quelque chose dans son carnet et s'en va… Il reviendra. (pression +15)")
+	var cop = patrol.get("cop", null)
+	if cop != null and is_instance_valid(cop):
+		cop.state = "cop_back"
+		cop.go([Vector3(0.8, 0, 1.3), Vector3(2.4, 0, 2.2)])
+	else:
+		patrol["state"] = "leave"
+
+
+func _patrol_cop_back(cop) -> void:
+	cop.queue_free()
+	patrol["cop"] = null
+	patrol["state"] = "leave"
+	patrol["t"] = 0.0
+
+
+# ------------------------------------------------------------------ fenêtre d'événement (choix)
+
+func _build_dialog() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 6
+	add_child(layer)
+	var d := _panel(layer)
+	d.anchor_left = 0.5
+	d.anchor_right = 0.5
+	d.anchor_top = 0.5
+	d.anchor_bottom = 0.5
+	d.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	d.grow_vertical = Control.GROW_DIRECTION_BOTH
+	d.visible = false
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	d.add_child(v)
+	ui["dlg_title"] = _lbl("", 24, GOLD)
+	v.add_child(ui["dlg_title"])
+	ui["dlg_text"] = _wrap("", 16, CREAM, 620)
+	v.add_child(ui["dlg_text"])
+	var hb := VBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	v.add_child(hb)
+	ui["dlg_buttons"] = hb
+	ui["dialog"] = d
+
+
+func _event_dialog(title: String, text: String, options: Array) -> void:
+	ui["dlg_title"].text = title
+	ui["dlg_text"].text = text
+	var hb: VBoxContainer = ui["dlg_buttons"]
+	for c in hb.get_children():
+		c.queue_free()
+	for o in options:
+		var cb: Callable = o[1]
+		hb.add_child(_btn(o[0], func(): _dialog_pick(cb), 16))
+	ui["dialog"].visible = true
+	if speed_mult > 0.0:
+		dlg_speed = speed_mult
+	speed_mult = 0.0
+
+
+func _dialog_pick(cb: Callable) -> void:
+	_close_dialog()
+	cb.call()
+
+
+func _close_dialog() -> void:
+	ui["dialog"].visible = false
+	speed_mult = dlg_speed if dlg_speed > 0.0 else 1.0
 
 
 # ================================================================== SAUVEGARDE

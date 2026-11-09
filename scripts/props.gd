@@ -395,3 +395,24 @@ static func warehouse(n: Node3D) -> void:
 	n.add_child(sgn)
 	light(n, Vector3(-2, 4.5, -1), 9.0, Color(1, 0.85, 0.6), 1.4)
 	light(n, Vector3(2.5, 4.5, -2), 9.0, Color(1, 0.85, 0.6), 1.4)
+
+
+static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
+	# berline noire de la police de Chicago : portières blanches, gyrophare rouge sur le toit
+	var car := sedan(parent, p, Color(0.04, 0.04, 0.05), rot_y)
+	var white := mat(Color(0.92, 0.92, 0.88), 0.4)
+	for z in [-0.675, 0.675]:
+		box(car, Vector3(1.55, 0.42, 0.03), Vector3(-0.4, 1.0, z), white)
+		var t := Label3D.new()
+		t.text = "POLICE"
+		t.font_size = 44
+		t.pixel_size = 0.006
+		t.modulate = Color(0.05, 0.05, 0.1)
+		t.position = Vector3(-0.4, 1.0, z + (0.03 if z > 0.0 else -0.03))
+		t.rotation.y = 0.0 if z > 0.0 else PI
+		car.add_child(t)
+	var siren := box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 2.08, 0), emissive(Color(1, 0.1, 0.05), 0.0))
+	car.set_meta("siren", siren)
+	var siren_light := light(car, Vector3(-0.3, 2.4, 0), 6.0, Color(1, 0.15, 0.1), 0.0)
+	car.set_meta("siren_light", siren_light)
+	return car

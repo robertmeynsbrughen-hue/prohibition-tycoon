@@ -26,6 +26,7 @@ void fragment() {
 }
 """
 const AUDIO := preload("res://scripts/audio.gd")
+const ED := preload("res://scripts/empire_data.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -94,6 +95,8 @@ static var launch_new := false
 var save_path := "user://sauvegarde_1.json"
 var in_title := false
 var options := {}
+var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
+var cam_bounds := Rect2(-45.0, -42.0, 90.0, 60.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -234,6 +237,7 @@ func _ready() -> void:
 	_update_decorations()
 	_update_ad_visuals()
 	empire.update_guards()
+	refresh_speakeasy_sites()
 	_build_options()
 	_apply_options()
 	if in_title:
@@ -1415,6 +1419,10 @@ func _build_camera() -> void:
 
 func set_level(l: int) -> void:
 	view_level = l
+	if l == 1 or absf(cam_pivot.position.x) > 60.0:
+		cam_bounds = Rect2(-45.0, -42.0, 90.0, 60.0)
+		if absf(cam_pivot.position.x) > 60.0:
+			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
 	level1.visible = l == 1
 	cam_target_y = D.BASE_Y if l == 1 else 0.0
@@ -1521,8 +1529,8 @@ func _pan(v: Vector2) -> void:
 		cam_pivot.position.x = clampf(cam_pivot.position.x, -8.0, 8.0)
 		cam_pivot.position.z = clampf(cam_pivot.position.z, -14.0, 1.0)
 	else:
-		cam_pivot.position.x = clampf(cam_pivot.position.x, -45.0, 45.0)
-		cam_pivot.position.z = clampf(cam_pivot.position.z, -42.0, 18.0)
+		cam_pivot.position.x = clampf(cam_pivot.position.x, cam_bounds.position.x, cam_bounds.end.x)
+		cam_pivot.position.z = clampf(cam_pivot.position.z, cam_bounds.position.y, cam_bounds.end.y)
 
 
 func _camera_process(delta: float) -> void:
@@ -1718,6 +1726,7 @@ func _process(delta: float) -> void:
 		_move_vehicles(delta * speed_mult)
 		_patrol_process(delta * speed_mult)
 		_salon_process()
+		_speak_life(delta * speed_mult)
 		_shuttle_dispatch()
 		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")))
 		if heat >= 100.0 and not licensed:
@@ -1753,6 +1762,7 @@ func _advance_time(gdt: float) -> void:
 		if annex_level >= 2 or tripot:
 			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
 		var emp_txt: String = empire.on_day()
+		refresh_speakeasy_sites()
 		if emp_txt != "":
 			salon_txt += ", " + emp_txt
 		wholesale_rate = randf_range(0.8, 1.25)
@@ -1992,6 +2002,8 @@ func on_person_arrived(p) -> void:
 			_patrol_cop_back(p)
 		"cop_drink_go":
 			_patrol_cop_seated(p)
+		"deco_in":
+			_speak_sit(p)
 
 
 func _serve(gdt: float) -> void:
@@ -3957,6 +3969,182 @@ func _stars(q: float) -> String:
 
 
 
+# ================================================================== LES SPEAKEASIES EN 3D (une rue par quartier)
+
+const SPEAK_NAMES := ["THE BLUE MOON", "CHEZ LOLA", "THE GREEN DOOR", "LE CHAT NOIR", "THE PELICAN", "LUCKY SEVEN", "THE COTTON CLUB", "RED HOT", "THE DIAMOND", "LE PHARE", "THE OWL", "STARDUST"]
+
+
+func speak_x(k: String) -> float:
+	return 400.0 + float(ED.DISTRICTS.keys().find(k)) * 140.0
+
+
+func refresh_speakeasy_sites() -> void:
+	var want := []
+	for k in empire.districts:
+		if empire.districts[k]["owner"] == "joueur" and empire.districts[k]["speakeasy"]:
+			want.append(k)
+	for k2 in speak_sites.keys():
+		if not want.has(k2):
+			var s: Dictionary = speak_sites[k2]
+			for c in s["sitters"]:
+				if is_instance_valid(c["p"]):
+					_remove(c["p"])
+			s["node"].queue_free()
+			speak_sites.erase(k2)
+	for k3 in want:
+		if not speak_sites.has(k3):
+			_build_speakeasy(k3)
+	if ui.has("speak_btn"):
+		ui["speak_btn"].visible = not speak_sites.is_empty()
+
+
+func _build_speakeasy(k: String) -> void:
+	var sx := speak_x(k)
+	var g := Node3D.new()
+	level0.add_child(g)
+	var idx: int = ED.DISTRICTS.keys().find(k)
+	var nm: String = SPEAK_NAMES[idx % SPEAK_NAMES.size()]
+	# sol, trottoirs, chaussée
+	P.box(g, Vector3(100, 0.1, 50), Vector3(sx, -0.06, 4), road_mat)
+	P.box(g, Vector3(100, 0.2, 3.0), Vector3(sx, 0.05, 0.4), walk_mat)
+	P.box(g, Vector3(100, 0.2, 3.0), Vector3(sx, 0.05, 10.6), walk_mat)
+	for mx in range(-48, 50, 6):
+		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(sx + mx, 0.01, 5.5), P.mat(Color(0.75, 0.68, 0.45)))
+	for i in 9:
+		P.box(g, Vector3(randf_range(6, 10) - 0.4, 1.2, 6), Vector3(sx - 44 + i * 11, 0.6, 15.5), P.mat(Color(0.28, 0.24, 0.2)))
+	# immeubles autour (bas à droite pour laisser voir le bar)
+	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33)]
+	_fill_buildings([[sx - 46.0, sx - 5.6], [sx + 5.6, sx + 46.0]], -1.2, 6.0, 14.0, Vector2(sx, sx + 26.0), cols)
+	for lx in [-20.0, -6.5, 7.0, 20.0]:
+		_lamp(Vector3(sx + lx, 0, 1.7))
+	# la salle : murs, plancher, comptoir, étagères, tables
+	var wall := P.tmat(Color(0.5, 0.3, 0.26), "brique")
+	var low := P.tmat(Color(0.4, 0.24, 0.2), "brique")
+	P.box(g, Vector3(10, 0.1, 9), Vector3(sx, 0.05, -5.5), P.tmat(Color(0.48, 0.3, 0.17), "planche", 1.6, 0.55))
+	P.box(g, Vector3(10, 3.6, 0.3), Vector3(sx, 1.8, -10), wall)
+	P.box(g, Vector3(0.3, 3.6, 9), Vector3(sx - 5, 1.8, -5.5), wall)
+	P.box(g, Vector3(0.3, 0.6, 9), Vector3(sx + 5, 0.3, -5.5), low)
+	P.box(g, Vector3(4.2, 0.6, 0.3), Vector3(sx - 2.9, 0.3, -1), low)
+	P.box(g, Vector3(4.2, 0.6, 0.3), Vector3(sx + 2.9, 0.3, -1), low)
+	P.box(g, Vector3(5.5, 1.1, 0.8), Vector3(sx - 1.5, 0.55, -8.4), P.mat(Color(0.3, 0.17, 0.08), 0.5))
+	P.box(g, Vector3(5.6, 0.08, 0.9), Vector3(sx - 1.5, 1.12, -8.4), P.mat(Color(0.15, 0.1, 0.05), 0.3))
+	for s in 2:
+		P.box(g, Vector3(5.5, 0.06, 0.35), Vector3(sx - 1.5, 1.6 + s * 0.6, -9.75), P.mat(Color(0.25, 0.15, 0.08)))
+		for b in 12:
+			var bc: Color = [Color(0.6, 0.35, 0.1), Color(0.2, 0.45, 0.2), Color(0.75, 0.75, 0.7), Color(0.55, 0.15, 0.1)][randi() % 4]
+			P.cyl(g, 0.06, 0.3, Vector3(sx - 4.0 + b * 0.42, 1.8 + s * 0.6, -9.75), P.emissive(bc, 0.35))
+	var seats_l := []
+	for tp in [Vector3(-3.0, 0, -4.0), Vector3(0.6, 0, -4.6), Vector3(3.2, 0, -3.4), Vector3(3.0, 0, -6.8), Vector3(-3.4, 0, -6.4)]:
+		var tn := Node3D.new()
+		tn.position = Vector3(sx, 0, 0) + tp
+		g.add_child(tn)
+		P.table2(tn)
+		seats_l.append({"pos": tn.position + Vector3(-0.75, 0, 0), "taken": false})
+		seats_l.append({"pos": tn.position + Vector3(0.75, 0, 0), "taken": false})
+	for lp in [Vector3(-1.5, 3.0, -7.0), Vector3(2.0, 3.0, -4.0)]:
+		P.light(g, Vector3(sx, 0, 0) + lp, 6.5, Color(1.0, 0.7, 0.4), 1.4)
+	var pl := Node3D.new()
+	pl.position = Vector3(sx + 4.3, 0, -9.3)
+	g.add_child(pl)
+	P.plante(pl)
+	# enseigne néon
+	P.box(g, Vector3(4.2, 0.9, 0.1), Vector3(sx, 3.3, -1), P.mat(Color(0.05, 0.03, 0.03)))
+	var neon := Label3D.new()
+	neon.text = nm
+	neon.font_size = 96
+	neon.pixel_size = 0.006
+	neon.position = Vector3(sx, 3.3, -0.92)
+	var ncols := [Color(0.4, 1.4, 2.4), Color(2.4, 0.5, 1.6), Color(0.5, 2.4, 0.8), Color(2.4, 1.6, 0.4)]
+	var ncol: Color = ncols[idx % ncols.size()]
+	neon.modulate = ncol
+	g.add_child(neon)
+	shop_neons.append({"label": neon, "col": ncol, "flick": false})
+	P.label(g, "%s — %s" % [nm, ED.DISTRICTS[k]["nom"]], Vector3(sx, 5.2, -5.5), 40, Color(0.95, 0.85, 0.5))
+	# le barman
+	var bm = PERSON.new()
+	g.add_child(bm)
+	bm.setup(self, "barman", Color(0.92, 0.9, 0.85), Color(0.1, 0.1, 0.1), "none")
+	bm.state = "idle"
+	bm.position = Vector3(sx - 1.5, 0, -9.2)
+	speak_sites[k] = {"node": g, "x": sx, "seats": seats_l, "sitters": [], "acc": 0.0, "name": nm}
+
+
+func _speak_life(dt: float) -> void:
+	var night := hour() >= 18.0 or hour() < 2.0
+	for k in speak_sites:
+		var s: Dictionary = speak_sites[k]
+		var sx: float = s["x"]
+		for c in (s["sitters"] as Array).duplicate():
+			c["t"] = float(c["t"]) - dt
+			var p = c["p"]
+			if not is_instance_valid(p):
+				(s["sitters"] as Array).erase(c)
+				continue
+			if float(c["t"]) <= 0.0:
+				(s["sitters"] as Array).erase(c)
+				s["seats"][int(c["seat"])]["taken"] = false
+				p.sit(false)
+				p.state = "leaving"
+				p.go([Vector3(sx, 0, -2.0), Vector3(sx, 0, 0.6), p.exit_point])
+		s["acc"] = float(s["acc"]) + dt * (0.22 if night else 0.1)
+		if float(s["acc"]) < 1.0:
+			continue
+		s["acc"] = 0.0
+		if people.size() > 90:
+			continue
+		var p2 = _make_walker(_pick_ctype())
+		var left := randf() < 0.5
+		var z := 0.6 + randf_range(-0.4, 0.5)
+		p2.position = Vector3(sx + (-46.0 if left else 46.0), 0, z)
+		p2.exit_point = Vector3(sx + (46.0 if left else -46.0), 0, z)
+		var free_i := -1
+		for i in (s["seats"] as Array).size():
+			if not s["seats"][i]["taken"]:
+				free_i = i
+				break
+		if free_i >= 0 and randf() < 0.5:
+			s["seats"][free_i]["taken"] = true
+			p2.state = "deco_in"
+			p2.set_meta("site", k)
+			p2.set_meta("seat", free_i)
+			p2.go([Vector3(sx, 0, z), Vector3(sx, 0, -2.0), s["seats"][free_i]["pos"]])
+		else:
+			p2.state = "side_walk"
+			p2.checked_door = true
+			p2.go([p2.exit_point])
+
+
+func _speak_sit(p) -> void:
+	var k: String = p.get_meta("site", "")
+	if not speak_sites.has(k):
+		_remove(p)
+		return
+	p.sit(true)
+	(speak_sites[k]["sitters"] as Array).append({"p": p, "t": randf_range(14.0, 30.0), "seat": int(p.get_meta("seat", 0))})
+
+
+func focus_speakeasy(k: String) -> void:
+	if not speak_sites.has(k):
+		return
+	set_level(0)
+	var sx: float = speak_sites[k]["x"]
+	cam_bounds = Rect2(sx - 40.0, -14.0, 80.0, 30.0)
+	cam_pivot.position = Vector3(sx, 0, -4)
+	show_banner("%s, ton speakeasy de %s." % [speak_sites[k]["name"], ED.DISTRICTS[k]["nom"]])
+
+
+func cycle_speakeasy() -> void:
+	if speak_sites.is_empty():
+		return
+	var keys := speak_sites.keys()
+	var cur := -1
+	for i in keys.size():
+		if absf(cam_pivot.position.x - float(speak_sites[keys[i]]["x"])) < 45.0:
+			cur = i
+	focus_speakeasy(keys[(cur + 1) % keys.size()])
+
+
+
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
 
 func sk(id: String) -> int:
@@ -4284,6 +4472,9 @@ func _build_ui() -> void:
 		ui[k].toggle_mode = true
 		hb.add_child(ui[k])
 	hb.add_child(_btn("Entrepôt", focus_warehouse, 15))
+	ui["speak_btn"] = _btn("Speakeasies ▸", cycle_speakeasy, 15)
+	ui["speak_btn"].visible = false
+	hb.add_child(ui["speak_btn"])
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Bureau", func(): open_office(office_tab), 15))
 	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)

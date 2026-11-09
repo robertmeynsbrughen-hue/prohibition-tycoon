@@ -420,7 +420,8 @@ func act_speakeasy(k: String) -> void:
 	main.money -= cost
 	districts[k]["speakeasy"] = true
 	add_xp("speakeasy")
-	main.show_banner("Un nouveau speakeasy ouvre à %s ! Il écoule chaque jour des bouteilles de l'entrepôt (ou du bar)." % E.DISTRICTS[k]["nom"])
+	main.refresh_speakeasy_sites()
+	main.show_banner("Un nouveau speakeasy ouvre à %s ! Il écoule chaque jour des bouteilles de l'entrepôt (ou du bar). Bouton « Speakeasies » en bas pour aller le voir." % E.DISTRICTS[k]["nom"])
 	_log("Speakeasy ouvert à %s." % E.DISTRICTS[k]["nom"])
 	refresh()
 
@@ -1694,6 +1695,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			b3.disabled = men_at(k).is_empty()
 			side.add_child(b3)
 			if districts[k]["speakeasy"]:
+				side.add_child(main._btn("Aller voir le speakeasy (3D)", func(): _visit(k), 14))
 				side.add_child(main._wrap("♣ Speakeasy ouvert : il écoule %d bouteilles par jour (entrepôt d'abord, sinon la réserve du bar)." % (E.SPEAKEASY_BOTTLES + 5 * int(dd["richesse"])), 13, GREEN, 260))
 			else:
 				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
@@ -1896,3 +1898,8 @@ func show_msg(t: String) -> void:
 	# le dernier message s'affiche aussi en bas de la fenêtre de la Famille
 	if ui.has("msg"):
 		ui["msg"].text = t
+
+
+func _visit(k: String) -> void:
+	close()
+	main.focus_speakeasy(k)

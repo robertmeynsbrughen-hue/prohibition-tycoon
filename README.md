@@ -152,6 +152,44 @@ Le journal indique les effets et leur durée (1 à 5 jours). Les effets en cours
 ### Coup de pouce
 Le petit bouton **+20 $**, en bas à droite de l'écran, ajoute 20 $ à chaque clic.
 
+### Écran titre, sauvegardes et options
+- Au lancement, l'écran titre propose : **Continuer** (la dernière partie jouée), **Nouvelle partie**, **Charger**, **Options** et **Quitter**.
+- Il y a **3 emplacements de sauvegarde**. L'ancienne sauvegarde devient automatiquement l'emplacement 1.
+- **Options** :
+  - volume de la musique et des bruitages ;
+  - qualité graphique : basse (pour les PC modestes), moyenne ou haute ;
+  - filtre pellicule ;
+  - plein écran.
+
+  Elles sont accessibles depuis l'écran titre et depuis le Menu.
+
+### Objectifs (en bas à gauche)
+21 objectifs guident la partie, de « Premières bouteilles » à « Le maître de Chicago » (contrôler les 12 quartiers, ce qui donne la victoire). Le premier objectif affiché explique quoi faire. Chacun rapporte de l'argent et de l'XP.
+
+### Finances (Bureau → Finances)
+Un graphique sur 14 jours montre les recettes et les dépenses, avec un tableau détaillé : bar, arrière-cour, famille, frais, achats et bilan du jour.
+
+### Événements dans le bar
+Certains soirs, une situation demande un choix : bagarre, ivrogne, chanteuse de jazz, concours de Charleston, journaliste fouineur, flic en civil, banquier, contrebandier ou émissaire d'une famille rivale.
+
+### Personnel avec traits
+Chaque employé a un nom et un trait : barman rapide, charmeur ou filou ; serveuse bavarde ou maladroite ; pianiste virtuose ; distillateur expert ou maladroit ; hôtesse charmante ou discrète…
+
+### Nouvelles boissons et qualité
+- Le **rhum**, la **bière** et le **bourbon vieilli en fût** ne se fabriquent qu'à l'entrepôt. Ils demandent de nouveaux ingrédients : mélasse, orge, houblon et fûts de chêne.
+- Chaque alcool a une **qualité** de 1 à 5 étoiles. Elle dépend de l'appareil (une colonne fait mieux qu'un alambic), des cuves voisines, des compétences et des distillateurs. Elle joue sur les prix acceptés par les clients, leur satisfaction et le prix du grossiste.
+- Les clients choisissent parmi ce que tu as en stock : les ouvriers aiment la bière, les gens chics le bourbon.
+
+### Les speakeasies en 3D
+Chaque speakeasy ouvert dans un quartier conquis a sa propre rue en 3D : une salle, un néon (The Blue Moon, Chez Lola…), un barman et des clients. Le bouton **Speakeasies ▸** de la barre du bas passe de l'un à l'autre.
+
+### Marché noir, équipement et boss (Famille → Marché noir)
+- **Le marché noir** de Sal le Borgne vend :
+  - des armes : coup-de-poing, revolver, fusil à pompe, Thompson, BAR ;
+  - des protections : cuir, gilet pare-balles, plastron d'acier.
+- **L'équipement** : chaque homme de main a un emplacement d'arme et un de protection. Les armes augmentent la force au combat, les protections réduisent le risque de mourir. Le bouton « Équiper automatiquement » distribue l'armurerie aux hommes.
+- **Le boss part en mission** : il peut accompagner une attaque de quartier ou un braquage de camion. Sa Cadillac quitte alors sa place devant Joe's et y revient après la fusillade. Le boss ne meurt jamais, mais il peut être **blessé** et rester alité 2 à 4 jours. Il a lui aussi une arme et une protection.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

@@ -77,3 +77,17 @@ const XP := {
 
 static func xp_needed(level: int) -> int:
 	return int(100.0 * pow(float(level), 1.35))
+
+# ------------------------------------------------------------------ marché noir : équipement des hommes et du boss
+# arme : bonus de combat ; protection : réduit le risque de mourir (ou d'être blessé pour le boss)
+const EQUIP := {
+	"poing":    {"nom": "Coup-de-poing américain", "slot": "arme", "prix": 8.0,   "combat": 1, "info": "Pour les arguments rapprochés."},
+	"revolver": {"nom": "Revolver .38",            "slot": "arme", "prix": 25.0,  "combat": 2, "info": "Six coups, fiable, discret."},
+	"pompe":    {"nom": "Fusil à pompe",           "slot": "arme", "prix": 60.0,  "combat": 4, "info": "Dévastateur à courte portée."},
+	"thompson": {"nom": "Thompson M1921",          "slot": "arme", "prix": 150.0, "combat": 7, "info": "La « machine à écrire de Chicago »."},
+	"bar":      {"nom": "Fusil-mitrailleur BAR",   "slot": "arme", "prix": 260.0, "combat": 9, "info": "Matériel de l'armée, tombé d'un camion."},
+	"cuir":     {"nom": "Veste de cuir épais",     "slot": "protection", "prix": 20.0,  "protection": 0.2,  "info": "Mieux que rien."},
+	"gilet":    {"nom": "Gilet pare-balles",       "slot": "protection", "prix": 90.0,  "protection": 0.45, "info": "Plaques de coton et de soie tressée."},
+	"acier":    {"nom": "Plastron d'acier",        "slot": "protection", "prix": 200.0, "protection": 0.65, "info": "Lourd, mais il arrête presque tout."},
+}
+const BOSS_BASE_COMBAT := 8

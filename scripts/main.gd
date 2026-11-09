@@ -95,6 +95,7 @@ static var launch_new := false
 var save_path := "user://sauvegarde_1.json"
 var in_title := false
 var options := {}
+var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
 var cam_bounds := Rect2(-45.0, -42.0, 90.0, 60.0)
 var stats := {}                     # compteurs pour les objectifs
@@ -824,7 +825,7 @@ func _build_bar() -> void:
 	g.add_child(neon)
 	neon_signs.append(neon)
 	# la Cadillac du patron, garée devant la porte, et deux gardes du corps en costume noir
-	P.cadillac(g, Vector3(-2.6, 0, 2.6), PI)
+	cadillac = P.cadillac(g, Vector3(-2.6, 0, 2.6), PI)
 	for gx in [-1.3, 1.3]:
 		var gd = PERSON.new()
 		g.add_child(gd)
@@ -5171,7 +5172,7 @@ func _update_ui(delta: float) -> void:
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
 	var need: int = empire.xp_need()
-	ui["boss"].text = "Boss niv. %d%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else ""]
+	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", "  · blessé" if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need
 	ui["xp"].value = empire.xp
 	audio.music_level(pianist_playing())

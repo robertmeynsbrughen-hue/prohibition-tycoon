@@ -34,6 +34,9 @@ var fronts: Array = []          # façades de blanchiment possédées
 var evidence := 0.0             # preuves des fédéraux (0-100)
 var fed_active := false
 var log_lines: Array = []
+var armory := {}                # équipement en stock : id -> nombre
+var boss := {"arme": "", "protection": "", "blesse": 0}
+var offer_boss := false
 var last_income := 0.0          # racket + speakeasies de la dernière journée
 var missions: Array = []        # missions en cours (racket) : {type, k, ids, start, end}
 var offer := {}                 # camion rival repéré (notification à gauche)
@@ -221,7 +224,7 @@ func men_at(poste: String) -> Array:
 func power(list: Array) -> float:
 	var s := 0.0
 	for m in list:
-		s += float(m["combat"]) * (0.6 + float(m["loyaute"]) / 250.0)
+		s += float(int(m["combat"]) + equip_bonus(m)) * (0.6 + float(m["loyaute"]) / 250.0)
 	return s * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0)
 
 
@@ -290,8 +293,8 @@ func _district_def(k: String) -> float:
 	return int(districts[k]["defense"]) * 5.0 + int(dd["richesse"]) * int(dd["police"]) * 2.0
 
 
-func win_chance(k: String) -> float:
-	var atk := power(men_at("libre"))
+func win_chance(k: String, with_boss := false) -> float:
+	var atk := power(men_at("libre")) + (boss_power() if with_boss else 0.0)
 	if atk <= 0.0:
 		return 0.0
 	return clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
@@ -382,7 +385,7 @@ func _show_missions() -> void:
 	ui["missions_text"].text = "\n".join(lines)
 
 
-func act_attack(k: String) -> void:
+func act_attack(k: String, with_boss := false) -> void:
 	var idle_men := men_at("libre")
 	if idle_men.is_empty():
 		main.show_banner("Il te faut des hommes libres pour attaquer.")
@@ -394,7 +397,7 @@ func act_attack(k: String) -> void:
 	if o == "neutre" or o == "joueur":
 		return
 	close()
-	_start_battle(k, idle_men)
+	_start_battle(k, idle_men, with_boss and not boss_wounded() and main.cadillac != null)
 
 
 func act_garrison(k: String, add: bool) -> void:
@@ -674,7 +677,7 @@ func _rival_attacks_district(r: String, k: String) -> void:
 		districts[k]["defense"] = 3
 		districts[k]["speakeasy"] = false
 		for m in garrison:
-			if randf() < 0.5:
+			if dies(m, 0.5):
 				_kill_man(m, "est tombé en défendant " + nm)
 			else:
 				m["poste"] = "libre"
@@ -922,8 +925,9 @@ func _driveby_result() -> void:
 		main.reputation = maxf(0.3, float(main.reputation) - 0.06)
 		var extra := ""
 		var guards := men_at("bar")
-		if not guards.is_empty() and randf() < 0.3:
-			var victim: Dictionary = guards[randi() % guards.size()]
+		var gvictim: Dictionary = guards[randi() % guards.size()] if not guards.is_empty() else {}
+		if not guards.is_empty() and dies(gvictim, 0.3):
+			var victim: Dictionary = gvictim
 			_kill_man(victim, "a été abattu devant Joe's")
 			extra = " %s n'a pas survécu." % victim["nom"]
 			update_guards()
@@ -1041,8 +1045,9 @@ func _ambush_result() -> void:
 		t["state"] = "out"
 		var extra := ""
 		var es := men_at("escorte")
-		if not es.is_empty() and randf() < 0.3:
-			var victim: Dictionary = es[randi() % es.size()]
+		var evictim: Dictionary = es[randi() % es.size()] if not es.is_empty() else {}
+		if not es.is_empty() and dies(evictim, 0.3):
+			var victim: Dictionary = evictim
 			_kill_man(victim, "est tombé en escortant un camion")
 			extra = " %s y est resté." % victim["nom"]
 		add_xp("attaque_subie")
@@ -1052,21 +1057,24 @@ func _ambush_result() -> void:
 
 # ------------------------------------------------------------------ règlement de comptes dans la ruelle (prise d'un quartier)
 
-func _start_battle(k: String, attackers: Array) -> void:
+func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	var r: String = districts[k]["owner"]
-	var atk := power(attackers)
+	var atk := power(attackers) + (boss_power() if with_boss else 0.0)
 	var def := _district_def(k) * randf_range(0.8, 1.2)
 	var win := randf() < clampf(atk / (atk + def), 0.05, 0.92)
 	var our_dead := []
 	for m in attackers:
-		if randf() < (0.12 if win else 0.35):
+		if dies(m, 0.12 if win else 0.35):
 			our_dead.append(m)
 	var their_dead := int(districts[k]["defense"]) if win else randi_range(0, int(int(districts[k]["defense"]) / 2))
 	var bz := D.BACK_Z
-	var ours := _rival_car(Vector3(-62, 0, bz + 1.5), 0.0)
+	var ours: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-62, 0, bz + 1.5), 0.0)
 	var theirs := _rival_car(Vector3(58, 0, bz - 1.5), PI)
 	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "car_a": ours, "car_b": theirs,
-		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": []}
+		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": [],
+		"boss": with_boss, "boss_g": null,
+		"path": [Vector3(-6.0, 0, 4.4), Vector3(-15.5, 0, 4.4), Vector3(-15.5, 0, bz + 1.5), Vector3(-37.0, 0, bz + 1.5)],
+		"home": [Vector3(-18.5, 0, bz + 1.5), Vector3(-18.5, 0, 4.6), Vector3(-6.0, 0, 4.6), Vector3(-2.6, 0, 2.6)]}
 	main.set_level(0)
 	main.cam_pivot.position = Vector3(-30, 0, bz)
 	main.show_banner("Tes hommes partent régler son compte à %s dans la ruelle O'Leary…" % E.RIVALS[r]["nom"])
@@ -1080,11 +1088,18 @@ func _battle_process(dt: float) -> void:
 	var bb := cb.position.x
 	match scene["phase"]:
 		"arrive":
-			ca.position.x = move_toward(ca.position.x, -37.0, maxf(4.0, (-37.0 - ca.position.x) * 1.2) * dt)
-			cb.position.x = move_toward(cb.position.x, -25.0, maxf(4.0, (cb.position.x + 25.0) * 1.2) * dt)
-			if absf(ca.position.x + 37.0) < 0.1 and absf(cb.position.x + 25.0) < 0.1:
+			var a_ok := false
+			if scene["boss"]:
+				a_ok = _drive(ca, scene["path"], 13.0, dt)
+			else:
+				ca.position.x = move_toward(ca.position.x, -37.0, maxf(4.0, (-37.0 - ca.position.x) * 1.2) * dt)
+				a_ok = absf(ca.position.x + 37.0) < 0.1
+			if (cb.position.x + 25.0) > 0.1 or not a_ok:
+				cb.position.x = move_toward(cb.position.x, -25.0, maxf(4.0, (cb.position.x + 25.0) * 1.2) * dt)
+			if a_ok and absf(cb.position.x + 25.0) < 0.1:
 				main.play_sfx("brake")
-				ca.rotation.y = 0.35
+				if not scene["boss"]:
+					ca.rotation.y = 0.35
 				cb.rotation.y = PI + 0.35
 				var na := mini(4, (scene["attackers"] as Array).size())
 				var nb := clampi(int(districts[scene["k"]]["defense"]), 2, 4)
@@ -1092,6 +1107,10 @@ func _battle_process(dt: float) -> void:
 				var b: Array = scene["b"]
 				for i in na:
 					a.append(_gunman(Vector3(-35.2 + randf_range(-0.4, 0.4), 0, bz - 2.4 + i * 1.6), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+				if scene["boss"]:
+					var bg = _gunman(Vector3(-36.0, 0, bz - 0.8), PI / 2.0, Color(0.12, 0.09, 0.07), Color(0.9, 0.87, 0.8))
+					a.append(bg)
+					scene["boss_g"] = bg
 				var coat := _rival_coat(scene["rival"])
 				for j in nb:
 					b.append(_gunman(Vector3(-26.8 + randf_range(-0.4, 0.4), 0, bz - 2.4 + j * 1.6), -PI / 2.0, coat, Color(0.06, 0.05, 0.05)))
@@ -1142,16 +1161,25 @@ func _battle_process(dt: float) -> void:
 		"leave":
 			scene["t"] += dt
 			var sp := minf(14.0, 2.0 + float(scene["t"]) * 6.0) * dt
-			ca.rotation.y = lerpf(ca.rotation.y, PI if not scene["win"] else 0.0, minf(1.0, dt * 3.0))
 			cb.rotation.y = lerpf(cb.rotation.y, 0.0 if not scene["win"] else PI, minf(1.0, dt * 3.0))
 			if scene["win"]:
 				cb.position.x += sp
+			var home_done := true
+			if scene["boss"]:
+				home_done = float(scene["t"]) > 2.0 and _drive(ca, scene["home"], 11.0, dt)
 			else:
-				ca.position.x -= sp
-			if float(scene["t"]) > 4.0:
+				ca.rotation.y = lerpf(ca.rotation.y, PI if not scene["win"] else 0.0, minf(1.0, dt * 3.0))
+				if not scene["win"]:
+					ca.position.x -= sp
+			if float(scene["t"]) > 4.0 and scene.get("all", []).size() > 0:
 				for g in scene.get("all", []):
 					_free_node(g)
-				ca.queue_free()
+				scene["all"] = []
+			if float(scene["t"]) > 4.0 and home_done:
+				if scene["boss"]:
+					_park_cadillac()
+				else:
+					ca.queue_free()
 				cb.queue_free()
 				scene = {}
 				return
@@ -1169,6 +1197,11 @@ func _battle_result() -> void:
 		_kill_man(m, "est tombé dans la ruelle O'Leary")
 		dead_txt += " " + String(m["nom"]) + " est tombé."
 	rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - float(scene["their_dead"]))
+	if scene["boss"]:
+		var wtxt := _boss_after_fight(scene["win"])
+		dead_txt += wtxt
+		if wtxt != "":
+			_fall(scene["boss_g"])
 	if scene["win"]:
 		districts[k]["owner"] = "joueur"
 		districts[k]["defense"] = 0
@@ -1259,7 +1292,7 @@ func _offer_truck() -> void:
 
 func _heist_chance(n: int) -> float:
 	var team := _heist_team(n)
-	var atk := power(team)
+	var atk := power(team) + (boss_power() if offer_boss else 0.0)
 	var def := int(offer.get("guards", 2)) * 4.5 + 3.0
 	return clampf(atk / (atk + def), 0.05, 0.92)
 
@@ -1290,6 +1323,13 @@ func _show_offer() -> void:
 		b.disabled = nfree < n or scene.size() > 0
 		box.add_child(b)
 	box.add_child(main._btn("Laisser passer", ignore_offer, 14))
+	var bcb := CheckBox.new()
+	bcb.text = "Le boss vient (Cadillac)" if not boss_wounded() else "Le boss est blessé"
+	bcb.button_pressed = offer_boss and not boss_wounded()
+	bcb.disabled = boss_wounded() or main.cadillac == null
+	bcb.focus_mode = Control.FOCUS_NONE
+	bcb.toggled.connect(func(on): _set_offer_boss(on))
+	box.add_child(bcb)
 
 
 func ignore_offer() -> void:
@@ -1307,19 +1347,21 @@ func send_heist(n: int) -> void:
 	var win := randf() < _heist_chance(n)
 	var our_dead := []
 	for m in team:
-		if randf() < (0.1 if win else 0.3):
+		if dies(m, 0.1 if win else 0.3):
 			our_dead.append(m)
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
 	var truck := P.truck(main.level0, Vector3(-58, 0, 7.0), 0.0, true, rc.darkened(0.5))
-	var car := _rival_car(Vector3(-78, 0, 4.6), 0.0)
+	var with_boss := offer_boss and not boss_wounded() and main.cadillac != null
+	var car: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-78, 0, 4.6), 0.0)
 	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,
-		"truck": truck, "car": car, "a": [], "b": [], "all": [], "falls": []}
+		"truck": truck, "car": car, "a": [], "b": [], "all": [], "falls": [], "boss": with_boss, "boss_g": null,
+		"path": [Vector3(1.0, 0, 4.6), Vector3(19.5, 0, 4.6)], "home": [Vector3(16.0, 0, 4.6), Vector3(0.5, 0, 4.6), Vector3(-2.6, 0, 2.6)]}
 	offer = {}
 	_show_offer()
 	main.set_level(0)
 	main.cam_pivot.position = Vector3(14, 0, 3)
-	main.show_banner("Tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
+	main.show_banner(("Le boss démarre la Cadillac : " if with_boss else "") + "tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
 
 
 func _heist_process(dt: float) -> void:
@@ -1330,8 +1372,13 @@ func _heist_process(dt: float) -> void:
 	match scene["phase"]:
 		"arrive":
 			truck.position.x = move_toward(truck.position.x, 14.0, maxf(3.0, (14.0 - truck.position.x) * 0.9) * dt)
-			car.position.x = move_toward(car.position.x, 19.5, maxf(4.0, (19.5 - car.position.x) * 1.2) * dt)
-			if absf(truck.position.x - 14.0) < 0.1 and absf(car.position.x - 19.5) < 0.1:
+			var car_ok := false
+			if scene["boss"]:
+				car_ok = _drive(car, scene["path"], 12.0, dt)
+			else:
+				car.position.x = move_toward(car.position.x, 19.5, maxf(4.0, (19.5 - car.position.x) * 1.2) * dt)
+				car_ok = absf(car.position.x - 19.5) < 0.1
+			if absf(truck.position.x - 14.0) < 0.1 and car_ok:
 				main.play_sfx("brake")
 				car.rotation.y = 0.6
 				var a: Array = scene["a"]
@@ -1339,6 +1386,10 @@ func _heist_process(dt: float) -> void:
 				var team: Array = scene["team"]
 				for i in mini(4, team.size()):
 					a.append(_gunman(Vector3(18.2 + randf_range(-0.3, 0.3), 0, 4.0 + i * 1.0), -PI / 2.0 - 0.3, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+				if scene["boss"]:
+					var bg = _gunman(Vector3(17.2, 0, 3.3), -PI / 2.0 - 0.3, Color(0.12, 0.09, 0.07), Color(0.9, 0.87, 0.8))
+					a.append(bg)
+					scene["boss_g"] = bg
 				var r: String = scene["offer"]["rival"]
 				var ng := clampi(int(scene["offer"]["guards"]), 1, 3)
 				for j in ng:
@@ -1385,17 +1436,26 @@ func _heist_process(dt: float) -> void:
 		"leave":
 			scene["t"] += dt
 			var sp := minf(14.0, 2.0 + float(scene["t"]) * 6.0) * dt
-			if float(scene["t"]) > 1.0:
-				car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 3.0))
-				car.position.x += sp
+			var car_done := false
+			if scene["boss"]:
+				if float(scene["t"]) > 2.0:
+					car_done = _drive(car, scene["home"], 10.0, dt)
+			else:
+				if float(scene["t"]) > 1.0:
+					car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 3.0))
+					car.position.x += sp
+				car_done = car.position.x > 60.0
 			if float(scene["t"]) > (2.5 if scene["win"] else 0.3):
 				truck.position.x += sp * 0.9
 			if float(scene["t"]) > 3.5:
 				for g in scene["all"]:
 					_free_node(g)
 				scene["all"] = []
-			if car.position.x > 60.0 and truck.position.x > 60.0:
-				car.queue_free()
+			if car_done and truck.position.x > 60.0:
+				if scene["boss"]:
+					_park_cadillac()
+				else:
+					car.queue_free()
 				truck.queue_free()
 				scene = {}
 				return
@@ -1412,6 +1472,11 @@ func _heist_result() -> void:
 		_kill_man(m, "est tombé pendant le braquage d'un camion")
 		dead_txt += " " + String(m["nom"]) + " est tombé."
 	var truck: Node3D = scene["truck"]
+	if scene["boss"]:
+		var wtxt := _boss_after_fight(scene["win"])
+		dead_txt += wtxt
+		if wtxt != "":
+			_fall(scene["boss_g"])
 	if scene["win"]:
 		var amount := int(o["amount"])
 		var got := ""
@@ -1449,6 +1514,184 @@ func _heist_result() -> void:
 	update_guards()
 
 
+# ================================================================== MARCHÉ NOIR, ÉQUIPEMENT ET BOSS
+
+func equip_bonus(m: Dictionary) -> int:
+	var w := String(m.get("arme", ""))
+	return int(E.EQUIP[w]["combat"]) if E.EQUIP.has(w) else 0
+
+
+func equip_prot(m: Dictionary) -> float:
+	var p := String(m.get("protection", ""))
+	return float(E.EQUIP[p]["protection"]) if E.EQUIP.has(p) else 0.0
+
+
+func dies(m: Dictionary, base: float) -> bool:
+	return randf() < base * (1.0 - equip_prot(m))
+
+
+func boss_wounded() -> bool:
+	return int(boss.get("blesse", 0)) > int(main.day)
+
+
+func boss_power() -> float:
+	if boss_wounded():
+		return 0.0
+	var c := float(E.BOSS_BASE_COMBAT) + level * 0.5 + equip_bonus(boss)
+	return c * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0)
+
+
+func _boss_after_fight(win: bool) -> String:
+	# le boss ne meurt jamais, mais il peut être blessé et rester alité quelques jours
+	var chance := (0.1 if win else 0.35) * (1.0 - equip_prot(boss))
+	if randf() < chance:
+		var days := randi_range(2, 4)
+		boss["blesse"] = int(main.day) + days
+		_log("Le boss est blessé (%d jours de repos)." % days)
+		return " Le boss est blessé et doit garder le lit %d jours." % days
+	add_xp("defense", 0.5)
+	return ""
+
+
+func buy_equip(id: String) -> void:
+	var cost := float(E.EQUIP[id]["prix"]) * float(main.era_price_mult())
+	if main.money < cost:
+		main.show_banner("Pas assez d'argent pour ça.")
+		return
+	main.money -= cost
+	armory[id] = int(armory.get(id, 0)) + 1
+	main.play_sfx("cash", -8.0)
+	main.show_banner("Sal le Borgne glisse un paquet sous le comptoir : %s." % E.EQUIP[id]["nom"])
+	refresh()
+
+
+func _slot_choices(slot: String, current: String) -> Array:
+	var out := [""]
+	for id in E.EQUIP:
+		if E.EQUIP[id]["slot"] == slot and (int(armory.get(id, 0)) > 0 or id == current):
+			out.append(id)
+	return out
+
+
+func cycle_equip(target: Dictionary, slot: String) -> void:
+	var cur := String(target.get(slot, ""))
+	var ch := _slot_choices(slot, cur)
+	var i := ch.find(cur)
+	var nxt: String = ch[(i + 1) % ch.size()]
+	if cur != "":
+		armory[cur] = int(armory.get(cur, 0)) + 1
+	if nxt != "":
+		armory[nxt] = int(armory.get(nxt, 0)) - 1
+	target[slot] = nxt
+	refresh()
+
+
+func cycle_man_equip(id: int, slot: String) -> void:
+	for m in men:
+		if int(m["id"]) == id:
+			cycle_equip(m, slot)
+			return
+
+
+func auto_equip() -> void:
+	# chacun reçoit la meilleure arme et la meilleure protection disponibles, les plus forts d'abord
+	var order := men.duplicate()
+	order.sort_custom(func(a, b): return int(a["combat"]) > int(b["combat"]))
+	for slot in ["arme", "protection"]:
+		var key := "combat" if slot == "arme" else "protection"
+		for m in order:
+			var best := String(m.get(slot, ""))
+			var best_v := float(E.EQUIP[best][key]) if E.EQUIP.has(best) else 0.0
+			for id in E.EQUIP:
+				if E.EQUIP[id]["slot"] == slot and int(armory.get(id, 0)) > 0 and float(E.EQUIP[id][key]) > best_v:
+					best = id
+					best_v = float(E.EQUIP[id][key])
+			var cur := String(m.get(slot, ""))
+			if best != cur:
+				if cur != "":
+					armory[cur] = int(armory.get(cur, 0)) + 1
+				armory[best] = int(armory.get(best, 0)) - 1
+				m[slot] = best
+	main.show_banner("Tes hommes se servent dans l'armurerie.")
+	refresh()
+
+
+func _equip_name(id: String) -> String:
+	return String(E.EQUIP[id]["nom"]) if E.EQUIP.has(id) else "aucune"
+
+
+func _tab_market(c: VBoxContainer) -> void:
+	c.add_child(main._wrap("Au fond d'un garage de Bridgeport, Sal le Borgne vend tout ce qui ne s'achète pas en magasin. Les armes augmentent la force au combat, les protections réduisent le risque de mourir (ou, pour le boss, d'être blessé). Ce que tu achètes va dans l'armurerie ; équipe ensuite tes hommes dans l'onglet Hommes de main ou avec le bouton ci-dessous.", 13, MUTED))
+	for id in E.EQUIP:
+		var iid: String = id
+		var ed: Dictionary = E.EQUIP[id]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(_fixed(main._lbl(ed["nom"], 15, GOLD), 260))
+		var eff := ("+%d combat" % int(ed["combat"])) if ed["slot"] == "arme" else ("−%d %% de risque" % int(float(ed["protection"]) * 100))
+		r.add_child(_fixed(main._lbl(eff, 14, GREEN), 140))
+		r.add_child(_fixed(main._lbl("en stock : %d" % int(armory.get(id, 0)), 14), 110))
+		var price := float(ed["prix"]) * float(main.era_price_mult())
+		var b = main._btn("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
+		b.disabled = main.money < price
+		r.add_child(b)
+		r.add_child(main._lbl(ed["info"], 12, MUTED))
+		c.add_child(r)
+	c.add_child(main._btn("Équiper automatiquement tous mes hommes", auto_equip, 15))
+	c.add_child(HSeparator.new())
+	_boss_panel(c)
+
+
+func _boss_panel(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Le Boss", 20, GOLD))
+	var st := "en pleine forme" if not boss_wounded() else "BLESSÉ, au lit jusqu'au jour %d" % int(boss["blesse"])
+	c.add_child(main._lbl("Force au combat %d · %s" % [int(boss_power()) if not boss_wounded() else 0, st], 15, RED if boss_wounded() else CREAM))
+	c.add_child(main._wrap("Le boss peut accompagner ses hommes pour attaquer un quartier ou braquer un camion : il part avec sa Cadillac. Il ne meurt jamais, mais il peut être blessé et rester alité quelques jours.", 12, MUTED))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 10)
+	r.add_child(main._btn("Arme : %s ▸" % _equip_name(String(boss.get("arme", ""))), func(): cycle_equip(boss, "arme"), 14))
+	r.add_child(main._btn("Protection : %s ▸" % _equip_name(String(boss.get("protection", ""))), func(): cycle_equip(boss, "protection"), 14))
+	c.add_child(r)
+
+
+func _fixed(n: Control, w: float) -> Control:
+	n.custom_minimum_size.x = w
+	return n
+
+
+
+func _set_offer_boss(on: bool) -> void:
+	offer_boss = on
+	_show_offer()
+
+
+func _drive(car: Node3D, pts: Array, spd: float, dt: float) -> bool:
+	# la voiture suit une liste de points ; renvoie vrai une fois arrivée au dernier
+	if pts.is_empty():
+		return true
+	var tgt: Vector3 = pts[0]
+	var d := tgt - car.position
+	d.y = 0.0
+	var dist := d.length()
+	var step := spd * dt
+	if dist <= step:
+		car.position = Vector3(tgt.x, car.position.y, tgt.z)
+		pts.remove_at(0)
+		P.spin_wheels(car, dist)
+		return pts.is_empty()
+	var dir := d / dist
+	car.position += dir * step
+	car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
+	P.spin_wheels(car, step)
+	return false
+
+
+func _park_cadillac() -> void:
+	if main.cadillac != null:
+		main.cadillac.position = Vector3(-2.6, 0, 2.6)
+		main.cadillac.rotation.y = PI
+
+
 # ================================================================== FENÊTRE « LA FAMILLE »
 
 func _build_ui() -> void:
@@ -1477,7 +1720,7 @@ func _build_ui() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
-	for t in [["carte", "Carte de Chicago (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["finances", "Argent sale & fédéraux"]]:
+	for t in [["carte", "Carte de Chicago (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["marche", "Marché noir"], ["finances", "Argent sale & fédéraux"]]:
 		var tid: String = t[0]
 		var b = main._btn(t[1], func(): open(tid), 15)
 		b.toggle_mode = true
@@ -1554,7 +1797,7 @@ func toggle(t: String) -> void:
 func refresh() -> void:
 	if not _visible():
 		return
-	for k in ["carte", "hommes", "boss", "finances"]:
+	for k in ["carte", "hommes", "boss", "marche", "finances"]:
 		ui["tab_" + k].button_pressed = tab == k
 	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
 	var c: VBoxContainer = ui["content"]
@@ -1567,6 +1810,8 @@ func refresh() -> void:
 			_tab_men(c)
 		"boss":
 			_tab_boss(c)
+		"marche":
+			_tab_market(c)
 		"finances":
 			_tab_finances(c)
 
@@ -1708,6 +1953,9 @@ func _district_panel(side: VBoxContainer) -> void:
 			var b5 = main._btn("Attaquer (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_attack(k), 14)
 			b5.disabled = idle_men.is_empty()
 			side.add_child(b5)
+			var b6 = main._btn("Attaquer avec le boss et la Cadillac (%d %%)" % int(win_chance(k, true) * 100), func(): act_attack(k, true), 14)
+			b6.disabled = idle_men.is_empty() or boss_wounded()
+			side.add_child(b6)
 	if idle_men.is_empty():
 		side.add_child(main._wrap("Aucun homme libre : recrute-en ou libère-en dans l'onglet Hommes de main.", 12, RED, 260))
 
@@ -1725,12 +1973,18 @@ func _tab_men(c: VBoxContainer) -> void:
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
 		r.add_child(_fixed(main._lbl(m["nom"], 15, GOLD), 330))
-		r.add_child(_fixed(main._lbl("Combat %d" % int(m["combat"]), 14), 90))
+		r.add_child(_fixed(main._lbl("Combat %d%s" % [int(m["combat"]), (" +%d" % equip_bonus(m)) if equip_bonus(m) > 0 else ""], 14), 90))
 		r.add_child(_fixed(main._lbl("Loyauté %d %%" % int(loy), 14, lcol), 120))
 		r.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m)), 14), 90))
 		r.add_child(_fixed(main._btn(post_name(m["poste"]) + " ▸", func(): cycle_post(mid), 14), 280))
 		r.add_child(main._btn("Renvoyer", func(): fire(mid), 13))
 		c.add_child(r)
+		var r3 := HBoxContainer.new()
+		r3.add_theme_constant_override("separation", 10)
+		r3.add_child(_fixed(main._lbl("", 12), 40))
+		r3.add_child(main._btn("Arme : %s ▸" % _equip_name(String(m.get("arme", ""))), func(): cycle_man_equip(mid, "arme"), 12))
+		r3.add_child(main._btn("Protection : %s ▸" % _equip_name(String(m.get("protection", ""))), func(): cycle_man_equip(mid, "protection"), 12))
+		c.add_child(r3)
 	var bb = main._btn("Une enveloppe pour chacun (+10 loyauté) · %s" % main._usd(5.0 * men.size()), bonus_all, 14)
 	bb.disabled = men.is_empty() or main.money < 5.0 * men.size()
 	c.add_child(bb)
@@ -1750,16 +2004,11 @@ func _tab_men(c: VBoxContainer) -> void:
 		c.add_child(r2)
 
 
-func _fixed(n: Control, w: float) -> Control:
-	n.custom_minimum_size.x = w
-	return n
-
-
 # ------------------------------------------------------------------ onglet boss (arbre de compétences)
 
 func _tab_boss(c: VBoxContainer) -> void:
 	var need := E.xp_needed(level)
-	c.add_child(main._lbl("Le Boss — niveau %d" % level, 22, GOLD))
+	c.add_child(main._lbl("Le Boss — niveau %d%s" % [level, "  (blessé jusqu'au jour %d)" % int(boss["blesse"]) if boss_wounded() else ""], 22, RED if boss_wounded() else GOLD))
 	var bar := ProgressBar.new()
 	bar.max_value = need
 	bar.value = xp
@@ -1841,7 +2090,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss}
 
 
 func load_data(d: Dictionary) -> void:
@@ -1872,7 +2121,10 @@ func load_data(d: Dictionary) -> void:
 		var p := String(m.get("poste", "libre"))
 		if not E.POSTES.has(p) and not E.DISTRICTS.has(p) and p != "mission":
 			p = "libre"
-		men.append({"id": int(m.get("id", 0)), "nom": String(m.get("nom", "?")), "combat": int(m.get("combat", 5)), "loyaute": float(m.get("loyaute", 60)), "poste": p})
+		var wpn := String(m.get("arme", ""))
+		var prt := String(m.get("protection", ""))
+		men.append({"id": int(m.get("id", 0)), "nom": String(m.get("nom", "?")), "combat": int(m.get("combat", 5)), "loyaute": float(m.get("loyaute", 60)), "poste": p,
+			"arme": wpn if E.EQUIP.has(wpn) else "", "protection": prt if E.EQUIP.has(prt) else ""})
 	next_man_id = int(d.get("next_man_id", men.size() + 1))
 	dirty = float(d.get("dirty", 0.0))
 	fronts = []
@@ -1881,6 +2133,15 @@ func load_data(d: Dictionary) -> void:
 			fronts.append(String(f))
 	evidence = float(d.get("evidence", 0.0))
 	fed_active = bool(d.get("fed_active", false))
+	armory = {}
+	var arm_d = d.get("armory", {})
+	if typeof(arm_d) == TYPE_DICTIONARY:
+		for ak in arm_d:
+			if E.EQUIP.has(ak):
+				armory[ak] = int(arm_d[ak])
+	var boss_d = d.get("boss", {})
+	if typeof(boss_d) == TYPE_DICTIONARY:
+		boss = {"arme": String(boss_d.get("arme", "")), "protection": String(boss_d.get("protection", "")), "blesse": int(boss_d.get("blesse", 0))}
 	missions = []
 	for ms in d.get("missions", []):
 		var ids := []

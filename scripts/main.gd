@@ -56,6 +56,7 @@ var salon_sign: Label3D
 var salon_slots: Array = []         # visites en cours : {end, ctype}
 var salon_pending := 0              # visiteurs en route
 var side_acc := 0.0
+var patrol_cooldown := 0.0          # pas de nouvel arrêt avant cette minute de jeu
 var patrol := {}                    # voiture de police en cours
 var dlg_speed := 1.0
 
@@ -2503,15 +2504,19 @@ func _hourly() -> void:
 	var after := repealed()
 	if licensed and not after:
 		return
-	var p_pass := (0.10 + heat / 100.0 * 0.10) if after else (0.12 + heat / 100.0 * 0.12)
+	var p_pass := (0.06 + heat / 100.0 * 0.06) if after else (0.07 + heat / 100.0 * 0.08)
 	if randf() > p_pass:
 		return
-	var stop_chance := 0.25 + heat / 100.0 * 0.55
+	var stop_chance := 0.12 + heat / 100.0 * 0.33
 	if after:
-		stop_chance = 0.35 if bar_open() else 0.0
+		stop_chance = 0.3 if bar_open() else 0.0
 	elif not bar_open():
 		stop_chance *= 0.3
+	if game_min < patrol_cooldown:      # il est passé récemment : il se contente de rouler
+		stop_chance = 0.0
 	var stops := randf() < stop_chance
+	if stops:
+		patrol_cooldown = game_min + 1440.0 * randf_range(2.0, 4.0)
 	var car := P.police_car(level0, Vector3(58, 0, 4.6), PI)
 	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 

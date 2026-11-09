@@ -35,115 +35,172 @@ func setup(m, k: String, coat: Color, hat_color: Color, hat_style := "fedora") -
 	_build(coat, hat_color, hat_style)
 
 
+# ------------------------------------------------------------------ fabrication du personnage
+# matériaux et maillages partagés entre tous les personnages (beaucoup plus léger pour la carte graphique)
+static var _mat_cache := {}
+static var _mesh_cache := {}
+
+
 func _mat(c: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = 0.85
+	var key := c.to_html()
+	if not _mat_cache.has(key):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 0.85
+		_mat_cache[key] = m
+	return _mat_cache[key]
+
+
+func _shape(kind_s: String, a: float, b := 0.0, c := 0.0) -> Mesh:
+	var key := "%s_%.3f_%.3f_%.3f" % [kind_s, a, b, c]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var m: Mesh
+	match kind_s:
+		"box":
+			var bm := BoxMesh.new()
+			bm.size = Vector3(a, b, c)
+			m = bm
+		"cyl":
+			var cm := CylinderMesh.new()
+			cm.top_radius = a
+			cm.bottom_radius = b
+			cm.height = c
+			cm.radial_segments = 12
+			cm.rings = 1
+			m = cm
+		"cap":
+			var pm := CapsuleMesh.new()
+			pm.radius = a
+			pm.height = b
+			pm.radial_segments = 10
+			pm.rings = 3
+			m = pm
+		_:
+			var sm := SphereMesh.new()
+			sm.radius = a
+			sm.height = a * 2.0
+			sm.radial_segments = 12
+			sm.rings = 6
+			m = sm
+	_mesh_cache[key] = m
 	return m
 
 
-func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D:
+func _part(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D, scl := Vector3.ONE, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.position = pos
+	mi.scale = scl
+	mi.rotation = rot
 	mi.material_override = _mat(c)
 	parent.add_child(mi)
 	return mi
 
 
+func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D:
+	return _part(mesh, pos, c, parent)
+
+
 func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	_body = Node3D.new()
 	add_child(_body)
-	var skin := Color(0.85, 0.68, 0.52)
+	var skins := [Color(0.88, 0.71, 0.56), Color(0.8, 0.6, 0.45), Color(0.62, 0.44, 0.3), Color(0.92, 0.76, 0.62)]
+	var skin: Color = skins[randi() % skins.size()]
+	var hair_cols := [Color(0.12, 0.08, 0.05), Color(0.3, 0.18, 0.08), Color(0.55, 0.38, 0.18), Color(0.08, 0.07, 0.07), Color(0.6, 0.6, 0.58)]
+	var hair: Color = hair_cols[randi() % hair_cols.size()]
 	var dress := kind == "serveuse" or kind == "hotesse"
+	var trousers := coat.darkened(0.35) if kind in ["passant", "flic", "garde", "gangster"] else Color(0.1, 0.09, 0.08)
+	if kind == "barman":
+		trousers = Color(0.08, 0.08, 0.09)
+	var long_coat := hat_style == "fedora" and not dress and kind != "pianiste" and randf() < 0.6
+	# ---- jambes : cuisse, mollet et chaussure, articulées à la hanche
 	for i in 2:
 		var pivot := Node3D.new()
-		pivot.position = Vector3(-0.08 if i == 0 else 0.08, 0.5, 0)
-		var lm := BoxMesh.new()
-		lm.size = Vector3(0.09 if dress else 0.1, 0.5, 0.11)
-		_mesh(lm, Vector3(0, -0.25, 0), skin.darkened(0.2) if dress else Color(0.08, 0.07, 0.06), pivot)
-		var shoe := BoxMesh.new()
-		shoe.size = Vector3(0.11, 0.06, 0.2)
-		_mesh(shoe, Vector3(0, -0.48, 0.04), Color(0.05, 0.04, 0.03) if not dress else Color(0.3, 0.05, 0.05), pivot)
+		pivot.position = Vector3(-0.075 if i == 0 else 0.075, 0.52, 0)
 		_body.add_child(pivot)
+		if dress:
+			_part(_shape("cap", 0.04, 0.5), Vector3(0, -0.25, 0), skin.darkened(0.1), pivot)
+			_part(_shape("box", 0.075, 0.07, 0.16), Vector3(0, -0.49, 0.03), Color(0.25, 0.04, 0.05), pivot)
+		else:
+			_part(_shape("cap", 0.062, 0.32), Vector3(0, -0.13, 0), trousers, pivot)
+			_part(_shape("cap", 0.052, 0.3), Vector3(0, -0.35, 0), trousers, pivot)
+			_part(_shape("box", 0.095, 0.065, 0.2), Vector3(0, -0.5, 0.035), Color(0.05, 0.04, 0.03), pivot)
 		if i == 0:
 			_leg_l = pivot
 		else:
 			_leg_r = pivot
-	var tm := CylinderMesh.new()
-	tm.top_radius = 0.16
-	tm.bottom_radius = 0.3 if dress else 0.22
-	tm.height = 0.7
-	tm.radial_segments = 10
-	_mesh(tm, Vector3(0, 0.85, 0), coat, _body)
-	if kind == "serveuse":
-		var apron := BoxMesh.new()
-		apron.size = Vector3(0.28, 0.4, 0.04)
-		_mesh(apron, Vector3(0, 0.78, 0.22), Color(0.95, 0.95, 0.92), _body)
-	# bras (pour tenir un plateau ou jouer du piano)
-	_arm = Node3D.new()
-	_arm.position = Vector3(0.2, 1.1, 0)
-	var am := BoxMesh.new()
-	am.size = Vector3(0.08, 0.45, 0.08)
-	_mesh(am, Vector3(0, -0.22, 0), coat, _arm)
-	_body.add_child(_arm)
-	_arm2 = Node3D.new()
-	_arm2.position = Vector3(-0.2, 1.1, 0)
-	_mesh(am, Vector3(0, -0.22, 0), coat, _arm2)
-	_body.add_child(_arm2)
-	# mains, et cravate ou col pour les hommes
-	var hand := SphereMesh.new()
-	hand.radius = 0.045
-	hand.height = 0.09
-	_mesh(hand, Vector3(0, -0.46, 0), skin, _arm)
-	_mesh(hand, Vector3(0, -0.46, 0), skin, _arm2)
-	if not dress:
-		var shirt := BoxMesh.new()
-		shirt.size = Vector3(0.1, 0.22, 0.02)
-		_mesh(shirt, Vector3(0, 1.08, 0.175), Color(0.9, 0.88, 0.82), _body)
-		var tie := BoxMesh.new()
-		tie.size = Vector3(0.04, 0.2, 0.025)
+	# ---- bassin et buste (section ovale, épaules larges et taille plus fine)
+	if dress:
+		_part(_shape("cyl", 0.12, 0.27, 0.52), Vector3(0, 0.46, 0), coat, _body, Vector3(1, 1, 0.8))
+		_part(_shape("cyl", 0.15, 0.11, 0.4), Vector3(0, 0.9, 0), coat, _body, Vector3(1, 1, 0.68))
+		_part(_shape("cyl", 0.115, 0.115, 0.05), Vector3(0, 0.71, 0), coat.darkened(0.4), _body, Vector3(1, 1, 0.72))
+		_part(_shape("cap", 0.055, 0.34), Vector3(0, 1.07, 0), coat, _body, Vector3(1, 1, 0.75), Vector3(0, 0, PI / 2.0))
+		if kind == "serveuse":
+			_part(_shape("box", 0.26, 0.38, 0.02), Vector3(0, 0.6, 0.2), Color(0.96, 0.96, 0.93), _body)
+			_part(_shape("box", 0.3, 0.03, 0.18), Vector3(0, 0.72, 0.1), Color(0.96, 0.96, 0.93), _body)
+	else:
+		_part(_shape("box", 0.27, 0.14, 0.17), Vector3(0, 0.56, 0), trousers, _body)
+		_part(_shape("cyl", 0.17, 0.135, 0.5), Vector3(0, 0.86, 0), coat, _body, Vector3(1, 1, 0.64))
+		_part(_shape("cap", 0.068, 0.46), Vector3(0, 1.07, 0), coat, _body, Vector3(1, 1, 0.8), Vector3(0, 0, PI / 2.0))
+		if long_coat:
+			_part(_shape("cyl", 0.15, 0.19, 0.34), Vector3(0, 0.44, 0), coat, _body, Vector3(1, 1, 0.7))
+		if kind == "barman":
+			_part(_shape("cyl", 0.172, 0.137, 0.34), Vector3(0, 0.82, 0), Color(0.15, 0.1, 0.08), _body, Vector3(1, 1, 0.65))
+		# chemise, cravate et revers de veste
+		_part(_shape("box", 0.085, 0.17, 0.02), Vector3(0, 1.0, 0.1), Color(0.92, 0.9, 0.84), _body)
 		var tie_col := Color(0.45, 0.05, 0.06) if randf() < 0.5 else Color(0.12, 0.12, 0.3)
-		_mesh(tie, Vector3(0, 1.06, 0.19), tie_col, _body)
-	var hm := SphereMesh.new()
-	hm.radius = 0.12
-	hm.height = 0.24
-	_mesh(hm, Vector3(0, 1.32, 0), skin, _body)
+		if kind == "barman":
+			_part(_shape("box", 0.09, 0.035, 0.02), Vector3(0, 1.08, 0.112), Color(0.05, 0.05, 0.05), _body)
+		else:
+			_part(_shape("box", 0.035, 0.17, 0.02), Vector3(0, 0.99, 0.113), tie_col, _body)
+		for side in [-1.0, 1.0]:
+			_part(_shape("box", 0.035, 0.2, 0.02), Vector3(0.05 * side, 0.99, 0.108), coat.darkened(0.25), _body, Vector3.ONE, Vector3(0, 0, -0.32 * side))
+		_part(_shape("sph", 0.012), Vector3(0, 0.84, 0.105), Color(0.1, 0.1, 0.1), _body)
+		_part(_shape("sph", 0.012), Vector3(0, 0.76, 0.1), Color(0.1, 0.1, 0.1), _body)
+	# ---- bras : épaule, bras, avant-bras légèrement plié, main
+	var sleeve := coat if kind != "barman" else Color(0.94, 0.93, 0.9)
+	for j in 2:
+		var sh := Node3D.new()
+		sh.position = Vector3(0.215 if j == 0 else -0.215, 1.08, 0)
+		_body.add_child(sh)
+		_part(_shape("cap", 0.05, 0.3), Vector3(0, -0.13, 0), sleeve, sh)
+		var elbow := Node3D.new()
+		elbow.position = Vector3(0, -0.27, 0)
+		elbow.rotation.x = -0.18
+		sh.add_child(elbow)
+		_part(_shape("cap", 0.043, 0.27), Vector3(0, -0.12, 0), sleeve, elbow)
+		_part(_shape("sph", 0.042), Vector3(0, -0.27, 0.01), skin, elbow, Vector3(0.85, 1.1, 0.9))
+		if j == 0:
+			_arm = sh
+		else:
+			_arm2 = sh
+	# ---- cou et tête : visage ovale, nez, yeux, oreilles
+	_part(_shape("cyl", 0.045, 0.05, 0.09), Vector3(0, 1.16, 0), skin, _body)
+	_part(_shape("sph", 0.105), Vector3(0, 1.3, 0), skin, _body, Vector3(0.9, 1.12, 0.98))
+	_part(_shape("box", 0.024, 0.045, 0.035), Vector3(0, 1.29, 0.1), skin.darkened(0.08), _body)
+	for ex in [-0.035, 0.035]:
+		_part(_shape("sph", 0.012), Vector3(ex, 1.325, 0.092), Color(0.08, 0.06, 0.05), _body)
+		_part(_shape("sph", 0.024), Vector3(ex * 2.85, 1.3, 0.0), skin.darkened(0.05), _body, Vector3(0.5, 1.0, 0.8))
+	if not dress and randf() < 0.3:
+		_part(_shape("box", 0.07, 0.015, 0.012), Vector3(0, 1.255, 0.098), hair, _body)        # moustache
+	# ---- coiffure et chapeau
 	match hat_style:
 		"fedora":
-			var bm := CylinderMesh.new()
-			bm.top_radius = 0.2
-			bm.bottom_radius = 0.2
-			bm.height = 0.025
-			bm.radial_segments = 12
-			_mesh(bm, Vector3(0, 1.4, 0), hat_color, _body)
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.1
-			cm.bottom_radius = 0.12
-			cm.height = 0.13
-			cm.radial_segments = 10
-			_mesh(cm, Vector3(0, 1.47, 0), hat_color, _body)
+			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
+			_part(_shape("cyl", 0.2, 0.2, 0.02), Vector3(0, 1.4, 0), hat_color, _body, Vector3(1, 1, 0.92))
+			_part(_shape("cyl", 0.095, 0.115, 0.13), Vector3(0, 1.47, 0), hat_color, _body, Vector3(1, 1, 0.88))
+			_part(_shape("cyl", 0.117, 0.117, 0.03), Vector3(0, 1.425, 0), Color(0.08, 0.06, 0.05) if hat_color.v > 0.3 else Color(0.35, 0.1, 0.08), _body, Vector3(1, 1, 0.88))
 		"cap":
-			var cap := CylinderMesh.new()
-			cap.top_radius = 0.14
-			cap.bottom_radius = 0.13
-			cap.height = 0.07
-			cap.radial_segments = 10
-			_mesh(cap, Vector3(0, 1.43, 0), hat_color, _body)
-			var visor := BoxMesh.new()
-			visor.size = Vector3(0.14, 0.02, 0.12)
-			_mesh(visor, Vector3(0, 1.41, 0.15), hat_color.darkened(0.3), _body)
+			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
+			_part(_shape("cyl", 0.135, 0.125, 0.07), Vector3(0, 1.425, -0.01), hat_color, _body)
+			_part(_shape("box", 0.15, 0.02, 0.12), Vector3(0, 1.4, 0.14), hat_color.darkened(0.3), _body)
 		"bun":
-			var hair := SphereMesh.new()
-			hair.radius = 0.13
-			hair.height = 0.2
-			_mesh(hair, Vector3(0, 1.38, -0.02), Color(0.25, 0.14, 0.08), _body)
-			var b2 := SphereMesh.new()
-			b2.radius = 0.07
-			b2.height = 0.14
-			_mesh(b2, Vector3(0, 1.4, -0.14), Color(0.25, 0.14, 0.08), _body)
+			var hc := hair if randf() < 0.7 else Color(0.85, 0.7, 0.35)
+			_part(_shape("sph", 0.115), Vector3(0, 1.345, -0.015), hc, _body, Vector3(1.0, 0.85, 1.0))
+			_part(_shape("sph", 0.065), Vector3(0, 1.38, -0.13), hc, _body)
 		_:
-			pass
+			_part(_shape("sph", 0.11), Vector3(0, 1.345, -0.012), hair, _body, Vector3(0.96, 0.72, 1.0))
 
 
 func sit(on: bool) -> void:

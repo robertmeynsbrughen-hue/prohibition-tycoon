@@ -163,6 +163,8 @@ func daily_costs() -> float:
 	var c := 0.0
 	for m in men:
 		c += salary(m)
+		if m["poste"] == "hopital":
+			c += 5.0 * float(main.era_price_mult())
 	return c
 
 
@@ -185,8 +187,8 @@ func recruit(idx: int) -> void:
 func fire(id: int) -> void:
 	for m in men:
 		if int(m["id"]) == id:
-			if m["poste"] == "mission":
-				main.show_banner("%s est en mission : attends son retour pour le renvoyer." % m["nom"])
+			if m["poste"] in ["mission", "hopital", "prison"]:
+				main.show_banner("%s n'est pas là (%s) : attends son retour pour le renvoyer." % [m["nom"], post_name(m["poste"]).to_lower()])
 				return
 			men.erase(m)
 			_log("%s est renvoyé." % m["nom"])
@@ -200,8 +202,8 @@ func cycle_post(id: int) -> void:
 	for m in men:
 		if int(m["id"]) == id:
 			var p: String = m["poste"]
-			if p == "mission":
-				main.show_banner("%s est en mission, il revient bientôt." % m["nom"])
+			if p in ["mission", "hopital", "prison"]:
+				main.show_banner("%s n'est pas disponible (%s)." % [m["nom"], post_name(p).to_lower()])
 				return
 			var i := order.find(p)
 			m["poste"] = order[(i + 1) % order.size()] if i >= 0 else "libre"
@@ -242,6 +244,10 @@ func post_name(p: String) -> String:
 		return "Garnison : " + E.DISTRICTS[p]["nom"]
 	if p == "mission":
 		return "En mission"
+	if p == "hopital":
+		return "À l'hôpital"
+	if p == "prison":
+		return "En prison"
 	return p
 
 
@@ -254,6 +260,116 @@ func update_guards() -> void:
 func _kill_man(m: Dictionary, why: String) -> void:
 	men.erase(m)
 	_log("%s %s." % [m["nom"], why])
+
+
+# ================================================================== HÔPITAL ET PRISON
+
+func _casualty(m: Dictionary, where: String) -> String:
+	# un homme touché n'est plus forcément mort : souvent, il finit à l'hôpital
+	var death := 0.4 * (1.0 - equip_prot(m) * 0.5)
+	if randf() < death:
+		_kill_man(m, "est mort " + where)
+		return "%s est mort %s." % [m["nom"], where]
+	var days := randi_range(2, 5)
+	m["poste"] = "hopital"
+	m["jusqu"] = int(main.day) + days
+	_log("%s blessé %s : %d jours d'hôpital." % [m["nom"], where, days])
+	update_guards()
+	return "%s est blessé %s : %d jours d'hôpital." % [m["nom"], where, days]
+
+
+func _arrest(m: Dictionary, where: String) -> String:
+	var days := randi_range(6, 12)
+	m["poste"] = "prison"
+	m["jusqu"] = int(main.day) + days
+	_log("%s arrêté à %s (%d jours)." % [m["nom"], where, days])
+	update_guards()
+	return "%s a été arrêté : %d jours de prison, sauf caution (Famille → Hommes de main)." % [m["nom"], days]
+
+
+func bail_cost(m: Dictionary) -> float:
+	return snappedf((40.0 + int(m["combat"]) * 10.0) * float(main.era_price_mult()), 5.0)
+
+
+func lawyer_cost() -> float:
+	return snappedf(60.0 * float(main.era_price_mult()), 5.0)
+
+
+func lawyer_chance() -> float:
+	var c := 0.6
+	if pol != null and pol.has_contact("juge"):
+		c += 0.2
+	if pol != null and pol.has_lt("consigliere"):
+		c += 0.1
+	return minf(c, 0.95)
+
+
+func _talk_chance(m: Dictionary) -> float:
+	# plus il est déloyal, plus il risque de se mettre à table
+	return clampf(0.08 * (1.4 - float(m["loyaute"]) / 100.0), 0.01, 0.15)
+
+
+func _find_man(id: int) -> Dictionary:
+	for m in men:
+		if int(m["id"]) == id:
+			return m
+	return {}
+
+
+func pay_bail(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty() or m["poste"] != "prison":
+		return
+	var cost := bail_cost(m)
+	if main.money < cost:
+		return
+	main.money -= cost
+	m["poste"] = "libre"
+	m["loyaute"] = minf(100.0, float(m["loyaute"]) + 10.0)
+	main.show_banner("Caution payée : %s sort de prison et te remercie." % m["nom"])
+	_show_missions()
+	refresh()
+
+
+func send_lawyer(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty() or m["poste"] != "prison":
+		return
+	var cost := lawyer_cost()
+	if main.money < cost:
+		return
+	main.money -= cost
+	if randf() < lawyer_chance():
+		m["poste"] = "libre"
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 6.0)
+		main.show_banner("Me Fitzgerald a trouvé un vice de procédure : %s est libre." % m["nom"])
+	else:
+		m["jusqu"] = int(m.get("jusqu", 0)) + 3
+		main.show_banner("Le juge n'a rien voulu entendre : %s prend 3 jours de plus." % m["nom"])
+	_show_missions()
+	refresh()
+
+
+func _hospital_prison_day() -> void:
+	for m in men.duplicate():
+		var until := int(m.get("jusqu", 0))
+		if m["poste"] == "hopital" and int(main.day) >= until:
+			m["poste"] = "libre"
+			main.show_banner("%s sort de l'hôpital, remis sur pied." % m["nom"])
+		elif m["poste"] == "prison":
+			if int(main.day) >= until:
+				m["poste"] = "libre"
+				m["loyaute"] = maxf(0.0, float(m["loyaute"]) - 10.0)
+				main.show_banner("%s a purgé sa peine et revient… un peu amer de ne pas avoir été aidé." % m["nom"])
+			elif randf() < _talk_chance(m):
+				men.erase(m)
+				if fed_active:
+					evidence = minf(100.0, evidence + 15.0)
+				main.heat = minf(100.0, float(main.heat) + 12.0)
+				main.show_banner("%s a craqué en prison et parle aux fédéraux ! (preuves +15, pression +12)" % m["nom"])
+				_log("%s a parlé aux fédéraux." % m["nom"])
+	update_guards()
+	_show_missions()
 
 
 # ================================================================== QUARTIERS
@@ -370,8 +486,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 		var msg := "Mission ratée : les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
 		if randf() < 0.3:
 			var victim: Dictionary = team[randi() % team.size()]
-			_kill_man(victim, "a été arrêté à " + nm)
-			msg += " %s a été arrêté." % victim["nom"]
+			msg += " " + _arrest(victim, nm)
 		main.heat = minf(100.0, float(main.heat) + 8.0)
 		main.show_banner(msg)
 		_log("Racket raté à %s." % nm)
@@ -383,6 +498,11 @@ func _resolve_mission(ms: Dictionary) -> void:
 func _show_missions() -> void:
 	var p: PanelContainer = ui["missions"]
 	var extra: Array = pol.run_lines() if pol != null else []
+	for mh in men:
+		if mh["poste"] == "hopital":
+			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
+		elif mh["poste"] == "prison":
+			extra.append("Prison : %s · libéré le jour %d (caution : Famille → Hommes de main)" % [mh["nom"], int(mh.get("jusqu", 0))])
 	p.visible = not missions.is_empty() or not extra.is_empty()
 	if not p.visible:
 		return
@@ -476,9 +596,9 @@ func destroy_evidence() -> void:
 	add_xp("preuves")
 	var m: Dictionary = idle_men[randi() % idle_men.size()]
 	if randf() < 0.2:
-		_kill_man(m, "s'est fait pincer en volant des dossiers fédéraux")
+		var atxt := _arrest(m, "les bureaux du Trésor")
 		evidence = minf(100.0, evidence + 10.0)
-		main.show_banner("%s a été arrêté dans les bureaux du Trésor… Les preuves ont un peu fondu quand même." % m["nom"])
+		main.show_banner("Pincé en plein vol de dossiers fédéraux ! " + atxt)
 	else:
 		main.show_banner("%s a fait disparaître des dossiers compromettants (preuves −25)." % m["nom"])
 	refresh()
@@ -568,6 +688,7 @@ func on_day() -> String:
 				rivals[to]["men"] = float(rivals[to]["men"]) + 1.0
 			_kill_man(m, "a trahi la famille" + (" et rejoint " + E.RIVALS[to]["nom"] if to != "" else ""))
 			main.show_banner("%s a trahi la famille !" % m["nom"])
+	_hospital_prison_day()
 	# racket
 	var rk := 0.0
 	for k in owned():
@@ -716,7 +837,7 @@ func _rival_attacks_district(r: String, k: String) -> void:
 		districts[k]["speakeasy"] = false
 		for m in garrison:
 			if dies(m, 0.5):
-				_kill_man(m, "est tombé en défendant " + nm)
+				_casualty(m, "en défendant " + nm)
 			else:
 				m["poste"] = "libre"
 		add_xp("attaque_subie")
@@ -973,8 +1094,7 @@ func _driveby_result() -> void:
 		var gvictim: Dictionary = guards[randi() % guards.size()] if not guards.is_empty() else {}
 		if not guards.is_empty() and dies(gvictim, 0.3):
 			var victim: Dictionary = gvictim
-			_kill_man(victim, "a été abattu devant Joe's")
-			extra = " %s n'a pas survécu." % victim["nom"]
+			extra = " " + _casualty(victim, "devant Joe's")
 			update_guards()
 		add_xp("attaque_subie")
 		main.play_sfx("glass")
@@ -1104,8 +1224,7 @@ func _ambush_result() -> void:
 		var evictim: Dictionary = es[randi() % es.size()] if not es.is_empty() else {}
 		if not es.is_empty() and dies(evictim, 0.3):
 			var victim: Dictionary = evictim
-			_kill_man(victim, "est tombé en escortant un camion")
-			extra = " %s y est resté." % victim["nom"]
+			extra = " " + _casualty(victim, "en escortant un camion")
 		add_xp("attaque_subie")
 		main.show_banner("%s a volé toute la cargaison du camion !%s Affecte des hommes à l'escorte (Famille → Hommes de main)." % [rn, extra])
 		_log("Camion dévalisé par %s." % rn)
@@ -1252,8 +1371,7 @@ func _battle_result() -> void:
 	var rn: String = E.RIVALS[r]["nom"]
 	var dead_txt := ""
 	for m in scene["our_dead"]:
-		_kill_man(m, "est tombé dans la ruelle O'Leary")
-		dead_txt += " " + String(m["nom"]) + " est tombé."
+		dead_txt += " " + _casualty(m, "dans la ruelle O'Leary")
 	rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - float(scene["their_dead"]))
 	if scene["boss"]:
 		var wtxt := _boss_after_fight(scene["win"])
@@ -1538,8 +1656,7 @@ func _heist_result() -> void:
 	var rn: String = E.RIVALS[r]["nom"]
 	var dead_txt := ""
 	for m in scene["our_dead"]:
-		_kill_man(m, "est tombé pendant le braquage d'un camion")
-		dead_txt += " " + String(m["nom"]) + " est tombé."
+		dead_txt += " " + _casualty(m, "pendant le braquage")
 	var truck: Node3D = scene["truck"]
 	if scene["boss"]:
 		var wtxt := _boss_after_fight(scene["win"])
@@ -2203,9 +2320,24 @@ func _tab_men(c: VBoxContainer) -> void:
 		r.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m)), 14), 90))
 		r.add_child(_fixed(main._btn(post_name(m["poste"]) + " ▸", func(): cycle_post(mid), 14), 280))
 		var fb = main._btn("Renvoyer", func(): fire(mid), 13)
-		fb.disabled = m["poste"] == "mission"
+		fb.disabled = m["poste"] in ["mission", "hopital", "prison"]
 		r.add_child(fb)
 		c.add_child(r)
+		if m["poste"] == "hopital":
+			c.add_child(main._lbl("        À l'hôpital du comté jusqu'au jour %d (soins : %s par jour)." % [int(m.get("jusqu", 0)), main._usd(5.0 * float(main.era_price_mult()))], 13, Color(0.6, 0.8, 1.0)))
+		elif m["poste"] == "prison":
+			var pr := HBoxContainer.new()
+			pr.add_theme_constant_override("separation", 8)
+			pr.add_child(main._lbl("        En prison jusqu'au jour %d — risque qu'il parle aux fédéraux : %d %% par jour" % [int(m.get("jusqu", 0)), int(_talk_chance(m) * 100)], 13, RED))
+			var bail := bail_cost(m)
+			var bb2 = main._btn("Payer la caution · %s" % main._usd(bail), func(): pay_bail(mid), 12)
+			bb2.disabled = main.money < bail
+			pr.add_child(bb2)
+			var lw := lawyer_cost()
+			var lb2 = main._btn("Envoyer l'avocat · %s (%d %%)" % [main._usd(lw), int(lawyer_chance() * 100)], func(): send_lawyer(mid), 12)
+			lb2.disabled = main.money < lw
+			pr.add_child(lb2)
+			c.add_child(pr)
 		var r3 := HBoxContainer.new()
 		r3.add_theme_constant_override("separation", 10)
 		r3.add_child(_fixed(main._lbl("", 12), 40))
@@ -2348,12 +2480,12 @@ func load_data(d: Dictionary) -> void:
 	men = []
 	for m in d.get("men", []):
 		var p := String(m.get("poste", "libre"))
-		if not E.POSTES.has(p) and not E.DISTRICTS.has(p) and p != "mission":
+		if not E.POSTES.has(p) and not E.DISTRICTS.has(p) and not (p in ["mission", "hopital", "prison"]):
 			p = "libre"
 		var wpn := String(m.get("arme", ""))
 		var prt := String(m.get("protection", ""))
 		men.append({"id": int(m.get("id", 0)), "nom": String(m.get("nom", "?")), "combat": int(m.get("combat", 5)), "loyaute": float(m.get("loyaute", 60)), "poste": p,
-			"arme": wpn if E.EQUIP.has(wpn) else "", "protection": prt if E.EQUIP.has(prt) else ""})
+			"arme": wpn if E.EQUIP.has(wpn) else "", "protection": prt if E.EQUIP.has(prt) else "", "jusqu": int(m.get("jusqu", 0))})
 	next_man_id = int(d.get("next_man_id", men.size() + 1))
 	dirty = float(d.get("dirty", 0.0))
 	fronts = []

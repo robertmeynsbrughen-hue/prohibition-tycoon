@@ -230,8 +230,7 @@ func _resolve_run(rn: Dictionary) -> void:
 		var dead := ""
 		for m2 in team:
 			if emp.dies(m2, 0.25):
-				emp._kill_man(m2, "est tombé en escortant la contrebande")
-				dead += " %s est tombé." % m2["nom"]
+				dead += " " + String(emp._casualty(m2, "en escortant la contrebande"))
 		main.show_banner("Une famille rivale a intercepté ta contrebande et volé les %d bouteilles.%s" % [qty, dead])
 		emp._log("Contrebande volée par des rivaux.")
 	else:

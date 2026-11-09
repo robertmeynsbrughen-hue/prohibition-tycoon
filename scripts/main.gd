@@ -12,7 +12,7 @@ const EMPIRE := preload("res://scripts/empire.gd")
 const FILM_SHADER := """
 shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
-uniform float sepia = 0.22;
+uniform float sepia = 0.14;
 uniform float grain = 0.045;
 uniform float vignette = 0.55;
 void fragment() {
@@ -260,10 +260,8 @@ func _build_environment() -> void:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.8
 	env.ssao_power = 1.4
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.55, 0.6, 0.7)
-	env.fog_density = 0.0035
-	env.fog_sky_affect = 0.0
+	# pas de brouillard de profondeur : avec la caméra orthographique, il recouvrait tout d'un voile uniforme
+	env.fog_enabled = false
 	# étalonnage « vieille pellicule » : couleurs un peu désaturées et chaudes
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.88
@@ -1743,13 +1741,17 @@ func _day_night() -> void:
 		env.background_color = Color(0.02, 0.02, 0.025)
 		env.ambient_light_color = Color(0.45, 0.42, 0.4)
 		env.ambient_light_energy = 0.35
-		env.fog_density = 0.0
+		env.adjustment_brightness = 1.0
+		env.adjustment_saturation = 0.88
 	else:
 		env.background_color = Color(0.55, 0.68, 0.85).lerp(Color(0.03, 0.04, 0.09), n)
 		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.25, 0.3, 0.5), n)
 		env.ambient_light_energy = lerpf(0.55, 0.3, n)
-		env.fog_light_color = Color(0.75, 0.72, 0.66).lerp(Color(0.12, 0.14, 0.22), n)
-		env.fog_density = (0.006 if weather != "clair" else 0.0035) * lerpf(1.0, 1.6, n)
+		# temps gris : image un peu plus sombre et terne, sans voile
+		var grey := weather != "clair"
+		env.adjustment_brightness = 0.88 if grey else 1.0
+		env.adjustment_saturation = 0.72 if grey else 0.88
+		env.adjustment_contrast = 1.12 if grey else 1.06
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
 	for l in lamps:
 		l.light_energy = n * 2.2

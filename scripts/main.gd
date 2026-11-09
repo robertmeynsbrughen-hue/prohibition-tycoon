@@ -3157,8 +3157,8 @@ func _daily_news() -> void:
 	if not daily_news_on:
 		return
 	# plus de bonnes nouvelles que de mauvaises : 55 % bonnes, 25 % neutres, 20 % mauvaises
-	var r := randf()
-	var want := "bon" if r < 0.55 else ("neutre" if r < 0.8 else "mauvais")
+	var roll := randf()
+	var want := "bon" if roll < 0.55 else ("neutre" if roll < 0.8 else "mauvais")
 	var pool := []
 	for i in D.DAILY_NEWS.size():
 		if D.DAILY_NEWS[i]["ton"] == want and not news_recent.has(i):

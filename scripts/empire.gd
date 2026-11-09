@@ -1005,7 +1005,18 @@ func start_ambush(t: Dictionary) -> void:
 func _ambush_process(dt: float) -> void:
 	var car: Node3D = scene["car"]
 	var t: Dictionary = scene["truck"]
-	var truck: Node3D = t["node"]
+	# le camion peut avoir déjà quitté la rue (et été supprimé) pendant que la voiture rivale s'enfuit
+	var tn = t.get("node", null)
+	var truck: Node3D = null
+	if tn != null and is_instance_valid(tn):
+		truck = tn
+	if truck == null and scene["phase"] != "leave":
+		car.queue_free()
+		for g0 in scene["gunmen"] + scene["escorts"]:
+			_free_node(g0)
+		t.erase("ambush_x")
+		scene = {}
+		return
 	var before := car.position.x
 	match scene["phase"]:
 		"arrive":

@@ -16,7 +16,39 @@ const DISTRICTS := {
 	"pilsen":       {"nom": "Pilsen",            "rect": [200, 350, 190, 160], "richesse": 1, "police": 1, "owner": "neutre"},
 	"bridgeport":   {"nom": "Bridgeport",        "rect": [400, 350, 190, 160], "richesse": 2, "police": 2, "owner": "novak"},
 	"south_side":   {"nom": "South Side",        "rect": [600, 350, 190, 160], "richesse": 2, "police": 2, "owner": "neutre"},
+	# Detroit (carte 800 x 515 : la rivière Detroit et le Canada en bas)
+	"hamtramck":       {"nom": "Hamtramck",       "ville": "detroit", "rect": [0, 0, 258, 145],     "richesse": 1, "police": 1, "owner": "neutre"},
+	"paradise_valley": {"nom": "Paradise Valley", "ville": "detroit", "rect": [268, 0, 258, 145],   "richesse": 2, "police": 1, "owner": "neutre"},
+	"grosse_pointe":   {"nom": "Grosse Pointe",   "ville": "detroit", "rect": [536, 0, 258, 145],   "richesse": 3, "police": 3, "owner": "neutre"},
+	"corktown":        {"nom": "Corktown",        "ville": "detroit", "rect": [0, 155, 258, 145],   "richesse": 1, "police": 1, "owner": "neutre"},
+	"downtown_det":    {"nom": "Downtown",        "ville": "detroit", "rect": [268, 155, 258, 145], "richesse": 3, "police": 3, "owner": "neutre"},
+	"greektown":       {"nom": "Greektown",       "ville": "detroit", "rect": [536, 155, 258, 145], "richesse": 2, "police": 2, "owner": "purple"},
+	"delray":          {"nom": "Delray",          "ville": "detroit", "rect": [0, 310, 258, 145],   "richesse": 1, "police": 1, "owner": "lacasse", "bonus": "whisky"},
+	"rivertown":       {"nom": "Rivertown (quais)", "ville": "detroit", "rect": [268, 310, 258, 145], "richesse": 2, "police": 2, "owner": "purple", "bonus": "whisky"},
+	"black_bottom":    {"nom": "Black Bottom",    "ville": "detroit", "rect": [536, 310, 258, 145], "richesse": 1, "police": 1, "owner": "lacasse", "bonus": "whisky"},
+	# New York (Manhattan et Brooklyn, l'East River en bas)
+	"harlem":          {"nom": "Harlem",          "ville": "newyork", "rect": [0, 0, 258, 145],     "richesse": 2, "police": 1, "owner": "neutre"},
+	"upper_east":      {"nom": "Upper East Side", "ville": "newyork", "rect": [268, 0, 258, 145],   "richesse": 3, "police": 3, "owner": "neutre"},
+	"hells_kitchen":   {"nom": "Hell's Kitchen",  "ville": "newyork", "rect": [536, 0, 258, 145],   "richesse": 1, "police": 2, "owner": "orourke"},
+	"chelsea":         {"nom": "Chelsea (docks)", "ville": "newyork", "rect": [0, 155, 258, 145],   "richesse": 2, "police": 2, "owner": "orourke", "bonus": "rhum"},
+	"broadway":        {"nom": "Broadway",        "ville": "newyork", "rect": [268, 155, 258, 145], "richesse": 3, "police": 3, "owner": "neutre"},
+	"bowery":          {"nom": "Bowery",          "ville": "newyork", "rect": [536, 155, 258, 145], "richesse": 1, "police": 1, "owner": "neutre"},
+	"little_italy_ny": {"nom": "Little Italy (NY)", "ville": "newyork", "rect": [0, 310, 258, 145], "richesse": 2, "police": 2, "owner": "marchetti"},
+	"wall_street":     {"nom": "Wall Street",     "ville": "newyork", "rect": [268, 310, 258, 145], "richesse": 3, "police": 3, "owner": "neutre", "bonus": "blanchiment"},
+	"brooklyn_docks":  {"nom": "Docks de Brooklyn", "ville": "newyork", "rect": [536, 310, 258, 145], "richesse": 2, "police": 1, "owner": "marchetti", "bonus": "rhum"},
 }
+
+# ------------------------------------------------------------------ les villes
+const CITIES := {
+	"chicago": {"nom": "Chicago", "home": "maxwell", "prix": 0.0, "acte": 1, "eau": "LAC MICHIGAN",
+		"info": "Ta ville natale."},
+	"detroit": {"nom": "Detroit", "home": "corktown", "prix": 4000.0, "acte": 3, "eau": "RIVIÈRE DETROIT · en face, le Canada (Windsor)",
+		"info": "La porte du whisky canadien : chaque quartier des quais que tu tiens fait passer 10 bouteilles par jour à l'entrepôt. Le Purple Gang et les Canadiens de Lacasse tiennent la rivière."},
+	"newyork": {"nom": "New York", "home": "bowery", "prix": 9000.0, "acte": 4, "eau": "EAST RIVER · le port de New York",
+		"info": "La plus grande ville du pays. Les docks font entrer le rhum des Caraïbes (Rum Row), Wall Street blanchit 400 $ par jour. Les Marchetti et la bande d'O'Rourke ne te laisseront pas faire."},
+}
+const CITY_BONUS_BOTTLES := 10        # bouteilles par jour et par quartier « quais »
+const WALLSTREET_LAUNDER := 400.0
 const HOME := "maxwell"
 const RACKET_BASE := 8.0              # $ par jour et par niveau de richesse
 const SPEAKEASY_PRICE := 1200.0
@@ -27,6 +59,10 @@ const RIVALS := {
 	"doyle":    {"nom": "Gang Doyle",       "boss": "Seamus Doyle",           "origine": "irlandais", "col": Color(0.3, 0.62, 0.35), "men": 10, "aggr": 0.5},
 	"lombardi": {"nom": "Famille Lombardi", "boss": "Don Salvatore Lombardi", "origine": "siciliens", "col": Color(0.75, 0.25, 0.2), "men": 14, "aggr": 0.4},
 	"novak":    {"nom": "Les Novak",        "boss": "Stan « le Boucher » Novak", "origine": "polonais", "col": Color(0.35, 0.45, 0.8), "men": 8, "aggr": 0.6},
+	"purple":   {"nom": "Purple Gang",      "boss": "Abe « le Violet » Kessler", "origine": "Detroit", "col": Color(0.55, 0.3, 0.7), "men": 14, "aggr": 0.55, "ville": "detroit"},
+	"lacasse":  {"nom": "Gang Lacasse",     "boss": "Jean-Baptiste « Frenchy » Lacasse", "origine": "canadiens français", "col": Color(0.25, 0.6, 0.65), "men": 10, "aggr": 0.45, "ville": "detroit"},
+	"marchetti": {"nom": "Famille Marchetti", "boss": "Don Vittorio Marchetti", "origine": "siciliens de New York", "col": Color(0.8, 0.45, 0.15), "men": 20, "aggr": 0.45, "ville": "newyork"},
+	"orourke":  {"nom": "Bande O'Rourke",   "boss": "Mickey « le Fou » O'Rourke", "origine": "irlandais de Hell's Kitchen", "col": Color(0.6, 0.65, 0.2), "men": 14, "aggr": 0.65, "ville": "newyork"},
 }
 const PLAYER_COL := Color(0.85, 0.7, 0.3)
 const NEUTRAL_COL := Color(0.35, 0.33, 0.3)
@@ -89,7 +125,23 @@ const EQUIP := {
 	"cuir":     {"nom": "Veste de cuir épais",     "slot": "protection", "prix": 20.0,  "protection": 0.2,  "info": "Mieux que rien."},
 	"gilet":    {"nom": "Gilet pare-balles",       "slot": "protection", "prix": 90.0,  "protection": 0.45, "info": "Plaques de coton et de soie tressée."},
 	"acier":    {"nom": "Plastron d'acier",        "slot": "protection", "prix": 200.0, "protection": 0.65, "info": "Lourd, mais il arrête presque tout."},
+	# Seconde Guerre mondiale : le matériel militaire « tombe des camions » à partir de son année de sortie
+	"colt1911": {"nom": "Colt M1911A1",            "slot": "arme", "prix": 45.0,  "combat": 3, "annee": [1940, 1, 1], "info": "Le .45 de l'armée : arrête net un homme."},
+	"garand":   {"nom": "Fusil M1 Garand",         "slot": "arme", "prix": 180.0, "combat": 8, "annee": [1941, 6, 1], "info": "Huit coups semi-automatiques. Le « meilleur outil de combat jamais conçu »."},
+	"carbine":  {"nom": "Carabine M1",             "slot": "arme", "prix": 140.0, "combat": 7, "annee": [1942, 3, 1], "info": "Légère, maniable, parfaite pour la voiture."},
+	"thompson_m1": {"nom": "Thompson M1A1",        "slot": "arme", "prix": 170.0, "combat": 8, "annee": [1942, 6, 1], "info": "La Tommy gun simplifiée pour l'armée : chargeur droit de 30 coups."},
+	"grease":   {"nom": "Pistolet-mitrailleur M3 « Grease Gun »", "slot": "arme", "prix": 160.0, "combat": 8, "annee": [1943, 3, 1], "info": "Moche, bon marché, et terriblement efficace."},
+	"bar_a2":   {"nom": "BAR M1918A2",             "slot": "arme", "prix": 320.0, "combat": 11, "annee": [1941, 1, 1], "info": "Le fusil-mitrailleur de l'escouade, avec bipied."},
+	"casque":   {"nom": "Casque M1 et gilet de toile", "slot": "protection", "prix": 120.0, "protection": 0.55, "annee": [1941, 9, 1], "info": "L'équipement du GI, revendu au marché noir."},
+	"flak":     {"nom": "Gilet pare-éclats M1 (« flak »)", "slot": "protection", "prix": 260.0, "protection": 0.75, "annee": [1943, 6, 1], "info": "Plaques d'acier au manganèse cousues dans la toile : conçu pour les équipages de bombardiers."},
 }
+
+static func era_ok(d: Dictionary, cal: Array) -> bool:
+	# vrai si l'objet est déjà sorti à la date [année, mois, jour] du calendrier
+	if not d.has("annee"):
+		return true
+	var a: Array = d["annee"]
+	return cal[0] * 10000 + cal[1] * 100 + cal[2] >= int(a[0]) * 10000 + int(a[1]) * 100 + int(a[2])
 const BOSS_BASE_COMBAT := 8
 
 # ------------------------------------------------------------------ réseau de corruption (pot-de-vin chaque semaine)
@@ -130,6 +182,10 @@ const PERSONALITIES := {
 	"doyle":    {"type": "Sanguin", "info": "Rancunier et colérique : les offenses comptent double, les cadeaux moins.", "rancune": 2.0, "cadeau": 0.6, "prix": 1.0},
 	"lombardi": {"type": "Calculateur", "info": "Tout s'achète : il accepte les accords contre de l'argent, et les respecte.", "rancune": 1.0, "cadeau": 1.4, "prix": 0.8},
 	"novak":    {"type": "Brutal", "info": "Ne respecte que la force : plus tu as de quartiers, plus il t'écoute.", "rancune": 1.3, "cadeau": 0.8, "prix": 1.2},
+	"purple":   {"type": "Brutal", "info": "Imprévisible et violent : il frappe d'abord et discute ensuite.", "rancune": 1.6, "cadeau": 0.7, "prix": 1.2},
+	"lacasse":  {"type": "Calculateur", "info": "Un contrebandier avant tout : les affaires passent avant l'honneur.", "rancune": 0.8, "cadeau": 1.3, "prix": 0.8},
+	"marchetti": {"type": "Calculateur", "info": "Un parrain à l'ancienne : patient, prudent et très bien protégé.", "rancune": 1.2, "cadeau": 1.2, "prix": 1.3},
+	"orourke":  {"type": "Sanguin", "info": "Complètement fou : la moindre offense déclenche une vendetta.", "rancune": 2.2, "cadeau": 0.6, "prix": 1.0},
 }
 
 # ------------------------------------------------------------------ élections municipales
@@ -169,4 +225,9 @@ const VEHICLES := {
 	"gmc":      {"nom": "Fourgon blindé GMC", "prix": 700.0, "attaque": 2, "protection": 10, "modele": "truck", "col": Color(0.22, 0.24, 0.26), "info": "Un coffre-fort sur roues, volé à une banque."},
 	"packard":  {"nom": "Packard Twelve blindée", "prix": 900.0, "attaque": 4, "protection": 8, "modele": "packard", "col": Color(0.06, 0.14, 0.1), "info": "Vitres pare-balles et plaques d'acier dans les portières."},
 	"duesenberg": {"nom": "Duesenberg Model J", "prix": 1500.0, "attaque": 6, "protection": 4, "modele": "duesenberg", "col": Color(0.82, 0.78, 0.66), "col2": Color(0.32, 0.16, 0.1), "info": "La plus belle voiture d'Amérique. Les rivaux pâlissent d'envie."},
+	# les années 40 : débloquées par le calendrier
+	"lincoln40": {"nom": "Lincoln Continental 1940", "prix": 1300.0, "attaque": 4, "protection": 3, "modele": "lincoln40", "annee": [1939, 10, 1], "col": Color(0.1, 0.12, 0.2), "col2": Color(0.85, 0.82, 0.72), "info": "Long capot, roue de secours sur le coffre : l'élégance moderne."},
+	"ford41":   {"nom": "Ford Super De Luxe 1941", "prix": 650.0, "attaque": 4, "protection": 2, "modele": "ford41", "annee": [1940, 10, 1], "col": Color(0.28, 0.06, 0.06), "info": "Le V8 nouvelle génération : rapide et discrète."},
+	"cadillac41": {"nom": "Cadillac Series 62 (1941)", "prix": 1800.0, "attaque": 5, "protection": 7, "modele": "cadillac41", "annee": [1940, 10, 1], "col": Color(0.02, 0.02, 0.025), "info": "Calandre en caisson et jupes d'ailes : la voiture des parrains de l'après-guerre."},
+	"dodge_wc": {"nom": "Dodge WC « Command Car » (surplus de l'armée)", "prix": 1100.0, "attaque": 5, "protection": 9, "modele": "dodge_wc", "annee": [1942, 6, 1], "col": Color(0.24, 0.27, 0.16), "col2": Color(0.55, 0.5, 0.36), "info": "Un véhicule de commandement « égaré » d'une base de l'armée. Increvable."},
 }

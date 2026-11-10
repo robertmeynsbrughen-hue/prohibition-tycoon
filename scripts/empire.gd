@@ -1778,7 +1778,18 @@ func _boss_after_fight(win: bool) -> String:
 	return ""
 
 
+func era_ok(d: Dictionary) -> bool:
+	return E.era_ok(d, main.cal_date())
+
+
+func era_text(d: Dictionary) -> String:
+	var a: Array = d.get("annee", [1930, 1, 1])
+	return "%s %d" % [D.MONTHS[int(a[1]) - 1], int(a[0])]
+
+
 func buy_equip(id: String) -> void:
+	if not era_ok(E.EQUIP[id]):
+		return
 	var cost := float(E.EQUIP[id]["prix"]) * float(main.era_price_mult())
 	if main.money < cost:
 		main.show_banner("Pas assez d'argent pour ça.")
@@ -1912,9 +1923,12 @@ func _tab_market(c: VBoxContainer) -> void:
 		r.add_child(_fixed(main._lbl(eff, 14, GREEN), 140))
 		r.add_child(_fixed(main._lbl("en stock : %d" % int(armory.get(id, 0)), 14), 110))
 		var price := float(ed["prix"]) * float(main.era_price_mult())
-		var b = main._btn("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
-		b.disabled = main.money < price
-		r.add_child(b)
+		if not era_ok(ed):
+			r.add_child(main._lbl("🔒 arrive en %s" % era_text(ed), 13, MUTED))
+		else:
+			var b = main._btn("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
+			b.disabled = main.money < price
+			r.add_child(b)
 		r.add_child(main._lbl(ed["info"], 12, MUTED))
 		c.add_child(r)
 	c.add_child(main._btn("Équiper automatiquement tous mes hommes", auto_equip, 15))
@@ -1985,6 +1999,8 @@ func car_name() -> String:
 
 
 func buy_car(id: String) -> void:
+	if not era_ok(E.VEHICLES[id]):
+		return
 	var cost := float(E.VEHICLES[id]["prix"]) * float(main.era_price_mult())
 	if owned_cars.has(id) or main.money < cost:
 		return
@@ -2022,6 +2038,8 @@ func _tab_garage(c: VBoxContainer) -> void:
 			r.add_child(main._lbl("✓ garée devant Joe's", 13, GREEN))
 		elif owned_cars.has(id):
 			r.add_child(main._btn("Prendre cette voiture", func(): use_car(vid), 13))
+		elif not era_ok(vd):
+			r.add_child(_fixed(main._lbl("🔒 sortie en %s" % era_text(vd), 13, MUTED), 150))
 		else:
 			var cost := float(vd["prix"]) * float(main.era_price_mult())
 			var b = main._btn("Acheter · %s" % main._usd(cost), func(): buy_car(vid), 13)

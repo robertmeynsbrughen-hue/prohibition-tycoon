@@ -178,6 +178,14 @@ const SALON_HEAT := 0.8             # pression ajoutée par visite
 const CROSS_X := -17.0              # Maxwell Street (perpendiculaire)
 const BACK_Z := -28.0               # la ruelle derrière le bar
 const ANNEX_Z := -18.5              # centre de l'arrière-cour
+const CASINO_PRICE := 1500.0        # transformation du sous-sol en casino (entrepôt requis)
+const CASINO_RENT := 8.0            # croupiers et videurs, par jour
+const CASINO_TABLES := {
+	"roulette":  {"nom": "Roulette", "prix": 0.0, "gain": 9.0, "info": "La reine du casino."},
+	"blackjack": {"nom": "Table de black-jack", "prix": 350.0, "gain": 7.0, "info": "Les joueurs affrontent le croupier : un revenu régulier."},
+	"des":       {"nom": "Table de dés (craps)", "prix": 250.0, "gain": 6.0, "info": "Bruyante et populaire, les ouvriers adorent."},
+	"prive":     {"nom": "Salon privé de poker", "prix": 600.0, "gain": 14.0, "cave_ext": true, "info": "Une table à gros enjeux dans la cave voûtée, pour les gens de Gold Coast."},
+}
 const STAND_TIR_PRICE := 400.0      # stand de tir dans la cour
 const TRIPOT_PRICE := 700.0         # tripot clandestin dans la cour
 const TRIPOT_RAKE := 1.3            # part de la maison par joueur et par heure (1930)
@@ -324,7 +332,7 @@ const DECOR := {
 		"brique":  {"nom": "Brique nue", "prix": 0.0, "info": "Simple et chaleureux : les ouvriers s'y sentent chez eux.", "ouvrier": 1.05},
 		"papier":  {"nom": "Papier peint Art déco", "prix": 80.0, "info": "Rayures dorées et motifs géométriques : le goût moderne.", "chic": 1.2, "prestige": 1},
 		"lambris": {"nom": "Lambris d'acajou", "prix": 150.0, "info": "Boiseries sombres et cossues : gangsters et gens chics adorent.", "gangster": 1.12, "chic": 1.12, "prestige": 2},
-		"velours": {"nom": "Tentures de velours rouge", "prix": 120.0, "info": "Ambiance feutrée de cabaret : les gangsters s'y attardent.", "gangster": 1.25, "prestige": 1},
+		"velours": {"nom": "Tentures de velours rouge", "prix": 120.0, "info": "Ambiance feutrée de cabaret : les gangsters s'y attardent.", "gangster": 1.25, "prestige": 1, "casino": 1.1},
 	}},
 	"sol": {"titre": "Sol", "options": {
 		"planches": {"nom": "Plancher de bois", "prix": 0.0, "info": "Le parquet d'origine, qui craque un peu.", "ouvrier": 1.03},
@@ -333,7 +341,7 @@ const DECOR := {
 	}},
 	"eclairage": {"titre": "Éclairage", "options": {
 		"ampoules": {"nom": "Ampoules chaudes", "prix": 0.0, "info": "Une lumière jaune et franche."},
-		"lustres":  {"nom": "Lustres en cristal", "prix": 200.0, "info": "Le grand chic : les gens de Gold Coast se pressent.", "chic": 1.3, "prestige": 2},
+		"lustres":  {"nom": "Lustres en cristal", "prix": 200.0, "info": "Le grand chic : les gens de Gold Coast se pressent.", "chic": 1.3, "prestige": 2, "casino": 1.15},
 		"neons":    {"nom": "Néons bleus", "prix": 80.0, "info": "Moderne et électrique : la jeunesse et les gangsters aiment.", "gangster": 1.15, "ouvrier": 1.05},
 		"lanternes": {"nom": "Lanternes tamisées", "prix": 70.0, "info": "Pénombre discrète : on remarque moins ce qui se passe ici (pression −15 %).", "heat": 0.85},
 	}},

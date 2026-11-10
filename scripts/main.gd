@@ -111,6 +111,12 @@ var deco_nodes := {}
 var bar_lights: Array = []
 var decor_extra: Node3D
 var cabaret := false
+var casino := false                  # sous-sol transformé en casino clandestin
+var casino_tables: Array = []
+var casino_people: Array = []
+var casino_node: Node3D
+var atelier_node: Node3D
+const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
 var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
 var mg                               # mini-jeux (minigames.gd)
 var act := ""                       # numéro programmé au cabaret
@@ -263,6 +269,7 @@ func _ready() -> void:
 	_build_site()
 	_build_annex()
 	_build_extensions()
+	_build_casino()
 	_build_stage()
 	_apply_decor()
 	_rebuild_seats()
@@ -919,13 +926,15 @@ func _build_basement() -> void:
 	P.light(g, Vector3(-3.6, y + 2.6, -10.4), 5.5, Color(1.0, 0.8, 0.5), 1.5)
 	P.label(g, "BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
 	_click_area(g, Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
+	atelier_node = Node3D.new()
+	g.add_child(atelier_node)
 	# établi d'embouteillage et étagère des bouteilles pleines
-	P.box(g, Vector3(2.4, 0.9, 0.8), Vector3(2.0, y + 0.45, -3.2), P.mat(Color(0.4, 0.28, 0.15)))
+	P.box(atelier_node, Vector3(2.4, 0.9, 0.8), Vector3(2.0, y + 0.45, -3.2), P.mat(Color(0.4, 0.28, 0.15)))
 	for i in 8:
-		P.cyl(g, 0.05, 0.3, Vector3(1.0 + i * 0.28, y + 1.05, -3.2), P.mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
-	P.box(g, Vector3(0.5, 2.2, 3.0), Vector3(5.6, y + 1.1, -9.0), P.mat(Color(0.3, 0.2, 0.1)))
-	P.label(g, "ATELIER", Vector3(2.2, y + 3.0, -9.3), 44, Color(1, 0.85, 0.5))
-	P.light(g, Vector3(2.2, y + 3.0, -8.0), 8.0, Color(1.0, 0.75, 0.45), 1.6)
+		P.cyl(atelier_node, 0.05, 0.3, Vector3(1.0 + i * 0.28, y + 1.05, -3.2), P.mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
+	P.box(atelier_node, Vector3(0.5, 2.2, 3.0), Vector3(5.6, y + 1.1, -9.0), P.mat(Color(0.3, 0.2, 0.1)))
+	P.label(atelier_node, "ATELIER", Vector3(2.2, y + 3.0, -9.3), 44, Color(1, 0.85, 0.5))
+	P.light(atelier_node, Vector3(2.2, y + 3.0, -8.0), 8.0, Color(1.0, 0.75, 0.45), 1.6)
 	P.label(g, "RÉSERVE", Vector3(-3.9, y + 2.4, -4.2), 40, Color(0.9, 0.8, 0.5))
 	storage_node = Node3D.new()
 	g.add_child(storage_node)
@@ -962,6 +971,8 @@ func _rebuild_storage() -> void:
 	var full := 0
 	for spf in D.SPIRITS:
 		full += int(verres[spf] / 10)
+	if casino:
+		full = 0
 	for i in mini(full, 60):
 		var bc := Color(0.75, 0.75, 0.7) if i % 2 == 0 else Color(0.6, 0.35, 0.1)
 		P.cyl(storage_node, 0.05, 0.3, Vector3(5.45, y + 0.4 + int(i / 15) * 0.5, -10.3 + (i % 15) * 0.18), P.emissive(bc, 0.2))
@@ -1061,6 +1072,8 @@ func can_place(type: String, loc: String, cell: Vector2i, rot: int, ignore_id :=
 	if loc == "" or not (loc in D.PLACEABLES[type]["locs"]):
 		return false
 	if loc == "entrepot" and not warehouse_owned:
+		return false
+	if loc == "cave" and casino:
 		return false
 	for c in _cells(type, cell, rot):
 		if _cell_blocked(loc, c):
@@ -1418,6 +1431,9 @@ func hire(kind: String, d: int) -> void:
 	if kind == "entrepot" and not warehouse_owned:
 		show_banner("Achète d'abord l'entrepôt.")
 		return
+	if kind == "cave" and casino and d > 0:
+		show_banner("Le sous-sol est devenu un casino : on ne distille plus qu'à l'entrepôt.")
+		return
 	if kind == "hotesse" and annex_level < 2:
 		show_banner("Ouvre d'abord la maison close (Bureau → Catalogue → Immobilier).")
 		return
@@ -1438,6 +1454,8 @@ func _daily_costs() -> float:
 		c += D.ANNEX_RENT
 	if annex_level >= 2:
 		c += D.SALON_RENT
+	if casino:
+		c += D.CASINO_RENT
 	for k in staff:
 		c += int(staff[k]) * float(D.STAFF[k]["salaire"]) * wage_mult()
 	c += ad_cost()
@@ -1805,6 +1823,7 @@ func _advance_time(gdt: float) -> void:
 	if int(before / 60.0) != int(game_min / 60.0):
 		_hourly()
 		_tripot_hour()
+		_casino_hour()
 		_cabaret_hour()
 		empire.on_hour()
 		_bar_event_roll()
@@ -4337,6 +4356,216 @@ func cycle_speakeasy() -> void:
 
 
 
+# ================================================================== CASINO DU SOUS-SOL (après l'entrepôt)
+
+func casino_open() -> bool:
+	if not casino or closed_until > 0.0:
+		return false
+	var h := hour()
+	return h >= 20.0 or h < 4.0
+
+
+func casino_hourly_gain() -> float:
+	var g := 0.0
+	for k in casino_tables:
+		g += float(D.CASINO_TABLES[k]["gain"])
+	var pres := clampf(1.0 + float(prestige) * 0.02, 1.0, 1.6)
+	return g * pres * era_price_mult() * (1.0 + 0.08 * sk("charisme")) * float(decor_val("casino"))
+
+
+func buy_casino() -> void:
+	if casino or not warehouse_owned or money < D.CASINO_PRICE:
+		return
+	money -= D.CASINO_PRICE
+	# on démonte l'atelier : les appareils du sous-sol sont revendus à moitié prix
+	var refund := 0.0
+	for o in placed.duplicate():
+		if o["loc"] != "cave":
+			continue
+		refund += float(D.PLACEABLES[o["type"]]["prix"]) * 0.5
+		for c in _cells(o["type"], o["cell"], o["rot"]):
+			occupancy["cave"].erase(c)
+		if is_instance_valid(o["node"]):
+			o["node"].queue_free()
+		placed.erase(o)
+	money += refund
+	# les matières premières partent à l'entrepôt, les distillateurs du sous-sol aussi (dans la limite des places)
+	for k in raw["cave"]:
+		raw["entrepot"][k] = int(raw["entrepot"].get(k, 0)) + int(raw["cave"][k])
+		raw["cave"][k] = 0
+	var moved: int = mini(int(staff["cave"]), int(D.STAFF["entrepot"]["max"]) - int(staff["entrepot"]))
+	staff["entrepot"] = int(staff["entrepot"]) + maxi(0, moved)
+	staff["cave"] = 0
+	_sync_staff_people()
+	_update_staff()
+	cart_dest = "entrepot"
+	casino = true
+	casino_tables = ["roulette"]
+	sel_id = -1
+	_after_layout_change()
+	_build_casino()
+	xp_gain("investissement")
+	set_level(1)
+	play_sfx("cash")
+	show_banner("Le sous-sol devient un casino clandestin ! Ouvert de 20 h à 4 h. Les appareils de l'atelier ont été revendus (%s) et le stock envoyé à l'entrepôt." % _usd(refund))
+	_refresh_office()
+
+
+func buy_casino_table(k: String) -> void:
+	if not casino or k in casino_tables:
+		return
+	var t: Dictionary = D.CASINO_TABLES[k]
+	if bool(t.get("cave_ext", false)) and not cave_ext:
+		return
+	if money < float(t["prix"]):
+		return
+	money -= float(t["prix"])
+	casino_tables.append(k)
+	xp_gain("investissement")
+	_build_casino()
+	play_sfx("cash")
+	show_banner("Nouvelle table au casino : %s." % t["nom"])
+	_refresh_office()
+
+
+func _casino_hour() -> void:
+	_casino_crowd()
+	if not casino_open():
+		return
+	var gain := casino_hourly_gain() * randf_range(0.6, 1.4)
+	money += gain
+	today["salon"] += gain
+	empire.dirty_income(gain)
+	heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")))
+	xp_gain("tripot")
+	if view_level == 1:
+		_float_text(Vector3(2.5, D.BASE_Y + 2.6, -8.5), "Casino +%s" % _usd(gain), Color(0.6, 1, 0.5))
+		audio_casino_tick()
+
+
+func _casino_crowd() -> void:
+	var want := 0
+	if casino_open():
+		want = mini(casino_tables.size() * 4, 16)
+	while casino_people.size() > want:
+		var p = casino_people.pop_back()
+		if is_instance_valid(p):
+			p.queue_free()
+	var spots: Array = []
+	for k in casino_tables:
+		var c: Vector3 = CASINO_POS[k]
+		for i in 4:
+			var ang := PI * 0.12 + i * PI * 0.25
+			spots.append([c + Vector3(cos(ang) * 1.5, 0, sin(ang) * 1.2), c])
+	while casino_people.size() < want and casino_people.size() < spots.size():
+		var sp: Array = spots[casino_people.size()]
+		var g = _make_walker(_pick_ctype())
+		people.erase(g)
+		g.get_parent().remove_child(g)
+		level1.add_child(g)
+		g.state = "idle"
+		var pos: Vector3 = sp[0]
+		g.position = Vector3(pos.x, D.BASE_Y, pos.z)
+		var ctr: Vector3 = sp[1]
+		g.rotation.y = atan2(ctr.x - pos.x, ctr.z - pos.z)
+		casino_people.append(g)
+
+
+func audio_casino_tick() -> void:
+	if randf() < 0.5:
+		play_sfx("cash", -14.0)
+	else:
+		play_sfx("clink", -12.0)
+
+
+func _build_casino() -> void:
+	if casino_node != null and is_instance_valid(casino_node):
+		casino_node.queue_free()
+	casino_node = null
+	if atelier_node != null:
+		atelier_node.visible = not casino
+	if not casino:
+		return
+	casino_node = Node3D.new()
+	level1.add_child(casino_node)
+	var g := casino_node
+	var y := D.BASE_Y
+	# moquette rouge à liseré doré, boiseries et miroirs
+	P.box(g, Vector3(7.6, 0.03, 8.8), Vector3(2.4, y + 0.015, -8.6), P.mat(Color(0.75, 0.6, 0.25), 0.4))
+	P.box(g, Vector3(7.2, 0.04, 8.4), Vector3(2.4, y + 0.02, -8.6), P.tmat(Color(0.5, 0.07, 0.08), "damier", 3.0, 0.95))
+	P.box(g, Vector3(7.4, 1.0, 0.08), Vector3(2.4, y + 0.5, -12.95), P.tmat(Color(0.35, 0.18, 0.1), "planche", 1.0, 0.5))
+	for mx in [0.6, 4.2]:
+		P.box(g, Vector3(2.0, 1.1, 0.05), Vector3(mx, y + 1.9, -12.95), P.metal(Color(0.8, 0.8, 0.82), 0.05))
+	for lp in [Vector3(1.0, y + 3.0, -10.4), Vector3(4.0, y + 3.0, -7.6)]:
+		P.light(g, lp, 7.0, Color(1.0, 0.82, 0.55), 1.8)
+		P.sphere(g, 0.32, lp + Vector3(0, 0.25, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5), true)
+		for k2 in 6:
+			var a := k2 * TAU / 6.0
+			P.sphere(g, 0.07, lp + Vector3(cos(a) * 0.42, 0.05, sin(a) * 0.42), P.emissive(Color(1.0, 0.95, 0.8), 3.0), true)
+	var lbl := P.label(g, "♦ CASINO ♠", Vector3(2.4, y + 3.1, -9.3), 50, Color(1.0, 0.8, 0.4))
+	lbl.modulate = Color(2.2, 1.6, 0.6)
+	# caisse aux jetons
+	P.box(g, Vector3(1.2, 1.1, 0.9), Vector3(5.4, y + 0.55, -12.3), P.tmat(Color(0.35, 0.18, 0.1), "planche", 1.0, 0.5))
+	for bx in 5:
+		P.cyl(g, 0.015, 1.0, Vector3(4.9 + bx * 0.25, y + 1.6, -11.85), P.metal(Color(0.85, 0.7, 0.3)))
+	P.label(g, "JETONS", Vector3(5.4, y + 2.3, -12.0), 28, Color(0.95, 0.85, 0.5))
+	for k in casino_tables:
+		_casino_table(g, k, CASINO_POS[k])
+	for cp in casino_people:
+		if is_instance_valid(cp):
+			cp.queue_free()
+	casino_people.clear()
+	_casino_crowd()
+
+
+func _casino_table(g: Node3D, k: String, c: Vector3) -> void:
+	var y := D.BASE_Y
+	var felt := P.mat(Color(0.06, 0.38, 0.18), 0.95)
+	var wood := P.tmat(Color(0.32, 0.16, 0.08), "planche", 1.0, 0.45)
+	var gold := P.metal(Color(0.85, 0.7, 0.3))
+	var base := Vector3(c.x, y, c.z)
+	match k:
+		"roulette":
+			P.box(g, Vector3(2.6, 0.85, 1.2), base + Vector3(0, 0.42, 0), wood)
+			P.box(g, Vector3(2.4, 0.04, 1.0), base + Vector3(0, 0.87, 0), felt)
+			P.cyl(g, 0.48, 0.12, base + Vector3(-0.8, 0.95, 0), wood)
+			var wheel := P.cyl(g, 0.4, 0.05, base + Vector3(-0.8, 1.02, 0), P.mat(Color(0.55, 0.06, 0.06), 0.5))
+			P.cyl(g, 0.06, 0.18, base + Vector3(-0.8, 1.1, 0), gold)
+			var tw := wheel.create_tween().set_loops()
+			tw.tween_property(wheel, "rotation:y", TAU, 2.5).from(0.0)
+			for i in 12:
+				P.box(g, Vector3(0.18, 0.005, 0.26), base + Vector3(-0.2 + (i % 6) * 0.22, 0.895, -0.15 + int(i / 6) * 0.3), P.mat(Color(0.6, 0.05, 0.05) if i % 2 == 0 else Color(0.05, 0.05, 0.05)))
+			_click_area(g, base + Vector3(0, 0.8, 0), Vector3(2.8, 1.6, 1.6), func(): mg.open("roulette"))
+		"blackjack":
+			P.cyl(g, 0.95, 0.85, base + Vector3(0, 0.42, 0), wood)
+			P.cyl(g, 0.88, 0.04, base + Vector3(0, 0.87, 0), felt)
+			P.box(g, Vector3(1.9, 0.86, 0.5), base + Vector3(0, 0.43, -0.75), wood)
+			for i in 5:
+				var a := PI * 0.15 + i * PI * 0.175
+				P.box(g, Vector3(0.12, 0.005, 0.17), base + Vector3(cos(a) * 0.6, 0.895, sin(a) * 0.5), P.mat(Color(0.95, 0.93, 0.87)))
+			_click_area(g, base + Vector3(0, 0.8, 0), Vector3(2.0, 1.6, 2.0), func(): mg.open("blackjack"))
+		"des":
+			P.box(g, Vector3(2.4, 0.9, 1.3), base + Vector3(0, 0.45, 0), wood)
+			P.box(g, Vector3(2.2, 0.04, 1.1), base + Vector3(0, 0.88, 0), felt)
+			for i in 2:
+				P.box(g, Vector3(0.1, 0.1, 0.1), base + Vector3(0.3 + i * 0.2, 0.95, 0.1), P.mat(Color(0.95, 0.95, 0.95)))
+			_click_area(g, base + Vector3(0, 0.8, 0), Vector3(2.6, 1.6, 1.6), func(): mg.open("des"))
+		"prive":
+			P.box(g, Vector3(4.6, 0.03, 4.6), base + Vector3(0, 0.015, 0), P.mat(Color(0.3, 0.05, 0.06), 0.9))
+			P.cyl(g, 1.05, 0.85, base + Vector3(0, 0.42, 0), wood)
+			P.cyl(g, 0.98, 0.04, base + Vector3(0, 0.87, 0), felt)
+			P.light(g, base + Vector3(0, 2.4, 0), 5.0, Color(1.0, 0.75, 0.45), 1.6)
+			P.cyl(g, 0.35, 0.3, base + Vector3(0, 2.5, 0), P.mat(Color(0.1, 0.25, 0.12), 0.5))
+			P.label(g, "SALON PRIVÉ", base + Vector3(0, 2.9, -1.0), 34, Color(1.0, 0.85, 0.5))
+			_click_area(g, base + Vector3(0, 0.8, 0), Vector3(2.2, 1.6, 2.2), func(): mg.open("poker"))
+	# le croupier, en gilet noir, derrière sa table
+	var cr = PERSON.new()
+	g.add_child(cr)
+	cr.setup(self, "passant", Color(0.06, 0.06, 0.07), Color(0, 0, 0), "none")
+	cr.state = "idle"
+	cr.position = base + Vector3(0, 0, -0.95 if k != "prive" else -1.4)
+
+
 # ================================================================== AGRANDISSEMENTS (salle et sous-sol)
 
 func loc_grid(loc: String) -> Array:
@@ -4957,7 +5186,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5007,6 +5236,13 @@ func load_game() -> bool:
 	annex_level = clampi(int(d.get("annex_level", 0)), 0, 2)
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
 	stand_tir = bool(d.get("stand_tir", false)) and annex_level >= 1
+	casino = bool(d.get("casino", false))
+	casino_tables = []
+	for ck in d.get("casino_tables", []):
+		if D.CASINO_TABLES.has(String(ck)):
+			casino_tables.append(String(ck))
+	if casino and casino_tables.is_empty():
+		casino_tables = ["roulette"]
 	daily_news_on = bool(d.get("news_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
@@ -5438,6 +5674,27 @@ func _toggle_menu() -> void:
 	ui["menu"].visible = not ui["menu"].visible
 
 
+func _office_casino(box: VBoxContainer) -> void:
+	if not casino:
+		var cb := _btn("Transformer le sous-sol en casino clandestin · %s" % _usd(D.CASINO_PRICE), buy_casino, 16)
+		cb.disabled = money < D.CASINO_PRICE
+		box.add_child(cb)
+		box.add_child(_wrap("Maintenant que tu distilles à l'entrepôt, l'atelier du sous-sol peut devenir une salle de jeu : roulette, moquette rouge et lustres. Les appareils du sous-sol sont revendus à moitié prix, le stock et les distillateurs partent à l'entrepôt. Ouvert de 20 h à 4 h, rapporte gros mais attire la police. Croupiers %s / jour." % _usd(D.CASINO_RENT), 12, MUTED))
+		return
+	box.add_child(_lbl("Casino du sous-sol : %s · %d table(s) · environ %s de l'heure" % ["ouvert" if casino_open() else "fermé", casino_tables.size(), _usd(casino_hourly_gain())], 15))
+	for k in D.CASINO_TABLES:
+		var key: String = k
+		var t: Dictionary = D.CASINO_TABLES[k]
+		if key in casino_tables:
+			continue
+		var tb := _btn("Ajouter : %s · %s" % [t["nom"], _usd(float(t["prix"]))], func(): buy_casino_table(key), 15)
+		var need_ext := bool(t.get("cave_ext", false)) and not cave_ext
+		tb.disabled = money < float(t["prix"]) or need_ext
+		box.add_child(tb)
+		box.add_child(_wrap(String(t["info"]) + (" (il faut d'abord creuser la cave voûtée)" if need_ext else ""), 12, MUTED))
+	box.add_child(_wrap("Au sous-sol, clique sur une table pour y jouer toi-même.", 12, MUTED))
+
+
 func _set_dest(loc: String) -> void:
 	cart_dest = loc
 	_refresh_office()
@@ -5570,7 +5827,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		var b := _btn("%s (%d/%d places)" % [D.LOC_NAME[loc], _stored(loc), _capacity(loc)], func(): _set_dest(l2))
 		b.toggle_mode = true
 		b.button_pressed = cart_dest == loc
-		b.disabled = loc == "entrepot" and not warehouse_owned
+		b.disabled = (loc == "entrepot" and not warehouse_owned) or (loc == "cave" and casino)
 		dr.add_child(b)
 	box.add_child(dr)
 	for k in D.ITEMS:
@@ -5602,6 +5859,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	box.add_child(_lbl("Immobilier et véhicules", 18, GOLD))
 	if warehouse_owned:
 		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
+		_office_casino(box)
 	else:
 		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
 		wb.disabled = money < D.WAREHOUSE_PRICE

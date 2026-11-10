@@ -91,6 +91,14 @@ func open(g: String) -> void:
 		"tir":
 			tstate = "idle"
 			shooter_id = -1
+		"roulette":
+			rstate = "bet"
+			rmsg = ""
+		"blackjack":
+			bj_state = "bet"
+		"des":
+			dstate = "bet"
+			dlog = []
 	refresh()
 
 
@@ -123,6 +131,15 @@ func refresh() -> void:
 		"tir":
 			ui["title"].text = "Stand de tir — entraîner tes hommes"
 			_tir_ui(c)
+		"roulette":
+			ui["title"].text = "Roulette — casino du sous-sol"
+			_roulette_ui(c)
+		"blackjack":
+			ui["title"].text = "Black-jack — casino du sous-sol"
+			_blackjack_ui(c)
+		"des":
+			ui["title"].text = "Table de dés — casino du sous-sol"
+			_dice_ui(c)
 
 
 # ================================================================== POKER
@@ -547,6 +564,14 @@ func _process(delta: float) -> void:
 		if btimer >= 1.1:
 			btimer = 0.0
 			_box_round()
+	if game == "roulette" and rstate == "spin":
+		rspin -= delta
+		if ui.has("r_big") and is_instance_valid(ui["r_big"]):
+			var shown := randi() % 37
+			ui["r_big"].text = str(shown)
+			ui["r_big"].add_theme_color_override("font_color", _num_color(shown))
+		if rspin <= 0.0:
+			_roulette_result()
 	if game == "tir" and tstate == "run":
 		ttime -= delta
 		tspawn -= delta
@@ -563,3 +588,321 @@ func _process(delta: float) -> void:
 			ui["tir_info"].text = "Temps : %d s · cibles touchées : %d" % [int(ceil(ttime)), hits]
 		if ttime <= 0.0:
 			_end_tir()
+
+
+# ================================================================== ROULETTE
+
+const RED_NUMS := [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
+var rstake := 0.0
+var rbet := ""
+var rstate := "bet"
+var rspin := 0.0
+var rnum := 0
+var rmsg := ""
+# black-jack
+var bj_player: Array = []
+var bj_dealer: Array = []
+var bj_state := "bet"
+var bj_msg := ""
+# dés
+var dstate := "bet"
+var dpoint := 0
+var dlog: Array = []
+
+
+func _stake_row(c: VBoxContainer, cb: Callable) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(main._lbl("Mise :", 15, GOLD))
+	for a in [5.0, 20.0, 50.0, 100.0]:
+		var amt: float = a * _era()
+		var b = main._btn(main._usd(amt), func(): cb.call(amt), 15)
+		b.disabled = main.money < amt
+		b.toggle_mode = true
+		b.button_pressed = absf(rstake - amt) < 0.01
+		h.add_child(b)
+	c.add_child(h)
+
+
+func _set_stake(a: float) -> void:
+	rstake = a
+	refresh()
+
+
+func _num_color(n: int) -> Color:
+	if n == 0:
+		return GREEN
+	return RED if n in RED_NUMS else CREAM
+
+
+func _roulette_ui(c: VBoxContainer) -> void:
+	c.add_child(main._wrap("Choisis ta mise, puis la case : rouge, noir, pair, impair, manque (1–18) ou passe (19–36) paient 2 fois la mise. Un numéro plein paie 36 fois. Le zéro est pour la maison.", 13, MUTED))
+	var big: Label = main._lbl(str(rnum) if rmsg != "" else "—", 64, _num_color(rnum))
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui["r_big"] = big
+	c.add_child(big)
+	if rstate == "spin":
+		c.add_child(main._lbl("La bille tourne… rien ne va plus !", 16, GOLD))
+		return
+	if rmsg != "":
+		c.add_child(main._lbl(rmsg, 16, GREEN if rmsg.begins_with("Gagné") else RED))
+	if rstake <= 0.0:
+		rstake = 5.0 * _era()
+	_stake_row(c, _set_stake)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	for e in [["rouge", "Rouge"], ["noir", "Noir"], ["pair", "Pair"], ["impair", "Impair"], ["manque", "1–18"], ["passe", "19–36"]]:
+		var key: String = e[0]
+		var b = main._btn(e[1], func(): _spin(key), 16)
+		b.disabled = main.money < rstake
+		h.add_child(b)
+	c.add_child(h)
+	var grid := GridContainer.new()
+	grid.columns = 13
+	for n in 37:
+		var num: int = n
+		var b2 = main._btn(str(n), func(): _spin("n%d" % num), 13)
+		b2.custom_minimum_size = Vector2(52, 30)
+		b2.add_theme_color_override("font_color", _num_color(n))
+		b2.disabled = main.money < rstake
+		grid.add_child(b2)
+	c.add_child(grid)
+
+
+func _spin(bet_key: String) -> void:
+	if main.money < rstake:
+		return
+	main.money -= rstake
+	rbet = bet_key
+	rstate = "spin"
+	rspin = 2.2
+	rmsg = ""
+	refresh()
+
+
+func _roulette_result() -> void:
+	rnum = randi() % 37
+	var mult := 0.0
+	match rbet:
+		"rouge":
+			mult = 2.0 if rnum in RED_NUMS else 0.0
+		"noir":
+			mult = 2.0 if rnum != 0 and not (rnum in RED_NUMS) else 0.0
+		"pair":
+			mult = 2.0 if rnum != 0 and rnum % 2 == 0 else 0.0
+		"impair":
+			mult = 2.0 if rnum % 2 == 1 else 0.0
+		"manque":
+			mult = 2.0 if rnum >= 1 and rnum <= 18 else 0.0
+		"passe":
+			mult = 2.0 if rnum >= 19 else 0.0
+		_:
+			mult = 36.0 if rbet.substr(1).to_int() == rnum else 0.0
+	if mult > 0.0:
+		var gain: float = rstake * mult
+		main.money += gain
+		main.empire.dirty_income(gain - rstake)
+		main.play_sfx("cash")
+		rmsg = "Gagné ! Le %d sort : +%s." % [rnum, main._usd(gain - rstake)]
+	else:
+		rmsg = "Perdu : le %d sort." % rnum
+	rstate = "bet"
+	refresh()
+
+
+# ================================================================== BLACK-JACK
+
+func _bj_val(cards: Array) -> int:
+	var v := 0
+	var aces := 0
+	for cd in cards:
+		var r := int(cd) % 13
+		if r == 12:
+			aces += 1
+			v += 11
+		elif r >= 8:
+			v += 10
+		else:
+			v += r + 2
+	while v > 21 and aces > 0:
+		v -= 10
+		aces -= 1
+	return v
+
+
+func _bj_deal(amount: float) -> void:
+	if main.money < amount:
+		return
+	main.money -= amount
+	bet = amount
+	_new_deck()
+	bj_player = [deck.pop_back(), deck.pop_back()]
+	bj_dealer = [deck.pop_back(), deck.pop_back()]
+	bj_state = "play"
+	bj_msg = ""
+	if _bj_val(bj_player) == 21:
+		_bj_finish()
+		return
+	refresh()
+
+
+func _bj_hit() -> void:
+	bj_player.append(deck.pop_back())
+	if _bj_val(bj_player) > 21:
+		_bj_finish()
+		return
+	refresh()
+
+
+func _bj_double() -> void:
+	if main.money < bet:
+		return
+	main.money -= bet
+	bet *= 2.0
+	bj_player.append(deck.pop_back())
+	_bj_finish()
+
+
+func _bj_finish() -> void:
+	var pv := _bj_val(bj_player)
+	if pv <= 21:
+		while _bj_val(bj_dealer) < 17:
+			bj_dealer.append(deck.pop_back())
+	var dv := _bj_val(bj_dealer)
+	var back := 0.0
+	if pv > 21:
+		bj_msg = "Tu dépasses 21 (%d) : perdu." % pv
+	elif pv == 21 and bj_player.size() == 2:
+		back = bet * 2.5
+		bj_msg = "Black-jack ! +%s." % main._usd(back - bet)
+	elif dv > 21 or pv > dv:
+		back = bet * 2.0
+		bj_msg = "Gagné : %d contre %d. +%s." % [pv, dv, main._usd(back - bet)]
+	elif pv == dv:
+		back = bet
+		bj_msg = "Égalité à %d : mise rendue." % pv
+	else:
+		bj_msg = "Perdu : %d contre %d." % [pv, dv]
+	if back > 0.0:
+		main.money += back
+		if back > bet:
+			main.empire.dirty_income(back - bet)
+			main.play_sfx("cash")
+	bj_state = "done"
+	refresh()
+
+
+func _blackjack_ui(c: VBoxContainer) -> void:
+	c.add_child(main._wrap("Approche-toi de 21 sans le dépasser. Le croupier tire jusqu'à 17. Un black-jack (21 en deux cartes) paie 3 contre 2.", 13, MUTED))
+	if bj_state == "bet":
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		for a in [5.0, 20.0, 50.0, 100.0]:
+			var amt: float = a * _era()
+			var b = main._btn("Miser %s" % main._usd(amt), func(): _bj_deal(amt), 16)
+			b.disabled = main.money < amt
+			h.add_child(b)
+		c.add_child(h)
+		return
+	held = [false, false, false, false, false]
+	c.add_child(main._lbl("Le croupier%s" % (" — %d" % _bj_val(bj_dealer) if bj_state == "done" else ""), 15, MUTED))
+	var dh := HBoxContainer.new()
+	dh.add_theme_constant_override("separation", 8)
+	for i in bj_dealer.size():
+		dh.add_child(_card_btn(bj_dealer[i], -1, false, bj_state != "done" and i == 1))
+	c.add_child(dh)
+	c.add_child(main._lbl("Ta main — %d" % _bj_val(bj_player), 15, GOLD))
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 8)
+	for cd in bj_player:
+		ph.add_child(_card_btn(cd, -1, false))
+	c.add_child(ph)
+	if bj_state == "play":
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row.add_child(main._btn("Carte !", _bj_hit, 16))
+		row.add_child(main._btn("Je reste", _bj_finish, 16))
+		var db = main._btn("Doubler", _bj_double, 16)
+		db.disabled = bj_player.size() != 2 or main.money < bet
+		row.add_child(db)
+		c.add_child(row)
+	else:
+		c.add_child(main._lbl(bj_msg, 16, GREEN if (bj_msg.begins_with("Gagné") or bj_msg.begins_with("Black")) else (CREAM if bj_msg.begins_with("Égalité") else RED)))
+		c.add_child(main._btn("Nouvelle main", func(): _bj_again(), 16))
+
+
+func _bj_again() -> void:
+	bj_state = "bet"
+	refresh()
+
+
+# ================================================================== DÉS (CRAPS)
+
+func _dice_ui(c: VBoxContainer) -> void:
+	c.add_child(main._wrap("Tu lances deux dés. Au premier lancer, 7 ou 11 gagnent, et 2, 3 ou 12 perdent. Tout autre total devient ton « point » : relance jusqu'à refaire ce point (gagné) avant un 7 (perdu). Paie 2 fois la mise.", 13, MUTED))
+	if dstate == "bet":
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		for a in [5.0, 20.0, 50.0, 100.0]:
+			var amt: float = a * _era()
+			var b = main._btn("Miser %s" % main._usd(amt), func(): _dice_start(amt), 16)
+			b.disabled = main.money < amt
+			h.add_child(b)
+		c.add_child(h)
+	for l in dlog:
+		c.add_child(main._lbl(l, 15, CREAM))
+	if dstate == "point":
+		c.add_child(main._btn("Relancer les dés (point : %d)" % dpoint, _dice_roll, 16))
+	elif dstate == "done":
+		c.add_child(main._btn("Nouvelle partie", func(): _dice_again(), 16))
+
+
+func _dice_again() -> void:
+	dstate = "bet"
+	dlog = []
+	refresh()
+
+
+func _dice_start(amount: float) -> void:
+	if main.money < amount:
+		return
+	main.money -= amount
+	bet = amount
+	dpoint = 0
+	dlog = []
+	dstate = "point"
+	_dice_roll()
+
+
+func _dice_roll() -> void:
+	var a := randi_range(1, 6)
+	var b := randi_range(1, 6)
+	var t := a + b
+	var faces := ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"]
+	var line := "%s %s  →  %d" % [faces[a - 1], faces[b - 1], t]
+	var result := 0
+	if dpoint == 0:
+		if t == 7 or t == 11:
+			result = 1
+		elif t in [2, 3, 12]:
+			result = -1
+		else:
+			dpoint = t
+			line += "  · ton point est %d" % t
+	elif t == dpoint:
+		result = 1
+	elif t == 7:
+		result = -1
+	if result == 1:
+		main.money += bet * 2.0
+		main.empire.dirty_income(bet)
+		main.play_sfx("cash")
+		line += "  · gagné ! +%s" % main._usd(bet)
+		dstate = "done"
+	elif result == -1:
+		line += "  · perdu."
+		dstate = "done"
+	dlog.append(line)
+	if dlog.size() > 12:
+		dlog.pop_front()
+	refresh()

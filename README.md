@@ -260,6 +260,21 @@ Quand le flic de patrouille vient réclamer son enveloppe, tu peux lui offrir un
 
 Le jeu se met en pause pendant les mini-jeux.
 
+### Le casino du sous-sol (Bureau → Catalogue → Immobilier, une fois l'entrepôt acheté)
+Pour 1 500 $, l'atelier du sous-sol devient un casino clandestin, avec de la moquette rouge, des lustres, une caisse à jetons et des croupiers.
+- **Ce qui part de l'atelier :** les appareils du sous-sol sont revendus à moitié prix. Les matières premières et les distillateurs partent à l'entrepôt, car on ne distille plus à la cave.
+- **Revenus :** le casino est ouvert de 20 h à 4 h. Les joueurs s'installent autour des tables et chaque heure rapporte de l'argent sale. Le prestige, la décoration (lustres, velours) et le charisme du boss augmentent les gains.
+- **Inconvénient :** chaque table fait monter la pression, et les croupiers coûtent 8 $ par jour.
+- **Les tables :** la roulette est incluse. On peut ajouter :
+  - le black-jack (350 $) ;
+  - la table de dés (250 $) ;
+  - le salon privé de poker (600 $), qui demande la cave voûtée.
+- **Jouer toi-même :** au sous-sol, clique sur une table.
+  - roulette : rouge, noir, pair, impair, manque ou passe, ou un numéro plein qui paie 36 fois la mise ;
+  - black-jack : tirer, rester ou doubler ;
+  - dés : les règles du craps ;
+  - salon privé : poker.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

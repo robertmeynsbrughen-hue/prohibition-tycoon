@@ -5434,65 +5434,118 @@ func _build_ui() -> void:
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Menu", _toggle_menu, 15))
 
-	# ---------- panneau de droite : le bar
+	# ---------- panneau de droite : le bar (tableau de bord compact)
 	var panel := _panel(layer)
 	panel.anchor_left = 1.0
 	panel.anchor_right = 1.0
-	panel.offset_left = -350
+	panel.offset_left = -330
 	panel.offset_right = -12
 	panel.offset_top = 12
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.clip_contents = true
 	ui["bar_panel"] = panel
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 6)
+	vb.add_theme_constant_override("separation", 5)
 	panel.add_child(vb)
-	vb.add_child(_lbl("JOE'S — bar clandestin", 22, GOLD))
-	ui["state"] = _lbl("", 15)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	var ttl := _lbl("JOE'S", 22, GOLD)
+	ttl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(ttl)
+	ui["state_btn"] = _btn("Ouvert", func(): is_open = not is_open, 14)
+	ui["state_btn"].tooltip_text = "Ouvrir ou fermer le bar"
+	head.add_child(ui["state_btn"])
+	vb.add_child(head)
+	ui["state"] = _lbl("", 13, MUTED)
 	vb.add_child(ui["state"])
-	ui["stock"] = _lbl("", 15)
-	vb.add_child(ui["stock"])
-	ui["sat"] = _lbl("", 15)
-	vb.add_child(ui["sat"])
-	# les textes longs passent à la ligne au lieu d'élargir le panneau hors de l'écran
-	for key in ["state", "stock", "sat"]:
-		ui[key].autowrap_mode = TextServer.AUTOWRAP_WORD
-		ui[key].custom_minimum_size = Vector2(310, 0)
-	vb.add_child(_btn("Ouvrir / Fermer le bar", func(): is_open = not is_open))
+	# jauges : satisfaction, réputation, police, dossier fédéral
+	var gauges := GridContainer.new()
+	gauges.columns = 2
+	gauges.add_theme_constant_override("h_separation", 8)
+	gauges.add_theme_constant_override("v_separation", 3)
+	vb.add_child(gauges)
+	for gk in [["sat", "Satisfaction", Color(0.55, 0.85, 0.45)], ["rep", "Réputation", Color(0.91, 0.78, 0.45)], ["heat", "Police", Color(0.95, 0.4, 0.3)], ["dossier", "Dossier fédéral", Color(0.6, 0.7, 1.0)]]:
+		var gl := _lbl(gk[1], 13, CREAM)
+		gl.custom_minimum_size = Vector2(112, 0)
+		gauges.add_child(gl)
+		ui["g_" + gk[0] + "_lbl"] = gl
+		var pb := ProgressBar.new()
+		pb.max_value = 100
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(180, 12)
+		pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var fill := StyleBoxFlat.new()
+		fill.bg_color = gk[2]
+		fill.set_corner_radius_all(3)
+		pb.add_theme_stylebox_override("fill", fill)
+		var bgs := StyleBoxFlat.new()
+		bgs.bg_color = Color(0.1, 0.09, 0.08)
+		bgs.set_corner_radius_all(3)
+		pb.add_theme_stylebox_override("background", bgs)
+		gauges.add_child(pb)
+		ui["g_" + gk[0]] = pb
+	ui["heat"] = ui["g_heat"]
+	vb.add_child(_btn("Pot-de-vin à l'inspecteur (15 $)", bribe, 13))
 	vb.add_child(HSeparator.new())
-	vb.add_child(_lbl("Prix du verre", 16, GOLD))
+	# réserve en une grille
+	vb.add_child(_lbl("Réserve du bar (bouteilles)", 14, GOLD))
+	ui["stock"] = _lbl("", 14)
+	ui["stock"].autowrap_mode = TextServer.AUTOWRAP_WORD
+	ui["stock"].custom_minimum_size = Vector2(300, 0)
+	vb.add_child(ui["stock"])
+	vb.add_child(HSeparator.new())
+	vb.add_child(_lbl("Prix du verre", 14, GOLD))
+	var pgrid := GridContainer.new()
+	pgrid.columns = 2
+	pgrid.add_theme_constant_override("h_separation", 14)
+	vb.add_child(pgrid)
 	for sp in D.SPIRITS:
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 2)
 		var spn: String = sp
-		row.add_child(_lbl("%-7s" % D.SPIRIT_NAME[sp], 16))
-		row.add_child(_btn("−", func(): prices[spn] = maxf(0.1, snappedf(prices[spn] - 0.05, 0.05))))
-		ui["price_" + sp] = _lbl("", 18)
+		var nl := _lbl(D.SPIRIT_NAME[sp], 13)
+		nl.custom_minimum_size = Vector2(54, 0)
+		row.add_child(nl)
+		row.add_child(_btn("−", func(): prices[spn] = maxf(0.1, snappedf(prices[spn] - 0.05, 0.05)), 12))
+		ui["price_" + sp] = _lbl("", 14, GOLD)
+		ui["price_" + sp].custom_minimum_size = Vector2(44, 0)
+		ui["price_" + sp].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(ui["price_" + sp])
-		row.add_child(_btn("+", func(): prices[spn] = minf(3.0, snappedf(prices[spn] + 0.05, 0.05))))
+		row.add_child(_btn("+", func(): prices[spn] = minf(3.0, snappedf(prices[spn] + 0.05, 0.05)), 12))
 		ui["price_row_" + sp] = row
-		vb.add_child(row)
-	ui["entry"] = _lbl("", 13, MUTED)
-	ui["entry"].autowrap_mode = TextServer.AUTOWRAP_WORD
-	ui["entry"].custom_minimum_size = Vector2(310, 0)
-	vb.add_child(ui["entry"])
+		pgrid.add_child(row)
 	vb.add_child(HSeparator.new())
-	ui["ambiance"] = _lbl("", 14)
-	ui["ambiance"].autowrap_mode = TextServer.AUTOWRAP_WORD
-	ui["ambiance"].custom_minimum_size = Vector2(310, 0)
-	vb.add_child(ui["ambiance"])
-	vb.add_child(HSeparator.new())
-	vb.add_child(_lbl("Police", 16, GOLD))
-	ui["heat"] = ProgressBar.new()
-	ui["heat"].max_value = 100
-	ui["heat"].show_percentage = false
-	ui["heat"].custom_minimum_size = Vector2(0, 14)
-	vb.add_child(ui["heat"])
-	vb.add_child(_btn("Pot-de-vin à l'inspecteur (15 $)", bribe))
-	vb.add_child(HSeparator.new())
-	ui["today"] = _lbl("", 14, Color(0.75, 0.7, 0.6))
-	ui["today"].autowrap_mode = TextServer.AUTOWRAP_WORD
-	ui["today"].custom_minimum_size = Vector2(310, 0)
-	vb.add_child(ui["today"])
+	# la journée en chiffres
+	vb.add_child(_lbl("Aujourd'hui", 14, GOLD))
+	var tgrid := GridContainer.new()
+	tgrid.columns = 3
+	tgrid.add_theme_constant_override("h_separation", 10)
+	tgrid.add_theme_constant_override("v_separation", 2)
+	vb.add_child(tgrid)
+	for tk in [["clients", "clients"], ["verres", "verres"], ["recette", "recette"], ["pourboires", "pourboires"], ["produit", "produites"], ["partis", "fâchés"]]:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", -4)
+		cell.custom_minimum_size = Vector2(94, 0)
+		var val := _lbl("0", 16, CREAM)
+		cell.add_child(val)
+		cell.add_child(_lbl(tk[1], 11, MUTED))
+		ui["t_" + tk[0]] = val
+		tgrid.add_child(cell)
+	# détails repliables
+	ui["details_btn"] = _btn("Détails de la clientèle ▸", func(): _toggle_panel_details(), 13)
+	vb.add_child(ui["details_btn"])
+	var det := VBoxContainer.new()
+	det.visible = false
+	ui["details_box"] = det
+	vb.add_child(det)
+	ui["entry"] = _lbl("", 12, MUTED)
+	ui["ambiance"] = _lbl("", 12, CREAM)
+	for dl in [ui["entry"], ui["ambiance"]]:
+		dl.autowrap_mode = TextServer.AUTOWRAP_WORD
+		dl.custom_minimum_size = Vector2(300, 0)
+		det.add_child(dl)
+	ui["sat"] = ui["g_sat_lbl"]
+	ui["today"] = ui["t_clients"]
 
 	# ---------- objectifs en bas à gauche
 	var op := _panel(layer)
@@ -6214,36 +6267,53 @@ func _update_ui(delta: float) -> void:
 	var stock_parts := []
 	for sps in D.SPIRITS:
 		if int(verres[sps]) > 0 or sps in ["gin", "whisky"]:
-			stock_parts.append("%s %d" % [String(D.SPIRIT_NAME[sps]).to_lower(), int(verres[sps] / 10)])
-	ui["stock"].text = "Réserve (bouteilles) : " + " · ".join(stock_parts)
+			var nb := int(verres[sps] / 10)
+			stock_parts.append("%s %s%d" % [D.SPIRIT_NAME[sps], "⚠" if nb < 3 else "", nb])
+	ui["stock"].text = "   ".join(stock_parts)
 	for spr in D.NEW_SPIRITS:
 		ui["price_row_" + spr].visible = warehouse_owned or int(verres[spr]) > 0
-	ui["sat"].text = "Satisfaction %d %% · réputation %d %%" % [int(satisfaction * 100), int(reputation * 100)]
+	ui["g_sat"].value = satisfaction * 100.0
+	ui["g_rep"].value = clampf(reputation * 100.0 / 1.5, 0.0, 100.0)
+	ui["g_sat_lbl"].text = "Satisfaction %d %%" % int(satisfaction * 100)
+	ui["g_rep_lbl"].text = "Réputation %d %%" % int(reputation * 100)
+	ui["g_heat_lbl"].text = "Police %d" % int(heat)
+	var ev: float = empire.evidence
+	ui["g_dossier"].value = ev
+	ui["g_dossier_lbl"].text = ("Dossier %d" % int(ev)) if empire.fed_active else "Dossier —"
+	ui["g_dossier_lbl"].tooltip_text = "Preuves réunies par les fédéraux. À 100, le boss est inculpé."
 	for sv in ui["speed_btns"]:
 		ui["speed_btns"][sv].button_pressed = is_equal_approx(sv, speed_mult)
 	for sp in D.SPIRITS:
-		ui["price_" + sp].text = "  %s  " % _usd(prices[sp])
-	var mix := _client_mix()
-	ui["entry"].text = "Chance d'entrer — ouvriers %d %% · gangsters %d %% · gens chics %d %%\nClientèle dans la rue : %d %% d'ouvriers, %d %% de gangsters, %d %% de gens chics" % [
-		int(entry_chance("ouvrier", "gin") * 100), int(entry_chance("gangster", "whisky") * 100), int(entry_chance("chic", "whisky") * 100),
-		int(mix["ouvrier"] * 100), int(mix["gangster"] * 100), int(mix["chic"] * 100)]
+		ui["price_" + sp].text = _usd(prices[sp])
 	var occ := 0
 	for k in seats:
 		if seats[k]["taken"] != null:
 			occ += 1
 	if closed_until > 0.0:
+		ui["state_btn"].text = "Descente !"
 		ui["state"].text = "Fermé par la police"
 	else:
-		ui["state"].text = ("Ouvert" if is_open else "Fermé") + " · %d/%d places · %d en attente" % [occ, seats.size(), order_queue.size()]
-	var piano := "pas de pianiste"
-	if pianist_node != null:
-		piano = "le pianiste joue ♪" if pianist_playing() else "pianiste (joue de 20 h à 2 h)"
-	ui["ambiance"].text = "Prestige %d · %s · %d serveuse(s) · %d barman(s) · pub +%d %%" % [prestige, piano, int(staff["serveuse"]), int(staff["barman"]), int((ad_mult("ouvrier") - 1.0) * 100)]
-	ui["heat"].value = heat
-	if not mods.is_empty():
-		ui["ambiance"].text += "\nÀ la une : " + mods_text().replace("\n", " · ")
-	ui["today"].text = "Aujourd'hui : %d clients · %d verres · %s (dont %s de pourboires) · %d bouteilles produites · %d partis fâchés" % [
-		today["clients"], today["verres"], _usd(today["recette"]), _usd(today["pourboires"]), today["produit"], today["partis"]]
+		ui["state_btn"].text = "● Ouvert" if is_open else "○ Fermé"
+		ui["state"].text = "%d/%d places · %d en attente · prestige %d" % [occ, seats.size(), order_queue.size(), prestige]
+	ui["state_btn"].add_theme_color_override("font_color", Color(0.55, 0.9, 0.5) if is_open and closed_until <= 0.0 else Color(1.0, 0.45, 0.35))
+	if ui["details_box"].visible:
+		var mix := _client_mix()
+		ui["entry"].text = "Chance d'entrer : ouvriers %d %% · gangsters %d %% · chics %d %%\nDans la rue : %d %% d'ouvriers, %d %% de gangsters, %d %% de gens chics" % [
+			int(entry_chance("ouvrier", "gin") * 100), int(entry_chance("gangster", "whisky") * 100), int(entry_chance("chic", "whisky") * 100),
+			int(mix["ouvrier"] * 100), int(mix["gangster"] * 100), int(mix["chic"] * 100)]
+		var piano := "pas de pianiste"
+		if pianist_node != null:
+			piano = "le pianiste joue ♪" if pianist_playing() else "pianiste (20 h – 2 h)"
+		ui["ambiance"].text = "%s · %d serveuse(s) · %d barman(s) · pub +%d %%" % [piano, int(staff["serveuse"]), int(staff["barman"]), int((ad_mult("ouvrier") - 1.0) * 100)]
+		if not mods.is_empty():
+			ui["ambiance"].text += "\nÀ la une : " + mods_text().replace("\n", " · ")
+	ui["t_clients"].text = str(int(today["clients"]))
+	ui["t_verres"].text = str(int(today["verres"]))
+	ui["t_recette"].text = _usd(today["recette"])
+	ui["t_pourboires"].text = _usd(today["pourboires"])
+	ui["t_produit"].text = str(int(today["produit"]))
+	ui["t_partis"].text = str(int(today["partis"]))
+	ui["t_partis"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if int(today["partis"]) > 0 else CREAM)
 	_obj_t -= delta
 	if _obj_t <= 0.0:
 		_obj_t = 1.0
@@ -6255,6 +6325,11 @@ func _update_ui(delta: float) -> void:
 	if _office_refresh_t <= 0.0 and ui["office"].visible and office_tab == "production":
 		_office_refresh_t = 1.0
 		_refresh_office()
+
+
+func _toggle_panel_details() -> void:
+	ui["details_box"].visible = not ui["details_box"].visible
+	ui["details_btn"].text = "Détails de la clientèle ▾" if ui["details_box"].visible else "Détails de la clientèle ▸"
 
 
 func show_banner(t: String) -> void:

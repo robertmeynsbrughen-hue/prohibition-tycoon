@@ -118,6 +118,10 @@ var casino_people: Array = []
 var casino_node: Node3D
 var atelier_node: Node3D
 const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
+var wh_ext := false                  # entrepôt agrandi
+var parking := false                 # parking derrière le bar
+var salon_up: Array = []             # améliorations du Salon Rouge
+var backlots_node: Node3D
 var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
 var mg                               # mini-jeux (minigames.gd)
 var story                            # campagne en quatre actes (story.gd)
@@ -185,6 +189,9 @@ var door_in := Vector3(DOOR_X, 0, -2.2)
 
 var window_lit_mat: StandardMaterial3D
 var window_dark_mat: StandardMaterial3D
+var glass_mat: StandardMaterial3D
+var glass_panes: Array = []          # vitrines de Joe's : {node, broken, x, bits}
+var glass_labels: Array = []
 var neon_signs: Array = []
 var lamps: Array = []
 var sun: DirectionalLight3D
@@ -272,6 +279,7 @@ func _ready() -> void:
 	if not loaded:
 		_new_game_defaults()
 	_build_site()
+	_build_backlots()
 	_build_annex()
 	_build_extensions()
 	_build_casino()
@@ -429,7 +437,7 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.7, 30.6]]))
 	# réverbères
 	for lx in range(-42, 46, 12):
 		if absf(lx - cx) > 5.0:
@@ -880,6 +888,7 @@ func _build_bar() -> void:
 	neon.modulate = Color(2.4, 0.5, 0.4)
 	g.add_child(neon)
 	neon_signs.append(neon)
+	_build_glass()
 	# la Cadillac du patron, garée devant la porte, et deux gardes du corps en costume noir
 	for gx in [-1.3, 1.3]:
 		var gd = PERSON.new()
@@ -929,7 +938,12 @@ func _build_basement() -> void:
 	var dial := P.cyl(g, 0.15, 0.05, Vector3(-5.5, y + 0.65, -12.08), P.metal(Color(0.8, 0.7, 0.3)))
 	dial.rotation_degrees = Vector3(90, 0, 0)
 	P.box(g, Vector3(0.7, 1.5, 0.6), Vector3(-2.3, y + 0.75, -12.6), P.mat(Color(0.3, 0.32, 0.3), 0.6))
-	P.light(g, Vector3(-3.6, y + 2.6, -10.4), 5.5, Color(1.0, 0.8, 0.5), 1.5)
+	P.light(g, Vector3(-3.6, y + 2.6, -10.4), 7.0, Color(1.0, 0.8, 0.5), 2.2)
+	# éclairage général de la cave : ampoules nues le long des poutres
+	for lp in [Vector3(-3.6, y + 3.0, -4.0), Vector3(2.0, y + 3.0, -3.0), Vector3(0.5, y + 3.0, -7.0), Vector3(3.5, y + 3.0, -11.5)]:
+		P.light(g, lp, 8.5, Color(1.0, 0.82, 0.58), 1.6)
+		P.sphere(g, 0.1, lp + Vector3(0, 0.15, 0), P.emissive(Color(1.0, 0.9, 0.65), 3.0))
+		P.cyl(g, 0.012, 0.3, lp + Vector3(0, 0.35, 0), P.mat(Color(0.1, 0.1, 0.1)))
 	P.label(g, "BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
 	_click_area(g, Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
 	atelier_node = Node3D.new()
@@ -940,7 +954,7 @@ func _build_basement() -> void:
 		P.cyl(atelier_node, 0.05, 0.3, Vector3(1.0 + i * 0.28, y + 1.05, -3.2), P.mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
 	P.box(atelier_node, Vector3(0.5, 2.2, 3.0), Vector3(5.6, y + 1.1, -9.0), P.mat(Color(0.3, 0.2, 0.1)))
 	P.label(atelier_node, "ATELIER", Vector3(2.2, y + 3.0, -9.3), 44, Color(1, 0.85, 0.5))
-	P.light(atelier_node, Vector3(2.2, y + 3.0, -8.0), 8.0, Color(1.0, 0.75, 0.45), 1.6)
+	P.light(atelier_node, Vector3(2.2, y + 3.0, -8.0), 10.0, Color(1.0, 0.78, 0.5), 2.3)
 	P.label(g, "RÉSERVE", Vector3(-3.9, y + 2.4, -4.2), 40, Color(0.9, 0.8, 0.5))
 	storage_node = Node3D.new()
 	g.add_child(storage_node)
@@ -1010,7 +1024,7 @@ func _build_site() -> void:
 	site_node.position = Vector3(WH_X, 0, -7)
 	level0.add_child(site_node)
 	if warehouse_owned:
-		P.warehouse(site_node)
+		P.warehouse(site_node, wh_ext)
 		var st := Node3D.new()
 		st.name = "Stock"
 		site_node.add_child(st)
@@ -1132,6 +1146,7 @@ func _build_model(o: Dictionary) -> void:
 		"colonne": o["fire"] = P.colonne(n)
 		"cuve": P.cuve(n)
 		"etagere": P.etagere(n)
+		"palette": P.palette(n)
 
 
 func _position_object(o: Dictionary) -> void:
@@ -1203,7 +1218,7 @@ func _rebuild_seats() -> void:
 
 
 func _update_prestige() -> void:
-	prestige = (2 if bar_ext else 0) + decor_prestige()
+	prestige = (2 if bar_ext else 0) + decor_prestige() - mini(3, glass_broken_count())
 	for o in placed:
 		prestige += int(D.PLACEABLES[o["type"]].get("prestige", 0))
 
@@ -1219,9 +1234,13 @@ func _capacity(loc: String) -> int:
 	var c := D.BASE_CAPACITY
 	if loc == "cave" and cave_ext:
 		c += D.CAVE_EXT_CAPACITY
+	if loc == "entrepot" and wh_ext:
+		c += D.WH_EXT_CAPACITY
 	for o in placed:
 		if o["type"] == "etagere" and o["loc"] == loc:
 			c += D.SHELF_CAPACITY
+		elif o["type"] == "palette" and o["loc"] == loc:
+			c += D.PALLET_CAPACITY
 	return c
 
 
@@ -1444,7 +1463,7 @@ func hire(kind: String, d: int) -> void:
 		show_banner("Ouvre d'abord la maison close (Bureau → Catalogue → Immobilier).")
 		return
 	var before_n := int(staff[kind])
-	staff[kind] = clampi(int(staff[kind]) + d, 0, int(D.STAFF[kind]["max"]))
+	staff[kind] = clampi(int(staff[kind]) + d, 0, staff_max(kind))
 	_update_staff()
 	if int(staff[kind]) > before_n:
 		var arr: Array = staff_people[kind]
@@ -2017,7 +2036,9 @@ func entry_chance(ct: String, sp: String) -> float:
 		hf = 1.0
 	elif h >= 2.0 and h < 6.0:
 		hf = 0.4
-	var bonus := 1.0 + prestige * 0.03
+	var bonus := (1.0 + prestige * 0.03) * (1.0 - 0.05 * glass_broken_count())
+	if parking:
+		bonus *= D.PARKING_BONUS
 	if pianist_playing():
 		bonus *= 1.35 * trait_avg("pianiste", "piano")
 	if _has_jukebox():
@@ -2402,10 +2423,10 @@ func _shuttle_dispatch(force := false) -> void:
 
 # ------------------------------------------------------------------ livraisons vers les speakeasies
 
-func dispatch_speak_truck(k: String, bottles: int) -> void:
+func dispatch_speak_truck(k: String, bottles: int, load := {}) -> void:
 	var x0 := WH_X + 1.0 if warehouse_owned else 3.0
 	var truck := P.truck(level0, Vector3(x0, 0, 4.6), 0.0, true, Color(0.2, 0.25, 0.35))
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "stop": 60.0, "end": 60.0}
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0}
 	trucks.append(td)
 	empire.maybe_ambush(td, 22.0, 45.0)
 
@@ -2415,7 +2436,8 @@ func _speak_truck_arrived(t: Dictionary) -> void:
 	if n <= 0:
 		return
 	var k: String = t["k"]
-	empire.speak_delivered(k, n)
+	var ld: Dictionary = t.get("load", {})
+	empire.speak_delivered(k, n, ld)
 	if speak_sites.has(k):
 		var s: Dictionary = speak_sites[k]
 		var sx: float = s["x"]
@@ -2983,6 +3005,20 @@ func _build_annex() -> void:
 	else:
 		salon_sign = P.salon(annex_node)
 		_click_area(annex_node, Vector3(0, 3.3, -2), Vector3(11.6, 6.6, 5), func(): open_office("personnel"))
+		if salon_up.has("aile"):
+			P.box(annex_node, Vector3(11.0, 2.4, 4.6), Vector3(0, 9.6, -2.2), P.tmat(Color(0.45, 0.16, 0.16), "brique"))
+			for wx in [-3.6, -1.2, 1.2, 3.6]:
+				P.box(annex_node, Vector3(1.0, 1.2, 0.06), Vector3(wx, 9.7, 0.12), P.emissive(Color(1.0, 0.35, 0.45), 1.4))
+		var extras := []
+		if salon_up.has("champagne"):
+			extras.append("CHAMPAGNE")
+		if salon_up.has("suites"):
+			extras.append("SUITES")
+		if salon_up.has("musique"):
+			extras.append("♪ PIANO")
+		if not extras.is_empty():
+			var el := P.label(annex_node, " · ".join(extras), Vector3(0, 6.9, 0.5), 36, Color(1.0, 0.55, 0.7))
+			el.modulate = Color(2.2, 0.6, 1.0)
 
 
 func buy_annex() -> void:
@@ -3037,7 +3073,7 @@ func salon_free() -> int:
 func _salon_wants(ct: String, mult := 1.0) -> bool:
 	if not salon_open() or salon_free() <= 0:
 		return false
-	return randf() < float(D.SALON_CHANCE[ct]) * mult
+	return randf() < float(D.SALON_CHANCE[ct]) * mult * salon_mult("visiteurs")
 
 
 func _send_bar_client_to_salon(c) -> void:
@@ -3059,13 +3095,13 @@ func _salon_enter(p) -> void:
 		p.state = "leaving"
 		p.go([Vector3(0, 0, D.BACK_Z + 4.0), Vector3(-STREET_END, 0, D.BACK_Z + 4.0)])
 		return
-	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult() * mod("salon") * trait_avg("hotesse", "salon")
+	var price := float(D.SALON_VISIT[p.ctype]) * era_price_mult() * mod("salon") * trait_avg("hotesse", "salon") * salon_mult("prix")
 	money += price
 	today["salon"] += price
 	today["visites"] += 1
 	empire.dirty_income(price)
 	xp_gain("visite")
-	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult() * trait_avg("hotesse", "discretion"))
+	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult() * trait_avg("hotesse", "discretion") * salon_mult("heat"))
 	salon_slots.append({"end": game_min + D.SALON_TIME * randf_range(0.8, 1.3), "ctype": p.ctype})
 	_float_text(p.global_position + Vector3(0, 2.2, 0), "Salon Rouge +%s" % _usd(price), Color(1, 0.5, 0.65))
 	_remove(p)
@@ -4430,7 +4466,7 @@ func buy_casino() -> void:
 	for k in raw["cave"]:
 		raw["entrepot"][k] = int(raw["entrepot"].get(k, 0)) + int(raw["cave"][k])
 		raw["cave"][k] = 0
-	var moved: int = mini(int(staff["cave"]), int(D.STAFF["entrepot"]["max"]) - int(staff["entrepot"]))
+	var moved: int = mini(int(staff["cave"]), staff_max("entrepot") - int(staff["entrepot"]))
 	staff["entrepot"] = int(staff["entrepot"]) + maxi(0, moved)
 	staff["cave"] = 0
 	_sync_staff_people()
@@ -4603,12 +4639,299 @@ func _casino_table(g: Node3D, k: String, c: Vector3) -> void:
 	cr.position = base + Vector3(0, 0, -0.95 if k != "prive" else -1.4)
 
 
+# ================================================================== VITRINES DE JOE'S (les fusillades les brisent)
+
+func _build_glass() -> void:
+	glass_mat = StandardMaterial3D.new()
+	glass_mat.albedo_color = Color(0.75, 0.88, 0.95, 0.13)
+	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass_mat.roughness = 0.05
+	glass_mat.metallic = 0.3
+	var frame := P.mat(Color(0.18, 0.1, 0.05), 0.6)
+	glass_panes = []
+	for side in [-1.0, 1.0]:
+		for i in 3:
+			var cx: float = side * (1.25 + i * 1.65)
+			var pane := P.box(level0, Vector3(1.55, 2.15, 0.03), Vector3(cx, 1.68, -1.0), glass_mat)
+			glass_panes.append({"node": pane, "broken": false, "x": cx, "bits": []})
+			P.box(level0, Vector3(0.07, 2.2, 0.08), Vector3(cx + side * 0.81, 1.68, -1.0), frame)
+		P.box(level0, Vector3(5.1, 0.09, 0.1), Vector3(side * 2.9, 2.8, -1.0), frame)
+		P.box(level0, Vector3(5.1, 0.06, 0.1), Vector3(side * 2.9, 0.62, -1.0), frame)
+	# lettres peintes sur la vitrine
+	for e in [[-2.9, "BAR · BILLARD"], [2.9, "SODAS · CAFÉ"]]:
+		var l := Label3D.new()
+		l.text = e[1]
+		l.font_size = 64
+		l.pixel_size = 0.005
+		l.modulate = Color(0.95, 0.8, 0.4, 0.8)
+		l.position = Vector3(e[0], 2.35, -0.97)
+		level0.add_child(l)
+		glass_labels.append(l)
+
+
+func _broken_list() -> Array:
+	var out := []
+	for i in glass_panes.size():
+		if glass_panes[i]["broken"]:
+			out.append(i)
+	return out
+
+
+func glass_broken_count() -> int:
+	var n := 0
+	for g in glass_panes:
+		if g["broken"]:
+			n += 1
+	return n
+
+
+func break_random_glass() -> bool:
+	var intact := []
+	for g in glass_panes:
+		if not g["broken"]:
+			intact.append(g)
+	if intact.is_empty():
+		return false
+	_break_glass(intact[randi() % intact.size()], true)
+	return true
+
+
+func _break_glass(g: Dictionary, fx: bool) -> void:
+	g["broken"] = true
+	var pane: MeshInstance3D = g["node"]
+	pane.visible = false
+	var x: float = g["x"]
+	var shard_mat := P.mat(Color(0.8, 0.9, 0.95, 0.5), 0.05)
+	shard_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# morceaux restés dans le cadre
+	for e in [[-0.6, 2.55, 0.35, 0.4, 0.5], [0.55, 0.9, 0.45, 0.5, -0.7], [-0.5, 0.85, 0.5, 0.35, 0.3]]:
+		var bit := P.box(level0, Vector3(e[2], e[3], 0.02), Vector3(x + float(e[0]), float(e[1]), -1.0), shard_mat)
+		bit.rotation.z = float(e[4])
+		g["bits"].append(bit)
+	# éclats sur le trottoir et dans la salle
+	for i in 10:
+		var sh := P.box(level0, Vector3(randf_range(0.06, 0.18), 0.01, randf_range(0.05, 0.14)), Vector3(x + randf_range(-0.8, 0.8), 1.6, -1.0), shard_mat)
+		sh.rotation.y = randf() * TAU
+		g["bits"].append(sh)
+		var dest := Vector3(x + randf_range(-1.0, 1.0), 0.12, randf_range(-1.6, 0.4))
+		if fx:
+			var tw := sh.create_tween()
+			tw.tween_property(sh, "position", dest, randf_range(0.25, 0.5)).set_ease(Tween.EASE_IN)
+		else:
+			sh.position = dest
+	for l in glass_labels:
+		if absf(l.position.x - x) < 2.6 and fx:
+			l.modulate.a = 0.35
+	if fx:
+		play_sfx("glass", -3.0)
+	_update_prestige()
+
+
+func glass_repair_cost() -> float:
+	return glass_broken_count() * 35.0 * era_price_mult()
+
+
+func repair_glass() -> void:
+	var cost := glass_repair_cost()
+	if cost <= 0.0 or money < cost:
+		return
+	money -= cost
+	for g in glass_panes:
+		if g["broken"]:
+			g["broken"] = false
+			g["node"].visible = true
+			for b in g["bits"]:
+				if is_instance_valid(b):
+					b.queue_free()
+			g["bits"] = []
+	for l in glass_labels:
+		l.modulate.a = 0.8
+	_update_prestige()
+	play_sfx("cash", -8.0)
+	show_banner("Le vitrier a remplacé les vitres de Joe's.")
+
+
+func after_shootout(broken: int, wounded: int) -> void:
+	if wounded > 0:
+		reputation = maxf(0.3, float(reputation) - 0.03 * wounded)
+		if empire.fed_active:
+			empire.evidence = minf(100.0, empire.evidence + 3.0 * wounded)
+		headline("FUSILLADE SUR STATE STREET : %d BLESSÉ%s" % [wounded, "S" if wounded > 1 else ""], "Des rafales de mitraillette ont visé hier soir la façade d'un bar de Maxwell Street. %d passant%s touché%s ont été conduits à l'hôpital du comté. La police parle d'un « règlement de comptes entre bandes »." % [wounded, "s" if wounded > 1 else "", "s" if wounded > 1 else ""])
+	if glass_broken_count() > 0:
+		_event_dialog("Vitres brisées", "%d vitre(s) de Joe's ont volé en éclats. Tant qu'elles ne sont pas remplacées, le bar perd du prestige et attire moins de monde." % glass_broken_count(), [
+			["Appeler le vitrier · %s" % _usd(glass_repair_cost()), func(): repair_glass()],
+			["Plus tard", func(): pass],
+		])
+
+
+func _wounded_bystander(pos: Vector3) -> void:
+	var p = _make_walker(_pick_ctype())
+	people.erase(p)
+	p.state = "idle"
+	p.position = pos
+	p.rotation.x = -1.45
+	p.position.y = 0.12
+	var tw := create_tween()
+	tw.tween_interval(25.0)
+	tw.tween_callback(p.queue_free)
+
+
+# ================================================================== AMÉLIORATIONS : ENTREPÔT AGRANDI, PARKING, SALON ROUGE
+
+func staff_max(kind: String) -> int:
+	var m := int(D.STAFF[kind]["max"])
+	if kind == "hotesse" and salon_up.has("aile"):
+		m += 4
+	if kind == "entrepot" and wh_ext:
+		m += 4
+	return m
+
+
+func salon_mult(key: String) -> float:
+	var v := 1.0
+	match key:
+		"prix":
+			if salon_up.has("champagne"):
+				v *= 1.25
+			if salon_up.has("suites"):
+				v *= 1.3
+		"visiteurs":
+			if salon_up.has("musique"):
+				v *= 1.3
+		"heat":
+			if salon_up.has("suites"):
+				v *= 0.8
+	return v
+
+
+func buy_salon_up(id: String) -> void:
+	if annex_level < 2 or salon_up.has(id):
+		return
+	var cost := float(D.SALON_UPGRADES[id]["prix"])
+	if money < cost:
+		return
+	money -= cost
+	salon_up.append(id)
+	xp_gain("investissement")
+	_build_annex()
+	play_sfx("cash")
+	show_banner("Le Salon Rouge s'offre : %s." % D.SALON_UPGRADES[id]["nom"])
+	_refresh_office()
+
+
+func buy_wh_ext() -> void:
+	if wh_ext or not warehouse_owned or money < D.WH_EXT_PRICE:
+		return
+	money -= D.WH_EXT_PRICE
+	wh_ext = true
+	xp_gain("investissement")
+	_build_site()
+	_build_backlots()
+	focus_warehouse()
+	show_banner("L'entrepôt s'agrandit vers la ruelle : +%d places de stock, de la place pour d'autres colonnes et 4 distillateurs de plus." % D.WH_EXT_CAPACITY)
+	_refresh_office()
+
+
+func buy_parking() -> void:
+	if parking or money < D.PARKING_PRICE:
+		return
+	money -= D.PARKING_PRICE
+	parking = true
+	reputation = minf(1.5, float(reputation) * D.PARKING_BONUS)
+	xp_gain("investissement")
+	_build_backlots()
+	play_sfx("horn", -6.0)
+	show_banner("Le parking de Joe's est ouvert : les clients en voiture viennent de plus loin (+10 % de fréquentation et de popularité).")
+	_refresh_office()
+
+
+func _build_backlots() -> void:
+	if backlots_node != null and is_instance_valid(backlots_node):
+		backlots_node.queue_free()
+	backlots_node = Node3D.new()
+	level0.add_child(backlots_node)
+	var g := backlots_node
+	var dirt := P.tmat(Color(0.3, 0.27, 0.21), "terre", 3.0)
+	var wood := P.tmat(Color(0.45, 0.35, 0.22), "planche", 1.2)
+	# derrière l'entrepôt : terrain (agrandissement possible)
+	if not wh_ext:
+		P.box(g, Vector3(10.4, 0.02, 9.4), Vector3(WH_X, 0.01, -18.2), dirt)
+		P.box(g, Vector3(10.4, 1.4, 0.08), Vector3(WH_X, 0.7, -22.9), wood)
+		if warehouse_owned:
+			var l := P.label(g, "TERRAIN · AGRANDIR L'ENTREPÔT\n%s" % _usd(D.WH_EXT_PRICE), Vector3(WH_X, 2.2, -20.0), 30, Color(0.95, 0.9, 0.75))
+			l.pixel_size = 0.008
+			_click_area(g, Vector3(WH_X, 1.0, -18.2), Vector3(9.0, 2.0, 8.0), func(): open_office("catalogue"))
+	# le parking de Joe's
+	var px := 25.0
+	var pz := -18.2
+	if parking:
+		P.box(g, Vector3(11.0, 0.03, 9.4), Vector3(px, 0.015, pz), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
+		var white := P.mat(Color(0.85, 0.85, 0.8), 0.4)
+		for i in 6:
+			P.box(g, Vector3(0.1, 0.02, 4.0), Vector3(px - 5.0 + i * 2.0, 0.035, pz - 2.4), white)
+		P.box(g, Vector3(11.0, 0.6, 0.25), Vector3(px, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))
+		var cols := [Color(0.05, 0.05, 0.06), Color(0.25, 0.08, 0.06), Color(0.1, 0.18, 0.12), Color(0.15, 0.15, 0.25)]
+		for i2 in 4:
+			if randf() < 0.75:
+				var c: Node3D
+				var cc: Color = cols[randi() % cols.size()]
+				if _after(1940, 10, 1) and randf() < 0.5:
+					c = P.ford41(g, Vector3(px - 4.0 + i2 * 2.0, 0, pz - 2.4), -PI / 2.0, cc)
+				else:
+					c = P.sedan(g, Vector3(px - 4.0 + i2 * 2.0, 0, pz - 2.4), cc, -PI / 2.0)
+		for lx in [px - 5.2, px + 5.2]:
+			P.cyl(g, 0.06, 3.6, Vector3(lx, 1.8, pz + 4.2), P.mat(Color(0.12, 0.12, 0.12), 0.4))
+			P.sphere(g, 0.2, Vector3(lx, 3.7, pz + 4.2), P.emissive(Color(1, 0.88, 0.6), 2.0))
+			P.light(g, Vector3(lx, 3.5, pz + 4.0), 8.0, Color(1, 0.85, 0.6), 1.2)
+		var sg := P.label(g, "P · PARKING DE JOE'S", Vector3(px, 3.0, pz + 4.4), 40, Color(0.95, 0.85, 0.5))
+		sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		sg.no_depth_test = false
+	else:
+		P.box(g, Vector3(11.0, 0.02, 9.4), Vector3(px, 0.01, pz), dirt)
+		P.box(g, Vector3(11.0, 1.4, 0.08), Vector3(px, 0.7, pz - 4.7), wood)
+		var l2 := P.label(g, "TERRAIN À VENDRE\nPARKING · %s" % _usd(D.PARKING_PRICE), Vector3(px, 2.2, pz), 30, Color(0.95, 0.9, 0.75))
+		l2.pixel_size = 0.008
+		_click_area(g, Vector3(px, 1.0, pz), Vector3(10.0, 2.0, 8.0), func(): open_office("catalogue"))
+
+
+func _office_improvements(box: VBoxContainer) -> void:
+	if warehouse_owned:
+		if wh_ext:
+			box.add_child(_lbl("Entrepôt agrandi : +%d places, 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 15))
+		else:
+			var wb := _btn("Agrandir l'entrepôt vers la ruelle · %s" % _usd(D.WH_EXT_PRICE), buy_wh_ext, 16)
+			wb.disabled = money < D.WH_EXT_PRICE
+			box.add_child(wb)
+			box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
+	if parking:
+		box.add_child(_lbl("Parking de Joe's : ouvert (+10 % de fréquentation et de popularité).", 15))
+	else:
+		var pb := _btn("Aménager un parking derrière le bar · %s" % _usd(D.PARKING_PRICE), buy_parking, 16)
+		pb.disabled = money < D.PARKING_PRICE
+		box.add_child(pb)
+		box.add_child(_wrap("Les clients motorisés viennent de tout le quartier : +10 % de fréquentation et de popularité.", 12, MUTED))
+	if annex_level >= 2:
+		box.add_child(_lbl("Le Salon Rouge — améliorations", 16, GOLD))
+		for id in D.SALON_UPGRADES:
+			var uid: String = id
+			var ud: Dictionary = D.SALON_UPGRADES[id]
+			if salon_up.has(id):
+				box.add_child(_lbl("✓ %s — %s" % [ud["nom"], ud["info"]], 13, Color(0.55, 0.9, 0.5)))
+			else:
+				var ub := _btn("%s · %s" % [ud["nom"], _usd(float(ud["prix"]))], func(): buy_salon_up(uid), 14)
+				ub.disabled = money < float(ud["prix"])
+				box.add_child(ub)
+				box.add_child(_wrap(ud["info"], 12, MUTED))
+
+
 # ================================================================== AGRANDISSEMENTS (salle et sous-sol)
 
 func loc_grid(loc: String) -> Array:
 	var g: Array = D.LOC_GRID[loc].duplicate()
 	if (loc == "bar" and bar_ext) or (loc == "cave" and cave_ext):
 		g[0] = -12
+	if loc == "entrepot" and wh_ext:
+		g[2] = -21
 	return g
 
 
@@ -5233,7 +5556,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5284,6 +5607,15 @@ func load_game() -> bool:
 	tripot = bool(d.get("tripot", false)) and annex_level >= 1
 	stand_tir = bool(d.get("stand_tir", false)) and annex_level >= 1
 	casino = bool(d.get("casino", false))
+	wh_ext = bool(d.get("wh_ext", false))
+	parking = bool(d.get("parking", false))
+	salon_up = []
+	for su in d.get("salon_up", []):
+		if D.SALON_UPGRADES.has(String(su)):
+			salon_up.append(String(su))
+	for vi in d.get("vitres", []):
+		if int(vi) >= 0 and int(vi) < glass_panes.size():
+			_break_glass(glass_panes[int(vi)], false)
 	casino_tables = []
 	for ck in d.get("casino_tables", []):
 		if D.CASINO_TABLES.has(String(ck)):
@@ -5968,6 +6300,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	if warehouse_owned:
 		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
 		_office_casino(box)
+	_office_improvements(box)
 	else:
 		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
 		wb.disabled = money < D.WAREHOUSE_PRICE
@@ -6099,8 +6432,8 @@ func _office_staff(box: VBoxContainer) -> void:
 		var sd: Dictionary = D.STAFF[k]
 		var b1 := _btn("Embaucher", func(): hire(kk, 1))
 		var b2 := _btn("Renvoyer", func(): hire(kk, -1))
-		b1.disabled = int(staff[k]) >= int(sd["max"]) or (k == "entrepot" and not warehouse_owned) or (k == "hotesse" and annex_level < 2)
-		_row(box, [_fixed(_lbl(sd["nom"], 17, GOLD), 300), _fixed(_lbl("%d / %d · %s par jour chacun" % [int(staff[k]), int(sd["max"]), _usd(sd["salaire"])], 15), 280), b1, b2])
+		b1.disabled = int(staff[k]) >= staff_max(k) or (k == "entrepot" and not warehouse_owned) or (k == "hotesse" and annex_level < 2)
+		_row(box, [_fixed(_lbl(sd["nom"], 17, GOLD), 300), _fixed(_lbl("%d / %d · %s par jour chacun" % [int(staff[k]), staff_max(k), _usd(sd["salaire"])], 15), 280), b1, b2])
 		box.add_child(_lbl("      " + sd["info"], 12, MUTED))
 		var people_arr: Array = staff_people.get(k, [])
 		var tr_d: Dictionary = D.TRAITS.get(k, {})
@@ -6314,7 +6647,7 @@ func _update_ui(delta: float) -> void:
 		if seats[sk2]["taken"] != null:
 			occ_n += 1
 	var near_bar := view_level == 1 or Vector2(cam_pivot.position.x, cam_pivot.position.z).distance_to(Vector2(0, -6)) < 30.0
-	var crowd_lv := (clampf(occ_n / maxf(1.0, seats.size() * 0.6), 0.0, 1.0) if near_bar and bar_open() else 0.0) * (0.35 if view_level == 1 else 1.0)
+	var crowd_lv := (clampf(occ_n / maxf(1.0, seats.size() * 0.6), 0.0, 1.0) if near_bar and bar_open() else 0.0) * (0.35 if view_level == 1 else 1.0) * 0.4
 	var street_lv := (0.7 - 0.35 * night_factor()) if view_level == 0 and not in_title else 0.12
 	audio.set_ambience(crowd_lv, street_lv, delta)
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}

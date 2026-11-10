@@ -42,6 +42,7 @@ var owned_cars: Array = ["cadillac"]
 var boss_car := "cadillac"
 var trial := {}                 # procès fédéral en préparation
 var convictions := 0            # condamnations du boss (3 = fin de partie)
+var speak_rev_today := 0.0
 var pending_driveby := ""       # vendetta : mitraillage de Joe's programmé
 var city := "chicago"           # ville affichée sur la carte
 var cities_open: Array = ["chicago"]
@@ -1159,10 +1160,12 @@ func on_day() -> String:
 	if cb != "":
 		parts.append(cb)
 	# speakeasies
-	var sk := _speakeasies_day()
 	last_income = rk
+	var sk := _speakeasies_day()
+	if speak_rev_today > 0.0:
+		parts.append("speakeasies +%s" % main._usd(speak_rev_today))
 	if sk > 0.0:
-		parts.append("%d camion(s) vers les speakeasies" % int(sk))
+		parts.append("%d camion(s) de réassort" % int(sk))
 	# blanchiment
 	var cap := launder_capacity()
 	if cap > 0.0 and dirty > 0.0:
@@ -1186,49 +1189,124 @@ func on_day() -> String:
 
 
 func _speakeasies_day() -> float:
-	# chaque matin, un camion part livrer chaque speakeasy ; la recette tombe à la livraison
+	# chaque matin : les speakeasies vendent ce qu'ils ont en stock, puis un camion part les réapprovisionner jusqu'aux quantités voulues
 	var trucks_out := 0
+	var total_rev := 0.0
 	for k in owned():
 		if not districts[k]["speakeasy"]:
 			continue
+		var stock := speak_stock(k)
+		var cible := speak_target(k)
+		# 1) ventes de la journée
 		var r := int(E.DISTRICTS[k]["richesse"])
-		var need := E.SPEAKEASY_BOTTLES + 5 * r
+		var demand := int(round(speak_need(k) * randf_range(0.8, 1.2) * clampf(main.reputation, 0.5, 1.5)))
+		var order := D.SPIRITS.duplicate()
+		order.shuffle()
+		var sold := 0
+		var rev := 0.0
+		var round_i := 0
+		while sold < demand and round_i < 40:
+			round_i += 1
+			var any := false
+			for sp in order:
+				if sold >= demand:
+					break
+				if int(stock.get(sp, 0)) > 0:
+					stock[sp] = int(stock[sp]) - 1
+					sold += 1
+					any = true
+					rev += 10.0 * float(main.prices[sp]) * (0.7 + 0.25 * r) * float(main.quality[sp])
+			if not any:
+				break
+		rev *= clampf(main.reputation, 0.5, 1.5)
+		if sold > 0:
+			main.money += rev
+			dirty_income(rev)
+			total_rev += rev
+			main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
+		if sold < demand:
+			_log("Rupture au speakeasy de %s : %d / %d bouteilles vendues." % [E.DISTRICTS[k]["nom"], sold, demand])
+		# 2) réapprovisionnement jusqu'aux quantités voulues
 		var load := {}
 		var taken := 0
-		for sp in D.SPIRITS:
-			var n: int = mini(int(main.wh_bottles[sp]), need - taken)
-			main.wh_bottles[sp] = int(main.wh_bottles[sp]) - n
-			taken += n
-			load[sp] = int(load.get(sp, 0)) + n
 		for sp2 in D.SPIRITS:
-			var n2: int = mini(int(main.verres[sp2] / 10), need - taken)
+			var want := maxi(0, int(cible.get(sp2, 0)) - int(stock.get(sp2, 0)))
+			if want <= 0:
+				continue
+			var n: int = mini(int(main.wh_bottles[sp2]), want)
+			main.wh_bottles[sp2] = int(main.wh_bottles[sp2]) - n
+			var n2: int = mini(int(main.verres[sp2] / 10), want - n)
 			main.verres[sp2] = int(main.verres[sp2]) - n2 * 10
-			taken += n2
-			load[sp2] = int(load.get(sp2, 0)) + n2
-		if taken < need:
-			_log("Le speakeasy de %s manque d'alcool (%d/%d bouteilles)." % [E.DISTRICTS[k]["nom"], taken, need])
+			if n + n2 > 0:
+				load[sp2] = n + n2
+				taken += n + n2
 		if taken > 0 and city_of(k) != "chicago":
 			# hors de Chicago, l'alcool voyage par le train de nuit, caché dans des wagons de meubles
-			speak_delivered(k, taken)
+			speak_delivered(k, taken, load)
 		elif taken > 0:
-			main.dispatch_speak_truck(k, taken)
+			main.dispatch_speak_truck(k, taken, load)
 			trucks_out += 1
 	main.storage_dirty = true
+	last_income += total_rev
+	speak_rev_today = total_rev
 	return float(trucks_out)
 
 
-func speak_delivered(k: String, bottles: int) -> float:
+func speak_need(k: String) -> int:
+	return E.SPEAKEASY_BOTTLES + 5 * int(E.DISTRICTS[k]["richesse"])
+
+
+func speak_stock(k: String) -> Dictionary:
+	if not districts[k].has("stock") or typeof(districts[k]["stock"]) != TYPE_DICTIONARY:
+		districts[k]["stock"] = {}
+	return districts[k]["stock"]
+
+
+func speak_target(k: String) -> Dictionary:
+	if not districts[k].has("cible") or typeof(districts[k]["cible"]) != TYPE_DICTIONARY or districts[k]["cible"].is_empty():
+		var need := speak_need(k)
+		districts[k]["cible"] = {"gin": int(need / 2) + 2, "whisky": int(need / 2) + 2}
+	return districts[k]["cible"]
+
+
+func set_speak_target(k: String, sp: String, d: int) -> void:
+	var c := speak_target(k)
+	c[sp] = clampi(int(c.get(sp, 0)) + d, 0, 200)
+	refresh()
+
+
+func speak_delivered(k: String, bottles: int, load := {}) -> float:
 	if not districts.has(k) or districts[k]["owner"] != "joueur" or not districts[k]["speakeasy"]:
 		return 0.0
-	var r := int(E.DISTRICTS[k]["richesse"])
-	var avg: float = (float(main.prices["gin"]) + float(main.prices["whisky"])) / 2.0
-	var rev: float = bottles * 10.0 * avg * (0.7 + 0.25 * r) * clampf(main.reputation, 0.5, 1.5)
-	main.money += rev
-	dirty_income(rev)
-	last_income += rev
-	main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
-	main.show_banner("Livraison arrivée au speakeasy de %s : %d bouteilles vendues, +%s." % [E.DISTRICTS[k]["nom"], bottles, main._usd(rev)])
-	return rev
+	var stock := speak_stock(k)
+	if load.is_empty():
+		load = {"whisky": bottles}
+	for sp in load:
+		stock[sp] = int(stock.get(sp, 0)) + int(load[sp])
+	if city_of(k) == "chicago":
+		main.show_banner("Livraison arrivée au speakeasy de %s : %d bouteilles en stock." % [E.DISTRICTS[k]["nom"], bottles])
+	return 0.0
+
+
+func _speak_stock_panel(side: VBoxContainer, k: String) -> void:
+	var stock := speak_stock(k)
+	var cible := speak_target(k)
+	var tot := 0
+	for sp in stock:
+		tot += int(stock[sp])
+	side.add_child(main._lbl("Stock du speakeasy : %d bouteilles · ventes ~%d / jour" % [tot, speak_need(k)], 13, GOLD))
+	for sp2 in D.SPIRITS:
+		var s2: String = sp2
+		var kk: String = k
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 3)
+		row.add_child(_fixed(main._lbl("%s : %d" % [D.SPIRIT_NAME[sp2], int(stock.get(sp2, 0))], 12), 92))
+		row.add_child(main._lbl("viser", 11, MUTED))
+		row.add_child(main._btn("−", func(): set_speak_target(kk, s2, -2), 11))
+		row.add_child(_fixed(main._lbl(str(int(cible.get(sp2, 0))), 12, GOLD), 26))
+		row.add_child(main._btn("+", func(): set_speak_target(kk, s2, 2), 11))
+		side.add_child(row)
+	side.add_child(main._wrap("Chaque matin, le speakeasy vend son stock (au prix de tes verres, × la richesse du quartier), puis le camion le remplit jusqu'aux quantités visées, depuis l'entrepôt ou la réserve du bar.", 11, MUTED, 260))
 
 
 func _alive_rivals() -> Array:
@@ -1512,6 +1590,8 @@ func _driveby_process(dt: float) -> void:
 				var gm: Array = scene["gunmen"]
 				gm.append(_gunman(Vector3(car.position.x - 0.8, 0, 3.4), PI, _rival_coat(r), Color(0.05, 0.05, 0.05)))
 				gm.append(_gunman(Vector3(car.position.x + 0.9, 0, 3.5), PI, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				if float(rivals[r]["men"]) > 9.0:
+					gm.append(_gunman(Vector3(car.position.x + 2.3, 0, 3.6), PI + 0.2, _rival_coat(r), Color(0.05, 0.05, 0.05)))
 				main.panic_clients()
 				main.play_sfx("burst")
 				scene["phase"] = "fight"
@@ -1541,6 +1621,11 @@ func _driveby_process(dt: float) -> void:
 						_shoot(guard.position + Vector3(0, 1.1, 0.3), car.position + Vector3(randf_range(-1.5, 1.5), randf_range(0.8, 1.6), 0))
 			if fmod(float(scene["t"]), 0.9) < dt:
 				main.play_sfx("burst")
+			scene["glass_t"] = float(scene.get("glass_t", 0.0)) + dt
+			if float(scene["glass_t"]) >= 0.45:
+				scene["glass_t"] = 0.0
+				if randf() < (0.3 if scene["win"] else 0.65) and main.break_random_glass():
+					scene["broken"] = int(scene.get("broken", 0)) + 1
 			if float(scene["t"]) > 3.2:
 				_driveby_result()
 				scene["phase"] = "leave"
@@ -1594,6 +1679,14 @@ func _driveby_result() -> void:
 		main.show_banner("%s a mitraillé Joe's : vitres brisées, clients en fuite, %s de réparations.%s" % [rn, main._usd(dmg), extra])
 		_log("Joe's mitraillé par %s (%s de dégâts)." % [rn, main._usd(dmg)])
 	main.heat = minf(100.0, float(main.heat) + 6.0)
+	var wounded := 0
+	if scene["win"]:
+		wounded = 1 if randf() < 0.2 else 0
+	else:
+		wounded = randi_range(0, 2)
+	for i in wounded:
+		main._wounded_bystander(Vector3(randf_range(-5.0, 5.0), 0, randf_range(0.2, 1.4)))
+	main.after_shootout(int(scene.get("broken", 0)), wounded)
 
 
 # ------------------------------------------------------------------ embuscade sur un camion de livraison
@@ -2867,7 +2960,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			side.add_child(b3)
 			if districts[k]["speakeasy"]:
 				side.add_child(main._btn("Aller voir le speakeasy (3D)", func(): _visit(k), 14))
-				side.add_child(main._wrap("♣ Speakeasy ouvert : il écoule %d bouteilles par jour (entrepôt d'abord, sinon la réserve du bar)." % (E.SPEAKEASY_BOTTLES + 5 * int(dd["richesse"])), 13, GREEN, 260))
+				_speak_stock_panel(side, k)
 			else:
 				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
 				b4.disabled = main.money < E.SPEAKEASY_PRICE
@@ -3064,6 +3157,14 @@ func load_data(d: Dictionary) -> void:
 			if o != "joueur" and o != "neutre" and not E.RIVALS.has(o):
 				o = "neutre"
 			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false))}
+			for extra in ["stock", "cible"]:
+				var ev = ds[k2].get(extra, {})
+				if typeof(ev) == TYPE_DICTIONARY:
+					var clean := {}
+					for spk in ev:
+						if D.SPIRITS.has(String(spk)):
+							clean[String(spk)] = int(ev[spk])
+					districts[k2][extra] = clean
 	districts[E.HOME]["owner"] = "joueur"
 	cities_open = ["chicago"]
 	convictions = int(d.get("convictions", 0))

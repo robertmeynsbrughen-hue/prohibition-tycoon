@@ -49,6 +49,17 @@ const ITEMS := {
 const RAW_KEYS := ["sucre", "mais", "levure", "genievre", "charbon", "bouteilles", "melasse", "orge", "houblon", "fut"]
 const BASE_CAPACITY := 30         # unités de matières premières stockables par lieu sans étagère
 const SHELF_CAPACITY := 25
+const PALLET_CAPACITY := 50
+const WH_EXT_PRICE := 1500.0        # agrandissement de l'entrepôt (vers la ruelle)
+const WH_EXT_CAPACITY := 100
+const PARKING_PRICE := 2000.0       # parking derrière le bar
+const PARKING_BONUS := 1.10         # +10 % de fréquentation
+const SALON_UPGRADES := {
+	"champagne": {"nom": "Service champagne et cigares", "prix": 400.0, "info": "Chaque visite rapporte 25 % de plus."},
+	"musique":   {"nom": "Salon d'attente avec pianiste", "prix": 350.0, "info": "30 % de visiteurs en plus."},
+	"suites":    {"nom": "Suites privées capitonnées", "prix": 900.0, "info": "Visites +30 % et pression −20 % : les clients chics adorent la discrétion."},
+	"aile":      {"nom": "Un étage de plus (nouvelle aile)", "prix": 1200.0, "info": "Quatre chambres de plus : jusqu'à 10 hôtesses."},
+}
 
 const TRUCK_PRICE := 80.0
 const WAREHOUSE_PRICE := 400.0
@@ -86,6 +97,7 @@ const PLACEABLES := {
 				  "still": {"lot": 36, "duree": 1.25}},
 	"cuve":      {"nom": "Cuve de fermentation (alambics voisins +25 % de vitesse)", "prix": 35.0, "locs": ["cave", "entrepot"], "size": Vector2i(1, 1), "prestige": 0},
 	"etagere":   {"nom": "Étagère de stockage (+25 places)", "prix": 15.0, "locs": ["cave", "entrepot"], "size": Vector2i(2, 1), "prestige": 0},
+	"palette":   {"nom": "Palettes et rayonnage lourd (+50 places)", "prix": 40.0, "locs": ["entrepot"], "size": Vector2i(2, 2), "prestige": 0},
 }
 
 # ------------------------------------------------------------------ personnel

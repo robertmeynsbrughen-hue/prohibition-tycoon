@@ -490,6 +490,20 @@ static func etagere(n: Node3D) -> void:
 		box(n, Vector3(1.86, 0.05, 0.6), Vector3(0, y, 0), wood)
 
 
+static func palette(n: Node3D) -> void:
+	# rayonnage lourd à palettes : deux niveaux de caisses filmées
+	var steel := metal(Color(0.2, 0.35, 0.6), 0.5)
+	var wood := mat(Color(0.55, 0.42, 0.25))
+	for x in [-0.95, 0.95]:
+		for z in [-0.85, 0.85]:
+			box(n, Vector3(0.08, 2.6, 0.08), Vector3(x, 1.3, z), steel)
+	for y in [0.15, 1.35]:
+		box(n, Vector3(2.0, 0.08, 1.8), Vector3(0, y, 0), metal(Color(0.85, 0.45, 0.1), 0.5))
+		box(n, Vector3(1.6, 0.12, 1.5), Vector3(0, y + 0.1, 0), wood)
+		for i in 4:
+			box(n, Vector3(0.7, 0.45, 0.65), Vector3(-0.38 + (i % 2) * 0.76, y + 0.4, -0.35 + int(i / 2) * 0.72), mat(Color(0.6, 0.45, 0.28)))
+
+
 # ================================================================== BÂTIMENTS
 
 static func lot_for_sale(n: Node3D) -> void:
@@ -511,12 +525,25 @@ static func lot_for_sale(n: Node3D) -> void:
 		box(n, Vector3(0.6, 0.5, 0.6), Vector3(-3 + i * 1.6, 0.25, -2 + (i % 2)), mat(Color(0.4, 0.3, 0.18)))
 
 
-static func warehouse(n: Node3D) -> void:
+static func warehouse(n: Node3D, ext := false) -> void:
 	# entrepôt en coupe : murs bas côté rue et côtés, mur du fond haut, grande porte
 	var brick := tmat(Color(0.52, 0.28, 0.21), "brique")
 	var low := tmat(Color(0.42, 0.23, 0.17), "brique")
 	box(n, Vector3(10, 0.1, 12), Vector3(0, 0.05, 0), tmat(Color(0.42, 0.41, 0.4), "dalle", 2.0, 0.95))
-	box(n, Vector3(10.4, 6, 0.4), Vector3(0, 3, -6.0), brick)
+	if not ext:
+		box(n, Vector3(10.4, 6, 0.4), Vector3(0, 3, -6.0), brick)
+	else:
+		# le mur du fond est percé : on passe dans l'agrandissement
+		for x in [-4.8, 4.8]:
+			box(n, Vector3(0.8, 6, 0.4), Vector3(x, 3, -6.0), brick)
+		box(n, Vector3(10.4, 1.0, 0.4), Vector3(0, 5.5, -6.0), brick)
+		box(n, Vector3(10, 0.1, 8), Vector3(0, 0.05, -10.0), tmat(Color(0.4, 0.39, 0.38), "dalle", 2.0, 0.95))
+		box(n, Vector3(10.4, 6, 0.4), Vector3(0, 3, -14.0), brick)
+		for x2 in [-5.0, 5.0]:
+			box(n, Vector3(0.4, 0.8, 8), Vector3(x2, 0.4, -10.0), low)
+		for lz in [-8.0, -12.0]:
+			light(n, Vector3(0, 4.2, lz), 9.0, Color(1.0, 0.85, 0.6), 1.5)
+			cyl(n, 0.3, 0.12, Vector3(0, 4.6, lz), emissive(Color(1, 0.85, 0.6), 2.0))
 	box(n, Vector3(0.4, 0.8, 12), Vector3(-5.0, 0.4, 0), low)
 	box(n, Vector3(0.4, 0.8, 12), Vector3(5.0, 0.4, 0), low)
 	box(n, Vector3(3.0, 0.8, 0.4), Vector3(-3.5, 0.4, 6.0), low)

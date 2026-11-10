@@ -30,6 +30,7 @@ const ED := preload("res://scripts/empire_data.gd")
 const POL := preload("res://scripts/politics.gd")
 const MG := preload("res://scripts/minigames.gd")
 const STORY := preload("res://scripts/story.gd")
+const BC := preload("res://scripts/boss_creator.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -125,6 +126,8 @@ var backlots_node: Node3D
 var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
 var mg                               # mini-jeux (minigames.gd)
 var story                            # campagne en quatre actes (story.gd)
+var bc                               # création / modification du boss (boss_creator.gd)
+var boss_figure: Node3D
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
 var performers: Array = []
@@ -273,6 +276,9 @@ func _ready() -> void:
 	story = STORY.new()
 	add_child(story)
 	story.setup(self)
+	bc = BC.new()
+	add_child(bc)
+	bc.setup(self)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -315,6 +321,7 @@ func _ready() -> void:
 		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
 	else:
 		show_banner("Chicago, 1930 — Suis les objectifs en bas à gauche pour bien démarrer.")
+		bc.open(true)
 	_check_events()
 
 
@@ -2680,7 +2687,7 @@ func era_price_mult() -> float:
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat") * decor_val("heat")
+	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat") * decor_val("heat") * (0.9 if empire != null and empire.perk("flic") else 1.0)
 
 
 func item_price(k: String) -> float:
@@ -3605,7 +3612,7 @@ func start_new_after_loss() -> void:
 
 
 func _check_objectives() -> void:
-	if story != null and not in_title:
+	if story != null and not in_title and not bc.is_open():
 		story.tick()
 		if not news_queue.is_empty() and not ui["paper"].visible and not ui["dialog"].visible and speed_mult > 0.0:
 			_newspaper(news_queue.pop_front())
@@ -5386,6 +5393,19 @@ func _build_garage() -> void:
 	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))
 
 
+func refresh_boss_figure() -> void:
+	# le boss en personne, devant sa voiture, quand il n'est ni blessé, ni en prison, ni en mission
+	if boss_figure != null and is_instance_valid(boss_figure):
+		boss_figure.queue_free()
+	boss_figure = null
+	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false):
+		return
+	boss_figure = BC.make_person(self, empire.boss_profile())
+	level0.add_child(boss_figure)
+	boss_figure.position = Vector3(-0.9, 0, 1.75)
+	boss_figure.rotation.y = 0.5
+
+
 func build_boss_car() -> void:
 	if cadillac != null and is_instance_valid(cadillac):
 		cadillac.queue_free()
@@ -5438,7 +5458,7 @@ func play_sfx(id: String, vol := 0.0) -> void:
 
 
 func tolerance() -> float:
-	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance") * cab_mult("tolerance") * decor_val("tolerance")
+	return (1.0 + 0.06 * sk("mixologue")) * mod("tolerance") * cab_mult("tolerance") * decor_val("tolerance") * (1.05 if empire != null and empire.perk("barman") else 1.0)
 
 
 func panic_clients() -> void:

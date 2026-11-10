@@ -18,6 +18,7 @@ var drinks := 0
 var pref := "gin"         # alcool préféré du client
 var target = null         # pour une serveuse : le client à servir
 var home := Vector3.ZERO  # poste de travail
+var look := {}            # apparence imposée (le boss) : peau, cheveux, moustache, cravate, cigare, cicatrice, lunettes, oeillet, manteau
 
 var _phase := 0.0
 var _leg_l: Node3D
@@ -106,14 +107,16 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	_body = Node3D.new()
 	add_child(_body)
 	var skins := [Color(0.88, 0.71, 0.56), Color(0.8, 0.6, 0.45), Color(0.62, 0.44, 0.3), Color(0.92, 0.76, 0.62)]
-	var skin: Color = skins[randi() % skins.size()]
+	var skin: Color = skins[int(look["peau"]) % skins.size()] if look.has("peau") else skins[randi() % skins.size()]
 	var hair_cols := [Color(0.12, 0.08, 0.05), Color(0.3, 0.18, 0.08), Color(0.55, 0.38, 0.18), Color(0.08, 0.07, 0.07), Color(0.6, 0.6, 0.58)]
-	var hair: Color = hair_cols[randi() % hair_cols.size()]
+	var hair: Color = hair_cols[int(look["cheveux"]) % hair_cols.size()] if look.has("cheveux") else hair_cols[randi() % hair_cols.size()]
 	var dress := kind == "serveuse" or kind == "hotesse"
 	var trousers := coat.darkened(0.35) if kind in ["passant", "flic", "garde", "gangster"] else Color(0.1, 0.09, 0.08)
 	if kind == "barman":
 		trousers = Color(0.08, 0.08, 0.09)
 	var long_coat := hat_style == "fedora" and not dress and kind != "pianiste" and randf() < 0.6
+	if look.has("manteau"):
+		long_coat = bool(look["manteau"]) and not dress
 	# ---- jambes : cuisse, mollet et chaussure, articulées à la hanche
 	for i in 2:
 		var pivot := Node3D.new()
@@ -150,6 +153,8 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		# chemise, cravate et revers de veste
 		_part(_shape("box", 0.085, 0.17, 0.02), Vector3(0, 1.0, 0.1), Color(0.92, 0.9, 0.84), _body)
 		var tie_col := Color(0.45, 0.05, 0.06) if randf() < 0.5 else Color(0.12, 0.12, 0.3)
+		if look.has("cravate"):
+			tie_col = look["cravate"]
 		if kind == "barman":
 			_part(_shape("box", 0.09, 0.035, 0.02), Vector3(0, 1.08, 0.112), Color(0.05, 0.05, 0.05), _body)
 		else:
@@ -182,8 +187,22 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	for ex in [-0.035, 0.035]:
 		_part(_shape("sph", 0.012), Vector3(ex, 1.325, 0.092), Color(0.08, 0.06, 0.05), _body)
 		_part(_shape("sph", 0.024), Vector3(ex * 2.85, 1.3, 0.0), skin.darkened(0.05), _body, Vector3(0.5, 1.0, 0.8))
-	if not dress and randf() < 0.3:
+	var mst := randf() < 0.3
+	if look.has("moustache"):
+		mst = bool(look["moustache"])
+	if not dress and mst:
 		_part(_shape("box", 0.07, 0.015, 0.012), Vector3(0, 1.255, 0.098), hair, _body)        # moustache
+	if bool(look.get("cigare", false)):
+		_part(_shape("cyl", 0.008, 0.008, 0.11), Vector3(0.03, 1.24, 0.15), Color(0.35, 0.2, 0.1), _body, Vector3.ONE, Vector3(PI / 2.0, 0.3, 0))
+		_part(_shape("sph", 0.009), Vector3(0.045, 1.24, 0.205), Color(1.0, 0.45, 0.1), _body)
+	if bool(look.get("cicatrice", false)):
+		_part(_shape("box", 0.008, 0.06, 0.006), Vector3(0.055, 1.29, 0.085), skin.darkened(0.35), _body, Vector3.ONE, Vector3(0, 0, 0.4))
+	if bool(look.get("lunettes", false)):
+		for gx in [-0.035, 0.035]:
+			_part(_shape("box", 0.04, 0.025, 0.01), Vector3(gx, 1.325, 0.1), Color(0.03, 0.03, 0.03), _body)
+		_part(_shape("box", 0.03, 0.006, 0.01), Vector3(0, 1.33, 0.1), Color(0.03, 0.03, 0.03), _body)
+	if bool(look.get("oeillet", false)) and not dress:
+		_part(_shape("sph", 0.022), Vector3(-0.09, 1.04, 0.115), Color(0.85, 0.08, 0.1), _body)
 	# ---- coiffure et chapeau
 	match hat_style:
 		"fedora":

@@ -5,6 +5,7 @@ extends Node
 ## expérience et arbre de compétences du boss.
 
 const E := preload("res://scripts/empire_data.gd")
+const BC := preload("res://scripts/boss_creator.gd")
 const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
@@ -158,7 +159,7 @@ func _refresh_recruits() -> void:
 
 
 func salary(m: Dictionary) -> float:
-	return (2.0 + int(m["combat"]) * 0.6) * (1.0 - 0.15 * rank("recruteur")) * main.wage_mult()
+	return (2.0 + int(m["combat"]) * 0.6) * (1.0 - 0.15 * rank("recruteur")) * main.wage_mult() * (0.9 if perk("docker") else 1.0)
 
 
 func signing(m: Dictionary) -> float:
@@ -261,6 +262,22 @@ func update_guards() -> void:
 	var n := men_at("bar").size()
 	for i in main.guards.size():
 		main.guards[i].visible = i < n
+	main.refresh_boss_figure()
+
+
+func boss_profile() -> Dictionary:
+	var p = boss.get("profil", {})
+	if typeof(p) != TYPE_DICTIONARY or p.is_empty():
+		return BC.default_profile()
+	return p
+
+
+func boss_name() -> String:
+	return BC.full_name(boss_profile())
+
+
+func perk(id: String) -> bool:
+	return String(boss_profile().get("parcours", "")) == id
 
 
 func _kill_man(m: Dictionary, why: String) -> void:
@@ -671,7 +688,7 @@ func launder_capacity() -> float:
 	for k in owned(false):
 		if String(E.DISTRICTS[k].get("bonus", "")) == "blanchiment":
 			c += E.WALLSTREET_LAUNDER
-	return c * main.era_price_mult() * pol.mult("launder")
+	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0)
 
 
 func buy_front(id: String) -> void:
@@ -2333,7 +2350,7 @@ func boss_power() -> float:
 	if boss_wounded():
 		return 0.0
 	var c := float(E.BOSS_BASE_COMBAT) + level * 0.5 + equip_bonus(boss)
-	return c * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0)
+	return c * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0) * (1.15 if perk("boxeur") else 1.0)
 
 
 func _boss_after_fight(win: bool) -> String:
@@ -3053,7 +3070,12 @@ func _tab_men(c: VBoxContainer) -> void:
 
 func _tab_boss(c: VBoxContainer) -> void:
 	var need := E.xp_needed(level)
-	c.add_child(main._lbl("Le Boss — niveau %d%s" % [level, "  (blessé jusqu'au jour %d)" % int(boss["blesse"]) if boss_wounded() else ""], 22, RED if boss_wounded() else GOLD))
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 12)
+	th.add_child(main._lbl("%s — niveau %d%s" % [boss_name(), level, ("  (" + boss_rest_text() + ")") if boss_wounded() else ""], 22, RED if boss_wounded() else GOLD))
+	th.add_child(main._btn("Chez le tailleur (modifier le boss)", func(): main.bc.open(false), 13))
+	c.add_child(th)
+	c.add_child(main._lbl("Parcours : %s — %s" % [BC.PARCOURS[boss_profile().get("parcours", "barman")]["nom"], BC.PARCOURS[boss_profile().get("parcours", "barman")]["info"]], 13, MUTED))
 	var bar := ProgressBar.new()
 	bar.max_value = need
 	bar.value = xp
@@ -3213,7 +3235,10 @@ func load_data(d: Dictionary) -> void:
 				armory[ak] = int(arm_d[ak])
 	var boss_d = d.get("boss", {})
 	if typeof(boss_d) == TYPE_DICTIONARY:
-		boss = {"arme": String(boss_d.get("arme", "")), "protection": String(boss_d.get("protection", "")), "blesse": int(boss_d.get("blesse", 0))}
+		boss = {"arme": String(boss_d.get("arme", "")), "protection": String(boss_d.get("protection", "")), "blesse": int(boss_d.get("blesse", 0)), "prison": int(boss_d.get("prison", 0))}
+		var prof = boss_d.get("profil", {})
+		if typeof(prof) == TYPE_DICTIONARY and not prof.is_empty():
+			boss["profil"] = prof
 	owned_cars = ["cadillac"]
 	for cid in d.get("cars", []):
 		if E.VEHICLES.has(cid) and not owned_cars.has(cid):

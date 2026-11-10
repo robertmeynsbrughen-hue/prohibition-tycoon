@@ -275,6 +275,61 @@ Pour 1 500 $, l'atelier du sous-sol devient un casino clandestin, avec de la moq
   - dés : les règles du craps ;
   - salon privé : poker.
 
+### La grande mise à jour « L'Étau se resserre »
+
+**Ton personnage.** En début de partie, tu crées ton boss : prénom, surnom et nom, un parcours qui donne un petit bonus, et une apparence (costume, chapeau, cravate, teint, cheveux, moustache, cigare, cicatrice, lunettes, œillet, pardessus), avec un aperçu 3D. Les bonus de parcours :
+- ancien boxeur : +15 % de force au combat ;
+- comptable : blanchiment +15 % ;
+- flic ripou : la pression monte 10 % moins vite ;
+- docker : hommes de main 10 % moins chers ;
+- barman : prix acceptés +5 %.
+
+Le boss se tient devant Joe's, à côté de sa voiture. Pour changer d'allure plus tard, va chez le tailleur (onglet Le Boss, 50 $).
+
+**La campagne en 4 actes** (en bas à gauche, au-dessus des objectifs). Chaque acte s'ouvre sur une Une du journal et rapporte une prime quand il est terminé :
+1. Le petit bar ;
+2. Le caïd du quartier ;
+3. Le patron du Syndicat, qui débloque Detroit ;
+4. Le roi de Chicago, qui débloque New York.
+
+À la fin, un écran de victoire affiche ton bilan. Tu peux ensuite continuer en partie sans fin.
+
+**L'enquête fédérale.** La jauge « Dossier fédéral » est visible à droite. Elle monte avec l'argent sale, la pression policière, les descentes et les morts. À 100, le boss est inculpé et le procès s'ouvre 7 jours plus tard. Dans Famille → Argent sale & fédéraux, tu prépares ta défense :
+- engager un avocat (Rosenthal +12 %, Fitzgerald +25 %) ;
+- acheter jusqu'à 6 jurés (+5 % chacun, mais 15 % de risque qu'un juré parle) ;
+- t'occuper des 3 témoins : les intimider (65 %) ou les faire disparaître (75 %, pression +10). En cas d'échec, le témoin passe sous protection fédérale.
+
+Les issues du procès :
+- acquittement ;
+- prison : 10 jours, puis 20 à la deuxième condamnation. Pendant ce temps, le racket baisse de 25 %, la loyauté des hommes baisse, l'XP est réduite de moitié, les rivaux s'enhardissent et le boss ne peut plus combattre. Le directeur de la prison s'achète ;
+- à la 3e condamnation, c'est la perpétuité à Alcatraz : **fin de partie**.
+
+**Des rivaux qui ripostent.** Chaque famille garde une rancune, visible sur la carte. Tes attaques, tes braquages et les guerres que tu déclares la font monter. Une famille très rancunière lance une vendetta : elle incendie un speakeasy, tend un guet-apens à l'un de tes hommes, mitraille Joe's ou met un contrat sur le boss.
+
+Tu peux aussi monter un **contrat sur un chef rival** (carte → quartier rival, 3 hommes libres). S'il réussit, sa famille se disperse et tous ses quartiers deviennent à toi. S'il échoue, sa rancune monte au maximum.
+
+**Fusillades devant Joe's.** Les vitrines de Joe's volent en éclats sous les rafales. Des passants peuvent être blessés, ce qui fait la Une, coûte de la réputation et grossit le dossier fédéral. Il y a parfois un troisième tireur. Tant que les vitres sont brisées, le prestige et la fréquentation baissent : appelle le vitrier.
+
+**Trois villes.** La carte a maintenant des onglets Chicago, Detroit et New York.
+- **Detroit** (4 000 $, acte 3) : chaque quartier des quais fait passer 10 bouteilles de whisky canadien par jour. Rivaux : le Purple Gang et le Gang Lacasse.
+- **New York** (9 000 $, acte 4) : les docks font entrer le rhum, et Wall Street blanchit 400 $ par jour. Rivaux : la Famille Marchetti et la Bande O'Rourke.
+
+Tes hommes voyagent d'une ville à l'autre, et l'alcool des speakeasies de Detroit et New York part par le train.
+
+**Les années 40.** Selon le calendrier, de nouvelles voitures apparaissent (Lincoln Continental 1940, Ford 1941, Cadillac 62, Dodge « Command Car »), ainsi que des armes de la Seconde Guerre mondiale (Colt 1911, M1 Garand, carabine M1, Thompson M1A1, Grease Gun, BAR, casque M1, gilet pare-éclats). Le trafic de la rue change aussi avec les années.
+
+**Améliorations.**
+- Entrepôt agrandi vers la ruelle (1 500 $) : +100 places et 4 distillateurs de plus.
+- Rayonnage à palettes (+50 places), à installer en mode construction.
+- Parking derrière le bar (2 000 $) : +10 % de fréquentation et de popularité.
+- Salon Rouge :
+  - champagne : visites +25 % ;
+  - salon d'attente avec pianiste : +30 % de visiteurs ;
+  - suites privées : visites +30 % et pression −20 % ;
+  - un étage de plus : jusqu'à 10 hôtesses.
+- Chaque speakeasy a son propre stock. Il vend chaque matin, et tu règles les quantités visées par alcool.
+- La cave est plus lumineuse, le brouhaha du bar moins fort, et le panneau de droite a été repensé avec des jauges et des tuiles.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

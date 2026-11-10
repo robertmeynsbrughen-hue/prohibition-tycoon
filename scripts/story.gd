@@ -190,6 +190,7 @@ func _bilan() -> String:
 	var emp = main.empire
 	var days := int(main.day)
 	var lines := [
+		"Le boss : %s" % emp.boss_name(),
 		"Jours de règne : %d (jusqu'au %s)" % [days, main.date_text()],
 		"Fortune : %s · argent sale : %s" % [main._usd(main.money), main._usd(emp.dirty)],
 		"Quartiers tenus : %d (Chicago %d · Detroit %d · New York %d)" % [emp.owned(false).size(), goal_value("quartiers_chicago") + 1, goal_value("quartiers_detroit"), goal_value("quartiers_newyork")],

@@ -4498,10 +4498,10 @@ func _build_casino() -> void:
 		P.box(g, Vector3(2.0, 1.1, 0.05), Vector3(mx, y + 1.9, -12.95), P.metal(Color(0.8, 0.8, 0.82), 0.05))
 	for lp in [Vector3(1.0, y + 3.0, -10.4), Vector3(4.0, y + 3.0, -7.6)]:
 		P.light(g, lp, 7.0, Color(1.0, 0.82, 0.55), 1.8)
-		P.sphere(g, 0.32, lp + Vector3(0, 0.25, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5), true)
+		P.sphere(g, 0.32, lp + Vector3(0, 0.25, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
 		for k2 in 6:
 			var a := k2 * TAU / 6.0
-			P.sphere(g, 0.07, lp + Vector3(cos(a) * 0.42, 0.05, sin(a) * 0.42), P.emissive(Color(1.0, 0.95, 0.8), 3.0), true)
+			P.sphere(g, 0.07, lp + Vector3(cos(a) * 0.42, 0.05, sin(a) * 0.42), P.emissive(Color(1.0, 0.95, 0.8), 3.0))
 	var lbl := P.label(g, "♦ CASINO ♠", Vector3(2.4, y + 3.1, -9.3), 50, Color(1.0, 0.8, 0.4))
 	lbl.modulate = Color(2.2, 1.6, 0.6)
 	# caisse aux jetons

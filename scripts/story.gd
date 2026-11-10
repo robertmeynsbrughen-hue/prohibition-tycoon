@@ -1,0 +1,259 @@
+extends Node
+## La campagne en quatre actes : du petit bar au trône de Chicago, avec une fin, un bilan et une fin de partie possible.
+
+const ED := preload("res://scripts/empire_data.gd")
+const GOLD := Color(0.91, 0.78, 0.45)
+const CREAM := Color(0.93, 0.89, 0.78)
+const MUTED := Color(0.66, 0.6, 0.48)
+const RED := Color(1.0, 0.45, 0.35)
+const GREEN := Color(0.55, 0.9, 0.5)
+
+const ACTS := [
+	{"titre": "Acte I — Le petit bar", "une": "UN NOUVEAU BAR CLANDESTIN SUR MAXWELL STREET",
+		"texte": "Derrière la façade d'une épicerie fermée, un certain Joe's sert du gin « maison » aux ouvriers du quartier. La police assure ne rien savoir. Les familles du quartier, elles, ont déjà remarqué le nouveau venu.",
+		"buts": [["argent", "Avoir 1 500 $ en caisse", 1500], ["verres", "Servir 150 verres", 150], ["hommes", "Réunir 4 hommes de main", 4], ["quartiers", "Contrôler un premier quartier", 1]],
+		"prime": 300.0},
+	{"titre": "Acte II — Le caïd du quartier", "une": "MAXWELL STREET A UN NOUVEAU PATRON",
+		"texte": "Les commerçants de plusieurs rues paient désormais leur « protection » à la même famille. Dans les arrière-salles, on chuchote le nom du propriétaire de Joe's. Les familles rivales affûtent leurs couteaux.",
+		"buts": [["quartiers", "Tenir 4 quartiers", 4], ["speakeasies", "Ouvrir 2 speakeasies", 2], ["facades", "Acheter une façade de blanchiment", 1], ["annexe", "Ouvrir le Salon Rouge ou un tripot", 1]],
+		"prime": 800.0},
+	{"titre": "Acte III — Le patron du Syndicat", "une": "GUERRE DES GANGS : CHICAGO RETIENT SON SOUFFLE",
+		"texte": "Fusillades, camions détournés, cadavres dans la rivière : la presse parle d'un nouveau « Syndicat » qui dévore la ville quartier par quartier. À Detroit, de l'autre côté du lac, le whisky canadien attend preneur.",
+		"buts": [["quartiers_chicago", "Tenir 7 quartiers à Chicago", 7], ["chefs", "Éliminer un chef rival", 1], ["fortune", "Amasser 10 000 $", 10000], ["detroit", "S'installer à Detroit", 1]],
+		"prime": 2500.0},
+	{"titre": "Acte IV — Le roi de Chicago", "une": "LE SYNDICAT TEND LA MAIN VERS NEW YORK",
+		"texte": "Ses rivaux de Chicago tombent un à un. Les quais de Detroit lui obéissent. Et voilà qu'à New York, les vieilles familles s'inquiètent de voir arriver « l'homme de Chicago ».",
+		"buts": [["rivaux_chicago", "Faire tomber toutes les familles de Chicago", 3], ["quartiers_detroit", "Tenir 4 quartiers à Detroit", 4], ["quartiers_newyork", "Tenir 3 quartiers à New York", 3], ["fortune", "Amasser 50 000 $", 50000]],
+		"prime": 10000.0},
+]
+
+var main
+var act := 1                    # 1 à 4 ; 5 = campagne terminée
+var done: Array = []            # buts atteints de l'acte en cours
+var sandbox := false            # après la victoire : partie sans fin
+var game_over := ""             # raison de la fin de partie (vide si la partie continue)
+var intro_shown := false
+var ui := {}
+
+
+func setup(m) -> void:
+	main = m
+	var layer := CanvasLayer.new()
+	layer.layer = 9
+	add_child(layer)
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.75)
+	dim.anchor_right = 1.0
+	dim.anchor_bottom = 1.0
+	dim.visible = false
+	layer.add_child(dim)
+	ui["dim"] = dim
+	var p = main._panel(layer)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = 0.5
+	p.anchor_bottom = 0.5
+	p.offset_left = -420
+	p.offset_right = 420
+	p.offset_top = -300
+	p.offset_bottom = 300
+	p.visible = false
+	ui["end"] = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	ui["end_title"] = main._lbl("", 34, GOLD)
+	ui["end_title"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(ui["end_title"])
+	ui["end_text"] = main._wrap("", 16, CREAM, 800)
+	v.add_child(ui["end_text"])
+	v.add_child(HSeparator.new())
+	ui["end_stats"] = main._wrap("", 15, CREAM, 800)
+	v.add_child(ui["end_stats"])
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sp)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	ui["end_btns"] = h
+
+
+func act_data() -> Dictionary:
+	return ACTS[clampi(act, 1, 4) - 1]
+
+
+func goal_value(id: String) -> int:
+	var emp = main.empire
+	match id:
+		"argent":
+			return int(main.money)
+		"fortune":
+			return int(main.money)
+		"verres":
+			return int(main.obj_stat("verres"))
+		"hommes":
+			return emp.men.size()
+		"quartiers":
+			return emp.owned().size()
+		"speakeasies", "facades":
+			return int(main.obj_stat(id))
+		"annexe":
+			return 1 if (main.annex_level >= 2 or main.tripot) else 0
+		"chefs":
+			return int(main.stats.get("chefs", 0))
+		"detroit":
+			return 1 if emp.city_open("detroit") else 0
+		"quartiers_chicago", "quartiers_detroit", "quartiers_newyork":
+			var c: String = id.substr(10)
+			var n := 0
+			for k in emp.owned():
+				if emp.city_of(k) == c:
+					n += 1
+			return n
+		"rivaux_chicago":
+			var fallen := 0
+			for r in emp.rivals:
+				if emp.rival_city(r) == "chicago" and not emp.rivals[r]["alive"]:
+					fallen += 1
+			return fallen
+	return 0
+
+
+func tick() -> void:
+	if game_over != "":
+		return
+	if not intro_shown:
+		intro_shown = true
+		if act <= 4 and not sandbox:
+			_une(act_data())
+	if act > 4:
+		return
+	var ad := act_data()
+	var all_ok := true
+	for g in ad["buts"]:
+		var gid: String = g[0]
+		if done.has(gid):
+			continue
+		if goal_value(gid) >= int(g[2]):
+			done.append(gid)
+			main.play_sfx("chime")
+			main.show_banner("Campagne : « %s » ✓" % g[1])
+		else:
+			all_ok = false
+	if all_ok:
+		_next_act()
+	_refresh_panel()
+
+
+func _une(ad: Dictionary) -> void:
+	main.headline(ad["une"], ad["texte"] + "\n\n" + String(ad["titre"]).to_upper())
+
+
+func _next_act() -> void:
+	var ad := act_data()
+	var prime := float(ad["prime"]) * float(main.era_price_mult())
+	main.money += prime
+	main.empire.add_xp("quartier", 1.5 + act * 0.5)
+	act += 1
+	done = []
+	main.play_sfx("cash")
+	if act > 4:
+		victory()
+		return
+	main.show_banner("%s terminé ! Prime : %s." % [String(ad["titre"]).split(" — ")[0], main._usd(prime)])
+	_une(act_data())
+
+
+func _refresh_panel() -> void:
+	if not main.ui.has("camp_title"):
+		return
+	if act > 4:
+		main.ui["camp_title"].text = "Campagne terminée — partie sans fin" if sandbox else "Campagne terminée"
+		main.ui["camp_goals"].text = ""
+		return
+	var ad := act_data()
+	main.ui["camp_title"].text = ad["titre"]
+	var lines := []
+	for g in ad["buts"]:
+		var gid: String = g[0]
+		var ok := done.has(gid)
+		var cur := mini(goal_value(gid), int(g[2]))
+		lines.append(("✓ " if ok else "• ") + String(g[1]) + ("" if ok or int(g[2]) <= 1 else "  (%d / %d)" % [cur, int(g[2])]))
+	main.ui["camp_goals"].text = "\n".join(lines)
+
+
+# ------------------------------------------------------------------ fin de la campagne et fin de partie
+
+func _bilan() -> String:
+	var emp = main.empire
+	var days := int(main.day)
+	var lines := [
+		"Jours de règne : %d (jusqu'au %s)" % [days, main.date_text()],
+		"Fortune : %s · argent sale : %s" % [main._usd(main.money), main._usd(emp.dirty)],
+		"Quartiers tenus : %d (Chicago %d · Detroit %d · New York %d)" % [emp.owned(false).size(), goal_value("quartiers_chicago") + 1, goal_value("quartiers_detroit"), goal_value("quartiers_newyork")],
+		"Hommes de main : %d · boss niveau %d" % [emp.men.size(), emp.level],
+		"Verres servis : %d · chefs rivaux éliminés : %d" % [int(main.obj_stat("verres")), int(main.stats.get("chefs", 0))],
+		"Procès : %d acquittement(s), %d condamnation(s)" % [int(main.stats.get("acquittements", 0)), int(emp.convictions)],
+	]
+	return "\n".join(lines)
+
+
+func victory() -> void:
+	act = 5
+	_show_end("LE ROI DE CHICAGO", "Chicago est à toi, Detroit t'obéit et New York compte avec ta famille. Des années plus tard, on racontera encore comment un petit bar de Maxwell Street est devenu le cœur du Syndicat.\n\nTu as gagné la campagne !", GOLD,
+		[["Continuer à régner (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
+	main.headline("LE ROI DE CHICAGO", "Ni la police, ni les fédéraux, ni les vieilles familles n'ont pu l'arrêter. L'homme de Maxwell Street règne désormais sur trois villes.")
+
+
+func _continue_sandbox() -> void:
+	sandbox = true
+	_hide_end()
+	_refresh_panel()
+	main.show_banner("Partie sans fin : ton empire continue de tourner.")
+
+
+func lose(reason: String) -> void:
+	game_over = reason
+	_show_end("FIN DE PARTIE", reason, RED, [["Nouvelle partie", func(): main.start_new_after_loss()], ["Écran titre", func(): main.back_to_title()]])
+
+
+func _show_end(title: String, text: String, col: Color, buttons: Array) -> void:
+	ui["end_title"].text = title
+	ui["end_title"].add_theme_color_override("font_color", col)
+	ui["end_text"].text = text
+	ui["end_stats"].text = "BILAN\n" + _bilan()
+	for c in ui["end_btns"].get_children():
+		c.queue_free()
+	for b in buttons:
+		ui["end_btns"].add_child(main._btn(b[0], b[1], 17))
+	ui["dim"].visible = true
+	ui["end"].visible = true
+	main.speed_mult = 0.0
+
+
+func _hide_end() -> void:
+	ui["dim"].visible = false
+	ui["end"].visible = false
+	main.speed_mult = 1.0
+
+
+func save_data() -> Dictionary:
+	return {"act": act, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
+
+
+func load_data(d: Dictionary) -> void:
+	act = clampi(int(d.get("act", 1)), 1, 5)
+	done = []
+	for g in d.get("done", []):
+		done.append(String(g))
+	sandbox = bool(d.get("sandbox", false))
+	game_over = String(d.get("game_over", ""))
+	intro_shown = bool(d.get("intro", false))
+
+
+func after_load() -> void:
+	if game_over != "":
+		lose(game_over)
+	_refresh_panel()

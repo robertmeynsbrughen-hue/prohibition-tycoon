@@ -29,6 +29,7 @@ const AUDIO := preload("res://scripts/audio.gd")
 const ED := preload("res://scripts/empire_data.gd")
 const POL := preload("res://scripts/politics.gd")
 const MG := preload("res://scripts/minigames.gd")
+const STORY := preload("res://scripts/story.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -119,6 +120,7 @@ var atelier_node: Node3D
 const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
 var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
 var mg                               # mini-jeux (minigames.gd)
+var story                            # campagne en quatre actes (story.gd)
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
 var performers: Array = []
@@ -261,6 +263,9 @@ func _ready() -> void:
 	mg = MG.new()
 	add_child(mg)
 	mg.setup(self)
+	story = STORY.new()
+	add_child(story)
+	story.setup(self)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -297,6 +302,7 @@ func _ready() -> void:
 		_spawn_passerby(true)
 	if in_title:
 		return
+	story.after_load()
 	if loaded:
 		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
 	else:
@@ -2423,6 +2429,8 @@ func _police_raid() -> void:
 	if pol != null and pol.try_block_raid():
 		return
 	play_sfx("siren", -4.0)
+	if empire.fed_active:
+		empire.evidence = minf(100.0, empire.evidence + 6.0)
 	heat = 25.0
 	var fine := maxf(20.0, money * 0.25)
 	money -= fine
@@ -3541,7 +3549,30 @@ func stat_add(s: String, n := 1) -> void:
 	stats[s] = int(stats.get(s, 0)) + n
 
 
+func campaign_act() -> int:
+	if story == null:
+		return 1
+	return 5 if story.sandbox else int(story.act)
+
+
+func headline(titre: String, texte: String) -> void:
+	# une « Une » du journal : affichée tout de suite, ou mise en file si un autre journal est ouvert
+	var e := {"date": cal_date(), "titre": titre, "texte": texte, "edition": "ÉDITION SPÉCIALE"}
+	if ui.has("paper") and (ui["paper"].visible or ui["dialog"].visible):
+		news_queue.append(e)
+	else:
+		_newspaper(e)
+
+
+func start_new_after_loss() -> void:
+	_start_slot(launch_slot, true)
+
+
 func _check_objectives() -> void:
+	if story != null and not in_title:
+		story.tick()
+		if not news_queue.is_empty() and not ui["paper"].visible and not ui["dialog"].visible and speed_mult > 0.0:
+			_newspaper(news_queue.pop_front())
 	for o in D.OBJECTIVES:
 		var id: String = o["id"]
 		if objectives_done.has(id):
@@ -3553,7 +3584,7 @@ func _check_objectives() -> void:
 				empire.add_xp("objectif", float(o["xp"]))
 			play_sfx("cash")
 			show_banner("Objectif atteint : %s ! Récompense : %s%s." % [o["nom"], _usd(float(o["argent"])), (" et %d XP" % int(o["xp"])) if int(o["xp"]) > 0 else ""])
-			if o.get("final", false):
+			if o.get("final", false) and false:
 				_event_dialog("Le maître de Chicago", "Les douze quartiers de la ville paient leur tribut à ta famille. Les journaux t'appellent « le Roi de Chicago », les rivaux ont fui ou se sont rendus. Tu as gagné !\n\nTu peux continuer à faire prospérer ton empire aussi longtemps que tu veux.", [["Continuer à régner", func(): show_banner("Longue vie au Roi de Chicago !")]])
 	_refresh_objectives()
 
@@ -5202,7 +5233,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "empire": empire.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5311,6 +5342,9 @@ func load_game() -> bool:
 	var pol_d = d.get("politique", {})
 	if typeof(pol_d) == TYPE_DICTIONARY:
 		pol.load_data(pol_d)
+	var st_d = d.get("campagne", {})
+	if typeof(st_d) == TYPE_DICTIONARY:
+		story.load_data(st_d)
 	weather = String(d.get("weather", "clair"))
 	ads_active = []
 	for a in d.get("ads", []):
@@ -5574,6 +5608,11 @@ func _build_ui() -> void:
 	var ov2 := VBoxContainer.new()
 	ov2.add_theme_constant_override("separation", 4)
 	op.add_child(ov2)
+	ui["camp_title"] = _lbl("", 16, Color(1.0, 0.62, 0.4))
+	ov2.add_child(ui["camp_title"])
+	ui["camp_goals"] = _lbl("", 13, CREAM)
+	ov2.add_child(ui["camp_goals"])
+	ov2.add_child(HSeparator.new())
 	var oh2 := HBoxContainer.new()
 	ui["obj_title"] = _lbl("Objectifs", 16, GOLD)
 	ui["obj_title"].size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -6266,7 +6305,7 @@ func _update_ui(delta: float) -> void:
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
 	var need: int = empire.xp_need()
-	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", ("  · au lit encore %s" % empire.boss_rest_text()) if empire.boss_wounded() else ""]
+	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", (("  · en prison encore %s" if empire.boss_in_prison() else "  · au lit encore %s") % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need
 	ui["xp"].value = empire.xp
 	audio.music_level(pianist_playing())

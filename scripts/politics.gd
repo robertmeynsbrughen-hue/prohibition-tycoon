@@ -415,6 +415,7 @@ func at_war(r: String) -> bool:
 func offend(r: String, amount: float) -> void:
 	if not rel.has(r):
 		return
+	emp.add_rancune(r, amount)
 	rel[r]["opinion"] = clampf(float(rel[r]["opinion"]) - amount * float(E.PERSONALITIES[r]["rancune"]), -100.0, 100.0)
 	if at_peace(r):
 		rel[r]["etat"] = "guerre"
@@ -940,6 +941,8 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 	c.add_child(main._wrap("L'opinion de chaque boss rival va de −100 à +100 et revient lentement vers 0. Attaquer un quartier ou braquer un camion d'une famille la fait chuter, et rompt une trêve. Une trêve, une alliance ou un mariage empêchent toute attaque entre vous.", 13, MUTED))
 	var names := {"neutre": "neutralité", "treve": "trêve", "alliance": "alliance", "famille": "liés par un mariage", "guerre": "GUERRE"}
 	for r in E.RIVALS:
+		if not emp.rival_known(r):
+			continue
 		var rr: String = r
 		var rd: Dictionary = E.RIVALS[r]
 		var pers: Dictionary = E.PERSONALITIES[r]
@@ -952,7 +955,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 		if st == "alliance":
 			until_txt += " contre " + String(E.RIVALS[rel[r]["contre"]]["nom"]) if E.RIVALS.has(rel[r]["contre"]) else ""
 		var rcol: Color = rd["col"]
-		c.add_child(main._lbl("%s — %s, %s" % [rd["nom"], rd["boss"], pers["type"].to_lower()], 17, rcol.lightened(0.3)))
+		c.add_child(main._lbl("%s — %s, %s · %s" % [rd["nom"], rd["boss"], pers["type"].to_lower(), E.CITIES[emp.rival_city(r)]["nom"]], 17, rcol.lightened(0.3)))
 		c.add_child(main._wrap(pers["info"], 12, MUTED))
 		var eo := eff_opinion(r)
 		c.add_child(main._lbl("Opinion : %+d · relation : %s%s" % [int(eo), names.get(st, st), until_txt], 14, GREEN if eo > 20.0 else (RED if eo < -20.0 else CREAM)))
@@ -973,7 +976,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 		var h2 := HBoxContainer.new()
 		h2.add_theme_constant_override("separation", 6)
 		for t in E.RIVALS:
-			if t == r or not emp.rivals[t]["alive"]:
+			if t == r or not emp.rivals[t]["alive"] or emp.rival_city(t) != emp.rival_city(r):
 				continue
 			var tt: String = t
 			var ab = main._btn("Alliance contre %s · %s" % [E.RIVALS[t]["nom"], main._usd(_dip_price(r, 300.0))], func(): dip_alliance(rr, tt), 13)

@@ -273,7 +273,7 @@ const OBJECTIVES := [
 	{"id": "speakeasy", "nom": "Un deuxième bar", "stat": "speakeasies", "but": 1, "argent": 250, "xp": 100, "aide": "Sur la carte, ouvre un speakeasy dans un quartier que tu contrôles."},
 	{"id": "niveau8", "nom": "Boss confirmé", "stat": "niveau", "but": 8, "argent": 300, "xp": 0, "aide": "Tout rapporte de l'expérience : dépense tes points dans l'arbre du Boss (K)."},
 	{"id": "quartiers6", "nom": "La moitié de Chicago", "stat": "quartiers", "but": 6, "argent": 500, "xp": 200, "aide": "Affaiblis les familles rivales : braquages, attaques, garnisons solides."},
-	{"id": "chicago", "nom": "Le maître de Chicago", "stat": "quartiers", "but": 12, "argent": 2000, "xp": 500, "aide": "Prends les douze quartiers de la ville. Plus personne ne te résistera.", "final": true},
+	{"id": "chicago", "nom": "Le maître de Chicago", "stat": "quartiers", "but": 12, "argent": 2000, "xp": 500, "aide": "Tiens douze quartiers, toutes villes confondues. Plus personne ne te résistera."},
 ]
 
 # ------------------------------------------------------------------ traits du personnel (un par employé, tiré à l'embauche)

@@ -40,6 +40,11 @@ var boss := {"arme": "", "protection": "", "blesse": 0}
 var offer_boss := false
 var owned_cars: Array = ["cadillac"]
 var boss_car := "cadillac"
+var trial := {}                 # procès fédéral en préparation
+var convictions := 0            # condamnations du boss (3 = fin de partie)
+var pending_driveby := ""       # vendetta : mitraillage de Joe's programmé
+var city := "chicago"           # ville affichée sur la carte
+var cities_open: Array = ["chicago"]
 var last_income := 0.0          # racket + speakeasies de la dernière journée
 var missions: Array = []        # missions en cours (racket) : {type, k, ids, start, end}
 var offer := {}                 # camion rival repéré (notification à gauche)
@@ -97,7 +102,7 @@ func rank(id: String) -> int:
 
 
 func add_xp(kind: String, mult := 1.0) -> void:
-	var gain := int(round(float(E.XP.get(kind, 0)) * mult))
+	var gain := int(round(float(E.XP.get(kind, 0)) * mult * (0.5 if boss_in_prison() else 1.0)))
 	if gain <= 0:
 		return
 	xp += gain
@@ -258,6 +263,8 @@ func update_guards() -> void:
 
 
 func _kill_man(m: Dictionary, why: String) -> void:
+	if fed_active:
+		evidence = minf(100.0, evidence + 2.0)
 	men.erase(m)
 	_log("%s %s." % [m["nom"], why])
 
@@ -374,10 +381,98 @@ func _hospital_prison_day() -> void:
 
 # ================================================================== QUARTIERS
 
+# ------------------------------------------------------------------ les villes (Chicago, Detroit, New York)
+
+func city_of(k: String) -> String:
+	return String(E.DISTRICTS[k].get("ville", "chicago")) if E.DISTRICTS.has(k) else "chicago"
+
+
+func rival_city(r: String) -> String:
+	return String(E.RIVALS[r].get("ville", "chicago")) if E.RIVALS.has(r) else "chicago"
+
+
+func city_open(c: String) -> bool:
+	return cities_open.has(c)
+
+
+func rival_known(r: String) -> bool:
+	return city_open(rival_city(r))
+
+
+func is_home(k: String) -> bool:
+	for c in cities_open:
+		if String(E.CITIES[c]["home"]) == k:
+			return true
+	return false
+
+
+func _any_home(k: String) -> bool:
+	for c in E.CITIES:
+		if String(E.CITIES[c]["home"]) == k:
+			return true
+	return false
+
+
+func city_lock_reason(c: String) -> String:
+	var cd: Dictionary = E.CITIES[c]
+	if int(main.campaign_act()) < int(cd["acte"]):
+		return "Se débloque à l'acte %d de la campagne." % int(cd["acte"])
+	var cost := float(cd["prix"]) * float(main.era_price_mult())
+	if main.money < cost:
+		return "Il faut %s." % main._usd(cost)
+	return ""
+
+
+func open_city(c: String) -> void:
+	if city_open(c) or city_lock_reason(c) != "":
+		return
+	var cd: Dictionary = E.CITIES[c]
+	main.money -= float(cd["prix"]) * float(main.era_price_mult())
+	cities_open.append(c)
+	var hk: String = cd["home"]
+	districts[hk] = {"owner": "joueur", "defense": 0, "speakeasy": false}
+	city = c
+	sel = hk
+	add_xp("quartier", 2.0)
+	main.play_sfx("horn")
+	main.headline("LA FAMILLE DÉBARQUE À %s" % String(cd["nom"]).to_upper(), "Un nouveau venu de Chicago a posé ses valises à %s : la pègre locale est sur les dents. %s" % [E.DISTRICTS[hk]["nom"], cd["info"]])
+	_log("La famille s'installe à %s." % cd["nom"])
+	refresh()
+
+
+func _city_bonus_day() -> String:
+	var parts := []
+	var wh := 0
+	var rh := 0
+	for k in owned(false):
+		match String(E.DISTRICTS[k].get("bonus", "")):
+			"whisky":
+				wh += E.CITY_BONUS_BOTTLES
+			"rhum":
+				rh += E.CITY_BONUS_BOTTLES
+	if wh > 0:
+		_city_bottles("whisky", wh, E.SMUGGLE_QUALITY)
+		parts.append("%d bouteilles de canadien par la rivière" % wh)
+	if rh > 0:
+		_city_bottles("rhum", rh, 1.25)
+		parts.append("%d bouteilles de rhum des docks" % rh)
+	return ", ".join(parts)
+
+
+func _city_bottles(sp: String, n: int, q: float) -> void:
+	if main.warehouse_owned:
+		main._merge_quality(sp, int(main.wh_bottles[sp]) + int(main.verres[sp] / 10), n, q)
+		main.wh_bottles[sp] = int(main.wh_bottles[sp]) + n
+	else:
+		main._merge_quality(sp, int(main.verres[sp] / 10), n, q)
+		main.verres[sp] = int(main.verres[sp]) + n * 10
+	main.storage_dirty = true
+
+
 func owned(exclude_home := true) -> Array:
 	var out := []
 	for k in districts:
-		if districts[k]["owner"] == "joueur" and not (exclude_home and k == E.HOME):
+		if districts[k]["owner"] == "joueur" and not (exclude_home and is_home(k)):
 			out.append(k)
 	return out
 
@@ -405,7 +500,7 @@ func owner_col(o: String) -> Color:
 func racket_income(k: String) -> float:
 	var dd: Dictionary = E.DISTRICTS[k]
 	var g := mini(men_at(k).size(), 3)
-	return E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket") * pol.mult("racket")
+	return (0.75 if boss_in_prison() else 1.0) * E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket") * pol.mult("racket")
 
 
 func _district_def(k: String) -> float:
@@ -572,6 +667,9 @@ func launder_capacity() -> float:
 	var c := 0.0
 	for f in fronts:
 		c += float(E.FRONTS[f]["par_jour"])
+	for k in owned(false):
+		if String(E.DISTRICTS[k].get("bonus", "")) == "blanchiment":
+			c += E.WALLSTREET_LAUNDER
 	return c * main.era_price_mult() * pol.mult("launder")
 
 
@@ -622,8 +720,8 @@ func _fed_daily() -> void:
 	if dirty < 200.0:
 		gain -= 0.4
 	evidence = clampf(evidence + gain, 0.0, 100.0)
-	if evidence >= 100.0 and not main.ui["dialog"].visible:
-		_trial()
+	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
+		_indict()
 
 
 func _trial() -> void:
@@ -670,6 +768,363 @@ func _trial_result(cost: float, chance: float) -> void:
 	refresh()
 
 
+# ================================================================== PROCÈS FÉDÉRAL (inculpation, préparation, verdict) ET PRISON DU BOSS
+
+const LAWYERS := {
+	"commis": {"nom": "Avocat commis d'office", "prix": 0.0, "bonus": 0.0},
+	"rosenthal": {"nom": "Me Isaac Rosenthal, avocat d'affaires", "prix": 600.0, "bonus": 0.12},
+	"fitzgerald": {"nom": "Me Fitzgerald, ténor du barreau", "prix": 1500.0, "bonus": 0.25},
+}
+const WITNESS_ROLES := [["comptable", "ton ancien comptable"], ["barman", "un barman renvoyé de Joe's"], ["flic", "un sergent de police intègre"], ["voisin", "le pharmacien d'en face"], ["chauffeur", "un chauffeur de camion arrêté"]]
+const WITNESS_NAMES := ["Herbert Klein", "Walter Brody", "Patrick Dunne", "Morris Feld", "Ernest Hale", "Otto Lindgren", "Frank Dillard", "Leo Marsh"]
+
+
+func _indict() -> void:
+	var wit := []
+	var roles := WITNESS_ROLES.duplicate()
+	roles.shuffle()
+	var names := WITNESS_NAMES.duplicate()
+	names.shuffle()
+	for i in 3:
+		wit.append({"nom": names[i], "role": roles[i][1], "etat": "libre"})
+	trial = {"jour": int(main.day) + 7, "avocat": "commis", "jures": 0, "temoins": wit, "fuite": 0.0}
+	_log("Inculpation fédérale : procès le jour %d." % int(trial["jour"]))
+	main.headline("LE PATRON DE JOE'S INCULPÉ PAR LE TRÉSOR", "L'%s a déposé son dossier : fraude fiscale, corruption, trafic d'alcool. Le procès s'ouvrira dans sept jours devant la cour fédérale. Trois témoins ont accepté de parler." % E.FED_AGENT)
+	main._event_dialog("Inculpation fédérale", "Le procès s'ouvre dans 7 jours. D'ici là, tu peux engager un vrai avocat, acheter des jurés et t'occuper des témoins.\n\nCondamnations passées : %d / 3. À la troisième, c'est la perpétuité à Alcatraz et la fin de partie." % convictions, [
+		["Préparer la défense", func(): open("finances")],
+		["Plus tard", func(): pass],
+	])
+
+
+func in_trial() -> bool:
+	return not trial.is_empty()
+
+
+func trial_chance() -> float:
+	if trial.is_empty():
+		return 0.0
+	var ch := 0.15 + float(LAWYERS[trial["avocat"]]["bonus"]) + int(trial["jures"]) * 0.05 + 0.3 * rank("juge") + float(pol.trial_bonus())
+	for w in trial["temoins"]:
+		match String(w["etat"]):
+			"muet":
+				ch += 0.1
+			"disparu":
+				ch += 0.15
+			"protege":
+				ch -= 0.05
+	ch -= float(trial["fuite"]) + 0.05 * convictions
+	return clampf(ch, 0.05, 0.95)
+
+
+func hire_lawyer(id: String) -> void:
+	if trial.is_empty():
+		return
+	var cost := float(LAWYERS[id]["prix"]) * float(main.era_price_mult())
+	if main.money < cost or float(LAWYERS[id]["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"]):
+		return
+	main.money -= cost
+	trial["avocat"] = id
+	main.show_banner("%s prend ton dossier en main." % LAWYERS[id]["nom"])
+	refresh()
+
+
+func juror_cost() -> float:
+	return 150.0 * float(main.era_price_mult()) * (1.0 + int(trial.get("jures", 0)) * 0.25)
+
+
+func bribe_juror() -> void:
+	if trial.is_empty() or int(trial["jures"]) >= 6:
+		return
+	var cost := juror_cost()
+	if main.money < cost:
+		return
+	main.money -= cost
+	if randf() < 0.15:
+		trial["fuite"] = float(trial["fuite"]) + 0.08
+		main.heat = minf(100.0, float(main.heat) + 5.0)
+		main.show_banner("Le juré a tout raconté au juge ! Le jury est remplacé en partie, et ça se sait (−8 %).")
+	else:
+		trial["jures"] = int(trial["jures"]) + 1
+		main.show_banner("Une enveloppe a changé de main : %d juré(s) acheté(s)." % int(trial["jures"]))
+	refresh()
+
+
+func witness_action(i: int, how: String) -> void:
+	if trial.is_empty():
+		return
+	var w: Dictionary = trial["temoins"][i]
+	if String(w["etat"]) != "libre":
+		return
+	var idle_men := men_at("libre")
+	var cost := (80.0 if how == "intimider" else 200.0) * float(main.era_price_mult())
+	if idle_men.is_empty() or main.money < cost:
+		return
+	main.money -= cost
+	var m: Dictionary = idle_men[randi() % idle_men.size()]
+	if how == "intimider":
+		if randf() < 0.65:
+			w["etat"] = "muet"
+			main.show_banner("%s a rendu une petite visite à %s : il a soudain perdu la mémoire." % [m["nom"], w["nom"]])
+		else:
+			w["etat"] = "protege"
+			main.show_banner("%s a prévenu les fédéraux : il est désormais sous protection." % w["nom"])
+	else:
+		if randf() < 0.75:
+			w["etat"] = "disparu"
+			main.heat = minf(100.0, float(main.heat) + 10.0)
+			main.show_banner("On ne reverra plus %s. La police repêche une voiture vide dans la rivière…" % w["nom"])
+		else:
+			w["etat"] = "protege"
+			trial["fuite"] = float(trial["fuite"]) + 0.1
+			var atxt := _arrest(m, "la maison de " + String(w["nom"]))
+			main.show_banner("Le coup a raté ! " + atxt + " Le témoin est mis sous protection.")
+	_log("Témoin %s : %s." % [w["nom"], w["etat"]])
+	refresh()
+
+
+func _verdict() -> void:
+	var ch := trial_chance()
+	trial = {}
+	if randf() < ch:
+		evidence = 25.0
+		add_xp("proces")
+		main.stat_add("acquittements")
+		main.headline("ACQUITTÉ !", "À la stupeur générale, le jury fédéral a déclaré le patron de Joe's non coupable. L'%s quitte le tribunal sans un mot. Dehors, une foule acclame le nouveau héros de Maxwell Street." % E.FED_AGENT)
+		main.reputation = minf(1.5, float(main.reputation) + 0.1)
+		_log("Acquitté au procès fédéral.")
+		refresh()
+		return
+	convictions += 1
+	var fine := maxf(400.0, main.money * 0.25)
+	main.money -= fine
+	dirty = 0.0
+	evidence = 0.0
+	if convictions >= 3:
+		main.headline("PERPÉTUITÉ À ALCATRAZ", "Troisième condamnation : le patron de Joe's part pour « le Rocher », au milieu de la baie de San Francisco. Sa famille se disperse, ses rivaux se partagent la ville.")
+		_log("Condamné à perpétuité.")
+		main.story.lose("Troisième condamnation fédérale : le boss finit ses jours à Alcatraz. Sans lui, la famille s'effondre et les rivaux se partagent la ville.")
+		return
+	var days := 10 * convictions
+	boss["prison"] = int(main.day) + days
+	main.headline("COUPABLE !", "Le patron de Joe's est condamné à %d mois de pénitencier (%d jours de jeu) et à %s d'amende. Ses lieutenants promettent que « les affaires continuent »." % [days * 3, days, main._usd(fine)])
+	main._event_dialog("Le boss en prison", "Condamné : %d jours au pénitencier de Leavenworth et %s d'amende.\n\nPendant ce temps, tes lieutenants gèrent seuls : le racket rapporte 25 %% de moins, tes hommes perdent un peu de loyauté chaque jour, l'XP est réduite de moitié et les rivaux s'enhardissent. Le boss ne peut plus participer aux combats.\n\nCondamnations : %d / 3." % [days, main._usd(fine), convictions], [["Compris", func(): pass]])
+	_log("Condamné : %d jours de prison, amende de %s." % [days, main._usd(fine)])
+	refresh()
+
+
+func boss_in_prison() -> bool:
+	return int(boss.get("prison", 0)) > int(main.day)
+
+
+func prison_days_left() -> int:
+	return maxi(0, int(boss.get("prison", 0)) - int(main.day))
+
+
+func release_cost() -> float:
+	return 120.0 * prison_days_left() * float(main.era_price_mult())
+
+
+func buy_release() -> void:
+	var cost := release_cost()
+	if not boss_in_prison() or main.money < cost:
+		return
+	main.money -= cost
+	boss["prison"] = 0
+	evidence = minf(100.0, evidence + 10.0)
+	main.show_banner("Le directeur de la prison a signé une libération anticipée « pour bonne conduite ». Le boss est de retour !")
+	_log("Le boss sort de prison plus tôt que prévu.")
+	refresh()
+
+
+func _prison_day() -> void:
+	if not boss_in_prison():
+		if int(boss.get("prison", 0)) == int(main.day):
+			boss["prison"] = 0
+			main.headline("LE PATRON DE JOE'S EST LIBRE", "Après sa peine, le boss a franchi les portes du pénitencier ce matin. Une Cadillac noire l'attendait.")
+		return
+	for m in men:
+		if not pol.has_lt("consigliere"):
+			m["loyaute"] = maxf(0.0, float(m["loyaute"]) - 1.0)
+
+
+func _trial_panel(c: VBoxContainer) -> void:
+	if boss_in_prison():
+		c.add_child(main._lbl("Le boss est en prison : encore %d jour(s). Condamnations : %d / 3." % [prison_days_left(), convictions], 16, RED))
+		var rb = main._btn("Acheter le directeur de la prison (libération anticipée) · %s" % main._usd(release_cost()), buy_release, 14)
+		rb.disabled = main.money < release_cost()
+		c.add_child(rb)
+	if trial.is_empty():
+		return
+	c.add_child(main._lbl("PROCÈS FÉDÉRAL — audience le jour %d (dans %d jour(s))" % [int(trial["jour"]), maxi(0, int(trial["jour"]) - int(main.day))], 18, RED))
+	c.add_child(main._lbl("Chances d'acquittement : %d %%  ·  condamnations passées : %d / 3" % [int(trial_chance() * 100), convictions], 16, GOLD))
+	c.add_child(main._lbl("Avocat : %s" % LAWYERS[trial["avocat"]]["nom"], 14))
+	var lh := HBoxContainer.new()
+	lh.add_theme_constant_override("separation", 8)
+	for id in LAWYERS:
+		var lid: String = id
+		var ld: Dictionary = LAWYERS[id]
+		if float(ld["prix"]) <= 0.0:
+			continue
+		var cost := float(ld["prix"]) * float(main.era_price_mult())
+		var b = main._btn("%s · %s (+%d %%)" % [ld["nom"], main._usd(cost), int(float(ld["bonus"]) * 100)], func(): hire_lawyer(lid), 13)
+		b.disabled = main.money < cost or float(ld["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"])
+		lh.add_child(b)
+	c.add_child(lh)
+	var jb = main._btn("Acheter un juré (%d / 6) · %s (+5 %%, 15 %% de risque qu'il parle)" % [int(trial["jures"]), main._usd(juror_cost())], bribe_juror, 13)
+	jb.disabled = int(trial["jures"]) >= 6 or main.money < juror_cost()
+	c.add_child(jb)
+	c.add_child(main._lbl("Témoins à charge", 15, GOLD))
+	var etats := {"libre": "prêt à témoigner", "muet": "a perdu la mémoire (+10 %)", "disparu": "a disparu (+15 %)", "protege": "sous protection fédérale (−5 %)"}
+	var no_men := men_at("libre").is_empty()
+	for i in trial["temoins"].size():
+		var idx: int = i
+		var w: Dictionary = trial["temoins"][i]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		row.add_child(_fixed(main._lbl("%s, %s — %s" % [w["nom"], w["role"], etats[w["etat"]]], 13, CREAM if w["etat"] == "libre" else MUTED), 560))
+		if String(w["etat"]) == "libre":
+			var ib = main._btn("Intimider · %s (65 %%)" % main._usd(80.0 * float(main.era_price_mult())), func(): witness_action(idx, "intimider"), 12)
+			ib.disabled = no_men
+			row.add_child(ib)
+			var kb = main._btn("Faire disparaître · %s (75 %%, pression +10)" % main._usd(200.0 * float(main.era_price_mult())), func(): witness_action(idx, "disparaitre"), 12)
+			kb.disabled = no_men
+			row.add_child(kb)
+		c.add_child(row)
+	if no_men:
+		c.add_child(main._wrap("Il faut un homme libre pour s'occuper des témoins.", 12, RED))
+
+
+# ================================================================== RANCUNE, VENDETTAS ET CONTRATS SUR LES CHEFS
+
+func add_rancune(r: String, amount: float) -> void:
+	if not rivals.has(r):
+		return
+	var pers: Dictionary = E.PERSONALITIES.get(r, {})
+	rivals[r]["rancune"] = clampf(float(rivals[r].get("rancune", 0.0)) + amount * float(pers.get("rancune", 1.0)), 0.0, 100.0)
+
+
+func _vendettas_day() -> void:
+	for r in _alive_rivals():
+		var rd: Dictionary = rivals[r]
+		var rg := float(rd.get("rancune", 0.0))
+		rd["rancune"] = maxf(0.0, rg - 2.0)
+		if rg < 55.0 or pol.at_peace(r) or not rival_known(r):
+			continue
+		var mult := 1.5 if boss_in_prison() else 1.0
+		if randf() > rg / 220.0 * mult:
+			continue
+		rd["rancune"] = maxf(0.0, rg - 40.0)
+		_vendetta(r)
+
+
+func _vendetta(r: String) -> void:
+	var rn: String = E.RIVALS[r]["nom"]
+	var boss_name: String = E.RIVALS[r]["boss"]
+	var rc := rival_city(r)
+	var opts := []
+	for k in owned():
+		if city_of(k) == rc and districts[k]["speakeasy"]:
+			opts.append(["speakeasy", k])
+	for m in men:
+		if E.DISTRICTS.has(String(m["poste"])) or m["poste"] == "escorte":
+			opts.append(["homme", m])
+	if rc == "chicago":
+		opts.append(["driveby", ""])
+		opts.append(["driveby", ""])
+	if not boss_in_prison() and not boss_wounded():
+		opts.append(["contrat", ""])
+	if opts.is_empty():
+		return
+	var pick: Array = opts[randi() % opts.size()]
+	match String(pick[0]):
+		"speakeasy":
+			var k: String = pick[1]
+			var def: float = power(men_at(k)) * float(pol.mult("defense")) + 4.0
+			var atk := float(rivals[r]["men"]) * 1.6 * randf_range(0.6, 1.3)
+			if atk > def:
+				districts[k]["speakeasy"] = false
+				for m2 in men_at(k):
+					if dies(m2, 0.35):
+						_casualty(m2, "dans l'incendie du speakeasy")
+				main.headline("UN SPEAKEASY PART EN FUMÉE À %s" % String(E.DISTRICTS[k]["nom"]).to_upper(), "Vendetta : des hommes de %s ont arrosé d'essence le speakeasy de ta famille et y ont mis le feu. Il ne reste que des cendres et des bouteilles fondues." % rn)
+				_log("Vendetta de %s : speakeasy de %s incendié." % [rn, E.DISTRICTS[k]["nom"]])
+				main.refresh_speakeasy_sites()
+			else:
+				rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - 1.0)
+				main.show_banner("Vendetta de %s : ils voulaient brûler ton speakeasy de %s, ta garnison les a repoussés !" % [rn, E.DISTRICTS[k]["nom"]])
+				add_xp("defense")
+		"homme":
+			var m3: Dictionary = pick[1]
+			var txt := _casualty(m3, "dans un guet-apens de " + rn)
+			update_guards()
+			main.show_banner("Vendetta de %s : %s" % [rn, txt])
+			_log("Vendetta de %s contre %s." % [rn, m3["nom"]])
+		"driveby":
+			pending_driveby = r
+			main.show_banner("Des rumeurs courent : %s prépare quelque chose contre Joe's…" % rn)
+		"contrat":
+			var prot := equip_prot(boss) + car_bonus("protection") * 2.0 + (0.3 if rank("gardes") > 0 else 0.0) + men_at("bar").size() * 0.08
+			if randf() < clampf(0.5 - prot, 0.08, 0.5):
+				var days := randi_range(3, 6)
+				boss["blesse"] = int(main.day) + days
+				main.headline("LE PATRON DE JOE'S CRIBLÉ DE BALLES", "%s avait mis un contrat sur sa tête. Touché à l'épaule devant son domicile, le boss s'en sort, mais restera alité %d jours." % [boss_name, days])
+				_log("Contrat de %s : le boss blessé (%d jours)." % [boss_name, days])
+			else:
+				main.show_banner("Un tueur envoyé par %s attendait le boss devant chez lui… tes gardes l'ont repéré à temps." % boss_name)
+				add_xp("defense", 0.5)
+
+
+func contract_chance(r: String) -> float:
+	var atk := power(men_at("libre")) + (boss_power() if not boss_wounded() else 0.0) * 0.5
+	var def := float(rivals[r]["men"]) * 3.0 + 18.0 + (10.0 if E.PERSONALITIES.get(r, {}).get("type", "") == "Calculateur" else 0.0)
+	if atk <= 0.0:
+		return 0.0
+	return clampf(atk / (atk + def) + car_bonus("attaque"), 0.05, 0.85)
+
+
+func contract_cost() -> float:
+	return 400.0 * float(main.era_price_mult())
+
+
+func act_contract(r: String) -> void:
+	var team := men_at("libre")
+	if team.size() < 3 or main.money < contract_cost() or not rivals[r]["alive"]:
+		main.show_banner("Il faut au moins 3 hommes libres et %s pour monter un contrat." % main._usd(contract_cost()))
+		return
+	main.money -= contract_cost()
+	var ch := contract_chance(r)
+	var rn: String = E.RIVALS[r]["nom"]
+	var bn: String = E.RIVALS[r]["boss"]
+	pol.offend(r, 40.0)
+	evidence = minf(100.0, evidence + 12.0)
+	main.heat = minf(100.0, float(main.heat) + 15.0)
+	main.play_sfx("burst")
+	if randf() < ch:
+		rivals[r]["alive"] = false
+		rivals[r]["men"] = 0.0
+		var got := []
+		for k in districts:
+			if districts[k]["owner"] == r:
+				districts[k]["owner"] = "joueur"
+				districts[k]["defense"] = 0
+				got.append(String(E.DISTRICTS[k]["nom"]))
+		main.stat_add("chefs")
+		add_xp("quartier", 2.0)
+		main.headline("%s ABATTU" % bn.to_upper(), "Le chef de %s est tombé sous les balles à la sortie d'un restaurant. Sans lui, sa famille s'est dispersée dans la nuit. Ses quartiers passent sous le contrôle du Syndicat%s." % [rn, (" : " + ", ".join(got)) if not got.is_empty() else ""])
+		_log("%s éliminé : %s récupère %d quartier(s)." % [bn, "la famille", got.size()])
+		main.refresh_speakeasy_sites()
+	else:
+		var dead := ""
+		for m in team:
+			if dies(m, 0.35):
+				dead += " " + _casualty(m, "pendant le contrat sur " + bn)
+		rivals[r]["rancune"] = 100.0
+		main.headline("ATTENTAT MANQUÉ CONTRE %s" % bn.to_upper(), "Fusillade dans le quartier de %s : le chef de %s a échappé de peu à un commando. Il a juré de se venger.%s" % [rn, rn, dead])
+		_log("Contrat raté sur %s." % bn)
+	update_guards()
+	refresh()
+
+
 # ================================================================== LA JOURNÉE ET L'HEURE
 
 func on_day() -> String:
@@ -689,6 +1144,9 @@ func on_day() -> String:
 			_kill_man(m, "a trahi la famille" + (" et rejoint " + E.RIVALS[to]["nom"] if to != "" else ""))
 			main.show_banner("%s a trahi la famille !" % m["nom"])
 	_hospital_prison_day()
+	_prison_day()
+	if not trial.is_empty() and int(main.day) >= int(trial["jour"]):
+		_verdict()
 	# racket
 	var rk := 0.0
 	for k in owned():
@@ -697,6 +1155,9 @@ func on_day() -> String:
 		main.money += rk
 		dirty_income(rk)
 		parts.append("racket +%s" % main._usd(rk))
+	var cb := _city_bonus_day()
+	if cb != "":
+		parts.append(cb)
 	# speakeasies
 	var sk := _speakeasies_day()
 	last_income = rk
@@ -714,6 +1175,7 @@ func on_day() -> String:
 	dirty = clampf(dirty, 0.0, maxf(main.money, 0.0))
 	_fed_daily()
 	_rivals_day()
+	_vendettas_day()
 	_refresh_recruits()
 	for c in holes_node.get_children():
 		c.queue_free()
@@ -745,7 +1207,10 @@ func _speakeasies_day() -> float:
 			load[sp2] = int(load.get(sp2, 0)) + n2
 		if taken < need:
 			_log("Le speakeasy de %s manque d'alcool (%d/%d bouteilles)." % [E.DISTRICTS[k]["nom"], taken, need])
-		if taken > 0:
+		if taken > 0 and city_of(k) != "chicago":
+			# hors de Chicago, l'alcool voyage par le train de nuit, caché dans des wagons de meubles
+			speak_delivered(k, taken)
+		elif taken > 0:
 			main.dispatch_speak_truck(k, taken)
 			trucks_out += 1
 	main.storage_dirty = true
@@ -792,18 +1257,22 @@ func _rivals_day() -> void:
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
 			main.show_banner("%s est anéanti : ses derniers hommes ont quitté la ville." % E.RIVALS[r]["nom"])
 			continue
+		var rcity := rival_city(r)
 		var ally_t: String = pol.ally_target(r)
-		if ally_t != "" and rivals.has(ally_t) and rivals[ally_t]["alive"] and randf() < 0.5:
+		if ally_t != "" and rivals.has(ally_t) and rivals[ally_t]["alive"] and rival_city(ally_t) == rcity and randf() < 0.5:
 			_rival_vs_rival(r, ally_t)
 		var war_f := 2.0 if pol.at_war(r) else 1.0
-		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3 * float(main.mod("rivaux")) * war_f:
+		if randf() > float(E.RIVALS[r]["aggr"]) * 0.3 * float(main.mod("rivaux")) * war_f * (1.5 if boss_in_prison() else 1.0):
 			continue
-		var mine := owned()
+		var mine := []
+		for km in owned():
+			if city_of(km) == rcity:
+				mine.append(km)
 		if pol.at_peace(r):
 			mine = []
 		var neutral := []
 		for k in districts:
-			if districts[k]["owner"] == "neutre":
+			if districts[k]["owner"] == "neutre" and city_of(k) == rcity and not _any_home(k):
 				neutral.append(k)
 		if not mine.is_empty() and randf() < 0.5:
 			_rival_attacks_district(r, mine[randi() % mine.size()])
@@ -877,6 +1346,12 @@ func on_hour() -> void:
 	if main.ui["dialog"].visible or main.ui["paper"].visible:
 		return
 	var h: float = main.hour()
+	if pending_driveby != "" and (h >= 10.0 or h < 4.0):
+		var pr := pending_driveby
+		pending_driveby = ""
+		if rivals.has(pr) and rivals[pr]["alive"]:
+			_start_driveby(pr)
+			return
 	if not (h >= 21.0 or h < 4.0):
 		return
 	var alive := _alive_rivals()
@@ -884,7 +1359,7 @@ func on_hour() -> void:
 		return
 	var hostile := []
 	for ra in alive:
-		if not pol.at_peace(ra):
+		if not pol.at_peace(ra) and rival_city(ra) == "chicago":
 			hostile.append(ra)
 	alive = hostile
 	if alive.is_empty():
@@ -918,7 +1393,7 @@ func _salon_smash(r: String) -> void:
 func maybe_ambush(t: Dictionary, xmin := -32.0, xmax := -14.0) -> void:
 	var alive := []
 	for ra in _alive_rivals():
-		if pol == null or not pol.at_peace(ra):
+		if (pol == null or not pol.at_peace(ra)) and rival_city(ra) == "chicago":
 			alive.append(ra)
 	if alive.is_empty():
 		return
@@ -1745,10 +2220,12 @@ func dies(m: Dictionary, base: float) -> bool:
 
 
 func boss_wounded() -> bool:
-	return int(boss.get("blesse", 0)) > int(main.day)
+	return int(boss.get("blesse", 0)) > int(main.day) or boss_in_prison()
 
 
 func boss_rest_text() -> String:
+	if boss_in_prison():
+		return "%d j" % prison_days_left()
 	# temps de repos restant : jusqu'au matin (6 h) du jour où il est guéri
 	var days_left := int(boss.get("blesse", 0)) - int(main.day)
 	var h: float = main.hour()
@@ -2077,7 +2554,7 @@ func _build_ui() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
-	for t in [["carte", "Carte de Chicago (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["marche", "Marché noir"], ["finances", "Argent sale & fédéraux"]]:
+	for t in [["carte", "Carte (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["marche", "Marché noir"], ["finances", "Argent sale & fédéraux"]]:
 		var tid: String = t[0]
 		var b = main._btn(t[1], func(): open(tid), 15)
 		b.toggle_mode = true
@@ -2213,7 +2690,27 @@ func _select(k: String) -> void:
 
 # ------------------------------------------------------------------ onglet carte
 
+func _set_city(c: String) -> void:
+	city = c
+	sel = String(E.CITIES[c]["home"])
+	refresh()
+
+
 func _tab_map(c: VBoxContainer) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	c.add_child(tabs)
+	for cid in E.CITIES:
+		var ci: String = cid
+		var lbl: String = E.CITIES[cid]["nom"]
+		if not city_open(cid):
+			lbl = "🔒 " + lbl
+		var tb = main._btn(lbl, func(): _set_city(ci), 15)
+		tb.toggle_mode = true
+		tb.button_pressed = city == cid
+		tabs.add_child(tb)
+	if not E.DISTRICTS.has(sel) or city_of(sel) != city:
+		sel = String(E.CITIES[city]["home"])
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	c.add_child(row)
@@ -2224,28 +2721,49 @@ func _tab_map(c: VBoxContainer) -> void:
 	bg.color = Color(0.16, 0.14, 0.11)
 	bg.size = Vector2(880, 515)
 	map.add_child(bg)
-	# rivière Chicago et lac Michigan (décor)
-	for ry in [163.0, 338.0]:
-		var river := ColorRect.new()
-		river.color = Color(0.2, 0.3, 0.42)
-		river.position = Vector2(0, ry)
-		river.size = Vector2(800, 9)
-		map.add_child(river)
-	var lake := ColorRect.new()
-	lake.color = Color(0.18, 0.3, 0.45)
-	lake.position = Vector2(800, 0)
-	lake.size = Vector2(80, 515)
-	map.add_child(lake)
-	var ll = main._lbl("L\nA\nC\n\nM\nI\nC\nH\nI\nG\nA\nN", 14, Color(0.6, 0.75, 0.9))
-	ll.position = Vector2(832, 90)
-	map.add_child(ll)
+	var water := Color(0.18, 0.3, 0.45)
+	if city == "chicago":
+		# rivière Chicago et lac Michigan (décor)
+		for ry in [163.0, 338.0]:
+			var river := ColorRect.new()
+			river.color = Color(0.2, 0.3, 0.42)
+			river.position = Vector2(0, ry)
+			river.size = Vector2(800, 9)
+			map.add_child(river)
+		var lake := ColorRect.new()
+		lake.color = water
+		lake.position = Vector2(800, 0)
+		lake.size = Vector2(80, 515)
+		map.add_child(lake)
+		var ll = main._lbl("L\nA\nC\n\nM\nI\nC\nH\nI\nG\nA\nN", 14, Color(0.6, 0.75, 0.9))
+		ll.position = Vector2(832, 90)
+		map.add_child(ll)
+	else:
+		var band := ColorRect.new()
+		band.color = water
+		band.position = Vector2(0, 462)
+		band.size = Vector2(880, 53)
+		map.add_child(band)
+		var wl = main._lbl(String(E.CITIES[city]["eau"]), 14, Color(0.65, 0.8, 0.95))
+		wl.position = Vector2(16, 478)
+		map.add_child(wl)
+	var unlocked := city_open(city)
 	for k in E.DISTRICTS:
+		if city_of(k) != city:
+			continue
 		var dd: Dictionary = E.DISTRICTS[k]
 		var rc: Array = dd["rect"]
 		var o: String = districts[k]["owner"]
 		var col := owner_col(o)
 		var key: String = k
 		var txt := "%s\n%s\n%s · police %s" % [dd["nom"], owner_name(o) if o != "neutre" else "Indépendant", "$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))]
+		match String(dd.get("bonus", "")):
+			"whisky":
+				txt += "\n⚓ whisky canadien"
+			"rhum":
+				txt += "\n⚓ rhum des Caraïbes"
+			"blanchiment":
+				txt += "\n$ blanchiment"
 		if districts[k]["speakeasy"]:
 			txt += "\n♣ speakeasy"
 		if o != "joueur" and o != "neutre":
@@ -2254,6 +2772,8 @@ func _tab_map(c: VBoxContainer) -> void:
 			txt += "\n%d de tes hommes" % men_at(k).size()
 		if k == E.HOME:
 			txt += "\n» JOE'S «"
+		elif is_home(k):
+			txt += "\n» TA BASE «"
 		var b := Button.new()
 		b.text = txt
 		b.focus_mode = Control.FOCUS_NONE
@@ -2266,25 +2786,49 @@ func _tab_map(c: VBoxContainer) -> void:
 		b.add_theme_stylebox_override("hover", _sb(col.darkened(0.4), GOLD, 3))
 		b.add_theme_stylebox_override("pressed", _sb(col.darkened(0.3), GOLD, 3))
 		b.pressed.connect(func(): _select(key))
+		if not unlocked:
+			b.modulate = Color(1, 1, 1, 0.55)
 		map.add_child(b)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(270, 0)
 	side.add_theme_constant_override("separation", 6)
 	row.add_child(side)
-	_district_panel(side)
+	if unlocked:
+		_district_panel(side)
+	else:
+		_city_panel(side)
 	c.add_child(HSeparator.new())
 	var rv := HBoxContainer.new()
 	rv.add_theme_constant_override("separation", 26)
 	c.add_child(rv)
 	for r in rivals:
+		if rival_city(r) != city:
+			continue
 		var rd: Dictionary = E.RIVALS[r]
 		var t2 := "%s — %s (%s)\n" % [rd["nom"], rd["boss"], rd["origine"]]
 		if rivals[r]["alive"]:
 			t2 += "%d hommes · %d quartier(s)" % [int(rivals[r]["men"]), _rival_districts(r).size()]
+			var rg := int(rivals[r].get("rancune", 0))
+			if rg > 0:
+				t2 += " · rancune %d %%" % rg
 		else:
 			t2 += "anéanti"
 		var rcol: Color = rd["col"]
 		rv.add_child(main._lbl(t2, 13, rcol.lightened(0.25)))
+
+
+func _city_panel(side: VBoxContainer) -> void:
+	var cd: Dictionary = E.CITIES[city]
+	side.add_child(main._lbl(cd["nom"], 22, GOLD))
+	side.add_child(main._wrap(cd["info"], 13, MUTED, 260))
+	side.add_child(main._wrap("Ta base serait %s : impossible à prendre, et le point de départ de tes conquêtes. Tes hommes de main voyagent entre les villes ; l'alcool des speakeasies part par le train de nuit." % E.DISTRICTS[cd["home"]]["nom"], 13, CREAM, 260))
+	var reason := city_lock_reason(city)
+	var cc: String = city
+	var b = main._btn("S'installer à %s · %s" % [cd["nom"], main._usd(float(cd["prix"]) * float(main.era_price_mult()))], func(): open_city(cc), 15)
+	b.disabled = reason != ""
+	side.add_child(b)
+	if reason != "":
+		side.add_child(main._wrap(reason, 13, RED, 260))
 
 
 func _district_panel(side: VBoxContainer) -> void:
@@ -2298,6 +2842,9 @@ func _district_panel(side: VBoxContainer) -> void:
 	if k == E.HOME:
 		side.add_child(main._wrap("Ton fief : Joe's, son sous-sol, l'entrepôt et l'arrière-cour. On ne peut pas te le prendre, mais on peut venir le mitrailler.", 13, MUTED, 260))
 		side.add_child(main._lbl("Gardes du bar : %d" % men_at("bar").size(), 14))
+		return
+	if is_home(k):
+		side.add_child(main._wrap("Ta base à %s : un hôtel discret où tes hommes logent entre deux affaires. Personne ne peut te la prendre." % E.CITIES[city_of(k)]["nom"], 13, MUTED, 260))
 		return
 	match o:
 		"neutre":
@@ -2335,6 +2882,13 @@ func _district_panel(side: VBoxContainer) -> void:
 			var b6 = main._btn("Attaquer avec le boss et sa %s (%d %%)" % [car_name(), int(win_chance(k, true) * 100)], func(): act_attack(k, true), 14)
 			b6.disabled = idle_men.is_empty() or boss_wounded()
 			side.add_child(b6)
+			if rivals.has(o) and rivals[o]["alive"]:
+				var ro: String = o
+				side.add_child(HSeparator.new())
+				var cb7 = main._btn("Contrat sur %s · %s (%d %%)" % [E.RIVALS[o]["boss"], main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
+				cb7.disabled = idle_men.size() < 3 or main.money < contract_cost()
+				side.add_child(cb7)
+				side.add_child(main._wrap("Éliminer le chef : sa famille se disperse et TOUS ses quartiers passent sous ton contrôle. Il faut 3 hommes libres ; en cas d'échec, il jure de se venger. Rancune actuelle : %d %%." % int(rivals[o].get("rancune", 0.0)), 12, MUTED, 260))
 	if idle_men.is_empty():
 		side.add_child(main._wrap("Aucun homme libre : recrute-en ou libère-en dans l'onglet Hommes de main.", 12, RED, 260))
 
@@ -2463,6 +3017,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 		c.add_child(r)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Le dossier fédéral", 20, GOLD))
+	_trial_panel(c)
 	if not fed_active:
 		c.add_child(main._wrap("Pour l'instant, Washington ne s'intéresse pas à toi. Ça changera en 1931… ou plus tôt si l'argent sale s'accumule.", 13, MUTED))
 	else:
@@ -2488,7 +3043,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby}
 
 
 func load_data(d: Dictionary) -> void:
@@ -2510,10 +3065,28 @@ func load_data(d: Dictionary) -> void:
 				o = "neutre"
 			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false))}
 	districts[E.HOME]["owner"] = "joueur"
+	cities_open = ["chicago"]
+	convictions = int(d.get("convictions", 0))
+	pending_driveby = String(d.get("pending_driveby", ""))
+	trial = {}
+	var tr = d.get("trial", {})
+	if typeof(tr) == TYPE_DICTIONARY and tr.has("jour") and tr.has("temoins"):
+		trial = tr
+		trial["jures"] = int(trial.get("jures", 0))
+		if not LAWYERS.has(String(trial.get("avocat", ""))):
+			trial["avocat"] = "commis"
+	for cc in d.get("cities", []):
+		if E.CITIES.has(String(cc)) and not cities_open.has(String(cc)):
+			cities_open.append(String(cc))
+	for cc2 in cities_open:
+		districts[String(E.CITIES[cc2]["home"])]["owner"] = "joueur"
+	city = String(d.get("city", "chicago"))
+	if not city_open(city):
+		city = "chicago"
 	var rs: Dictionary = d.get("rivals", {})
 	for r in rs:
 		if rivals.has(r):
-			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true))}
+			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true)), "rancune": float(rs[r].get("rancune", 0.0))}
 	men = []
 	for m in d.get("men", []):
 		var p := String(m.get("poste", "libre"))

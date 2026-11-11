@@ -442,7 +442,7 @@ func _build_street() -> void:
 		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
 	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var main_excl := [[-12.4, 6.5], [8.5, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0]]
+	var main_excl := [[-12.4, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0]]       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
 	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0]]):
@@ -5495,8 +5495,8 @@ func refresh_boss_figure() -> void:
 		return
 	boss_figure = BC.make_person(self, empire.boss_profile())
 	level0.add_child(boss_figure)
-	boss_figure.position = Vector3(-0.9, 0, 1.75)
-	boss_figure.rotation.y = 0.5
+	boss_figure.position = Vector3(1.6, 0, 1.35)
+	boss_figure.rotation.y = 0.35
 
 
 func build_boss_car() -> void:

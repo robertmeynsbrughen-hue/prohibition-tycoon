@@ -1954,7 +1954,11 @@ func _rival_coat(r: String) -> Color:
 func _start_driveby(r: String) -> void:
 	var atk := float(E.RIVALS[r]["men"]) * 0.6 + randf_range(4.0, 9.0)
 	var def: float = power(men_at("bar")) * float(pol.mult("defense"))
+	if main.police_prot():
+		def += 14.0          # deux agents en uniforme ripostent
 	var win := def > 0.0 and randf() < def / (def + atk) * 1.1
+	if main.police_prot():
+		main.show_banner("Les deux agents postés devant Joe's dégainent leurs revolvers !")
 	var car := _rival_car(Vector3(-58, 0, 4.6), 0.0)
 	scene = {"type": "driveby", "phase": "arrive", "t": 0.0, "rival": r, "win": win, "car": car, "stop": 6.0, "gunmen": [], "acc": 0.0, "acc2": 0.0}
 	main.show_banner("Une Ford noire remonte State Street à toute allure…")

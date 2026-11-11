@@ -122,6 +122,8 @@ var casino_people: Array = []
 var casino_node: Node3D
 var atelier_node: Node3D
 const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
+var police_prot_until := 0           # protection policière achetée : jusqu'à ce jour
+var police_guards: Array = []
 var ledger := {}                     # comptes de la journée : catégorie -> montant (+ recette, − dépense)
 var wh_targets := {}                 # réappro auto de l'entrepôt : matière -> quantité voulue
 var wh_auto := true
@@ -316,6 +318,7 @@ func _ready() -> void:
 	_update_ad_visuals()
 	empire.update_guards()
 	build_boss_car()
+	refresh_police_guards()
 	pol.skip_past_elections()
 	empire._show_missions()
 	refresh_speakeasy_sites()
@@ -1916,6 +1919,7 @@ func _advance_time(gdt: float) -> void:
 		money_start = money
 		day += 1
 		_reset_today()
+		refresh_police_guards()
 		_new_calendar_day()
 		_daily_news()
 		_auto_restock_wh()
@@ -2563,7 +2567,42 @@ func _speak_truck_arrived(t: Dictionary) -> void:
 
 # ================================================================== POLICE
 
+func police_prot() -> bool:
+	return int(day) < police_prot_until
+
+
+func buy_police_prot() -> void:
+	if police_prot() or money < 200.0:
+		return
+	money -= 200.0
+	book("corruption", -200.0)
+	police_prot_until = int(day) + 7
+	heat = 0.0
+	refresh_police_guards()
+	play_sfx("siren", -10.0)
+	show_banner("Le commissariat du quartier « veille sur Joe's » : pendant 7 jours, la pression reste à 0 et deux agents en uniforme gardent la porte.")
+
+
+func refresh_police_guards() -> void:
+	for p in police_guards:
+		if is_instance_valid(p):
+			p.queue_free()
+	police_guards = []
+	if not police_prot():
+		return
+	for pos in [Vector3(-2.5, 0, 0.9), Vector3(3.2, 0, 0.9)]:
+		var cop = PERSON.new()
+		level0.add_child(cop)
+		cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
+		cop.state = "idle"
+		cop.position = pos
+		cop.rotation.y = 0.2
+		police_guards.append(cop)
+
+
 func _police_raid() -> void:
+	if police_prot():
+		return
 	if pol != null and pol.try_block_raid():
 		return
 	play_sfx("siren", -4.0)
@@ -3313,7 +3352,7 @@ func _hourly() -> void:
 		gd.rotation.y = randf_range(-0.7, 0.7)
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
 	# avant l'abrogation : l'agent réclame un pot-de-vin ; après : il vient boire un verre aux frais de la maison
-	if patrol.size() > 0 or ui["paper"].visible or ui["dialog"].visible:
+	if patrol.size() > 0 or ui["paper"].visible or ui["dialog"].visible or police_prot():
 		return
 	var after := repealed()
 	if licensed and not after:
@@ -5778,7 +5817,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5865,6 +5904,7 @@ func load_game() -> bool:
 			if D.DECOR.has(dk) and D.DECOR[dk]["options"].has(dec_d[dk]):
 				decor[dk] = String(dec_d[dk])
 	salon_gift_day = int(d.get("salon_gift_day", 0))
+	police_prot_until = int(d.get("police_prot_until", 0))
 	decor_owned = []
 	for dko in d.get("decor_owned", []):
 		decor_owned.append(String(dko))
@@ -6107,7 +6147,13 @@ func _build_ui() -> void:
 		gauges.add_child(pb)
 		ui["g_" + gk[0]] = pb
 	ui["heat"] = ui["g_heat"]
-	vb.add_child(_btn("Pot-de-vin à l'inspecteur (15 $)", bribe, 13))
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 4)
+	bh.add_child(_btn("Pot-de-vin (15 $)", bribe, 13))
+	ui["prot_btn"] = _btn("Protection policière 7 j (200 $)", buy_police_prot, 13)
+	ui["prot_btn"].tooltip_text = "Pendant 7 jours : la pression reste à 0 et deux agents défendent Joe's en cas d'attaque."
+	bh.add_child(ui["prot_btn"])
+	vb.add_child(bh)
 	vb.add_child(HSeparator.new())
 	# réserve en une grille
 	vb.add_child(_lbl("Réserve du bar (bouteilles)", 14, GOLD))
@@ -7006,6 +7052,8 @@ func set_speed(s: float) -> void:
 
 
 func _update_ui(delta: float) -> void:
+	if police_prot():
+		heat = 0.0
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
@@ -7037,6 +7085,12 @@ func _update_ui(delta: float) -> void:
 	ui["g_sat_lbl"].text = "Satisfaction %d %%" % int(satisfaction * 100)
 	ui["g_rep_lbl"].text = "Réputation %d %%" % int(reputation * 100)
 	ui["g_heat"].value = heat
+	if police_prot():
+		ui["prot_btn"].text = "Protégé par la police : %d j" % (police_prot_until - int(day))
+		ui["prot_btn"].disabled = true
+	else:
+		ui["prot_btn"].text = "Protection policière 7 j (200 $)"
+		ui["prot_btn"].disabled = money < 200.0
 	ui["g_heat_lbl"].text = "Police %d" % int(heat)
 	ui["g_heat_lbl"].tooltip_text = "La pression monte à %d %% de son rythme normal (petite famille : la police s'intéresse moins à toi jusqu'au niveau 11 du boss)." % int(growth_heat() * 100)
 	ui["g_heat_lbl"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if heat >= 60.0 else CREAM)

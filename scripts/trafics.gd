@@ -76,7 +76,7 @@ func on_day() -> String:
 		dirty_in += g
 		opa += 2.0 * press * _opa_mult()
 	if rationing() and resale:
-		var g2 := (40.0 + 12.0 * emp.owned().size()) * _era() * randf_range(0.7, 1.3)
+		var g2: float = (40.0 + 12.0 * emp.owned().size()) * _era() * randf_range(0.7, 1.3)
 		dirty_in += g2
 		opa += 1.5 * _opa_mult()
 	opa = maxf(0.0, opa - (2.0 if not rationing() else 0.5))

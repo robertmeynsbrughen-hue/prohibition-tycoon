@@ -193,6 +193,7 @@ func _deal_poker(amount: float) -> void:
 		main.show_banner("Pas assez d'argent pour cette mise.")
 		return
 	main.money -= amount
+	main.book("jeux", -(amount))
 	bet = amount
 	_new_deck()
 	hand = [deck.pop_back(), deck.pop_back(), deck.pop_back(), deck.pop_back(), deck.pop_back()]
@@ -225,12 +226,14 @@ func _draw_poker() -> void:
 	if cmp > 0:
 		var gain: float = bet * float(2 + int(HAND_BONUS[int(pe[0])]))
 		main.money += gain
+		main.book("jeux", gain)
 		main.empire.dirty_income(gain - bet)
 		main.xp_gain("tripot", 2.0)
 		main.play_sfx("cash")
 		presult = "Gagné ! Ta main (%s) bat celle du croupier (%s) : +%s." % [pn, dn, main._usd(gain - bet)]
 	elif cmp == 0:
 		main.money += bet
+		main.book("jeux", bet)
 		presult = "Égalité (%s contre %s) : tu récupères ta mise." % [pn, dn]
 	else:
 		presult = "Perdu : le croupier a %s, toi %s." % [dn, pn]
@@ -357,6 +360,7 @@ func _bet_box(who: int, amount: float, fix: bool) -> void:
 		main.show_banner("Pas assez d'argent.")
 		return
 	main.money -= total
+	main.book("jeux", -(total))
 	bet = amount
 	bet_on = who
 	fixed = fix
@@ -392,6 +396,7 @@ func _box_round() -> void:
 		if winner == bet_on:
 			var gain := bet * float(fighters[winner]["cote"])
 			main.money += gain
+			main.book("jeux", gain)
 			main.empire.dirty_income(gain - bet)
 			main.play_sfx("cash")
 			blog.append("Ton pari est gagnant : +%s !" % main._usd(gain - bet))
@@ -491,6 +496,7 @@ func _start_tir(id: int) -> void:
 	if main.money < cost:
 		return
 	main.money -= cost
+	main.book("jeux", -(cost))
 	shooter_id = id
 	tstate = "run"
 	ttime = 20.0
@@ -673,6 +679,7 @@ func _spin(bet_key: String) -> void:
 	if main.money < rstake:
 		return
 	main.money -= rstake
+	main.book("jeux", -(rstake))
 	rbet = bet_key
 	rstate = "spin"
 	rspin = 2.2
@@ -701,6 +708,7 @@ func _roulette_result() -> void:
 	if mult > 0.0:
 		var gain: float = rstake * mult
 		main.money += gain
+		main.book("jeux", gain)
 		main.empire.dirty_income(gain - rstake)
 		main.play_sfx("cash")
 		rmsg = "Gagné ! Le %d sort : +%s." % [rnum, main._usd(gain - rstake)]
@@ -734,6 +742,7 @@ func _bj_deal(amount: float) -> void:
 	if main.money < amount:
 		return
 	main.money -= amount
+	main.book("jeux", -(amount))
 	bet = amount
 	_new_deck()
 	bj_player = [deck.pop_back(), deck.pop_back()]
@@ -758,6 +767,7 @@ func _bj_double() -> void:
 	if main.money < bet:
 		return
 	main.money -= bet
+	main.book("jeux", -(bet))
 	bet *= 2.0
 	bj_player.append(deck.pop_back())
 	_bj_finish()
@@ -785,6 +795,7 @@ func _bj_finish() -> void:
 		bj_msg = "Perdu : %d contre %d." % [pv, dv]
 	if back > 0.0:
 		main.money += back
+		main.book("jeux", back)
 		if back > bet:
 			main.empire.dirty_income(back - bet)
 			main.play_sfx("cash")
@@ -867,6 +878,7 @@ func _dice_start(amount: float) -> void:
 	if main.money < amount:
 		return
 	main.money -= amount
+	main.book("jeux", -(amount))
 	bet = amount
 	dpoint = 0
 	dlog = []
@@ -895,6 +907,7 @@ func _dice_roll() -> void:
 		result = -1
 	if result == 1:
 		main.money += bet * 2.0
+		main.book("jeux", bet * 2.0)
 		main.empire.dirty_income(bet)
 		main.play_sfx("cash")
 		line += "  · gagné ! +%s" % main._usd(bet)

@@ -1274,6 +1274,7 @@ func parrain_to_cash(amount: float) -> void:
 		return
 	parrain -= a
 	main.money += a
+	main.book("parrain", a)
 	main.show_banner("%s reversés du compte du Parrain dans la caisse de Joe's (de l'argent propre)." % main._usd(a))
 	refresh()
 
@@ -1489,6 +1490,7 @@ func on_day() -> String:
 		rk += racket_income(k)
 	if rk > 0.0:
 		main.money += rk
+		main.book("racket", rk)
 		dirty_income(rk)
 		parts.append("racket +%s" % main._usd(rk))
 	var cb := _city_bonus_day()
@@ -1507,10 +1509,12 @@ func on_day() -> String:
 		var amt := minf(dirty, cap)
 		var fee := amt * E.LAUNDER_FEE * (0.5 if rank("comptable") > 0 else 1.0)
 		main.money -= fee
+		main.book("blanchiment", -fee)
 		dirty -= amt
 		add_xp("verre", amt / 50.0)
 		var to_acc := minf((amt - fee) * parrain_share, maxf(0.0, main.money))
 		main.money -= to_acc
+		main.book("parrain", -to_acc)
 		parrain += to_acc
 		parts.append("%s blanchis%s" % [main._usd(amt), (" (%s versés au compte du Parrain)" % main._usd(to_acc)) if to_acc > 0.0 else ""])
 	var lb := coll_bonus("loyaute")
@@ -1563,6 +1567,7 @@ func _speakeasies_day() -> float:
 		rev *= clampf(main.reputation, 0.5, 1.5)
 		if sold > 0:
 			main.money += rev
+			main.book("speakeasies", rev)
 			dirty_income(rev)
 			total_rev += rev
 			main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult() * (1.0 + 0.2 * speak_lvl(k, "places")))
@@ -2653,6 +2658,7 @@ func _heist_result() -> void:
 				got = "%d sacs de sucre et %d de maïs (au sous-sol)" % [amount, int(amount / 2)]
 			_:
 				main.money += amount
+				main.book("braquages", float(amount))
 				dirty_income(float(amount))
 				got = main._usd(amount)
 		main.storage_dirty = true

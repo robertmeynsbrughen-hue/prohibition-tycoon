@@ -171,6 +171,7 @@ func _contacts_day() -> void:
 		var cost := float(E.CONTACTS[id]["semaine"]) * _era()
 		if main.money >= cost:
 			main.money -= cost
+			main.book("corruption", -cost)
 			contacts[id]["next"] = _day() + 7
 			if id == "fbi" and not emp.trial.is_empty():
 				for w in emp.trial["temoins"]:
@@ -896,6 +897,7 @@ func _biz_day() -> float:
 	if mayor == "ami":
 		total += 50.0 * _era()
 	main.money += total
+	main.book("affaires", total)
 	emp.dirty_income(total)
 	return total
 

@@ -174,6 +174,7 @@ func _next_act() -> void:
 	var ad := act_data()
 	var prime := float(ad["prime"]) * float(main.era_price_mult())
 	main.money += prime
+	main.book("primes", prime)
 	main.empire.add_xp("quartier", 1.5 + act * 0.5)
 	act += 1
 	act_day = int(main.day)

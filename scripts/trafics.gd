@@ -74,10 +74,12 @@ func on_day() -> String:
 	if rationing() and press > 0:
 		var g := (90.0 + 70.0 * (press - 1)) * _era() * randf_range(0.8, 1.2)
 		dirty_in += g
+		main.book("marche_noir", g)
 		opa += 2.0 * press * _opa_mult()
 	if rationing() and resale:
 		var g2: float = (40.0 + 12.0 * emp.owned().size()) * _era() * randf_range(0.7, 1.3)
 		dirty_in += g2
+		main.book("marche_noir", g2)
 		opa += 1.5 * _opa_mult()
 	opa = maxf(0.0, opa - (2.0 if not rationing() else 0.5))
 	if opa >= 100.0:
@@ -86,6 +88,7 @@ func on_day() -> String:
 	for k in ["chelsea", "brooklyn_docks"]:
 		if emp.districts.has(k) and emp.districts[k]["owner"] == "joueur":
 			dirty_in += 120.0 * _era() * (1.5 if at_war() else 1.0)
+			main.book("docks", 120.0 * _era() * (1.5 if at_war() else 1.0))
 	if underworld == "" and _d(UNDERWORLD_DATE) and emp.city_open("newyork") and not main.ui["dialog"].visible:
 		_offer_underworld()
 	# loterie clandestine
@@ -101,17 +104,22 @@ func on_day() -> String:
 		numbers_today -= payout
 		parts.append("le numéro gagnant est tombé : la banque paie %s" % main._usd(payout))
 	dirty_in += numbers_today
+	if numbers_today != 0.0:
+		main.book("loterie", numbers_today)
 	if not runners.is_empty():
 		main.heat = minf(100.0, float(main.heat) + 0.3 * runners.size() * main.heat_mult())
 	# prêts
 	_loans_day()
 	# syndicats
 	for u in unions:
-		dirty_in += float(UNIONS[u]["jour"]) * _era() * (1.5 if u == "batiment" and at_war() else 1.0)
+		var ug := float(UNIONS[u]["jour"]) * _era() * (1.5 if u == "batiment" and at_war() else 1.0)
+		dirty_in += ug
+		main.book("syndicats", ug)
 	# armée
 	if army:
 		if at_war():
 			clean_in += 150.0 * _era()
+			main.book("armee", 150.0 * _era())
 		else:
 			army = false
 			parts.append("fin de la guerre : le contrat avec l'armée s'arrête")
@@ -185,6 +193,7 @@ func hijack_tanker() -> void:
 	if randf() < ch:
 		var gain := randf_range(400.0, 750.0) * _era()
 		main.money += gain
+		main.book("marche_noir", gain)
 		emp.dirty_income(gain)
 		opa += 6.0 * _opa_mult()
 		main.play_sfx("cash")
@@ -251,6 +260,7 @@ func lend(i: int) -> void:
 	if main.money < float(b["montant"]):
 		return
 	main.money -= float(b["montant"])
+	main.book("prets", -float(b["montant"]))
 	loans.append({"nom": b["nom"], "capital": float(b["montant"]), "du": float(b["montant"]) * 1.6, "jour": int(main.day) + 14, "risque": float(b["risque"]), "etat": "en cours"})
 	borrowers.remove_at(i)
 	main.show_banner("Prêté à %s. Il doit rembourser %s dans 14 jours (« six pour cinq »)." % [b["nom"], main._usd(float(b["montant"]) * 1.6)])
@@ -263,6 +273,7 @@ func _loans_day() -> void:
 			continue
 		if randf() > float(l["risque"]):
 			main.money += float(l["du"])
+			main.book("prets", float(l["du"]))
 			emp.dirty_income(float(l["du"]) - float(l["capital"]))
 			main.show_banner("%s a remboursé son prêt : %s." % [l["nom"], main._usd(float(l["du"]))])
 			loans.erase(l)
@@ -282,6 +293,7 @@ func collect(i: int) -> void:
 	main.heat = minf(100.0, float(main.heat) + 4.0)
 	if randf() < 0.7 + int(m["combat"]) * 0.02:
 		main.money += float(l["du"])
+		main.book("prets", float(l["du"]))
 		emp.dirty_income(float(l["du"]) - float(l["capital"]))
 		main.show_banner("%s est passé voir %s avec une batte de baseball. L'argent est revenu : %s." % [m["nom"], l["nom"], main._usd(float(l["du"]))])
 	else:
@@ -321,6 +333,7 @@ func divert() -> void:
 	if randf() < (0.95 if main.pol.has_contact("general") else 0.75):
 		var gain := randf_range(600.0, 1100.0) * _era()
 		main.money += gain
+		main.book("armee", gain)
 		emp.dirty_income(gain)
 		main.show_banner("Un chargement de rations, de pneus et de cigarettes de l'armée « tombe du camion » : +%s au marché noir." % main._usd(gain))
 	else:
@@ -482,6 +495,7 @@ func _surplus_day() -> String:
 			emp.dirty_income(float(lot["revente"]))
 	if sold > 0.0:
 		main.money += sold
+		main.book("surplus", sold)
 		out = "surplus revendus +%s" % main._usd(sold)
 	surplus_offers = []
 	var pool := SURPLUS_LOTS.duplicate()
@@ -505,6 +519,7 @@ func buy_surplus(i: int) -> void:
 	if o["lieu"] == "entrepot" and not main.warehouse_owned:
 		return
 	main.money -= float(o["prix"])
+	main.book("surplus", -float(o["prix"]))
 	surplus_offers.remove_at(i)
 	surplus_stock.append({"nom": o["nom"], "revente": o["revente"], "jour": int(main.day) + randi_range(2, 4), "sur": o["sur"], "risque": o["risque"]})
 	main.show_banner("Lot acheté : %s. Revente prévue dans quelques jours (%s)." % [o["nom"], main._usd(float(o["revente"]))])

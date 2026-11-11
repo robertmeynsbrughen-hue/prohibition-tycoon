@@ -155,6 +155,7 @@ var mods: Array = []                # effets du journal du matin : {titre, until
 var news_queue: Array = []
 var news_recent: Array = []
 var daily_news_on := true
+var advisor_on := true
 var deco_mats := {}
 var shop_neons: Array = []
 var smoke_count := 0
@@ -271,6 +272,7 @@ func _ready() -> void:
 	_build_ui()
 	_build_newspaper()
 	_build_dialog()
+	_build_advisor()
 	audio = AUDIO.new()
 	add_child(audio)
 	empire = EMPIRE.new()
@@ -1923,6 +1925,7 @@ func _advance_time(gdt: float) -> void:
 		_new_calendar_day()
 		_daily_news()
 		_auto_restock_wh()
+		_morning_advice()
 		for a in ads_active:
 			heat = minf(100.0, heat + float(D.ADS[a]["heat"]) * heat_mult())
 		save_game()
@@ -4688,6 +4691,106 @@ func cycle_speakeasy() -> void:
 
 
 
+# ================================================================== LE CONSEILLER DU MATIN
+
+func _build_advisor() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 4
+	add_child(layer)
+	var p := _panel(layer)
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.offset_left = -330
+	p.offset_right = 330
+	p.offset_top = 70
+	p.visible = false
+	ui["advisor"] = p
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+	var h := HBoxContainer.new()
+	var t := _lbl("Le conseiller du matin", 18, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	h.add_child(_btn("Compris ✕", func(): ui["advisor"].visible = false, 13))
+	v.add_child(h)
+	ui["advisor_text"] = _lbl("", 13, CREAM)
+	ui["advisor_text"].autowrap_mode = TextServer.AUTOWRAP_WORD
+	ui["advisor_text"].custom_minimum_size = Vector2(640, 0)
+	v.add_child(ui["advisor_text"])
+
+
+func _morning_advice() -> void:
+	if not advisor_on or in_title or finance_hist.is_empty():
+		return
+	var lines := []
+	# ce qui rapporte
+	var det := _fin_detail(finance_hist[finance_hist.size() - 1])
+	var ins := []
+	for k in det:
+		if float(det[k]) > 0.0 and k != "parrain":
+			ins.append([k, float(det[k])])
+	ins.sort_custom(func(a, b): return float(a[1]) > float(b[1]))
+	if not ins.is_empty():
+		var top := []
+		for i in mini(3, ins.size()):
+			top.append("%s %s" % [String(LEDGER_NAMES.get(ins[i][0], ins[i][0])).split(" (")[0], _usd(float(ins[i][1]))])
+		lines.append("• Hier, ce qui a le plus rapporté : " + ", ".join(top) + ".")
+	# les menaces
+	var warn := []
+	if heat >= 70.0 and not police_prot():
+		warn.append("la police est à %d : pot-de-vin ou protection policière, sinon descente" % int(heat))
+	if empire.fed_active and empire.evidence >= 70.0 and empire.trial.is_empty():
+		warn.append("le dossier fédéral est à %d / 100 : blanchis, détruis des preuves ou lance une campagne de presse" % int(empire.evidence))
+	if not empire.trial.is_empty():
+		warn.append("procès fédéral le jour %d (chances %d %%) : prépare ta défense" % [int(empire.trial["jour"]), int(empire.trial_chance() * 100)])
+	for r in empire._alive_rivals():
+		if float(empire.rivals[r].get("rancune", 0.0)) >= 55.0 and empire.rival_known(r):
+			warn.append("%s prépare une vendetta (rancune %d %%)" % [ED.RIVALS[r]["nom"], int(empire.rivals[r]["rancune"])])
+	var low := []
+	for sp in D.SPIRITS:
+		if int(bar_target.get(sp, 0)) > 0 and int(verres[sp] / 10) < int(bar_target[sp]) / 3:
+			low.append(String(D.SPIRIT_NAME[sp]))
+	if not low.is_empty():
+		warn.append("réserve du bar presque vide : " + ", ".join(low))
+	if empire.dirty > empire.launder_capacity() * 4.0 and empire.dirty > 1000.0:
+		warn.append("%s d'argent sale s'accumulent : achète une façade de plus" % _usd(empire.dirty))
+	var jailed := 0
+	for m in empire.men:
+		if m["poste"] == "prison":
+			jailed += 1
+	if jailed > 0:
+		warn.append("%d homme(s) en prison : ils risquent de parler" % jailed)
+	if traf.rationing() and traf.opa >= 70.0:
+		warn.append("l'OPA flaire ton marché noir (%d / 100)" % int(traf.opa))
+	for l in traf.loans:
+		if l["etat"] == "defaut":
+			warn.append("%s ne rembourse pas son prêt" % l["nom"])
+			break
+	if not warn.is_empty():
+		lines.append("• À surveiller : " + " · ".join(warn) + ".")
+	# une idée
+	var idea := ""
+	if men_free_count() >= 3:
+		idea = "tu as %d hommes libres : un quartier à racketter les attend sur la carte" % men_free_count()
+	elif money > 3000.0 and not empire.trial.is_empty():
+		idea = "engage un vrai avocat pour le procès"
+	elif money > 2500.0 and not parking:
+		idea = "le parking derrière le bar (+10 % de fréquentation) est à ta portée"
+	elif empire.parrain > 3000.0:
+		idea = "le compte du Parrain a %s : une planque ou une toile de maître ?" % _usd(empire.parrain)
+	if idea != "":
+		lines.append("• Une idée : " + idea + ".")
+	if lines.is_empty():
+		return
+	ui["advisor_text"].text = "\n".join(lines)
+	ui["advisor"].visible = true
+
+
+func men_free_count() -> int:
+	return empire.men_at("libre").size()
+
+
 # ================================================================== CASINO DU SOUS-SOL (après l'entrepôt)
 
 func casino_open() -> bool:
@@ -5838,7 +5941,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5917,6 +6020,7 @@ func load_game() -> bool:
 	if casino and casino_tables.is_empty():
 		casino_tables = ["roulette"]
 	daily_news_on = bool(d.get("news_on", true))
+	advisor_on = bool(d.get("advisor_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
 	var dec_d = d.get("decor", {})
@@ -6353,6 +6457,12 @@ func _build_ui() -> void:
 	news_cb.toggled.connect(func(on): daily_news_on = on)
 	mv.add_child(news_cb)
 	ui["news_cb"] = news_cb
+	var adv_cb := CheckBox.new()
+	adv_cb.text = "Conseiller du matin (résumé et alertes)"
+	adv_cb.button_pressed = advisor_on
+	adv_cb.focus_mode = Control.FOCUS_NONE
+	adv_cb.toggled.connect(func(on): advisor_on = on)
+	mv.add_child(adv_cb)
 	mv.add_child(HSeparator.new())
 	mv.add_child(_lbl("Commandes", 16, GOLD))
 	mv.add_child(_lbl("ZQSD ou clic droit : déplacer la vue\nMolette : zoom · A / E : tourner la vue\nTab : bar ⇄ sous-sol · B : construction (R : tourner)\nM : la Famille (carte) · K : le Boss (compétences)\nEspace : pause · Ctrl+F5 : sauvegarder · F11 : plein écran", 13, CREAM))

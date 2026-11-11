@@ -1880,6 +1880,8 @@ func _advance_time(gdt: float) -> void:
 		var salon_txt := ""
 		if annex_level >= 2 or tripot:
 			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
+		if casino:
+			salon_txt += ", casino du sous-sol : %s" % _usd(float(today.get("casino", 0.0)))
 		var emp_txt: String = empire.on_day()
 		var pol_txt: String = pol.on_day()
 		var traf_txt: String = traf.on_day()
@@ -4677,6 +4679,7 @@ func _casino_hour() -> void:
 	var gain := casino_hourly_gain() * randf_range(0.6, 1.4)
 	money += gain
 	today["salon"] += gain
+	today["casino"] = float(today.get("casino", 0.0)) + gain
 	empire.dirty_income(gain)
 	if not pol.law("jeux"):
 		heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")))
@@ -4684,6 +4687,8 @@ func _casino_hour() -> void:
 	if view_level == 1:
 		_float_text(Vector3(2.5, D.BASE_Y + 2.6, -8.5), "Casino +%s" % _usd(gain), Color(0.6, 1, 0.5))
 		audio_casino_tick()
+	else:
+		_float_text(Vector3(0.0, 4.4, -2.0), "Casino +%s" % _usd(gain), Color(0.6, 1, 0.5))
 
 
 func _casino_crowd() -> void:
@@ -6317,9 +6322,9 @@ func _office_casino(box: VBoxContainer) -> void:
 		var cb := _btn("Transformer le sous-sol en casino clandestin · %s" % _usd(D.CASINO_PRICE), buy_casino, 16)
 		cb.disabled = money < D.CASINO_PRICE
 		box.add_child(cb)
-		box.add_child(_wrap("Maintenant que tu distilles à l'entrepôt, l'atelier du sous-sol peut devenir une salle de jeu : roulette, moquette rouge et lustres. Les appareils du sous-sol sont revendus à moitié prix, le stock et les distillateurs partent à l'entrepôt. Ouvert de 20 h à 4 h, rapporte gros mais attire la police. Croupiers %s / jour." % _usd(D.CASINO_RENT), 12, MUTED))
+		box.add_child(_wrap("Maintenant que tu distilles à l'entrepôt, l'atelier du sous-sol peut devenir une salle de jeu : roulette, moquette rouge et lustres. Les appareils du sous-sol sont revendus à moitié prix, le stock et les distillateurs partent à l'entrepôt. Ouvert de 20 h à 4 h, rapporte gros (environ 25 $ de l'heure avec la seule roulette) mais attire la police. Croupiers %s / jour." % _usd(D.CASINO_RENT), 12, MUTED))
 		return
-	box.add_child(_lbl("Casino du sous-sol : %s · %d table(s) · environ %s de l'heure" % ["ouvert" if casino_open() else "fermé", casino_tables.size(), _usd(casino_hourly_gain())], 15))
+	box.add_child(_lbl("Casino du sous-sol : %s (20 h – 4 h) · %d table(s) · environ %s de l'heure · aujourd'hui %s" % ["ouvert" if casino_open() else "fermé", casino_tables.size(), _usd(casino_hourly_gain()), _usd(float(today.get("casino", 0.0)))], 15))
 	for k in D.CASINO_TABLES:
 		var key: String = k
 		var t: Dictionary = D.CASINO_TABLES[k]

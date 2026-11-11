@@ -193,10 +193,10 @@ const ANNEX_Z := -18.5              # centre de l'arrière-cour
 const CASINO_PRICE := 1500.0        # transformation du sous-sol en casino (entrepôt requis)
 const CASINO_RENT := 8.0            # croupiers et videurs, par jour
 const CASINO_TABLES := {
-	"roulette":  {"nom": "Roulette", "prix": 0.0, "gain": 9.0, "info": "La reine du casino."},
-	"blackjack": {"nom": "Table de black-jack", "prix": 350.0, "gain": 7.0, "info": "Les joueurs affrontent le croupier : un revenu régulier."},
-	"des":       {"nom": "Table de dés (craps)", "prix": 250.0, "gain": 6.0, "info": "Bruyante et populaire, les ouvriers adorent."},
-	"prive":     {"nom": "Salon privé de poker", "prix": 600.0, "gain": 14.0, "cave_ext": true, "info": "Une table à gros enjeux dans la cave voûtée, pour les gens de Gold Coast."},
+	"roulette":  {"nom": "Roulette", "prix": 0.0, "gain": 24.0, "info": "La reine du casino."},
+	"blackjack": {"nom": "Table de black-jack", "prix": 350.0, "gain": 18.0, "info": "Les joueurs affrontent le croupier : un revenu régulier."},
+	"des":       {"nom": "Table de dés (craps)", "prix": 250.0, "gain": 15.0, "info": "Bruyante et populaire, les ouvriers adorent."},
+	"prive":     {"nom": "Salon privé de poker", "prix": 600.0, "gain": 36.0, "cave_ext": true, "info": "Une table à gros enjeux dans la cave voûtée, pour les gens de Gold Coast."},
 }
 const STAND_TIR_PRICE := 400.0      # stand de tir dans la cour
 const TRIPOT_PRICE := 700.0         # tripot clandestin dans la cour

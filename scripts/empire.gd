@@ -51,6 +51,7 @@ var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
 var stv_year := 0              # année du dernier « 14 février »
+var pending_funerals: Array = []   # morts à enterrer
 var pending_driveby := ""       # vendetta : mitraillage de Joe's programmé
 var city := "chicago"           # ville affichée sur la carte
 var cities_open: Array = ["chicago"]
@@ -154,7 +155,8 @@ func _random_man(combat := -1) -> Dictionary:
 	if combat < 0:
 		combat = clampi(int(randfn(5.0, 1.8)), 2, 9)
 	var nm := "%s « %s » %s" % [E.FIRST_NAMES[randi() % E.FIRST_NAMES.size()], E.NICKNAMES[randi() % E.NICKNAMES.size()], E.LAST_NAMES[randi() % E.LAST_NAMES.size()]]
-	var m := {"id": next_man_id, "nom": nm, "combat": combat, "loyaute": randf_range(55.0, 80.0), "poste": "libre"}
+	var m := {"id": next_man_id, "nom": nm, "combat": combat, "loyaute": randf_range(55.0, 80.0), "poste": "libre", "xp": 0,
+		"spec": E.SPECS.keys()[randi() % E.SPECS.size()] if randf() < 0.6 else ""}
 	next_man_id += 1
 	return m
 
@@ -244,10 +246,49 @@ func men_at(poste: String) -> Array:
 	return out
 
 
+func spec_count(spec: String, list: Array = []) -> int:
+	var n := 0
+	for m in (men if list.is_empty() else list):
+		if String(m.get("spec", "")) == spec:
+			n += 1
+	return n
+
+
+func man_rank(m: Dictionary) -> String:
+	var r := "Recrue"
+	for e in E.RANKS:
+		if int(m.get("xp", 0)) >= int(e[0]):
+			r = String(e[1])
+	return r
+
+
+func man_xp(list: Array, amount: int) -> void:
+	# l'expérience du feu : un rang de plus = +1 en combat, et un surnom gagné en devenant Vétéran
+	for m in list:
+		if typeof(m) != TYPE_DICTIONARY or not men.has(m):
+			continue
+		var before := man_rank(m)
+		m["xp"] = int(m.get("xp", 0)) + amount
+		var after := man_rank(m)
+		if after != before:
+			m["combat"] = mini(12, int(m["combat"]) + 1)
+			var msg := "%s devient %s (combat %d)." % [m["nom"], after.to_lower(), int(m["combat"])]
+			if after == "Vétéran" and not bool(m.get("glorieux", false)):
+				m["glorieux"] = true
+				var parts: PackedStringArray = String(m["nom"]).split(" « ")
+				var g: String = E.GLORY[randi() % E.GLORY.size()]
+				if parts.size() > 1:
+					var tail: PackedStringArray = parts[1].split(" » ")
+					m["nom"] = "%s « %s » %s" % [parts[0], g, tail[tail.size() - 1]]
+				msg += " Les gars l'appellent désormais « %s »." % g
+			main.show_banner(msg)
+			_log(msg)
+
+
 func power(list: Array) -> float:
 	var s := 0.0
 	for m in list:
-		s += float(int(m["combat"]) + equip_bonus(m)) * (0.6 + float(m["loyaute"]) / 250.0)
+		s += float(int(m["combat"]) + equip_bonus(m) + (2 if String(m.get("spec", "")) == "tireur" else 0)) * (0.6 + float(m["loyaute"]) / 250.0)
 	return s * (1.0 + 0.12 * rank("tireur")) * (1.3 if rank("thompson") > 0 else 1.0)
 
 
@@ -292,13 +333,14 @@ func _kill_man(m: Dictionary, why: String) -> void:
 		evidence = minf(100.0, evidence + 2.0)
 	men.erase(m)
 	_log("%s %s." % [m["nom"], why])
+	pending_funerals.append(String(m["nom"]))
 
 
 # ================================================================== HÔPITAL ET PRISON
 
 func _casualty(m: Dictionary, where: String) -> String:
 	# un homme touché n'est plus forcément mort : souvent, il finit à l'hôpital
-	var death := 0.4 * (1.0 - equip_prot(m) * 0.5)
+	var death := 0.4 * (1.0 - equip_prot(m) * 0.5) * (0.7 if spec_count("infirmier") > 0 else 1.0)
 	if randf() < death:
 		_kill_man(m, "est mort " + where)
 		return "%s est mort %s." % [m["nom"], where]
@@ -575,6 +617,30 @@ func gun_law_check(team: Array, k: String) -> void:
 		main.show_banner("Port d'arme illégal à %s : %s arrêté(s) (Famille → Hommes de main pour la caution)." % [E.CITIES[c]["nom"], ", ".join(caught)])
 
 
+func _funeral_dialog() -> void:
+	var names: Array = pending_funerals.duplicate()
+	pending_funerals.clear()
+	var cost := 120.0 * names.size() * float(main.era_price_mult())
+	main._event_dialog("Funérailles", "La famille enterre %s.\n\nDe grandes funérailles (corbillard, couronnes de fleurs, cortège dans State Street) montrent que la famille n'oublie jamais les siens." % ", ".join(names), [
+		["Grandes funérailles · %s (loyauté +8, réputation)" % main._usd(cost), func(): _funeral(names, true, cost)],
+		["Enterrement discret (loyauté −4)", func(): _funeral(names, false, 0.0)]])
+
+
+func _funeral(names: Array, grand: bool, cost: float) -> void:
+	if grand and main.money >= cost:
+		main.money -= cost
+		main.book("divers", -cost)
+		for m in men:
+			m["loyaute"] = minf(100.0, float(m["loyaute"]) + 8.0)
+		main.reputation = minf(1.5, float(main.reputation) + 0.02)
+		main.funeral_cortege(names)
+		main.headline("DES FUNÉRAILLES DIGNES D'UN PRINCE", "Trois cents couronnes de fleurs, un corbillard Cadillac et des centaines de personnes dans State Street : le quartier a dit adieu à %s." % ", ".join(names))
+	else:
+		for m in men:
+			m["loyaute"] = maxf(0.0, float(m["loyaute"]) - 4.0)
+		main.show_banner("Un enterrement discret au cimetière de Mount Carmel. Les hommes trouvent que la famille a été bien pingre.")
+
+
 func boss_on_mission() -> bool:
 	for ms in missions:
 		if bool(ms.get("boss", false)):
@@ -597,7 +663,8 @@ func act_racket(k: String, with_boss := false) -> void:
 		m["poste"] = "mission"
 		ids.append(int(m["id"]))
 	var nm: String = E.DISTRICTS[k]["nom"]
-	missions.append({"type": "racket", "k": k, "ids": ids, "boss": with_boss, "start": float(main.game_min), "end": float(main.game_min) + 180.0 * float(pol.mult("mission_time"))})
+	var drv := maxf(0.55, 1.0 - 0.15 * spec_count("chauffeur", idle_men))
+	missions.append({"type": "racket", "k": k, "ids": ids, "boss": with_boss, "start": float(main.game_min), "end": float(main.game_min) + 180.0 * float(pol.mult("mission_time")) * drv})
 	if with_boss:
 		main.show_banner("Le boss monte dans sa %s avec %d homme(s) pour « convaincre » les commerçants de %s. Retour dans 3 h." % [car_name(), ids.size(), nm])
 		main.refresh_boss_figure()
@@ -643,8 +710,9 @@ func _resolve_mission(ms: Dictionary) -> void:
 	if with_boss and main.cadillac != null:
 		main.cadillac.visible = true
 	var atk := power(team) + (boss_power() if with_boss else 0.0)
-	var chance := clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
+	var chance := clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0) + 0.06 * spec_count("cogneur", team), 0.05, 0.95)
 	var won := randf() < chance
+	man_xp(team, 3 if won else 1)
 	var btxt := _boss_after_fight(won) if with_boss else ""
 	main.refresh_boss_figure()
 	if won:
@@ -748,7 +816,7 @@ func launder_capacity() -> float:
 	for k in owned(false):
 		if String(E.DISTRICTS[k].get("bonus", "")) == "blanchiment":
 			c += E.WALLSTREET_LAUNDER
-	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0)
+	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0) * (1.0 + 0.05 * spec_count("comptable"))
 
 
 func buy_front(id: String) -> void:
@@ -1815,6 +1883,9 @@ func on_hour() -> void:
 	if main.ui["dialog"].visible or main.ui["paper"].visible:
 		return
 	var h: float = main.hour()
+	if not pending_funerals.is_empty() and h >= 9.0 and h < 18.0:
+		_funeral_dialog()
+		return
 	if pending_driveby != "" and (h >= 10.0 or h < 4.0):
 		var pr := pending_driveby
 		pending_driveby = ""
@@ -2377,6 +2448,7 @@ func _battle_result() -> void:
 		if m2["poste"] == "libre":
 			m2["loyaute"] = clampf(float(m2["loyaute"]) + (8.0 if scene["win"] else -6.0), 0.0, 100.0)
 	gun_law_check(scene.get("team", []), k)
+	man_xp(scene.get("team", []), 6 if scene["win"] else 2)
 	update_guards()
 
 
@@ -2462,7 +2534,7 @@ func _heist_chance(n: int) -> float:
 	var atk := power(team) + (boss_power() if offer_boss else 0.0)
 	# un camion est escorté par peu d'hommes, surpris en pleine rue : l'avantage est aux braqueurs
 	var def := int(offer.get("guards", 2)) * 3.0 + 2.0
-	return clampf(atk / (atk + def) + 0.12 + (car_bonus("attaque") if offer_boss and not boss_wounded() else 0.0), 0.15, 0.97)
+	return clampf(atk / (atk + def) + 0.12 + (car_bonus("attaque") if offer_boss and not boss_wounded() else 0.0) + 0.08 * spec_count("perceur", men_at("libre")), 0.15, 0.97)
 
 
 func _heist_team(n: int) -> Array:
@@ -3416,7 +3488,11 @@ func _tab_men(c: VBoxContainer) -> void:
 		var lcol := GREEN if loy >= 60.0 else (CREAM if loy >= 35.0 else RED)
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
-		r.add_child(_fixed(main._lbl(m["nom"], 15, GOLD), 330))
+		var sp := String(m.get("spec", ""))
+		var nm_l: Label = main._lbl("%s\n%s · %s" % [m["nom"], man_rank(m), E.SPECS[sp]["nom"] if E.SPECS.has(sp) else "sans spécialité"], 14, GOLD)
+		if E.SPECS.has(sp):
+			nm_l.tooltip_text = E.SPECS[sp]["info"]
+		r.add_child(_fixed(nm_l, 330))
 		r.add_child(_fixed(main._lbl("Combat %d%s" % [int(m["combat"]), (" +%d" % equip_bonus(m)) if equip_bonus(m) > 0 else ""], 14), 90))
 		r.add_child(_fixed(main._lbl("Loyauté %d %%" % int(loy), 14, lcol), 120))
 		r.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m)), 14), 90))
@@ -3458,7 +3534,8 @@ func _tab_men(c: VBoxContainer) -> void:
 		var m2: Dictionary = recruits[i]
 		var r2 := HBoxContainer.new()
 		r2.add_theme_constant_override("separation", 10)
-		r2.add_child(_fixed(main._lbl(m2["nom"], 15), 330))
+		var sp2 := String(m2.get("spec", ""))
+		r2.add_child(_fixed(main._lbl("%s\n%s" % [m2["nom"], E.SPECS[sp2]["nom"] + " — " + E.SPECS[sp2]["info"] if E.SPECS.has(sp2) else "sans spécialité"], 13), 330))
 		r2.add_child(_fixed(main._lbl("Combat %d" % int(m2["combat"]), 14), 90))
 		r2.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m2)), 14), 110))
 		var rb = main._btn("Recruter · prime %s" % main._usd(signing(m2)), func(): recruit(idx), 14)
@@ -3560,7 +3637,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -3605,6 +3682,9 @@ func load_data(d: Dictionary) -> void:
 	press_jury = float(d.get("press_jury", 0.0))
 	stv_year = int(d.get("stv_year", 0))
 	pending_driveby = String(d.get("pending_driveby", ""))
+	pending_funerals = []
+	for fn in d.get("funerals", []):
+		pending_funerals.append(String(fn))
 	trial = {}
 	var tr = d.get("trial", {})
 	if typeof(tr) == TYPE_DICTIONARY and tr.has("jour") and tr.has("temoins"):

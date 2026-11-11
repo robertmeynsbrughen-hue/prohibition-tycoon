@@ -2583,6 +2583,27 @@ func buy_police_prot() -> void:
 	show_banner("Le commissariat du quartier « veille sur Joe's » : pendant 7 jours, la pression reste à 0 et deux agents en uniforme gardent la porte.")
 
 
+func funeral_cortege(names: Array) -> void:
+	# un corbillard couvert de fleurs remonte lentement State Street, suivi des hommes de la famille
+	var g := Node3D.new()
+	level0.add_child(g)
+	g.position = Vector3(-60, 0, 6.8)
+	P.cadillac(g, Vector3.ZERO, 0.0, Color(0.02, 0.02, 0.02))
+	for i in 8:
+		P.sphere(g, 0.18, Vector3(-1.5 + i * 0.4, 2.2, randf_range(-0.4, 0.4)), P.mat([Color(0.9, 0.1, 0.15), Color(1, 1, 1), Color(0.95, 0.85, 0.2)][i % 3]))
+	for j in mini(8, 3 + names.size() * 2):
+		var p = PERSON.new()
+		g.add_child(p)
+		p.setup(self, "gangster", Color(0.03, 0.03, 0.04), Color(0.02, 0.02, 0.02), "fedora")
+		p.state = "idle"
+		p.position = Vector3(-4.0 - int(j / 2) * 1.3, 0, -0.5 + (j % 2) * 1.0)
+		p.rotation.y = PI / 2.0
+	var tw := g.create_tween()
+	tw.tween_property(g, "position:x", 60.0, 70.0)
+	tw.tween_callback(g.queue_free)
+	show_banner("Le cortège funèbre remonte State Street. Les commerçants baissent leur rideau sur son passage.")
+
+
 func refresh_police_guards() -> void:
 	for p in police_guards:
 		if is_instance_valid(p):

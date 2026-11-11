@@ -57,6 +57,18 @@ const COLLECTION := {
 	"palmbeach":  {"nom": "Domaine de Palm Beach (Floride)", "cat": "propriete", "prix": 30000.0, "prestige": 80, "rep": 0.1, "heat_decay": 0.25, "acquit": 0.05, "effet": "réputation +10 %, pression −25 % plus vite, procès +5 %", "une": "un domaine en Floride", "info": "Une villa méditerranéenne face à l'océan, avec un yacht amarré au ponton. Le rêve américain, version Parrain."},
 }
 
+# ------------------------------------------------------------------ spécialités des hommes de main
+const SPECS := {
+	"tireur":    {"nom": "Tireur d'élite", "info": "+2 en combat dans toutes les fusillades."},
+	"chauffeur": {"nom": "Chauffeur", "info": "Les missions de racket durent 15 % de moins (cumulable jusqu'à −45 %)."},
+	"perceur":   {"nom": "Perceur de coffres", "info": "+8 % de réussite sur les braquages de camions."},
+	"cogneur":   {"nom": "Cogneur", "info": "+6 % de réussite pour convaincre les commerçants (racket)."},
+	"comptable": {"nom": "Comptable", "info": "+5 % de capacité de blanchiment."},
+	"infirmier": {"nom": "Ancien infirmier", "info": "Les blessés de la famille meurent 30 % moins souvent."},
+}
+const RANKS := [[0, "Recrue"], [8, "Soldat"], [20, "Vétéran"], [40, "Légende"]]
+const GLORY := ["le Fantôme", "Main Froide", "le Rescapé", "Dix Balles", "l'Increvable", "le Sang-Froid", "Œil de Lynx", "la Tornade"]
+
 # ------------------------------------------------------------------ les villes
 const CITIES := {
 	"chicago": {"nom": "Chicago", "home": "maxwell", "prix": 0.0, "acte": 1, "eau": "LAC MICHIGAN", "armes": "pas de loi locale stricte : tes hommes portent leurs armes librement.",

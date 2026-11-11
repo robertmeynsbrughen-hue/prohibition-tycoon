@@ -2306,6 +2306,13 @@ func _spawn_car() -> void:
 	var rc: Color = cols[randi() % cols.size()]
 	if randf() < 0.2:
 		c = P.truck(level0, pos, rot, randf() < 0.5)
+	elif _after(1948, 10, 1) and randf() < 0.55:
+		# après la guerre : chromes, ailerons et deux tons
+		var pool50 := ["mercury49"]
+		for m50 in [["hudson51", 1950], ["belair55", 1954], ["eldorado53", 1953], ["tbird55", 1955], ["impala58", 1957]]:
+			if _after(int(m50[1]), 10, 1):
+				pool50.append(String(m50[0]))
+		c = car_50s(String(pool50[randi() % pool50.size()]), level0, pos, rot, rc, Color(0.92, 0.89, 0.8))
 	elif _after(1940, 10, 1) and randf() < 0.45:
 		# les années 40 : les nouvelles carrosseries arrondies envahissent les rues
 		c = P.ford41(level0, pos, rot, rc) if randf() < 0.7 else P.lincoln40(level0, pos, rot, rc)
@@ -5777,6 +5784,25 @@ func refresh_boss_figure() -> void:
 	boss_figure.rotation.y = 0.35
 
 
+func car_50s(m: String, parent: Node3D, pos: Vector3, rot: float, col: Color, col2: Color) -> Node3D:
+	match m:
+		"mercury49":
+			return P.mercury49(parent, pos, rot, col, col2)
+		"hudson51":
+			return P.hudson51(parent, pos, rot, col, col2)
+		"eldorado53":
+			return P.eldorado53(parent, pos, rot, col, col2)
+		"belair55":
+			return P.belair55(parent, pos, rot, col, col2)
+		"tbird55":
+			return P.tbird55(parent, pos, rot, col, col2)
+		"continental56":
+			return P.continental56(parent, pos, rot, col, col2)
+		"impala58":
+			return P.impala58(parent, pos, rot, col, col2)
+	return P.ford41(parent, pos, rot, col)
+
+
 func build_boss_car() -> void:
 	if cadillac != null and is_instance_valid(cadillac):
 		cadillac.queue_free()
@@ -5808,6 +5834,9 @@ func build_boss_car() -> void:
 		"dodge_wc":
 			var col4: Color = vd.get("col2", Color(0.55, 0.5, 0.36))
 			cadillac = P.dodge_wc(level0, pos, PI, col, col4)
+		"mercury49", "hudson51", "eldorado53", "belair55", "tbird55", "continental56", "impala58":
+			var col6: Color = vd.get("col2", Color(0.92, 0.89, 0.8))
+			cadillac = car_50s(String(vd["modele"]), level0, pos, PI, col, col6)
 		_:
 			cadillac = P.cadillac(level0, pos, PI, col)
 

@@ -1,32 +1,34 @@
-# Prohibition Tycoon II : les années 50 — document de conception
+# Prohibition Tycoon : les années 50 (actes V et VI) — document de conception
 
-> Statut : préparation. Les données sont déjà écrites dans `scripts/data_50s.gd`, et trois modèles 3D de voitures dans `scripts/props_50s.gd`. Rien n'est encore branché dans le jeu actuel.
+> Ce n'est pas un deuxième jeu : c'est la suite de **la même partie**. Après la victoire de 1945, on continue avec le même boss, le même argent, les mêmes hommes et les mêmes quartiers jusqu'en 1959.
+>
+> Déjà en place dans le jeu :
+> - les actes V (1946-1952) et VI (1953-1959) de la campagne ;
+> - 7 voitures d'après-guerre débloquées par le calendrier, avec leur modèle 3D (aussi dans la circulation) ;
+> - la musique qui continue après 1945.
+>
+> Encore à brancher : les armes, activités, villes et événements de `scripts/data_50s.gd`.
 
 ## 1. L'idée en une phrase
 
 En 1950, la Prohibition n'est plus qu'un souvenir. La famille de Joe's, devenue une organisation nationale, doit écrémer les casinos de Las Vegas et de La Havane, tenir les syndicats et les juke-box, et survivre aux caméras de télévision des commissions du Sénat.
 
-## 2. Lien avec le premier jeu
+## 2. Continuité avec la partie
 
-- **Importer la fin du jeu 1** dans le jeu 2 :
-  - le boss (ou son héritier) et ses bonus de parcours ;
-  - la fortune du compte du Parrain ;
-  - la collection, l'appartenance à la Commission et la respectabilité.
-- **La fin du jeu 1 change le départ :**
-  - après la fin « respectable », on démarre avec des affaires légales, mais un FBI méfiant ;
-  - après la fin « roi de Chicago », on démarre avec plus d'hommes, mais une enquête Kefauver qui s'ouvre tout de suite.
-- **Nouvelle partie sans import :** on joue le neveu de Joe, qui débarque de Sicile en 1950.
+- Rien n'est importé : tout continue. Le boss (ou son héritier), le compte du Parrain, la collection, la Commission, la respectabilité, les procès en cours, les rivaux survivants.
+- À la fin de l'acte IV (1945), un écran propose : **continuer dans les années 50**, partie sans fin, ou écran titre.
+- Une ancienne sauvegarde où la campagne était déjà gagnée reprend directement à l'acte V.
+- La fin « homme d'affaires respectable » reste possible à tout moment.
 
-## 3. Structure de la campagne (1950-1959)
+## 3. Structure de la campagne complète (1930-1959)
 
-| Acte | Années | Thème | Grands objectifs |
+| Acte | Années | Thème | Objectifs |
 |---|---|---|---|
-| I — L'héritage | 1950-1951 | Survivre à la commission Kefauver | Témoigner sans parler (5ᵉ amendement), garder les syndicats |
-| II — Le Strip | 1952-1955 | Las Vegas sort du désert | Financer un casino avec le fonds de pension des camionneurs, écrémer la salle des comptes |
-| III — La Havane | 1955-1958 | Palaces et cabarets sous les palmiers | Construire un hôtel-casino sur le Malecón, s'allier au régime |
-| IV — Apalachin | 1957-1959 | Le FBI se réveille | Survivre à la descente d'Apalachin et à la révolution cubaine, transmettre l'empire |
+| I à IV | 1930-1945 | Du petit bar au roi de Chicago | (inchangés) |
+| V — Le Syndicat national | 1946-1952 | L'après-guerre, la Commission, Kefauver | Siéger à la Commission, 50 000 $ au compte du Parrain, 6 quartiers à New York, 4 objets de collection |
+| VI — Le Parrain de l'Amérique | 1953-1959 | Vegas, La Havane, Apalachin | 150 000 $ en caisse, 200 000 $ au compte du Parrain, 20 quartiers, 75 de respect |
 
-Le calendrier calé sur la campagne (déjà en place dans le jeu 1) se réutilise tel quel.
+Le calendrier calé sur la campagne avance selon ces époques, comme pour les quatre premiers actes. Comptez environ 10 h de jeu de plus pour les deux actes.
 
 ## 4. Les nouvelles activités (voir `ACTIVITIES` dans `data_50s.gd`)
 
@@ -54,7 +56,7 @@ Le calendrier calé sur la campagne (déjà en place dans le jeu 1) se réutilis
   - mentir : risque d'inculpation pour parjure ;
   - négocier : le boss obtient l'immunité en donnant un rival, mais il est marqué à vie.
 - **Le FBI de Hoover :** peu actif jusqu'en 1957, puis très dangereux après Apalachin.
-- **Le fisc (IRS) :** le dossier fédéral du jeu 1 devient un dossier fiscal.
+- **Le fisc (IRS) :** le dossier fédéral du jeu devient un dossier fiscal.
 - **Le Bureau des narcotiques :** il ne s'active que si l'on touche à la drogue.
 
 ## 6. Les villes
@@ -82,11 +84,11 @@ Le calendrier calé sur la campagne (déjà en place dans le jeu 1) se réutilis
 
 ## 8. Ambiance
 
-- **Musique :** rhythm'n'blues, crooners, mambo à La Havane, puis le rock'n'roll à partir de 1955. Le générateur de musique du jeu 1 peut produire ces styles.
+- **Musique :** rhythm'n'blues, crooners, mambo à La Havane, puis le rock'n'roll à partir de 1955. Le générateur de musique du jeu peut produire ces styles.
 - **Télévision :** un poste dans le bureau du boss diffuse les audiences du Sénat en direct. Elles remplacent la radio du matin.
 - **Décors :** néons du Strip, enseignes « Googie », drive-in, palmiers de La Havane.
 
-## 9. Ce qu'on réutilise du jeu 1
+## 9. Ce qui est réutilisé
 
 - tout le moteur : rues 3D, personnages, voitures générées, journal, dialogues, calendrier, campagne, finances, Famille, Commission, dynastie ;
 - les systèmes de trafics (`trafics.gd`) et de corruption (contacts et lois) ;
@@ -94,7 +96,7 @@ Le calendrier calé sur la campagne (déjà en place dans le jeu 1) se réutilis
 
 ## 10. Prochaines étapes conseillées
 
-1. Finir et équilibrer le jeu 1 (tests de la campagne complète).
-2. Décider : extension (« DLC » années 50 qui prolonge la partie après 1945) ou jeu séparé. L'extension est plus simple, car tout le code est déjà là.
+1. Brancher les armes d'après-guerre dans la boutique (datées par le calendrier).
+2. Brancher les activités des années 50 dans l'onglet Trafics.
 3. Prototyper Las Vegas en 3D, la ville la plus spectaculaire, avec un casino à construire.
-4. Prototyper l'audience Kefauver, la mécanique la plus originale de la suite.
+4. Prototyper l'audience Kefauver, la mécanique la plus originale des années 50.

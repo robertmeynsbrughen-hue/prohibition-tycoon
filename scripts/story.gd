@@ -1,5 +1,5 @@
 extends Node
-## La campagne en quatre actes : du petit bar au trône de Chicago, avec une fin, un bilan et une fin de partie possible.
+## La campagne en six actes : du petit bar de 1930 au Parrain de l'Amérique en 1959, dans une seule partie, avec une fin, un bilan et une fin de partie possible.
 
 const ED := preload("res://scripts/empire_data.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
@@ -25,16 +25,25 @@ const ACTS := [
 		"texte": "Ses rivaux de Chicago tombent un à un. Les quais de Detroit lui obéissent. Et voilà qu'à New York, les vieilles familles s'inquiètent de voir arriver « l'homme de Chicago ».",
 		"buts": [["rivaux_chicago", "Faire tomber toutes les familles de Chicago", 3], ["quartiers_detroit", "Tenir 4 quartiers à Detroit", 4], ["quartiers_newyork", "Tenir 3 quartiers à New York", 3], ["fortune", "Amasser 50 000 $", 50000]],
 		"prime": 10000.0},
+	{"titre": "Acte V — Le Syndicat national", "une": "LA GUERRE EST FINIE, LE SYNDICAT, LUI, CONTINUE",
+		"texte": "Les GI rentrent au pays, les usines tournent à plein et l'Amérique a soif de tout. L'homme de Chicago s'assoit désormais à la table des grandes familles. À Washington, un sénateur du Tennessee commence à poser des questions.",
+		"buts": [["commission", "Siéger à la Commission", 1], ["parrain", "Placer 50 000 $ sur le compte du Parrain", 50000], ["quartiers_newyork", "Tenir 6 quartiers à New York", 6], ["collection", "Posséder 4 objets de collection", 4]],
+		"prime": 20000.0},
+	{"titre": "Acte VI — Le Parrain de l'Amérique", "une": "LE PARRAIN DES TROIS VILLES DÉFIE LE SÉNAT",
+		"texte": "Chromes, néons et rock'n'roll : l'argent coule à flots. Les casinos poussent dans le désert du Nevada et sur le Malecón de La Havane. Le FBI, lui, jure toujours que la Mafia n'existe pas.",
+		"buts": [["fortune", "Amasser 150 000 $", 150000], ["parrain", "Placer 200 000 $ sur le compte du Parrain", 200000], ["quartiers", "Tenir 20 quartiers", 20], ["respect", "Atteindre 75 de respect", 75]],
+		"prime": 50000.0},
 ]
+const LAST := 6                 # dernier acte : la partie continue après 1945 jusqu'à la fin des années 50
 
 # chaque acte a son époque : le calendrier avance plus ou moins vite pour que l'acte se termine vers la fin de son époque
-const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2]}
-const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945"}
-const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80}     # journées de jeu prévues par acte (≈ 15 h de campagne)
+const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2], 5: [1952, 12, 31], 6: [1959, 12, 31]}
+const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945", 5: "1946-1952", 6: "1953-1959"}
+const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80, 5: 70, 6: 80}     # journées de jeu prévues par acte (≈ 15 h de campagne)
 
 var main
 var act_day := 0                # journée où l'acte en cours a commencé
-var act := 1                    # 1 à 4 ; 5 = campagne terminée
+var act := 1                    # 1 à 6 ; 7 = campagne terminée
 var done: Array = []            # buts atteints de l'acte en cours
 var sandbox := false            # après la victoire : partie sans fin
 var game_over := ""             # raison de la fin de partie (vide si la partie continue)
@@ -88,7 +97,7 @@ func setup(m) -> void:
 
 func cal_pace() -> int:
 	# jours de calendrier par journée de jeu : on vise la fin de l'époque de l'acte au bout du temps prévu
-	if act > 4 or sandbox:
+	if act > LAST or sandbox:
 		return 7
 	var e: Array = ERAS[act]
 	var rem_cal: int = main.days_from_date(int(e[0]), int(e[1]), int(e[2])) - int(main.cal_days)
@@ -100,7 +109,7 @@ func cal_pace() -> int:
 
 
 func act_data() -> Dictionary:
-	return ACTS[clampi(act, 1, 4) - 1]
+	return ACTS[clampi(act, 1, LAST) - 1]
 
 
 func goal_value(id: String) -> int:
@@ -131,6 +140,14 @@ func goal_value(id: String) -> int:
 				if emp.city_of(k) == c:
 					n += 1
 			return n
+		"commission":
+			return 1 if main.dyn != null and String(main.dyn.commission) == "membre" else 0
+		"parrain":
+			return int(emp.parrain)
+		"collection":
+			return emp.collection.size()
+		"respect":
+			return int(main.dyn.respect()) if main.dyn != null else 0
 		"rivaux_chicago":
 			var fallen := 0
 			for r in emp.rivals:
@@ -145,9 +162,9 @@ func tick() -> void:
 		return
 	if not intro_shown:
 		intro_shown = true
-		if act <= 4 and not sandbox:
+		if act <= LAST and not sandbox:
 			_une(act_data())
-	if act > 4:
+	if act > LAST:
 		return
 	var ad := act_data()
 	var all_ok := true
@@ -180,7 +197,10 @@ func _next_act() -> void:
 	act_day = int(main.day)
 	done = []
 	main.play_sfx("cash")
-	if act > 4:
+	if act == 5:
+		_victory_40s()
+		return
+	if act > LAST:
 		victory()
 		return
 	main.show_banner("%s terminé ! Prime : %s." % [String(ad["titre"]).split(" — ")[0], main._usd(prime)])
@@ -190,7 +210,7 @@ func _next_act() -> void:
 func _refresh_panel() -> void:
 	if not main.ui.has("camp_title"):
 		return
-	if act > 4:
+	if act > LAST:
 		main.ui["camp_title"].text = "Campagne terminée — partie sans fin" if sandbox else "Campagne terminée"
 		main.ui["camp_goals"].text = ""
 		return
@@ -223,15 +243,32 @@ func _bilan() -> String:
 	return "\n".join(lines)
 
 
-func victory() -> void:
-	act = 5
-	_show_end("LE ROI DE CHICAGO", "Chicago est à toi, Detroit t'obéit et New York compte avec ta famille. Des années plus tard, on racontera encore comment un petit bar de Maxwell Street est devenu le cœur du Syndicat.\n\nTu as gagné la campagne !", GOLD,
-		[["Continuer à régner (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
+func _victory_40s() -> void:
+	# fin de la guerre : la partie continue dans les années 50 (même empire, mêmes hommes, même argent)
+	_show_end("LE ROI DE CHICAGO", "Chicago est à toi, Detroit t'obéit et New York compte avec ta famille. La guerre est finie et l'Amérique entre dans une nouvelle ère.\n\nLa partie continue : l'acte V t'emmène dans l'après-guerre et les années 50, avec ton empire tel qu'il est.", GOLD,
+		[["Continuer dans les années 50", func(): _continue_50s()], ["Partie sans fin", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
 	main.headline("LE ROI DE CHICAGO", "Ni la police, ni les fédéraux, ni les vieilles familles n'ont pu l'arrêter. L'homme de Maxwell Street règne désormais sur trois villes.")
 
 
-func retire_ending() -> void:
+func _continue_50s() -> void:
 	act = 5
+	act_day = int(main.day)
+	done = []
+	_hide_end()
+	_refresh_panel()
+	_une(act_data())
+	main.show_banner("Acte V : l'après-guerre commence. Nouvelles voitures en vue !")
+
+
+func victory() -> void:
+	act = LAST + 1
+	_show_end("LE PARRAIN DE L'AMÉRIQUE", "Trente ans après l'ouverture d'un petit bar sur Maxwell Street, ta famille tient Chicago, Detroit et New York, siège à la Commission et dort sur une fortune. Les commissions du Sénat sont passées, le FBI n'a rien prouvé.\n\nTu as gagné la campagne !", GOLD,
+		[["Continuer à régner (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
+	main.headline("LE PARRAIN DE L'AMÉRIQUE", "Les journaux l'appellent « l'homme qui a survécu à tout » : la Prohibition, la guerre, les fédéraux et les sénateurs.")
+
+
+func retire_ending() -> void:
+	act = LAST + 1
 	_show_end("L'HOMME D'AFFAIRES RESPECTABLE", "Tu as tout vendu au bon moment : les tripots, les speakeasies, les camions. Il reste des casinos légaux, des immeubles, une fondation qui porte ton nom et une loge à l'opéra. Les fédéraux n'ont jamais rien pu prouver.\n\nFin « respectable » : tu as gagné, et tu as gardé les mains propres… officiellement.", GOLD,
 		[["Continuer quand même (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
 	main.headline("UN GÉNÉREUX MÉCÈNE INAUGURE UNE AILE DE L'HÔPITAL", "Ancien patron d'un modeste bar de Maxwell Street, le philanthrope a remis un chèque record au maire, sous les applaudissements.")
@@ -270,11 +307,11 @@ func _hide_end() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"act": act, "act_day": act_day, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
+	return {"v": 2, "act": act, "act_day": act_day, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
 
 
 func load_data(d: Dictionary) -> void:
-	act = clampi(int(d.get("act", 1)), 1, 5)
+	act = clampi(int(d.get("act", 1)), 1, LAST + 1)
 	act_day = int(d.get("act_day", 0))
 	done = []
 	for g in d.get("done", []):
@@ -282,6 +319,10 @@ func load_data(d: Dictionary) -> void:
 	sandbox = bool(d.get("sandbox", false))
 	game_over = String(d.get("game_over", ""))
 	intro_shown = bool(d.get("intro", false))
+	if int(d.get("v", 1)) < 2 and act == 5 and game_over == "":
+		# ancienne sauvegarde où la campagne était finie en 1945 : elle continue dans les années 50
+		sandbox = false
+		done = []
 
 
 func after_load() -> void:

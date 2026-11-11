@@ -1,17 +1,8 @@
 extends RefCounted
-## Préparation de la suite : « Prohibition Tycoon II » dans les années 50 (1950-1959).
-## Données prêtes à brancher (voitures, armes, activités, villes, événements). Rien n'est encore utilisé par le jeu actuel.
+## Les années 50 (1946-1959) : la suite de la même partie, après la guerre.
+## Données prêtes à brancher (voitures, armes, activités, villes, événements). Les voitures sont déjà branchées ; le reste (armes, activités, villes, événements) le sera au fur et à mesure.
 
-# ------------------------------------------------------------------ voitures (modèles 3D dans props_50s.gd quand « modele » est renseigné)
-const VEHICLES := {
-	"mercury49":  {"nom": "Mercury Eight 1949 (« lead sled »)", "prix": 1800.0, "attaque": 4, "protection": 3, "annee": [1949, 1, 1], "info": "Abaissée et rallongée par un carrossier de Los Angeles : la voiture des voyous de la nouvelle génération."},
-	"hudson51":   {"nom": "Hudson Hornet 1951", "prix": 2200.0, "attaque": 6, "protection": 4, "annee": [1951, 1, 1], "info": "Châssis surbaissé et gros six-cylindres : elle gagne toutes les courses de stock-car, et toutes les poursuites."},
-	"eldorado53": {"nom": "Cadillac Eldorado 1953", "prix": 5500.0, "attaque": 5, "protection": 7, "modele": "eldorado53", "annee": [1953, 1, 1], "info": "Pare-brise panoramique, ailerons et obus de pare-chocs : la voiture du président Eisenhower… et des parrains."},
-	"belair55":   {"nom": "Chevrolet Bel Air 1955", "prix": 2400.0, "attaque": 5, "protection": 4, "modele": "belair55", "annee": [1954, 10, 1], "info": "Deux tons, V8 « small block » : la voiture de toute l'Amérique, donc invisible."},
-	"tbird56":    {"nom": "Ford Thunderbird 1956", "prix": 3000.0, "attaque": 7, "protection": 2, "modele": "tbird55", "annee": [1955, 10, 1], "info": "Deux places, hublot sur le toit rigide : rapide pour les rendez-vous, inutile pour transporter des hommes."},
-	"continental56": {"nom": "Lincoln Continental Mark II 1956", "prix": 10000.0, "attaque": 5, "protection": 8, "annee": [1955, 10, 1], "info": "La voiture la plus chère d'Amérique, fabriquée presque à la main. Un symbole de réussite… très voyant."},
-	"impala58":   {"nom": "Chevrolet Impala 1958", "prix": 2800.0, "attaque": 6, "protection": 4, "annee": [1957, 10, 1], "info": "Six feux arrière et un V8 de 348 pouces cubes."},
-}
+# les voitures des années 50 sont désormais dans empire_data.gd (VEHICLES) et leurs modèles 3D dans props.gd : elles arrivent dans la partie avec le calendrier.
 
 # ------------------------------------------------------------------ armes
 const EQUIP := {

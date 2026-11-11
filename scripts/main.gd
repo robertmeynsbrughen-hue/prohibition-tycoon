@@ -4435,7 +4435,68 @@ func _build_speakeasy(k: String) -> void:
 	bm.setup(self, "barman", Color(0.92, 0.9, 0.85), Color(0.1, 0.1, 0.1), "none")
 	bm.state = "idle"
 	bm.position = Vector3(sx - 1.5, 0, -9.2)
+	_speak_upgrades(g, k, sx, seats_l, neon)
 	speak_sites[k] = {"node": g, "x": sx, "seats": seats_l, "sitters": [], "acc": 0.0, "name": nm}
+
+
+func _speak_upgrades(g: Node3D, k: String, sx: float, seats_l: Array, neon: Label3D) -> void:
+	var places: int = empire.speak_lvl(k, "places")
+	var prest: int = empire.speak_lvl(k, "prestige")
+	# plus de place : tables supplémentaires et une arrière-salle derrière un rideau
+	var extra := []
+	if places >= 1:
+		extra += [Vector3(-0.9, 0, -2.4), Vector3(1.2, 0, -7.6)]
+	if places >= 2:
+		extra += [Vector3(-1.2, 0, -6.9), Vector3(3.4, 0, -1.9), Vector3(-3.6, 0, -2.2)]
+		P.box(g, Vector3(0.1, 2.6, 2.2), Vector3(sx - 4.85, 1.3, -5.5), P.mat(Color(0.45, 0.05, 0.06), 0.9))
+		P.label(g, "SALLE DU FOND", Vector3(sx - 4.7, 2.9, -5.5), 28, Color(1, 0.8, 0.5))
+	for tp in extra:
+		var tn := Node3D.new()
+		tn.position = Vector3(sx, 0, 0) + tp
+		g.add_child(tn)
+		P.table2(tn)
+		seats_l.append({"pos": tn.position + Vector3(-0.75, 0, 0), "taken": false})
+		seats_l.append({"pos": tn.position + Vector3(0.75, 0, 0), "taken": false})
+	# plus de prestige : moquette, lustres, piano, puis velours et cristal
+	if prest >= 1:
+		P.box(g, Vector3(8.6, 0.02, 7.0), Vector3(sx, 0.11, -5.4), P.tmat(Color(0.45, 0.07, 0.08), "damier", 3.0, 0.95))
+		var lp := Vector3(sx + 0.3, 3.2, -5.4)
+		P.sphere(g, 0.3, lp, P.emissive(Color(1.0, 0.85, 0.55), 2.2))
+		P.light(g, lp + Vector3(0, -0.4, 0), 7.0, Color(1.0, 0.85, 0.6), 1.6)
+		var pn := Node3D.new()
+		pn.position = Vector3(sx + 3.8, 0, -8.6)
+		g.add_child(pn)
+		P.box(pn, Vector3(1.5, 1.0, 0.6), Vector3(0, 0.5, 0), P.mat(Color(0.05, 0.04, 0.04), 0.2))
+		P.box(pn, Vector3(1.4, 0.05, 0.25), Vector3(0, 1.02, 0.2), P.mat(Color(0.95, 0.95, 0.9)))
+	if prest >= 2:
+		for wx in [-4.85]:
+			P.box(g, Vector3(0.08, 1.6, 6.0), Vector3(sx + wx, 1.4, -5.6), P.mat(Color(0.35, 0.04, 0.08), 0.9))
+		for cx in [-2.6, 2.8]:
+			var cp := Vector3(sx + cx, 3.3, -6.2)
+			P.sphere(g, 0.22, cp, P.emissive(Color(1.0, 0.95, 0.85), 3.0))
+			for i in 6:
+				var a := i * TAU / 6.0
+				P.sphere(g, 0.06, cp + Vector3(cos(a) * 0.32, -0.15, sin(a) * 0.32), P.emissive(Color(1, 0.95, 0.85), 3.0))
+		P.box(g, Vector3(5.62, 0.04, 0.12), Vector3(sx - 1.5, 1.17, -7.95), P.metal(Color(0.85, 0.7, 0.3)))
+		var singer = PERSON.new()
+		g.add_child(singer)
+		singer.setup(self, "hotesse", Color(0.75, 0.1, 0.15), Color(0, 0, 0), "none")
+		singer.state = "idle"
+		singer.position = Vector3(sx + 2.6, 0, -8.8)
+		neon.modulate = neon.modulate * 1.3
+		P.label(g, "★ ★", Vector3(sx, 4.1, -0.95), 60, Color(1.0, 0.85, 0.4))
+
+
+func rebuild_speakeasy(k: String) -> void:
+	if not speak_sites.has(k):
+		return
+	var s: Dictionary = speak_sites[k]
+	for c in s["sitters"]:
+		if is_instance_valid(c["p"]):
+			_remove(c["p"])
+	s["node"].queue_free()
+	speak_sites.erase(k)
+	_build_speakeasy(k)
 
 
 func _speak_life(dt: float) -> void:

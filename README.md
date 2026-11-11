@@ -425,6 +425,15 @@ S'ils ne sont plus payés, ils se vengent.
 - **New York (loi Sullivan de 1911) :** tout homme armé risque l'arrestation après chaque opération, et davantage avec une arme automatique.
 - **Partout, après la National Firearms Act de juin 1934 :** les mitraillettes coûtent 50 % de plus au marché noir.
 
+### Améliorer les speakeasies (carte → ton quartier → speakeasy)
+
+| Amélioration | Niveau 1 | Niveau 2 |
+|---|---|---|
+| Agrandir la salle | arrière-salle, +2 tables, ventes +50 % (600 $) | salle du fond, +3 tables, ventes +100 % au total (1 500 $) |
+| Monter en gamme | moquette, lustre et piano, +20 % par bouteille (500 $) | velours, cristal, comptoir doré et chanteuse de jazz : +45 % au total, et la réputation monte chaque jour (1 400 $) |
+
+Une salle agrandie attire un peu plus la police. Pense à relever les quantités visées du stock. Les améliorations se voient dans la vue 3D du speakeasy.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

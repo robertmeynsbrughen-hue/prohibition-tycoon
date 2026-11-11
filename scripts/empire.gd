@@ -1557,7 +1557,7 @@ func _speakeasies_day() -> float:
 					stock[sp] = int(stock[sp]) - 1
 					sold += 1
 					any = true
-					rev += 10.0 * float(main.prices[sp]) * (0.7 + 0.25 * r) * float(main.quality[sp])
+					rev += 10.0 * float(main.prices[sp]) * (0.7 + 0.25 * r) * float(main.quality[sp]) * (1.0 + [0.0, 0.2, 0.45][speak_lvl(k, "prestige")])
 			if not any:
 				break
 		rev *= clampf(main.reputation, 0.5, 1.5)
@@ -1565,7 +1565,9 @@ func _speakeasies_day() -> float:
 			main.money += rev
 			dirty_income(rev)
 			total_rev += rev
-			main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult())
+			main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult() * (1.0 + 0.2 * speak_lvl(k, "places")))
+			if speak_lvl(k, "prestige") >= 2:
+				main.reputation = minf(1.5, float(main.reputation) + 0.004)
 		if sold < demand:
 			_log("Rupture au speakeasy de %s : %d / %d bouteilles vendues." % [E.DISTRICTS[k]["nom"], sold, demand])
 		# 2) réapprovisionnement jusqu'aux quantités voulues
@@ -1595,7 +1597,33 @@ func _speakeasies_day() -> float:
 
 
 func speak_need(k: String) -> int:
-	return E.SPEAKEASY_BOTTLES + 5 * int(E.DISTRICTS[k]["richesse"])
+	return int(round((E.SPEAKEASY_BOTTLES + 5 * int(E.DISTRICTS[k]["richesse"])) * (1.0 + 0.5 * speak_lvl(k, "places"))))
+
+
+func speak_lvl(k: String, kind: String) -> int:
+	return int(districts[k].get(kind, 0)) if districts.has(k) else 0
+
+
+const SPEAK_UP := {
+	"places":   {"nom": "Agrandir la salle", "prix": [600.0, 1500.0], "info": ["Une arrière-salle de plus : ventes +50 %.", "La cave voisine rachetée et percée : ventes +100 % au total."]},
+	"prestige": {"nom": "Monter en gamme", "prix": [500.0, 1400.0], "info": ["Moquette, lustre et pianiste : chaque bouteille rapporte 20 % de plus.", "Velours, cristal et chanteuse de jazz : +45 % au total, et ta réputation monte un peu chaque jour."]},
+}
+
+
+func speak_up(k: String, kind: String) -> void:
+	var lv := speak_lvl(k, kind)
+	if lv >= 2 or not districts[k]["speakeasy"]:
+		return
+	var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
+	if main.money < cost:
+		return
+	main.money -= cost
+	districts[k][kind] = lv + 1
+	add_xp("investissement")
+	main.play_sfx("cash")
+	main.show_banner("Speakeasy de %s : %s" % [E.DISTRICTS[k]["nom"], SPEAK_UP[kind]["info"][lv]])
+	main.rebuild_speakeasy(k)
+	refresh()
 
 
 func speak_stock(k: String) -> Dictionary:
@@ -1628,6 +1656,22 @@ func speak_delivered(k: String, bottles: int, load := {}) -> float:
 	if city_of(k) == "chicago":
 		main.show_banner("Livraison arrivée au speakeasy de %s : %d bouteilles en stock." % [E.DISTRICTS[k]["nom"], bottles])
 	return 0.0
+
+
+func _speak_up_panel(side: VBoxContainer, k: String) -> void:
+	for kind in SPEAK_UP:
+		var kd: String = kind
+		var kk: String = k
+		var lv := speak_lvl(k, kind)
+		var nm: String = SPEAK_UP[kind]["nom"]
+		if lv >= 2:
+			side.add_child(main._lbl("%s : niveau maximum ✓" % nm, 12, GREEN))
+			continue
+		var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
+		var b = main._btn("%s (%d/2) · %s" % [nm, lv, main._usd(cost)], func(): speak_up(kk, kd), 12)
+		b.disabled = main.money < cost
+		b.tooltip_text = SPEAK_UP[kind]["info"][lv]
+		side.add_child(b)
 
 
 func _speak_stock_panel(side: VBoxContainer, k: String) -> void:
@@ -3323,6 +3367,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			side.add_child(b3)
 			if districts[k]["speakeasy"]:
 				side.add_child(main._btn("Aller voir le speakeasy (3D)", func(): _visit(k), 14))
+				_speak_up_panel(side, k)
 				_speak_stock_panel(side, k)
 			else:
 				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
@@ -3526,6 +3571,8 @@ func load_data(d: Dictionary) -> void:
 			if o != "joueur" and o != "neutre" and not E.RIVALS.has(o):
 				o = "neutre"
 			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false))}
+			for lvk in ["places", "prestige"]:
+				districts[k2][lvk] = clampi(int(ds[k2].get(lvk, 0)), 0, 2)
 			for extra in ["stock", "cible"]:
 				var ev = ds[k2].get(extra, {})
 				if typeof(ev) == TYPE_DICTIONARY:

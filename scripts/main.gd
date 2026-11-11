@@ -6147,13 +6147,13 @@ func _build_ui() -> void:
 		gauges.add_child(pb)
 		ui["g_" + gk[0]] = pb
 	ui["heat"] = ui["g_heat"]
-	var bh := HBoxContainer.new()
-	bh.add_theme_constant_override("separation", 4)
-	bh.add_child(_btn("Pot-de-vin (15 $)", bribe, 13))
+	var bribe_row := HBoxContainer.new()
+	bribe_row.add_theme_constant_override("separation", 4)
+	bribe_row.add_child(_btn("Pot-de-vin (15 $)", bribe, 13))
 	ui["prot_btn"] = _btn("Protection policière 7 j (200 $)", buy_police_prot, 13)
 	ui["prot_btn"].tooltip_text = "Pendant 7 jours : la pression reste à 0 et deux agents défendent Joe's en cas d'attaque."
-	bh.add_child(ui["prot_btn"])
-	vb.add_child(bh)
+	bribe_row.add_child(ui["prot_btn"])
+	vb.add_child(bribe_row)
 	vb.add_child(HSeparator.new())
 	# réserve en une grille
 	vb.add_child(_lbl("Réserve du bar (bouteilles)", 14, GOLD))

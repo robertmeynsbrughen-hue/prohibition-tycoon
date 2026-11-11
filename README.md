@@ -434,6 +434,29 @@ S'ils ne sont plus payés, ils se vengent.
 
 Une salle agrandie attire un peu plus la police. Pense à relever les quantités visées du stock. Les améliorations se voient dans la vue 3D du speakeasy.
 
+### Famille, Commission et deux fins (Famille → Famille et Commission)
+
+**La famille du boss.** Deux façons de se marier :
+- avec une fille du quartier : les hommes sont plus loyaux et la réputation monte ;
+- par un mariage arrangé avec la fille d'un parrain rival : alliance définitive avec sa famille. Si tu attaques un jour ta belle-famille, ton épouse part et tes hommes sont écœurés.
+
+Des enfants naissent et grandissent avec le calendrier. Un héritier majeur reprend la famille si le boss finit à Alcatraz, au lieu de la fin de partie. Sans gardes du corps (400 $ puis 20 $ par jour), une famille rancunière peut enlever ton épouse : tu paies la rançon ou tu envoies tes hommes la libérer.
+
+**La Commission.** Dès 1931, avec 5 quartiers, les grands parrains t'invitent à Atlantic City. Si tu acceptes :
+- droit d'entrée de 2 000 $, puis 300 $ de cotisation par mois ;
+- une réunion tous les 30 jours, avec un vote ;
+- la rancune des familles membres retombe plus vite ;
+- pour attaquer une famille membre, il faut le feu vert du conseil. Une infraction te vaut un avertissement ; à la deuxième, tu es condamné et toutes les familles membres jurent ta perte.
+
+**Deux fins possibles.** Victoire par la conquête (la campagne), ou retraite respectable. La respectabilité monte avec la licence du bar, les façades, la collection du Parrain, Las Vegas, la loi sur les jeux, l'armée, la famille et l'héritier. Elle baisse avec le dossier fédéral, les condamnations, le marché noir et un procès en cours. À 75, avec 20 000 $ sur le compte du Parrain et sans procès, tu peux te retirer : c'est la fin « L'homme d'affaires respectable ».
+
+### Hommes de main, musique et conseiller
+- **Les spécialités :** tireur d'élite, chauffeur, perceur de coffres, cogneur, comptable, ancien infirmier.
+- **La progression :** l'expérience au feu fait monter les rangs (Recrue, Soldat, Vétéran, Légende), et chaque rang donne +1 en combat. Un vétéran gagne un nouveau surnom.
+- **Les funérailles :** à la mort d'un homme, tu choisis de grandes funérailles (cortège dans State Street, loyauté +8) ou un enterrement discret.
+- **La musique :** elle suit l'époque (hot jazz, blues, swing de big band, boogie-woogie). Un juke-box posé dans le bar permet de changer de disque.
+- **Le conseiller du matin :** il résume ce qui a le plus rapporté, les menaces et une idée. Il se désactive dans le menu.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

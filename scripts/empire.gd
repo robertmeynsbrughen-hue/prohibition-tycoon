@@ -770,6 +770,7 @@ func act_attack(k: String, with_boss := false) -> void:
 	if pol.at_peace(o):
 		main.show_banner("Tu es en paix avec %s : déclare-leur la guerre d'abord (Famille → Diplomatie)." % E.RIVALS[o]["nom"])
 		return
+	main.dyn.attack_check(o)
 	close()
 	_start_battle(k, idle_men, with_boss and not boss_wounded() and main.cadillac != null)
 
@@ -962,7 +963,7 @@ func trial_chance() -> float:
 				ch += 0.15
 			"protege":
 				ch -= 0.05
-	ch += press_jury + coll_bonus("acquit")
+	ch += press_jury + coll_bonus("acquit") + float(main.dyn.jury_bonus)
 	ch -= float(trial["fuite"]) + 0.05 * convictions
 	return clampf(ch, 0.05, 0.95)
 
@@ -1037,6 +1038,7 @@ func _verdict() -> void:
 	var ch := trial_chance()
 	trial = {}
 	press_jury = 0.0
+	main.dyn.jury_bonus = 0.0
 	if randf() < ch:
 		evidence = 25.0
 		add_xp("proces")
@@ -1051,6 +1053,8 @@ func _verdict() -> void:
 	main.money -= fine
 	dirty = 0.0
 	evidence = 0.0
+	if convictions >= 3 and main.dyn.succession():
+		return
 	if convictions >= 3:
 		main.headline("PERPÉTUITÉ À ALCATRAZ", "Troisième condamnation : le patron de Joe's part pour « le Rocher », au milieu de la baie de San Francisco. Sa famille se disperse, ses rivaux se partagent la ville.")
 		_log("Condamné à perpétuité.")
@@ -1422,6 +1426,8 @@ func _vendettas_day() -> void:
 
 
 func _vendetta(r: String) -> void:
+	if main.dyn.try_kidnap(r):
+		return
 	var rn: String = E.RIVALS[r]["nom"]
 	var boss_name: String = E.RIVALS[r]["boss"]
 	var rc := rival_city(r)
@@ -1496,6 +1502,7 @@ func act_contract(r: String) -> void:
 		main.show_banner("Il faut au moins 3 hommes libres et %s pour monter un contrat." % main._usd(contract_cost()))
 		return
 	main.money -= contract_cost()
+	main.dyn.attack_check(r)
 	var ch := contract_chance(r)
 	var rn: String = E.RIVALS[r]["nom"]
 	var bn: String = E.RIVALS[r]["boss"]
@@ -3132,7 +3139,7 @@ func _build_ui() -> void:
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 8)
 	h2.alignment = BoxContainer.ALIGNMENT_END
-	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["trafics", "Trafics"], ["parrain", "Compte du Parrain"]]:
+	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["trafics", "Trafics"], ["dynastie", "Famille et Commission"], ["parrain", "Compte du Parrain"]]:
 		var tid2: String = t2[0]
 		var b2 = main._btn(t2[1], func(): open(tid2), 15)
 		b2.toggle_mode = true
@@ -3237,6 +3244,8 @@ func refresh() -> void:
 			_tab_parrain(c)
 		"trafics":
 			main.traf.tab(c)
+		"dynastie":
+			main.dyn.tab(c)
 		"garage":
 			_tab_garage(c)
 		"finances":

@@ -1,0 +1,449 @@
+extends Node
+## La dynastie : la famille du boss (mariage, enfants, héritier, menaces), la Commission des parrains, et la voie de la respectabilité.
+
+const E := preload("res://scripts/empire_data.gd")
+const GOLD := Color(0.91, 0.78, 0.45)
+const CREAM := Color(0.93, 0.89, 0.78)
+const MUTED := Color(0.66, 0.6, 0.48)
+const RED := Color(1.0, 0.45, 0.35)
+const GREEN := Color(0.55, 0.9, 0.5)
+
+const BRIDES := ["Rosa Delvecchio", "Maggie O'Connell", "Helen Kowalski", "Clara Weiss", "Lucille Moreau", "Dorothy Hayes", "Anna Lindqvist", "Teresa Russo"]
+const KIDS_M := ["Vincent", "Tommy", "Sal", "Michael", "Frankie", "Joey", "Eddie", "Nick"]
+const KIDS_F := ["Connie", "Mary", "Rosie", "Grace", "Betty", "Lucia", "Ruth", "Kay"]
+const PROPOSALS := [
+	{"titre": "Une cotisation pour les avocats de la Commission", "oui": "Chaque famille verse 500 $ : les procès de tous les membres sont mieux défendus (+10 %).", "non": "Les familles gardent leur argent."},
+	{"titre": "Interdire les mitraillages en pleine rue", "oui": "Plus de mitraillages entre membres : la presse se calme (pression −10 pour tous).", "non": "Chacun règle ses comptes comme il l'entend."},
+	{"titre": "Partager les machines à sous de l'Indiana", "oui": "Chaque membre reçoit une part : +80 $ par jour pendant un mois.", "non": "Le marché reste à qui le prend."},
+	{"titre": "Mettre un contrat sur un indic qui parle aux fédéraux", "oui": "L'indic disparaît : le dossier fédéral de chaque membre baisse de 15.", "non": "Trop risqué : on le laisse filer."},
+]
+
+var main
+var emp
+# la famille
+var wife := ""
+var wife_from := ""             # rival dont elle est la fille (mariage arrangé), sinon ""
+var kids: Array = []            # {nom, ne (année), garcon}
+var family_guard := false
+var kidnapped := false
+var next_birth := 0
+# la Commission
+var commission := ""            # "" : pas invité ; "invite" ; "membre" ; "refus" ; "exclu"
+var strikes := 0
+var green_light := {}           # rival -> jour limite du feu vert
+var next_meeting := 0
+var commission_bonus_until := 0
+var jury_bonus := 0.0
+# la respectabilité
+var retired := false
+
+
+func setup(m, e) -> void:
+	main = m
+	emp = e
+
+
+func _era() -> float:
+	return float(main.era_price_mult())
+
+
+func _year() -> int:
+	return int(main.cal_date()[0])
+
+
+# ================================================================== LA FAMILLE
+
+func married() -> bool:
+	return wife != ""
+
+
+func heir() -> Dictionary:
+	for k in kids:
+		if bool(k["garcon"]) and _year() - int(k["ne"]) >= 18:
+			return k
+	for k2 in kids:
+		if _year() - int(k2["ne"]) >= 18:
+			return k2
+	return {}
+
+
+func marry_local() -> void:
+	var cost := 500.0 * _era()
+	if married() or main.money < cost:
+		return
+	main.money -= cost
+	main.book("divers", -cost)
+	wife = BRIDES[randi() % BRIDES.size()]
+	wife_from = ""
+	next_birth = int(main.day) + randi_range(15, 30)
+	for m in emp.men:
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 6.0)
+	main.reputation = minf(1.5, float(main.reputation) + 0.03)
+	main.headline("MARIAGE À L'ÉGLISE SAINT-PIERRE", "%s a épousé %s devant tout le quartier. Trois orchestres, deux cents invités et une pièce montée de six étages." % [emp.boss_name(), wife])
+	emp.refresh()
+
+
+func marry_alliance(r: String) -> void:
+	var cost := 1500.0 * _era()
+	if married() or main.money < cost or not emp.rivals.has(r) or not emp.rivals[r]["alive"] or main.pol.at_war(r):
+		return
+	main.money -= cost
+	main.book("divers", -cost)
+	var surname: String = String(E.RIVALS[r]["boss"]).split(" ")[String(E.RIVALS[r]["boss"]).split(" ").size() - 1]
+	wife = "%s %s" % [["Gina", "Bridget", "Maria", "Sophie", "Irena"][randi() % 5], surname]
+	wife_from = r
+	next_birth = int(main.day) + randi_range(15, 30)
+	main.pol.rel[r]["etat"] = "famille"
+	main.pol.rel[r]["opinion"] = 80.0
+	emp.rivals[r]["rancune"] = 0.0
+	main.headline("LES DEUX FAMILLES S'UNISSENT", "Le mariage de %s avec %s, fille de %s, scelle une alliance que toute la pègre de %s commente à voix basse." % [emp.boss_name(), wife, E.RIVALS[r]["boss"], E.CITIES[emp.rival_city(r)]["nom"]])
+	emp.refresh()
+
+
+func betrayal_check(r: String) -> void:
+	# attaquer la famille de son épouse : le scandale
+	if wife_from != "" and r == wife_from:
+		main.show_banner("Tu as attaqué la famille de ta propre femme ! %s fait ses valises, et tes hommes n'en reviennent pas." % wife)
+		wife = ""
+		wife_from = ""
+		main.pol.rel[r]["etat"] = "guerre"
+		main.pol.rel[r]["until"] = int(main.day) + 30
+		for m in emp.men:
+			m["loyaute"] = maxf(0.0, float(m["loyaute"]) - 15.0)
+
+
+func buy_family_guard() -> void:
+	var cost := 400.0 * _era()
+	if family_guard or main.money < cost:
+		return
+	main.money -= cost
+	family_guard = true
+	main.show_banner("Deux gardes du corps veillent désormais sur ta famille, jour et nuit (20 $ par jour).")
+	emp.refresh()
+
+
+func try_kidnap(r: String) -> bool:
+	# appelé lors d'une vendetta : la famille du boss peut être visée
+	if not married() or family_guard or kidnapped or randf() > 0.35:
+		return false
+	kidnapped = true
+	var ransom := 2000.0 * _era()
+	var rn: String = E.RIVALS[r]["nom"]
+	main._event_dialog("Enlèvement", "%s a été enlevée à la sortie de la messe par des hommes de %s. Un mot attend sur le comptoir : %s en billets usagés, ou tu ne la reverras pas." % [wife, rn, main._usd(ransom)], [
+		["Payer la rançon · %s" % main._usd(ransom), func(): _kidnap_answer(r, 0, ransom)],
+		["Envoyer tes hommes la libérer (%d %%)" % int(_rescue_chance() * 100), func(): _kidnap_answer(r, 1, ransom)]])
+	return true
+
+
+func _rescue_chance() -> float:
+	return clampf(0.3 + float(emp.power(emp.men_at("libre"))) / 80.0, 0.2, 0.9)
+
+
+func _kidnap_answer(r: String, ch: int, ransom: float) -> void:
+	kidnapped = false
+	if ch == 0:
+		main.money -= ransom
+		main.book("divers", -ransom)
+		main.show_banner("%s est rentrée saine et sauve. La rançon a disparu dans les poches de %s." % [wife, E.RIVALS[r]["nom"]])
+		return
+	if randf() < _rescue_chance():
+		emp.rivals[r]["men"] = maxf(0.0, float(emp.rivals[r]["men"]) - 3.0)
+		emp.man_xp(emp.men_at("libre"), 5)
+		main.headline("UNE ÉPOUSE ENLEVÉE LIBÉRÉE EN PLEINE NUIT", "Fusillade dans un entrepôt de %s : des hommes « non identifiés » ont libéré %s. Trois ravisseurs n'ont pas survécu." % [E.CITIES[emp.rival_city(r)]["nom"], wife])
+	else:
+		main.money -= ransom
+		main.book("divers", -ransom)
+		main.show_banner("L'assaut a échoué : il a fallu payer quand même. %s est rentrée, mais elle ne te le pardonnera pas de sitôt." % wife)
+		for m in emp.men_at("libre"):
+			if randf() < 0.3:
+				emp._casualty(m, "pendant la libération ratée")
+	emp.update_guards()
+
+
+func _family_day() -> String:
+	if not married():
+		return ""
+	var out := ""
+	if family_guard:
+		main.money -= 20.0 * _era()
+		main.book("hommes", -20.0 * _era())
+	for m in emp.men:
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 0.15)
+	if int(main.day) >= next_birth and kids.size() < 5:
+		next_birth = int(main.day) + randi_range(30, 60)
+		if randf() < 0.6:
+			var boy := randf() < 0.5
+			var nm: String = (KIDS_M if boy else KIDS_F)[randi() % 8]
+			kids.append({"nom": nm, "ne": _year(), "garcon": boy})
+			out = "naissance de %s" % nm
+			main.headline("UN HEUREUX ÉVÉNEMENT CHEZ LE PATRON DE JOE'S", "%s et %s annoncent la naissance de %s. Le quartier a reçu des cigares… et des enveloppes." % [emp.boss_name(), wife, nm])
+	return out
+
+
+func succession() -> bool:
+	# à la perpétuité du boss : un héritier majeur reprend la famille au lieu de la fin de partie
+	var h := heir()
+	if h.is_empty():
+		return false
+	var prof: Dictionary = emp.boss_profile().duplicate()
+	prof["prenom"] = h["nom"]
+	prof["surnom"] = ["le Fils", "Junior", "l'Héritier"][randi() % 3] if bool(h["garcon"]) else "la Fille"
+	emp.boss["profil"] = prof
+	emp.boss["prison"] = 0
+	emp.convictions = 0
+	emp.level = maxi(1, int(emp.level / 2))
+	kids.erase(h)
+	main.refresh_boss_figure()
+	main.headline("LE FILS PREND LA RELÈVE", "Pendant que son père part pour Alcatraz, %s reprend les affaires de la famille. « Rien ne change », assure-t-on à Maxwell Street." % emp.boss_name())
+	main._event_dialog("Succession", "Le boss finit ses jours à Alcatraz, mais la famille survit : %s prend la tête des affaires (niveau du boss divisé par deux, casier vierge)." % emp.boss_name(), [["Longue vie au nouveau patron", func(): pass]])
+	return true
+
+
+# ================================================================== LA COMMISSION
+
+func members() -> Array:
+	var out := []
+	for r in emp.rivals:
+		if emp.rivals[r]["alive"] and emp.rival_known(r):
+			out.append(r)
+	return out
+
+
+func _commission_day() -> void:
+	if commission == "" and _year() >= 1931 and emp.owned().size() >= 5 and not main.ui["dialog"].visible:
+		commission = "invite"
+		main._event_dialog("Une invitation à Atlantic City", "Les plus grands parrains du pays fondent une Commission pour se partager l'Amérique sans se faire la guerre. On te propose un siège autour de la table.\n\nDroit d'entrée : %s. Ensuite : une cotisation de %s par mois, une réunion tous les 30 jours… et l'interdiction d'attaquer un membre sans le feu vert des autres." % [main._usd(2000.0 * _era()), main._usd(300.0 * _era())], [
+			["Prendre le siège", func(): join_commission()],
+			["Rester indépendant", func(): commission = "refus"]])
+		return
+	if commission != "membre":
+		return
+	if int(main.day) >= next_meeting and not main.ui["dialog"].visible:
+		next_meeting = int(main.day) + 30
+		main.money -= 300.0 * _era()
+		main.book("corruption", -300.0 * _era())
+		_meeting()
+	if int(main.day) < commission_bonus_until:
+		main.money += 80.0 * _era()
+		main.book("affaires", 80.0 * _era())
+	for r in members():
+		emp.rivals[r]["rancune"] = maxf(0.0, float(emp.rivals[r].get("rancune", 0.0)) - 3.0)
+
+
+func join_commission() -> void:
+	var cost := 2000.0 * _era()
+	if main.money < cost:
+		commission = "refus"
+		main.show_banner("Pas assez d'argent pour le droit d'entrée : la Commission se fera sans toi.")
+		return
+	main.money -= cost
+	main.book("corruption", -cost)
+	commission = "membre"
+	next_meeting = int(main.day) + 30
+	for r in members():
+		main.pol.rel[r]["opinion"] = minf(100.0, float(main.pol.rel[r]["opinion"]) + 20.0)
+	main.headline("RÉUNION SECRÈTE À ATLANTIC CITY", "Les plus grands noms de la pègre se sont retrouvés dans un hôtel du front de mer. Parmi eux, un nouveau venu de Chicago.")
+	emp.refresh()
+
+
+func _meeting() -> void:
+	var p: Dictionary = PROPOSALS[randi() % PROPOSALS.size()]
+	var pid: int = PROPOSALS.find(p)
+	main._event_dialog("Réunion de la Commission", "Ordre du jour : %s.\n\nSi c'est adopté : %s\nSinon : %s\n\nTon vote compte, mais les autres familles votent aussi." % [p["titre"], p["oui"], p["non"]], [
+		["Voter pour", func(): _vote(pid, true)],
+		["Voter contre", func(): _vote(pid, false)]])
+
+
+func _vote(pid: int, yes: bool) -> void:
+	var votes := 1 if yes else 0
+	var n := 1
+	for r in members():
+		n += 1
+		if randf() < 0.5 + (0.15 if float(main.pol.rel[r]["opinion"]) > 30.0 and yes else 0.0):
+			votes += 1
+	var passed := votes * 2 > n
+	main.show_banner("La Commission %s la proposition (%d voix sur %d)." % ["adopte" if passed else "rejette", votes, n])
+	for r2 in members():
+		main.pol.rel[r2]["opinion"] = clampf(float(main.pol.rel[r2]["opinion"]) + (4.0 if yes == passed else -4.0), -100.0, 100.0)
+	if not passed:
+		return
+	match pid:
+		0:
+			main.money -= 500.0 * _era()
+			main.book("corruption", -500.0 * _era())
+			jury_bonus = 0.1
+		1:
+			main.heat = maxf(0.0, float(main.heat) - 10.0)
+		2:
+			commission_bonus_until = int(main.day) + 30
+		3:
+			emp.evidence = maxf(0.0, emp.evidence - 15.0)
+
+
+func request_green_light(r: String) -> void:
+	if commission != "membre" or green_light.has(r):
+		return
+	var ok := 0
+	var n := 0
+	for o in members():
+		if o == r:
+			continue
+		n += 1
+		if randf() < 0.35 + float(main.pol.rel[o]["opinion"]) / 200.0:
+			ok += 1
+	if n == 0 or ok * 2 >= n:
+		green_light[r] = int(main.day) + 10
+		main.show_banner("La Commission te donne le feu vert contre %s pour 10 jours." % E.RIVALS[r]["nom"])
+	else:
+		main.show_banner("La Commission refuse (%d voix sur %d). Attaquer %s maintenant serait une infraction." % [ok, n, E.RIVALS[r]["nom"]])
+	emp.refresh()
+
+
+func attack_check(r: String) -> void:
+	# appelé à chaque attaque ou contrat contre une famille : sans feu vert, c'est une infraction
+	betrayal_check(r)
+	if commission != "membre" or not members().has(r):
+		return
+	if int(green_light.get(r, -1)) >= int(main.day):
+		return
+	strikes += 1
+	if strikes >= 2:
+		commission = "exclu"
+		for o in members():
+			emp.rivals[o]["rancune"] = 100.0
+			main.pol.rel[o]["opinion"] = -60.0
+		main.headline("LA COMMISSION CONDAMNE LE PATRON DE JOE'S", "Selon nos informations, les grandes familles auraient décidé d'« écarter » un membre jugé incontrôlable. Les paris sont ouverts.")
+		main._event_dialog("Exclu de la Commission", "Tu as attaqué un membre sans autorisation, pour la deuxième fois. La Commission te condamne : toutes les familles membres jurent ta perte.", [["Qu'ils viennent", func(): pass]])
+	else:
+		main._event_dialog("Avertissement de la Commission", "Tu as attaqué %s sans le feu vert du conseil. C'est un premier avertissement. La prochaine fois, la Commission te condamnera." % E.RIVALS[r]["nom"], [["Compris", func(): pass]])
+
+
+# ================================================================== LA RESPECTABILITÉ ET LA RETRAITE
+
+func respect() -> int:
+	var s := 0.0
+	if main.licensed:
+		s += 15.0
+	s += 8.0 * emp.fronts.size()
+	s += minf(25.0, float(emp.parrain_score()) / 5.0)
+	if main.pol.biz.has("vegas"):
+		s += 15.0
+	if main.pol.law("jeux"):
+		s += 10.0
+	if main.traf.army:
+		s += 8.0
+	if married():
+		s += 5.0
+	if not heir().is_empty():
+		s += 5.0
+	s -= emp.evidence / 4.0
+	s -= 15.0 * emp.convictions
+	s -= 5.0 * main.traf.press
+	if not emp.trial.is_empty():
+		s -= 20.0
+	return clampi(int(s), 0, 100)
+
+
+func can_retire() -> bool:
+	return not retired and respect() >= 75 and emp.parrain >= 20000.0 * _era() and emp.trial.is_empty() and not emp.boss_in_prison()
+
+
+func retire() -> void:
+	if not can_retire():
+		return
+	retired = true
+	main.story.retire_ending()
+
+
+# ================================================================== L'ONGLET
+
+func tab(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("La famille de %s" % emp.boss_name(), 22, GOLD))
+	if not married():
+		c.add_child(main._wrap("Un parrain sans famille n'inspire pas confiance. Une épouse rassure les hommes ; un mariage arrangé avec la fille d'un autre parrain scelle une alliance indestructible… tant que tu ne trahis pas ta belle-famille.", 13, MUTED))
+		var b1 = main._btn("Épouser une fille du quartier · %s (loyauté +6, réputation)" % main._usd(500.0 * _era()), marry_local, 14)
+		b1.disabled = main.money < 500.0 * _era()
+		c.add_child(b1)
+		for r in emp.rivals:
+			if not emp.rivals[r]["alive"] or not emp.rival_known(r) or main.pol.at_war(r):
+				continue
+			var rr: String = r
+			var b2 = main._btn("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [E.RIVALS[r]["boss"], E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
+			b2.disabled = main.money < 1500.0 * _era()
+			c.add_child(b2)
+	else:
+		c.add_child(main._lbl("Épouse : %s%s" % [wife, (" (fille de %s : alliance avec %s)" % [E.RIVALS[wife_from]["boss"], E.RIVALS[wife_from]["nom"]]) if wife_from != "" else ""], 15, CREAM))
+		if kids.is_empty():
+			c.add_child(main._lbl("Pas encore d'enfant.", 13, MUTED))
+		for k in kids:
+			c.add_child(main._lbl("%s %s, %d an(s)" % ["Fils :" if k["garcon"] else "Fille :", k["nom"], maxi(0, _year() - int(k["ne"]))], 13, CREAM))
+		var h := heir()
+		c.add_child(main._wrap(("Héritier : %s. Si le boss finit à Alcatraz, la famille continue avec lui." % h["nom"]) if not h.is_empty() else "Aucun héritier majeur : une perpétuité serait la fin de la famille.", 13, GREEN if not h.is_empty() else MUTED))
+		if family_guard:
+			c.add_child(main._lbl("✓ Gardes du corps pour la famille (20 $ / jour) : aucun enlèvement possible.", 13, GREEN))
+		else:
+			var gb = main._btn("Engager des gardes du corps pour la famille · %s puis 20 $ / jour" % main._usd(400.0 * _era()), buy_family_guard, 13)
+			gb.disabled = main.money < 400.0 * _era()
+			c.add_child(gb)
+			c.add_child(main._wrap("Sans protection, une famille rivale rancunière peut enlever ton épouse.", 12, RED))
+	# la Commission
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("La Commission", 20, GOLD))
+	match commission:
+		"":
+			c.add_child(main._wrap("Les grands parrains songent à créer un conseil national. Tiens au moins 5 quartiers (à partir de 1931) et ils t'inviteront.", 13, MUTED))
+		"refus":
+			c.add_child(main._wrap("Tu as refusé de siéger. Tu restes libre… et seul.", 13, MUTED))
+			var rb = main._btn("Demander à rejoindre la Commission · %s" % main._usd(2000.0 * _era()), join_commission, 13)
+			rb.disabled = main.money < 2000.0 * _era()
+			c.add_child(rb)
+		"exclu":
+			c.add_child(main._wrap("Exclu et condamné par la Commission : toutes les familles membres veulent ta peau.", 13, RED))
+		"membre", "invite":
+			c.add_child(main._wrap("Tu sièges au conseil. Prochaine réunion : jour %d (cotisation %s). Avertissements : %d / 2. Pour attaquer un membre, demande d'abord le feu vert." % [next_meeting, main._usd(300.0 * _era()), strikes], 13, CREAM))
+			for r2 in members():
+				var r3: String = r2
+				if int(green_light.get(r2, -1)) >= int(main.day):
+					c.add_child(main._lbl("✓ Feu vert contre %s jusqu'au jour %d" % [E.RIVALS[r2]["nom"], int(green_light[r2])], 13, GREEN))
+				else:
+					c.add_child(main._btn("Demander le feu vert contre %s" % E.RIVALS[r2]["nom"], func(): request_green_light(r3), 13))
+	# la respectabilité
+	c.add_child(HSeparator.new())
+	var rs := respect()
+	c.add_child(main._lbl("Respectabilité : %d / 100" % rs, 20, GREEN if rs >= 75 else GOLD))
+	c.add_child(main._wrap("Licence de bar, façades, collection du Parrain, Las Vegas, loi sur les jeux, contrats de l'armée, famille et héritier font de toi un homme d'affaires respectable. Le dossier fédéral, les condamnations, le marché noir et un procès en cours font l'inverse. À 75, avec 20 000 $ sur le compte du Parrain et sans procès, tu peux te retirer des affaires : c'est l'autre fin du jeu.", 12, MUTED))
+	var ret = main._btn("Se retirer des affaires et devenir respectable (fin de partie)", retire, 15)
+	ret.disabled = not can_retire()
+	c.add_child(ret)
+
+
+func save_data() -> Dictionary:
+	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
+		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired}
+
+
+func load_data(d: Dictionary) -> void:
+	wife = String(d.get("wife", ""))
+	wife_from = String(d.get("wife_from", ""))
+	kids = []
+	for k in d.get("kids", []):
+		if typeof(k) == TYPE_DICTIONARY and k.has("nom"):
+			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true))})
+	family_guard = bool(d.get("guard", false))
+	next_birth = int(d.get("next_birth", 0))
+	commission = String(d.get("commission", ""))
+	strikes = int(d.get("strikes", 0))
+	green_light = {}
+	var g = d.get("green", {})
+	if typeof(g) == TYPE_DICTIONARY:
+		for r in g:
+			green_light[String(r)] = int(g[r])
+	next_meeting = int(d.get("next_meeting", 0))
+	commission_bonus_until = int(d.get("bonus_until", 0))
+	jury_bonus = float(d.get("jury", 0.0))
+	retired = bool(d.get("retired", false))
+
+
+func on_day() -> String:
+	_commission_day()
+	return _family_day()

@@ -230,6 +230,13 @@ func victory() -> void:
 	main.headline("LE ROI DE CHICAGO", "Ni la police, ni les fédéraux, ni les vieilles familles n'ont pu l'arrêter. L'homme de Maxwell Street règne désormais sur trois villes.")
 
 
+func retire_ending() -> void:
+	act = 5
+	_show_end("L'HOMME D'AFFAIRES RESPECTABLE", "Tu as tout vendu au bon moment : les tripots, les speakeasies, les camions. Il reste des casinos légaux, des immeubles, une fondation qui porte ton nom et une loge à l'opéra. Les fédéraux n'ont jamais rien pu prouver.\n\nFin « respectable » : tu as gagné, et tu as gardé les mains propres… officiellement.", GOLD,
+		[["Continuer quand même (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
+	main.headline("UN GÉNÉREUX MÉCÈNE INAUGURE UNE AILE DE L'HÔPITAL", "Ancien patron d'un modeste bar de Maxwell Street, le philanthrope a remis un chèque record au maire, sous les applaudissements.")
+
+
 func _continue_sandbox() -> void:
 	sandbox = true
 	_hide_end()

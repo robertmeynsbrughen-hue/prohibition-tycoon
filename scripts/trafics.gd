@@ -318,7 +318,7 @@ func divert() -> void:
 	if not army or int(main.day) < divert_cd:
 		return
 	divert_cd = int(main.day) + 5
-	if randf() < 0.75:
+	if randf() < (0.95 if main.pol.has_contact("general") else 0.75):
 		var gain := randf_range(600.0, 1100.0) * _era()
 		main.money += gain
 		emp.dirty_income(gain)
@@ -416,7 +416,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("Il faut l'entrepôt et au moins un camion. Rapporte 150 $ propres par jour, et des chargements à « égarer ».", 12, MUTED))
 	else:
 		c.add_child(main._lbl("✓ Contrat de l'armée : +%s propres par jour." % main._usd(150.0 * _era()), 13, GREEN))
-		var db = main._btn("Détourner un chargement (25 % de risque de perdre le contrat)", divert, 13)
+		var db = main._btn("Détourner un chargement (%d %% de risque de perdre le contrat)" % (5 if main.pol.has_contact("general") else 25), divert, 13)
 		db.disabled = int(main.day) < divert_cd
 		c.add_child(db)
 	# docks
@@ -438,6 +438,8 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Les lois sur les armes", 18, GOLD))
 	for cid in E.CITIES:
 		c.add_child(main._wrap("%s : %s" % [E.CITIES[cid]["nom"], E.CITIES[cid]["armes"]], 12, CREAM))
+	if main.pol.law("armes"):
+		c.add_child(main._lbl("✓ Loi sur les permis spéciaux : tes hommes portent leurs armes légalement partout.", 13, GREEN))
 	c.add_child(main._wrap("Loi fédérale (National Firearms Act, juin 1934) : chaque arme automatique est taxée 200 $ : au marché noir, les mitraillettes coûtent 50 % de plus.", 12, CREAM))
 
 
@@ -469,7 +471,7 @@ func _surplus_day() -> String:
 		if int(main.day) < int(lot["jour"]):
 			continue
 		surplus_stock.erase(lot)
-		if not bool(lot["sur"]) and randf() < float(lot["risque"]):
+		if not bool(lot["sur"]) and randf() < float(lot["risque"]) * (0.25 if main.pol.has_contact("general") else 1.0):
 			emp.evidence = minf(100.0, emp.evidence + 18.0)
 			emp.fed_active = true
 			main.headline("DES SURPLUS VOLÉS RETROUVÉS CHEZ UN RECELEUR", "Les numéros de série des « %s » correspondent à un dépôt de l'armée cambriolé l'an dernier. L'%s s'intéresse de très près au revendeur." % [lot["nom"], E.FED_AGENT])
@@ -521,6 +523,8 @@ func _surplus_tab(c: VBoxContainer) -> void:
 		var o: Dictionary = surplus_offers[i]
 		var lbl := "%s (%s) · achat %s → revente %s · %s" % [o["nom"], "garage" if o["lieu"] == "garage" else "entrepôt", main._usd(float(o["prix"])), main._usd(float(o["revente"])),
 			"papiers en règle" if o["sur"] else "provenance douteuse (risque %d %%)" % int(float(o["risque"]) * 100)]
+		if not bool(o["sur"]) and main.pol.has_contact("general"):
+			lbl += " → faux papiers du général : %d %%" % int(float(o["risque"]) * 25)
 		var b = main._btn(lbl, func(): buy_surplus(oi), 13)
 		b.disabled = main.money < float(o["prix"]) or (o["lieu"] == "entrepot" and not main.warehouse_owned)
 		if not bool(o["sur"]):

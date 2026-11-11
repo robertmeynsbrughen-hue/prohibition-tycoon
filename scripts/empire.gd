@@ -556,7 +556,7 @@ func is_auto(m: Dictionary) -> bool:
 func gun_law_check(team: Array, k: String) -> void:
 	# lois locales sur les armes : à Detroit (1927) les armes automatiques, à New York (loi Sullivan) toute arme de poing
 	var c := city_of(k)
-	if c == "chicago":
+	if c == "chicago" or pol.law("armes"):
 		return
 	var caught := []
 	for m in team:

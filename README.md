@@ -391,6 +391,7 @@ Pour chaque matière première, tu règles la quantité voulue à l'entrepôt (�
 | Procureur Martin Shaw | tes hommes arrêtés sortent deux fois plus vite ; preuves fédérales −10 % |
 | Commissaire Frank Doherty, chef de la police | plus de descente tant que la pression reste sous 90 ; le flic de patrouille demande deux fois moins |
 | Harold Pryce, directeur adjoint du Bureau fédéral | preuves −30 % ; le dossier baisse de 3 chaque matin ; pendant un procès, un témoin perd sa déposition chaque semaine |
+| Général Harlan Whitcomb, intendance de l'armée | faux papiers : lots de surplus douteux 4 fois moins risqués, détournements de chargements presque sans risque |
 | Sénateur Everett Caldwell | fait voter des lois au Sénat |
 
 S'ils ne sont plus payés, ils se vengent.
@@ -403,6 +404,7 @@ S'ils ne sont plus payés, ils se vengent.
 | Réforme fiscale du Trésor | l'argent sale fait monter le dossier 40 % moins vite |
 | Coupes dans le budget de la police | la pression retombe 30 % plus vite |
 | Accord douanier avec le Canada | contrebande 25 % moins chère, saisies divisées par deux |
+| Loi sur les permis de port d'armes « spéciaux » (3 500 $) | plus aucune arrestation pour port d'arme à New York et Detroit |
 | Loi d'amnistie générale | tes hommes emprisonnés sont libérés et une condamnation du boss est effacée |
 
 ### Les trafics (Famille → Trafics)

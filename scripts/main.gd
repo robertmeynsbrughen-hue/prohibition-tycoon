@@ -6320,12 +6320,12 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	if warehouse_owned:
 		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
 		_office_casino(box)
-	_office_improvements(box)
 	else:
 		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
 		wb.disabled = money < D.WAREHOUSE_PRICE
 		box.add_child(wb)
 		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
+	_office_improvements(box)
 	if not bar_ext:
 		var xb := _btn("Agrandir la salle de Joe's (racheter la mercerie voisine) · %s" % _usd(D.BAR_EXT_PRICE), buy_bar_ext, 16)
 		xb.disabled = money < D.BAR_EXT_PRICE

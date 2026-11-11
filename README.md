@@ -383,6 +383,28 @@ Pour chaque matière première, tu règles la quantité voulue à l'entrepôt (�
 - **Commandes :** un bouton permet de commander tout de suite, un autre de mettre la livraison automatique en pause. Il n'y a qu'un camion automatique à la fois.
 - **Risque :** le camion peut se faire attaquer, comme une commande normale.
 
+### De nouveaux hommes à corrompre (Famille → Corruption & élections)
+
+| Contact | Ce qu'il fait pour toi |
+|---|---|
+| Wilbur Finch, inspecteur des impôts | blanchiment +30 % |
+| Procureur Martin Shaw | tes hommes arrêtés sortent deux fois plus vite ; preuves fédérales −10 % |
+| Commissaire Frank Doherty, chef de la police | plus de descente tant que la pression reste sous 90 ; le flic de patrouille demande deux fois moins |
+| Harold Pryce, directeur adjoint du Bureau fédéral | preuves −30 % ; le dossier baisse de 3 chaque matin ; pendant un procès, un témoin perd sa déposition chaque semaine |
+| Sénateur Everett Caldwell | fait voter des lois au Sénat |
+
+S'ils ne sont plus payés, ils se vengent.
+
+**Les lois du sénateur.** Une seule à la fois : vote 7 jours plus tard, puis 20 jours d'attente avant la suivante. Les chances d'adoption tournent autour de 65 % et dépendent du maire et du prestige du Parrain. Un vote raté fait monter le dossier fédéral.
+
+| Loi | Effet |
+|---|---|
+| Loi sur les jeux de hasard | casino et tripot légaux : plus de pression, +15 % de recettes |
+| Réforme fiscale du Trésor | l'argent sale fait monter le dossier 40 % moins vite |
+| Coupes dans le budget de la police | la pression retombe 30 % plus vite |
+| Accord douanier avec le Canada | contrebande 25 % moins chère, saisies divisées par deux |
+| Loi d'amnistie générale | tes hommes emprisonnés sont libérés et une condamnation du boss est effacée |
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

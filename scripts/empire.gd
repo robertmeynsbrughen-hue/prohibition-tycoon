@@ -312,6 +312,8 @@ func _casualty(m: Dictionary, where: String) -> String:
 
 func _arrest(m: Dictionary, where: String) -> String:
 	var days := randi_range(6, 12)
+	if pol != null and pol.has_contact("procureur"):
+		days = maxi(2, int(days / 2))
 	m["poste"] = "prison"
 	m["jusqu"] = int(main.day) + days
 	_log("%s arrêté à %s (%d jours)." % [m["nom"], where, days])
@@ -757,7 +759,7 @@ func _fed_daily() -> void:
 			_log("Le Trésor fédéral met l'%s sur ton dos." % E.FED_AGENT)
 			main.show_banner("Le Trésor fédéral confie ton dossier à l'%s. Blanchis ton argent sale !" % E.FED_AGENT)
 		return
-	var gain: float = 0.25 + main.heat * 0.01 + dirty / 1800.0 + owned().size() * 0.12
+	var gain: float = 0.25 + main.heat * 0.01 + dirty / 1800.0 * (0.6 if pol.law("fiscale") else 1.0) + owned().size() * 0.12
 	if main.annex_level >= 2:
 		gain += 0.35
 	if main.tripot:

@@ -3369,7 +3369,7 @@ func _patrol_end() -> void:
 
 
 func bribe_demand() -> float:
-	return snappedf((10.0 + heat * 0.3) * (1.0 - 0.2 * sk("ami_flics")), 1.0)
+	return snappedf((10.0 + heat * 0.3) * (1.0 - 0.2 * sk("ami_flics")) * (0.5 if pol.has_contact("commissaire") else 1.0), 1.0)
 
 
 func _patrol_cop_arrived(cop) -> void:
@@ -4543,7 +4543,7 @@ func casino_hourly_gain() -> float:
 	for k in casino_tables:
 		g += float(D.CASINO_TABLES[k]["gain"])
 	var pres := clampf(1.0 + float(prestige) * 0.02, 1.0, 1.6)
-	return g * pres * era_price_mult() * (1.0 + 0.08 * sk("charisme")) * float(decor_val("casino"))
+	return g * pres * era_price_mult() * (1.0 + 0.08 * sk("charisme")) * float(decor_val("casino")) * (1.15 if pol.law("jeux") else 1.0)
 
 
 func buy_casino() -> void:
@@ -4609,7 +4609,8 @@ func _casino_hour() -> void:
 	money += gain
 	today["salon"] += gain
 	empire.dirty_income(gain)
-	heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")))
+	if not pol.law("jeux"):
+		heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")))
 	xp_gain("tripot")
 	if view_level == 1:
 		_float_text(Vector3(2.5, D.BASE_Y + 2.6, -8.5), "Casino +%s" % _usd(gain), Color(0.6, 1, 0.5))
@@ -5648,11 +5649,12 @@ func _tripot_hour() -> void:
 				g2.queue_free()
 		gamblers.clear()
 		return
-	var rake := 4.0 * D.TRIPOT_RAKE * era_price_mult() * (1.0 + 0.08 * sk("charisme"))
+	var rake := 4.0 * D.TRIPOT_RAKE * era_price_mult() * (1.0 + 0.08 * sk("charisme")) * (1.15 if pol.law("jeux") else 1.0)
 	money += rake
 	today["salon"] += rake
 	empire.dirty_income(rake)
-	heat = minf(100.0, heat + 0.3 * heat_mult())
+	if not pol.law("jeux"):
+		heat = minf(100.0, heat + 0.3 * heat_mult())
 	xp_gain("tripot")
 	if view_level == 0:
 		_float_text(Vector3(-1.2, 2.2, D.ANNEX_Z + 2.6), "Tripot +%s" % _usd(rake), Color(0.6, 1, 0.5))

@@ -14,6 +14,9 @@ const GREEN := Color(0.55, 0.9, 0.5)
 var main
 var emp
 
+var laws: Array = []            # lois votées par le Sénat
+var law_vote := {}              # loi en cours de vote : {id, jour}
+var law_cd := 0                 # prochaine loi possible (jour)
 var contacts := {}              # id -> {next: jour du prochain paiement}
 var last_raid_block := -100
 var runs: Array = []            # expéditions de contrebande : {route, qty, start, end, ids}
@@ -68,15 +71,23 @@ func mult(key: String) -> float:
 		"heat_decay":
 			if has_contact("sergent"):
 				v *= 1.5
+			if law("police"):
+				v *= 1.3
 		"evidence":
 			if has_contact("juge"):
 				v *= 0.6
+			if has_contact("fbi"):
+				v *= 0.7
+			if has_contact("procureur"):
+				v *= 0.9
 			if has_lt("consigliere"):
 				v *= 0.8
 			if mayor == "reforme":
 				v *= 1.25
 		"douane":
 			if has_contact("capitaine"):
+				v *= 0.5
+			if law("douane"):
 				v *= 0.5
 		"racket":
 			if has_lt("operations"):
@@ -87,6 +98,8 @@ func mult(key: String) -> float:
 		"launder":
 			if has_lt("comptable"):
 				v *= 1.5
+			if has_contact("fisc"):
+				v *= 1.3
 		"frais":
 			if has_lt("comptable"):
 				v *= 0.95
@@ -112,6 +125,10 @@ func daily_costs() -> float:
 
 
 func try_block_raid() -> bool:
+	if has_contact("commissaire") and float(main.heat) < 90.0:
+		main.heat = 55.0
+		main.show_banner("Le commissaire Doherty a « égaré » l'ordre de descente. Joe's reste ouvert.")
+		return true
 	# l'échevin fait annuler une descente par semaine
 	if has_contact("echevin") and _day() - last_raid_block >= 7:
 		last_raid_block = _day()
@@ -141,6 +158,9 @@ func drop_contact(id: String) -> void:
 
 
 func _contacts_day() -> void:
+	_law_day()
+	if has_contact("fbi"):
+		emp.evidence = maxf(0.0, emp.evidence - 3.0)
 	if has_contact("sergent"):
 		main.heat = maxf(0.0, float(main.heat) - 2.0)
 	if has_contact("journaliste"):
@@ -152,6 +172,12 @@ func _contacts_day() -> void:
 		if main.money >= cost:
 			main.money -= cost
 			contacts[id]["next"] = _day() + 7
+			if id == "fbi" and not emp.trial.is_empty():
+				for w in emp.trial["temoins"]:
+					if String(w["etat"]) == "libre":
+						w["etat"] = "muet"
+						main.show_banner("Au Bureau fédéral, la déposition de %s s'est « égarée »." % w["nom"])
+						break
 		else:
 			contacts.erase(id)
 			match id:
@@ -163,8 +189,96 @@ func _contacts_day() -> void:
 					main.heat = minf(100.0, float(main.heat) + 10.0)
 				"journaliste":
 					main.reputation = maxf(0.3, float(main.reputation) - 0.08)
+				"fbi", "procureur":
+					emp.evidence = minf(100.0, emp.evidence + 15.0)
+				"commissaire":
+					main.heat = minf(100.0, float(main.heat) + 25.0)
+				"senateur":
+					law_vote = {}
 			main.show_banner("Pas d'enveloppe cette semaine : %s te lâche… et se venge." % E.CONTACTS[id]["nom"])
 			emp._log("%s ne travaille plus pour nous." % E.CONTACTS[id]["nom"])
+
+
+# ================================================================== LE SÉNATEUR ET SES LOIS
+
+func law(id: String) -> bool:
+	return laws.has(id)
+
+
+func law_cost(id: String) -> float:
+	return float(E.LAWS[id]["prix"]) * _era()
+
+
+func law_chance() -> float:
+	var ch := 0.65
+	if mayor == "ami":
+		ch += 0.1
+	elif mayor == "reforme":
+		ch -= 0.15
+	return clampf(ch + 0.02 * float(emp.parrain_score()) / 10.0, 0.3, 0.95)
+
+
+func propose_law(id: String) -> void:
+	if not has_contact("senateur") or law(id) or not law_vote.is_empty() or _day() < law_cd:
+		return
+	var cost := law_cost(id)
+	if main.money < cost:
+		return
+	main.money -= cost
+	law_vote = {"id": id, "jour": _day() + 7}
+	main.show_banner("Le sénateur Caldwell dépose « %s ». Vote au Sénat dans 7 jours." % E.LAWS[id]["nom"])
+	emp.refresh()
+
+
+func _law_day() -> void:
+	if law_vote.is_empty() or _day() < int(law_vote["jour"]):
+		return
+	var id: String = law_vote["id"]
+	law_vote = {}
+	law_cd = _day() + 20
+	if not has_contact("senateur"):
+		main.show_banner("Sans le sénateur pour la défendre, ta loi n'a même pas été soumise au vote.")
+		return
+	if randf() < law_chance():
+		laws.append(id)
+		main.headline("LE SÉNAT ADOPTE %s" % String(E.LAWS[id]["une"]).to_upper(), String(E.LAWS[id]["texte"]))
+		if id == "amnistie":
+			for m in emp.men:
+				if m["poste"] == "prison":
+					m["poste"] = "libre"
+			emp.convictions = maxi(0, int(emp.convictions) - 1)
+			emp.update_guards()
+		main.xp_gain("pot_de_vin", 5.0)
+	else:
+		main.headline("LE SÉNAT REJETTE %s" % String(E.LAWS[id]["une"]).to_upper(), "Par une poignée de voix, les sénateurs ont repoussé le texte défendu par le sénateur Everett Caldwell. Des « pressions inhabituelles » sont évoquées dans les couloirs.")
+		emp.evidence = minf(100.0, emp.evidence + 5.0)
+	emp.refresh()
+
+
+func _laws_panel(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Les lois du sénateur Caldwell", 20, GOLD))
+	if not has_contact("senateur"):
+		c.add_child(main._wrap("Paie le sénateur Everett Caldwell (ci-dessus) : il fera voter les lois qui t'arrangent.", 13, MUTED))
+		return
+	if not law_vote.is_empty():
+		c.add_child(main._lbl("Vote en cours : « %s » — résultat le jour %d (chances %d %%)." % [E.LAWS[law_vote["id"]]["nom"], int(law_vote["jour"]), int(law_chance() * 100)], 14, GOLD))
+	elif _day() < law_cd:
+		c.add_child(main._lbl("Le Sénat est en vacances parlementaires : prochaine loi possible le jour %d." % law_cd, 13, MUTED))
+	for id in E.LAWS:
+		var lid: String = id
+		var ld: Dictionary = E.LAWS[id]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 10)
+		r.add_child(_fixed(main._lbl(ld["nom"], 14, GOLD if law(id) else CREAM), 300))
+		r.add_child(_fixed(main._wrap(ld["info"], 12, MUTED, 420), 430))
+		if law(id):
+			r.add_child(main._lbl("✓ en vigueur", 13, GREEN))
+		else:
+			var b = main._btn("Faire voter · %s (%d %%)" % [main._usd(law_cost(id)), int(law_chance() * 100)], func(): propose_law(lid), 13)
+			b.disabled = main.money < law_cost(id) or not law_vote.is_empty() or _day() < law_cd
+			r.add_child(b)
+		c.add_child(r)
 
 
 # ================================================================== CONTREBANDE DEPUIS LE CANADA
@@ -179,7 +293,7 @@ func route_risks(id: String, escort: int) -> Vector2:
 
 
 func run_cost(id: String, qty: int) -> float:
-	return (float(E.ROUTES[id]["frais"]) + qty * E.SMUGGLE_BOTTLE) * _era()
+	return (float(E.ROUTES[id]["frais"]) + qty * E.SMUGGLE_BOTTLE) * _era() * (0.75 if law("douane") else 1.0)
 
 
 func launch_run() -> void:
@@ -801,12 +915,21 @@ func on_day() -> String:
 
 func save_data() -> Dictionary:
 	return {"contacts": contacts, "last_raid_block": last_raid_block, "runs": runs, "lts": lts, "rel": rel, "elec_done": elec_done,
-		"elec": elec, "mayor": mayor, "mayor_name": mayor_name, "biz": biz, "vegas": vegas_done}
+		"elec": elec, "mayor": mayor, "mayor_name": mayor_name, "biz": biz, "vegas": vegas_done, "laws": laws, "law_vote": law_vote, "law_cd": law_cd}
 
 
 func load_data(d: Dictionary) -> void:
 	if d.is_empty():
 		return
+	laws = []
+	for lw in d.get("laws", []):
+		if E.LAWS.has(String(lw)):
+			laws.append(String(lw))
+	law_vote = {}
+	var lv = d.get("law_vote", {})
+	if typeof(lv) == TYPE_DICTIONARY and lv.has("id") and E.LAWS.has(String(lv["id"])):
+		law_vote = {"id": String(lv["id"]), "jour": int(lv.get("jour", 0))}
+	law_cd = int(d.get("law_cd", 0))
 	contacts = {}
 	var cd: Dictionary = d.get("contacts", {})
 	for k in cd:
@@ -879,6 +1002,7 @@ func tab_network(c: VBoxContainer) -> void:
 			b.disabled = main.money < week * 2.0
 			r.add_child(b)
 		c.add_child(r)
+	_laws_panel(c)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("La mairie", 20, GOLD))
 	var mtxt := "Pas de maire « ami » pour l'instant."

@@ -170,6 +170,20 @@ const CONTACTS := {
 	"echevin":    {"nom": "Échevin Tommy Doyle-Ryan", "role": "Échevin du 1er district", "semaine": 90.0, "info": "Fait annuler une descente de police par semaine."},
 	"journaliste": {"nom": "Ben Whitaker, du Herald", "role": "Journaliste", "semaine": 25.0, "info": "La réputation monte un peu chaque jour ; les mauvaises nouvelles du journal t'épargnent plus souvent."},
 	"capitaine":  {"nom": "Capitaine Ole Lindqvist", "role": "Capitaine du port", "semaine": 45.0, "info": "La douane et les garde-côtes ferment les yeux : risque de saisie de la contrebande divisé par deux."},
+	"fisc":       {"nom": "Wilbur Finch", "role": "Inspecteur des impôts", "semaine": 60.0, "info": "Tes façades déclarent ce qu'il veut bien : blanchiment +30 %."},
+	"procureur":  {"nom": "Procureur Martin Shaw", "role": "Procureur du comté de Cook", "semaine": 80.0, "info": "Tes hommes arrêtés ressortent deux fois plus vite, et ses dossiers s'égarent : preuves fédérales −10 %."},
+	"commissaire": {"nom": "Commissaire Frank Doherty", "role": "Chef de la police de Chicago", "semaine": 120.0, "info": "Plus aucune descente tant que la pression reste sous 90, et le flic de patrouille demande deux fois moins."},
+	"fbi":        {"nom": "Harold Pryce", "role": "Directeur adjoint du Bureau fédéral", "semaine": 150.0, "info": "Des pièces disparaissent du dossier : preuves −30 %, le dossier baisse de 3 chaque matin, et un témoin à charge « perd » sa déposition chaque semaine."},
+	"senateur":   {"nom": "Sénateur Everett Caldwell", "role": "Sénateur de l'Illinois", "semaine": 200.0, "info": "Il fait voter les lois qui t'arrangent (une à la fois, voir plus bas)."},
+}
+
+# ------------------------------------------------------------------ les lois que le sénateur peut faire voter (une fois chacune)
+const LAWS := {
+	"jeux":     {"nom": "Loi sur les jeux de hasard", "prix": 3000.0, "une": "la loi sur les jeux", "info": "Casino et tripot deviennent légaux : ils n'attirent plus la police et rapportent 15 % de plus.", "texte": "Les salles de jeu sont désormais autorisées dans l'Illinois, « pour remplir les caisses de l'État ». Les tripots clandestins sortent de l'ombre."},
+	"fiscale":  {"nom": "Réforme fiscale du Trésor", "prix": 2500.0, "une": "la réforme fiscale", "info": "Les enquêteurs du Trésor perdent leurs pouvoirs : l'argent sale fait monter le dossier fédéral 40 % moins vite.", "texte": "Le Trésor devra désormais obtenir un mandat pour éplucher les comptes des commerces. Les agents fédéraux protestent."},
+	"police":   {"nom": "Coupes dans le budget de la police", "prix": 2000.0, "une": "les coupes budgétaires", "info": "Moins de patrouilles : la pression retombe 30 % plus vite.", "texte": "Crise oblige, le budget de la police de Chicago est réduit d'un quart. Les patrouilles de nuit sont supprimées dans plusieurs quartiers."},
+	"douane":   {"nom": "Accord douanier avec le Canada", "prix": 1500.0, "une": "l'accord douanier", "info": "Contrebande 25 % moins chère, et saisies par la douane divisées par deux.", "texte": "Un accord de « bon voisinage » allège les contrôles à la frontière canadienne. Les garde-côtes du lac Érié réduisent leurs rondes."},
+	"amnistie": {"nom": "Loi d'amnistie générale", "prix": 5000.0, "une": "l'amnistie générale", "info": "Tous tes hommes en prison sont libérés, et une condamnation du boss est effacée.", "texte": "Pour « désengorger les prisons », le Sénat vote une large amnistie. Des dizaines de détenus de droit commun sortent dès ce soir."},
 }
 
 # ------------------------------------------------------------------ routes de contrebande depuis le Canada

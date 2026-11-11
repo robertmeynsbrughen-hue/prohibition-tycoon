@@ -2,6 +2,7 @@ extends Node3D
 ## Un personnage : passant, client, barman, serveuse, pianiste, distillateur ou policier.
 ## Il suit une liste de points (path). Quand il arrive au bout, il prévient le script principal.
 
+const GUNS := preload("res://scripts/guns.gd")
 var main                  # script principal (main.gd)
 var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic, hotesse, garde
 var ctype := "ouvrier"    # type de client : ouvrier, gangster, chic
@@ -26,6 +27,10 @@ var _leg_r: Node3D
 var _body: Node3D
 var _arm: Node3D
 var _arm2: Node3D
+var _fore: Node3D            # avant-bras droit (pour tenir une arme)
+var _fore2: Node3D
+var _gun: Node3D
+var gun_id := ""
 var _sitting := false
 
 
@@ -178,8 +183,10 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		_part(_shape("sph", 0.042), Vector3(0, -0.27, 0.01), skin, elbow, Vector3(0.85, 1.1, 0.9))
 		if j == 0:
 			_arm = sh
+			_fore = elbow
 		else:
 			_arm2 = sh
+			_fore2 = elbow
 	# ---- cou et tête : visage ovale, nez, yeux, oreilles
 	_part(_shape("cyl", 0.045, 0.05, 0.09), Vector3(0, 1.16, 0), skin, _body)
 	_part(_shape("sph", 0.105), Vector3(0, 1.3, 0), skin, _body, Vector3(0.9, 1.12, 0.98))
@@ -220,6 +227,36 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 			_part(_shape("sph", 0.065), Vector3(0, 1.38, -0.13), hc, _body)
 		_:
 			_part(_shape("sph", 0.11), Vector3(0, 1.345, -0.012), hair, _body, Vector3(0.96, 0.72, 1.0))
+
+
+func set_weapon(id: String) -> void:
+	# l'arme portée, visible en main (avant-bras relevé, canon vers l'avant)
+	if id == gun_id and (id == "" or (_gun != null and is_instance_valid(_gun))):
+		return
+	gun_id = id
+	if _gun != null and is_instance_valid(_gun):
+		_gun.queue_free()
+	_gun = null
+	if _fore == null:
+		return
+	if id == "":
+		_fore.rotation.x = -0.18
+		if _fore2 != null:
+			_fore2.rotation.x = -0.18
+		return
+	_gun = GUNS.build(_fore, id)
+	_gun.position = Vector3(0, -0.27, 0.03)
+	_gun.rotation.x = PI / 2.0
+	if GUNS.is_long(id):
+		# arme longue tenue à deux mains, en travers de la poitrine
+		_fore.rotation.x = -1.25
+		_fore.rotation.z = 0.35
+		if _fore2 != null:
+			_fore2.rotation.x = -1.35
+			_fore2.rotation.z = -0.55
+	else:
+		# arme de poing tenue le long du corps, canon vers le sol en avant
+		_fore.rotation.x = -0.9
 
 
 func sit(on: bool) -> void:

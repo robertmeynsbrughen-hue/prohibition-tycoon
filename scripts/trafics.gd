@@ -446,6 +446,8 @@ func tab(c: VBoxContainer) -> void:
 		"non":
 			c.add_child(main._lbl("Tu as refusé l'offre de la Navy.", 13, MUTED))
 	_surplus_tab(c)
+	if main.fif != null:
+		main.fif.tab(c)
 	# lois sur les armes
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Les lois sur les armes", 18, GOLD))

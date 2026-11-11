@@ -7,7 +7,7 @@
 > - 7 voitures d'après-guerre débloquées par le calendrier, avec leur modèle 3D (aussi dans la circulation) ;
 > - la musique qui continue après 1945.
 >
-> Encore à brancher : les armes, activités, villes et événements de `scripts/data_50s.gd`.
+> Aussi branchés : les armes d'après-guerre (boutique), les affaires des années 50 (onglet Trafics, `fifties.gd`) et les événements de la décennie. Restent à faire : Las Vegas et La Havane en villes 3D, l'audience Kefauver.
 
 ## 1. L'idée en une phrase
 

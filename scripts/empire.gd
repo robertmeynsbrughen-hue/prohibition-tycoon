@@ -8,6 +8,7 @@ const E := preload("res://scripts/empire_data.gd")
 const BC := preload("res://scripts/boss_creator.gd")
 const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
+const GUNS := preload("res://scripts/guns.gd")
 const PERSON := preload("res://scripts/person.gd")
 
 const GOLD := Color(0.91, 0.78, 0.45)
@@ -46,6 +47,7 @@ var convictions := 0            # condamnations du boss (3 = fin de partie)
 var speak_rev_today := 0.0
 var parrain := 0.0              # compte personnel du Parrain (argent propre)
 var parrain_share := 1.0        # part de l'argent blanchi versée au compte
+var garage_view := ""           # voiture affichée dans l'aperçu du garage
 var collection: Array = []      # objets de collection achetés
 var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
@@ -310,7 +312,23 @@ func update_guards() -> void:
 	var n := men_at("bar").size()
 	for i in main.guards.size():
 		main.guards[i].visible = i < n
+	sync_guard_guns()
 	main.refresh_boss_figure()
+
+
+func sync_guard_guns() -> void:
+	# chaque homme de garde au bar tient son arme en main
+	if main == null or main.guards.is_empty():
+		return
+	var at_bar := men_at("bar")
+	for i in main.guards.size():
+		var gd = main.guards[i]
+		if gd == null or not is_instance_valid(gd):
+			continue
+		var w := ""
+		if i < at_bar.size():
+			w = String(at_bar[i].get("arme", ""))
+		gd.set_weapon(w if E.EQUIP.has(w) else "")
 
 
 func boss_profile() -> Dictionary:
@@ -2969,6 +2987,7 @@ func _tab_market(c: VBoxContainer) -> void:
 		var ed: Dictionary = E.EQUIP[id]
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
+		r.add_child(GUNS.icon(id) if ed["slot"] == "arme" else _fixed(main._lbl("🦺" if id != "cuir" else "🧥", 20), 92))
 		r.add_child(_fixed(main._lbl(ed["nom"], 15, GOLD), 260))
 		var eff := ("+%d combat" % int(ed["combat"])) if ed["slot"] == "arme" else ("−%d %% de risque" % int(float(ed["protection"]) * 100))
 		r.add_child(_fixed(main._lbl(eff, 14, GREEN), 140))
@@ -2995,7 +3014,10 @@ func _boss_panel(c: VBoxContainer) -> void:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 10)
 	r.add_child(main._lbl("Arme :", 14, MUTED))
-	r.add_child(_equip_menu(-1, "arme", String(boss.get("arme", ""))))
+	var bw := String(boss.get("arme", ""))
+	if E.EQUIP.has(bw):
+		r.add_child(GUNS.icon(bw, 64.0, 24.0))
+	r.add_child(_equip_menu(-1, "arme", bw))
 	r.add_child(main._lbl("Protection :", 14, MUTED))
 	r.add_child(_equip_menu(-1, "protection", String(boss.get("protection", ""))))
 	c.add_child(r)
@@ -3078,11 +3100,19 @@ func _tab_garage(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Garage Malone — automobiles neuves et d'occasion", 20, GOLD))
 	c.add_child(main._wrap("Au bout de State Street, le vieux Malone vend des voitures « sans poser de questions ». La voiture choisie est garée devant Joe's et part avec le boss quand il accompagne ses hommes : l'attaque augmente les chances de réussite, la protection réduit les blessures du boss et les pertes.", 13, MUTED))
 	c.add_child(main._lbl("En service : %s (+%d %% d'attaque, +%d %% de protection)" % [car_name(), int(car_bonus("attaque") * 100), int(car_bonus("protection") * 100)], 15, GREEN))
+	if garage_view == "" or not E.VEHICLES.has(garage_view):
+		garage_view = boss_car
+	_car_preview(c, garage_view)
 	for id in E.VEHICLES:
 		var vid: String = id
 		var vd: Dictionary = E.VEHICLES[id]
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
+		var vb = main._btn("👁", func(): _view_car(vid), 13)
+		vb.tooltip_text = "Voir la voiture"
+		vb.toggle_mode = true
+		vb.button_pressed = id == garage_view
+		r.add_child(vb)
 		r.add_child(_fixed(main._lbl(vd["nom"], 15, GOLD if id == boss_car else CREAM), 260))
 		r.add_child(_fixed(main._lbl("attaque +%d %% · protection +%d %%" % [int(vd["attaque"]), int(vd["protection"])], 13, GREEN), 240))
 		if id == boss_car:
@@ -3098,6 +3128,63 @@ func _tab_garage(c: VBoxContainer) -> void:
 			r.add_child(b)
 		r.add_child(main._lbl(vd["info"], 12, MUTED))
 		c.add_child(r)
+
+
+func _view_car(id: String) -> void:
+	garage_view = id
+	refresh()
+
+
+func _car_preview(c: VBoxContainer, id: String) -> void:
+	# aperçu 3D tournant de la voiture choisie
+	var vd: Dictionary = E.VEHICLES[id]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	c.add_child(row)
+	var svc := SubViewportContainer.new()
+	svc.custom_minimum_size = Vector2(520, 220)
+	svc.stretch = true
+	row.add_child(svc)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.size = Vector2i(520, 220)
+	vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(vp)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.13, 0.1, 0.08)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.55, 0.5, 0.45)
+	e.ambient_light_energy = 0.7
+	env.environment = e
+	vp.add_child(env)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-40, 35, 0)
+	key.light_energy = 1.3
+	key.light_color = Color(1.0, 0.92, 0.8)
+	vp.add_child(key)
+	var floor_root := Node3D.new()
+	vp.add_child(floor_root)
+	P.cyl(floor_root, 4.2, 0.05, Vector3(0, -0.03, 0), P.mat(Color(0.32, 0.29, 0.26), 0.95))
+	var pivot := Node3D.new()
+	vp.add_child(pivot)
+	main.make_car(id, pivot, Vector3.ZERO, 0.0)
+	var cam := Camera3D.new()
+	cam.fov = 34.0
+	cam.position = Vector3(6.2, 2.6, 6.2)
+	vp.add_child(cam)
+	cam.look_at(Vector3(0, 0.75, 0), Vector3.UP)
+	var tw := pivot.create_tween().set_loops()
+	tw.tween_property(pivot, "rotation:y", TAU, 9.0).from(0.0)
+	var info := VBoxContainer.new()
+	info.add_theme_constant_override("separation", 6)
+	row.add_child(info)
+	info.add_child(main._lbl(String(vd["nom"]), 19, GOLD))
+	info.add_child(main._lbl("Attaque +%d %% · protection +%d %%" % [int(vd["attaque"]), int(vd["protection"])], 14, GREEN))
+	if vd.has("annee"):
+		info.add_child(main._lbl("Sortie : %s" % era_text(vd), 13, MUTED))
+	info.add_child(main._wrap(String(vd["info"]), 13, CREAM, 520))
 
 
 # ================================================================== FENÊTRE « LA FAMILLE »
@@ -3213,6 +3300,7 @@ func toggle(t: String) -> void:
 
 
 func refresh() -> void:
+	sync_guard_guns()
 	if not _visible():
 		return
 	for k in ["carte", "hommes", "boss", "marche", "finances", "reseau", "contrebande", "lieutenants", "diplomatie", "affaires", "garage"]:
@@ -3529,7 +3617,10 @@ func _tab_men(c: VBoxContainer) -> void:
 		r3.add_theme_constant_override("separation", 10)
 		r3.add_child(_fixed(main._lbl("", 12), 40))
 		r3.add_child(main._lbl("Arme :", 12, MUTED))
-		r3.add_child(_equip_menu(mid, "arme", String(m.get("arme", ""))))
+		var mw := String(m.get("arme", ""))
+		if E.EQUIP.has(mw):
+			r3.add_child(GUNS.icon(mw, 64.0, 24.0))
+		r3.add_child(_equip_menu(mid, "arme", mw))
 		r3.add_child(main._lbl("Protection :", 12, MUTED))
 		r3.add_child(_equip_menu(mid, "protection", String(m.get("protection", ""))))
 		c.add_child(r3)

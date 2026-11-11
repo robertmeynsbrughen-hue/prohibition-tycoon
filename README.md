@@ -474,3 +474,26 @@ Des enfants naissent et grandissent avec le calendrier. Un héritier majeur repr
 - `scripts/props.gd` : les modèles 3D (véhicules d'époque, mobilier, alambics, bâtiments).
 - `scripts/person.gd` : un personnage (passant, client, barman, serveuse, pianiste, distillateur, policier).
 - `scripts/main.gd` : le monde, la simulation, la caméra, le mode construction, la sauvegarde et l'interface.
+
+## Les années 50 (même partie, actes V et VI)
+
+- La campagne ne s'arrête plus en 1945. Après la victoire, on continue avec le même empire :
+  - **acte V, Le Syndicat national** (1946-1952) ;
+  - **acte VI, Le Parrain de l'Amérique** (1953-1959).
+- **7 voitures d'après-guerre**, de la Mercury 49 à l'Impala 58. Elles arrivent avec le calendrier, au garage et dans la circulation.
+- **9 armes d'après-guerre :** S&W Model 10, Detective Special, PPK, pistolet à silencieux, lupara, Auto-5, M1 et M3 de surplus, gilet M1952.
+- **Affaires des années 50** (onglet Trafics) : Vegas, La Havane, juke-box, Teamsters, quais, drive-in, concession auto, rock, lotissements, loterie, stupéfiants.
+- **Événements de la décennie**, avec leurs effets : Kefauver, Eisenhower, rock'n'roll, McClellan, Apalachin, révolution cubaine.
+
+## Armes visibles et aperçu des voitures
+
+- Chaque arme a une icône dans le marché noir, la fiche des hommes et le boss.
+- Les hommes de garde au bar tiennent leur arme en main. Les policiers de la protection portent un revolver.
+- Le garage affiche un aperçu 3D tournant de la voiture choisie (bouton 👁).
+
+## Menu développeur (bouton « 🛠 Dev » en bas à gauche)
+
+- Changer l'année (±1, ±5 ans, ou une année précise de 1930 à 1959).
+- Ajouter de l'argent en caisse ou sur le compte du Parrain.
+- Remettre la pression et les preuves à 0, gagner un niveau de boss.
+- Donner une arme au boss, à un homme ou à tous les hommes, et remplir l'armurerie.

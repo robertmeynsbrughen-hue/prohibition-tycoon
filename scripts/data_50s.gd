@@ -1,21 +1,10 @@
 extends RefCounted
 ## Les années 50 (1946-1959) : la suite de la même partie, après la guerre.
-## Données prêtes à brancher (voitures, armes, activités, villes, événements). Les voitures sont déjà branchées ; le reste (armes, activités, villes, événements) le sera au fur et à mesure.
+## Données prêtes à brancher (voitures, armes, activités, villes, événements). Utilisées par fifties.gd (activités, événements) ; voitures et armes sont dans empire_data.gd.
 
 # les voitures des années 50 sont désormais dans empire_data.gd (VEHICLES) et leurs modèles 3D dans props.gd : elles arrivent dans la partie avec le calendrier.
 
-# ------------------------------------------------------------------ armes
-const EQUIP := {
-	"model10":    {"nom": "Smith & Wesson Model 10", "slot": "arme", "prix": 60.0, "combat": 3, "info": "Le revolver de toutes les polices d'Amérique : facile à trouver, difficile à tracer."},
-	"detective":  {"nom": "Colt Detective Special", "slot": "arme", "prix": 70.0, "combat": 3, "discret": true, "info": "Canon court de 2 pouces : il disparaît dans une poche de veston."},
-	"ppk":        {"nom": "Walther PPK", "slot": "arme", "prix": 90.0, "combat": 3, "discret": true, "info": "Petit pistolet allemand rapporté d'Europe par les GI."},
-	"silencieux": {"nom": "Pistolet .22 à silencieux", "slot": "arme", "prix": 220.0, "combat": 4, "discret": true, "info": "L'arme des contrats « propres » : pas de bruit, pas de témoin."},
-	"lupara":     {"nom": "Fusil à canon scié (« lupara »)", "slot": "arme", "prix": 50.0, "combat": 5, "info": "La signature sicilienne des règlements de comptes."},
-	"auto5":      {"nom": "Browning Auto-5", "slot": "arme", "prix": 150.0, "combat": 6, "info": "Fusil de chasse semi-automatique : cinq coups de chevrotine."},
-	"carbine_sp": {"nom": "Carabine M1 (surplus)", "slot": "arme", "prix": 110.0, "combat": 7, "info": "Des milliers sortent des stocks de l'armée à prix cassé."},
-	"m3_sp":      {"nom": "Grease Gun M3 (surplus)", "slot": "arme", "prix": 260.0, "combat": 8, "auto": true, "info": "Arme automatique : rare, chère et très surveillée par le FBI."},
-	"gilet_mil":  {"nom": "Gilet pare-éclats M1952 (surplus de Corée)", "slot": "protection", "prix": 180.0, "protection": 0.6, "annee": [1952, 1, 1], "info": "Plaques de nylon et de fibre de verre, conçues pour les Marines en Corée."},
-}
+# les armes des années 50 sont dans empire_data.gd (EQUIP), datées par le calendrier.
 
 # ------------------------------------------------------------------ activités de la décennie
 # niveau : 1 = facile et peu payant … 3 = gros risque, gros gain ; heat = pression / jour ; fbi = preuves / jour
@@ -43,13 +32,13 @@ const CITIES := {
 
 # ------------------------------------------------------------------ événements historiques de la décennie
 const EVENTS := [
-	{"date": [1950, 5, 10], "titre": "La commission Kefauver ouvre ses audiences", "texte": "Un sénateur du Tennessee fait témoigner les parrains devant les caméras. Toute l'Amérique regarde : la pression monte partout pendant un an."},
-	{"date": [1951, 3, 12], "titre": "Les audiences Kefauver en direct à la télévision", "texte": "Trente millions de téléspectateurs regardent les mains nerveuses d'un parrain qui « plaide le cinquième amendement »."},
-	{"date": [1952, 11, 4], "titre": "Eisenhower élu président", "texte": "Le général promet de « nettoyer Washington »."},
-	{"date": [1955, 1, 1], "titre": "Le rock'n'roll envahit les juke-box", "texte": "Les adolescents dépensent leur argent de poche dans tes machines."},
-	{"date": [1957, 11, 14], "titre": "Descente à Apalachin", "texte": "La police de l'État de New York tombe sur une réunion secrète de plus de soixante parrains. Le FBI ne peut plus nier l'existence de la Mafia."},
-	{"date": [1957, 2, 26], "titre": "La commission McClellan enquête sur les syndicats", "texte": "Un jeune avocat nommé Kennedy s'intéresse de près au fonds de pension des camionneurs."},
-	{"date": [1959, 1, 1], "titre": "Révolution à Cuba", "texte": "Les barbudos entrent dans La Havane. Les casinos sont pillés, puis fermés : tout ce que tu y as investi est perdu."},
+	{"id": "kefauver", "date": [1950, 5, 10], "titre": "La commission Kefauver ouvre ses audiences", "texte": "Un sénateur du Tennessee fait témoigner les parrains devant les caméras. Toute l'Amérique regarde : la pression monte partout pendant un an."},
+	{"id": "kefauver_tv", "date": [1951, 3, 12], "titre": "Les audiences Kefauver en direct à la télévision", "texte": "Trente millions de téléspectateurs regardent les mains nerveuses d'un parrain qui « plaide le cinquième amendement »."},
+	{"id": "ike", "date": [1952, 11, 4], "titre": "Eisenhower élu président", "texte": "Le général promet de « nettoyer Washington »."},
+	{"id": "rock", "date": [1955, 1, 1], "titre": "Le rock'n'roll envahit les juke-box", "texte": "Les adolescents dépensent leur argent de poche dans tes machines."},
+	{"id": "apalachin", "date": [1957, 11, 14], "titre": "Descente à Apalachin", "texte": "La police de l'État de New York tombe sur une réunion secrète de plus de soixante parrains. Le FBI ne peut plus nier l'existence de la Mafia."},
+	{"id": "mcclellan", "date": [1957, 2, 26], "titre": "La commission McClellan enquête sur les syndicats", "texte": "Un jeune avocat nommé Kennedy s'intéresse de près au fonds de pension des camionneurs."},
+	{"id": "cuba", "date": [1959, 1, 1], "titre": "Révolution à Cuba", "texte": "Les barbudos entrent dans La Havane. Les casinos sont pillés, puis fermés : tout ce que tu y as investi est perdu."},
 ]
 
 # ------------------------------------------------------------------ nouveaux ennemis

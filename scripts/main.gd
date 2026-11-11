@@ -33,6 +33,8 @@ const STORY := preload("res://scripts/story.gd")
 const BC := preload("res://scripts/boss_creator.gd")
 const C3D := preload("res://scripts/cities3d.gd")
 const TRAF := preload("res://scripts/trafics.gd")
+const FIF := preload("res://scripts/fifties.gd")
+const GUNS := preload("res://scripts/guns.gd")
 const DYN := preload("res://scripts/dynasty.gd")
 
 # ------------------------------------------------------------------ temps
@@ -138,6 +140,7 @@ var story                            # campagne en quatre actes (story.gd)
 var bc                               # création / modification du boss (boss_creator.gd)
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var traf                             # trafics des années 30-40 (trafics.gd)
+var fif                              # affaires et événements des années 50 (fifties.gd)
 var dyn                              # famille du boss, Commission, respectabilité (dynasty.gd)
 var boss_figure: Node3D
 var act := ""                       # numéro programmé au cabaret
@@ -299,6 +302,9 @@ func _ready() -> void:
 	traf = TRAF.new()
 	add_child(traf)
 	traf.setup(self, empire)
+	fif = FIF.new()
+	add_child(fif)
+	fif.setup(self, empire)
 	dyn = DYN.new()
 	add_child(dyn)
 	dyn.setup(self, empire)
@@ -1899,6 +1905,9 @@ func _advance_time(gdt: float) -> void:
 		var emp_txt: String = empire.on_day()
 		var pol_txt: String = pol.on_day()
 		var traf_txt: String = traf.on_day()
+		var fif_txt: String = fif.on_day()
+		if fif_txt != "":
+			traf_txt = (traf_txt + ", " + fif_txt) if traf_txt != "" else fif_txt
 		var dyn_txt: String = dyn.on_day()
 		if dyn_txt != "":
 			traf_txt = (traf_txt + ", " + dyn_txt) if traf_txt != "" else dyn_txt
@@ -2638,6 +2647,7 @@ func refresh_police_guards() -> void:
 		cop.state = "idle"
 		cop.position = pos
 		cop.rotation.y = 0.2
+		cop.set_weapon("revolver")
 		police_guards.append(cop)
 
 
@@ -5806,40 +5816,38 @@ func car_50s(m: String, parent: Node3D, pos: Vector3, rot: float, col: Color, co
 func build_boss_car() -> void:
 	if cadillac != null and is_instance_valid(cadillac):
 		cadillac.queue_free()
-	var vd: Dictionary = ED.VEHICLES.get(empire.boss_car, ED.VEHICLES["cadillac"])
+	cadillac = make_car(String(empire.boss_car), level0, Vector3(-2.6, 0, 2.6), PI)
+
+
+func make_car(id: String, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
+	# construit le modèle 3D d'une voiture du garage (aussi utilisé pour l'aperçu)
+	var vd: Dictionary = ED.VEHICLES.get(id, ED.VEHICLES["cadillac"])
 	var col: Color = vd["col"]
-	var pos := Vector3(-2.6, 0, 2.6)
+	var col2: Color = vd.get("col2", Color(0.55, 0.48, 0.38))
 	match String(vd["modele"]):
 		"sedan":
-			cadillac = P.sedan(level0, pos, col, PI)
+			return P.sedan(parent, pos, col, rot)
 		"jeep":
-			cadillac = P.jeep(level0, pos, PI, col)
+			return P.jeep(parent, pos, rot, col)
 		"truck":
-			cadillac = P.truck(level0, pos, PI, false, col)
+			return P.truck(parent, pos, rot, false, col)
 		"ford_v8":
-			cadillac = P.ford_v8(level0, pos, PI, col)
+			return P.ford_v8(parent, pos, rot, col)
 		"packard":
-			cadillac = P.packard(level0, pos, PI, col)
+			return P.packard(parent, pos, rot, col)
 		"duesenberg":
-			var col2: Color = vd.get("col2", Color(0.3, 0.15, 0.1))
-			cadillac = P.duesenberg(level0, pos, PI, col, col2)
+			return P.duesenberg(parent, pos, rot, col, vd.get("col2", Color(0.3, 0.15, 0.1)))
 		"ford41":
-			cadillac = P.ford41(level0, pos, PI, col)
+			return P.ford41(parent, pos, rot, col)
 		"mercedes40":
-			var col5: Color = vd.get("col2", Color(0.55, 0.48, 0.38))
-			cadillac = P.mercedes40(level0, pos, PI, col, col5)
+			return P.mercedes40(parent, pos, rot, col, col2)
 		"lincoln40":
-			var col3: Color = vd.get("col2", Color(0.8, 0.78, 0.7))
-			cadillac = P.lincoln40(level0, pos, PI, col, col3)
+			return P.lincoln40(parent, pos, rot, col, vd.get("col2", Color(0.8, 0.78, 0.7)))
 		"dodge_wc":
-			var col4: Color = vd.get("col2", Color(0.55, 0.5, 0.36))
-			cadillac = P.dodge_wc(level0, pos, PI, col, col4)
+			return P.dodge_wc(parent, pos, rot, col, vd.get("col2", Color(0.55, 0.5, 0.36)))
 		"mercury49", "hudson51", "eldorado53", "belair55", "tbird55", "continental56", "impala58":
-			var col6: Color = vd.get("col2", Color(0.92, 0.89, 0.8))
-			cadillac = car_50s(String(vd["modele"]), level0, pos, PI, col, col6)
-		_:
-			cadillac = P.cadillac(level0, pos, PI, col)
-
+			return car_50s(String(vd["modele"]), parent, pos, rot, col, vd.get("col2", Color(0.92, 0.89, 0.8)))
+	return P.cadillac(parent, pos, rot, col)
 
 
 # ================================================================== LIENS AVEC LA FAMILLE (compétences, XP, sons)
@@ -5980,7 +5988,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6118,6 +6126,9 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
+	var f_d = d.get("annees50", {})
+	if typeof(f_d) == TYPE_DICTIONARY:
+		fif.load_data(f_d)
 	var st_d = d.get("campagne", {})
 	if typeof(st_d) == TYPE_DICTIONARY:
 		story.load_data(st_d)
@@ -6391,7 +6402,7 @@ func _build_ui() -> void:
 	op.anchor_bottom = 1.0
 	op.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	op.offset_left = 12
-	op.offset_bottom = -12
+	op.offset_bottom = -54
 	op.custom_minimum_size = Vector2(420, 0)
 	var ov2 := VBoxContainer.new()
 	ov2.add_theme_constant_override("separation", 4)
@@ -6424,6 +6435,7 @@ func _build_ui() -> void:
 	cash_btn.offset_bottom = -12
 	cash_btn.tooltip_text = "Ajoute 20 $ à chaque clic"
 	layer.add_child(cash_btn)
+	_build_dev_menu()
 
 	# ---------- panneau de construction (remplace celui du bar)
 	var bp := _panel(layer)
@@ -6560,6 +6572,180 @@ func _build_ui() -> void:
 	content.add_theme_constant_override("separation", 8)
 	scroll.add_child(content)
 	ui["office_content"] = content
+
+
+# ================================================================== MENU DÉVELOPPEUR (tests)
+
+func _build_dev_menu() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	var db := _btn("🛠 Dev", _toggle_dev, 13)
+	db.anchor_top = 1.0
+	db.anchor_bottom = 1.0
+	db.offset_left = 12
+	db.offset_right = 84
+	db.offset_top = -46
+	db.offset_bottom = -12
+	db.tooltip_text = "Menu développeur : année, argent, armes (pour les tests)"
+	layer.add_child(db)
+	var dp := _panel(layer)
+	dp.anchor_top = 1.0
+	dp.anchor_bottom = 1.0
+	dp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	dp.offset_left = 12
+	dp.offset_bottom = -54
+	dp.custom_minimum_size = Vector2(560, 0)
+	dp.visible = false
+	ui["dev"] = dp
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	dp.add_child(v)
+	v.add_child(_lbl("Menu développeur (tests)", 18, GOLD))
+	# --- année
+	ui["dev_date"] = _lbl("", 14, CREAM)
+	v.add_child(ui["dev_date"])
+	var h1 := HBoxContainer.new()
+	h1.add_theme_constant_override("separation", 4)
+	for dy in [-5, -1, 1, 5]:
+		var ddy: int = dy
+		h1.add_child(_btn(("%+d an" % dy) + ("s" if absi(dy) > 1 else ""), func(): dev_shift_year(ddy), 13))
+	v.add_child(h1)
+	var h2 := HBoxContainer.new()
+	h2.add_theme_constant_override("separation", 4)
+	for y in [1930, 1933, 1936, 1940, 1942, 1945, 1946, 1950, 1953, 1955, 1957, 1959]:
+		var yy: int = y
+		h2.add_child(_btn(str(y), func(): dev_set_year(yy), 12))
+	v.add_child(h2)
+	v.add_child(HSeparator.new())
+	# --- argent
+	v.add_child(_lbl("Argent", 14, GOLD))
+	var h3 := HBoxContainer.new()
+	h3.add_theme_constant_override("separation", 4)
+	h3.add_child(_btn("+1 000 $ caisse", func(): _dev_cash(1000.0), 12))
+	h3.add_child(_btn("+10 000 $ caisse", func(): _dev_cash(10000.0), 12))
+	h3.add_child(_btn("+10 000 $ Parrain", func(): _dev_parrain(10000.0), 12))
+	h3.add_child(_btn("+100 000 $ Parrain", func(): _dev_parrain(100000.0), 12))
+	v.add_child(h3)
+	var h3b := HBoxContainer.new()
+	h3b.add_theme_constant_override("separation", 4)
+	h3b.add_child(_btn("Pression à 0", func(): heat = 0.0, 12))
+	h3b.add_child(_btn("Preuves fédérales à 0", func(): empire.evidence = 0.0, 12))
+	h3b.add_child(_btn("+1 niveau de boss", func(): empire.add_xp("quartier", 6.0), 12))
+	v.add_child(h3b)
+	v.add_child(HSeparator.new())
+	# --- armes
+	v.add_child(_lbl("Donner une arme (gratuit, sans passer par l'armurerie)", 14, GOLD))
+	var h4 := HBoxContainer.new()
+	h4.add_theme_constant_override("separation", 6)
+	var wo := OptionButton.new()
+	wo.focus_mode = Control.FOCUS_NONE
+	wo.add_theme_font_size_override("font_size", 12)
+	for id in ED.EQUIP:
+		if ED.EQUIP[id]["slot"] == "arme":
+			wo.add_item(String(ED.EQUIP[id]["nom"]))
+			wo.set_item_metadata(wo.item_count - 1, id)
+	ui["dev_weapon"] = wo
+	var ib := HBoxContainer.new()
+	ui["dev_icon"] = ib
+	wo.item_selected.connect(func(_i): _dev_icon())
+	h4.add_child(ib)
+	h4.add_child(wo)
+	var to := OptionButton.new()
+	to.focus_mode = Control.FOCUS_NONE
+	to.add_theme_font_size_override("font_size", 12)
+	ui["dev_target"] = to
+	h4.add_child(to)
+	h4.add_child(_btn("Donner", _dev_give, 13))
+	v.add_child(h4)
+	v.add_child(_btn("+5 de chaque arme dans l'armurerie", _dev_armory, 12))
+
+
+func _toggle_dev() -> void:
+	ui["dev"].visible = not ui["dev"].visible
+	if ui["dev"].visible:
+		_dev_refresh()
+
+
+func _dev_refresh() -> void:
+	ui["dev_date"].text = "Date : %s" % date_text()
+	var to: OptionButton = ui["dev_target"]
+	to.clear()
+	to.add_item("Tous les hommes")
+	to.set_item_metadata(0, -2)
+	to.add_item("Le boss")
+	to.set_item_metadata(1, -1)
+	for m in empire.men:
+		to.add_item(String(m["nom"]))
+		to.set_item_metadata(to.item_count - 1, int(m["id"]))
+	_dev_icon()
+
+
+func _dev_icon() -> void:
+	var ib: HBoxContainer = ui["dev_icon"]
+	for ch in ib.get_children():
+		ch.queue_free()
+	var wo: OptionButton = ui["dev_weapon"]
+	if wo.selected >= 0:
+		ib.add_child(GUNS.icon(String(wo.get_item_metadata(wo.selected)), 72.0, 26.0))
+
+
+func dev_shift_year(dy: int) -> void:
+	dev_set_year(int(cal_date()[0]) + dy)
+
+
+func dev_set_year(y: int) -> void:
+	y = clampi(y, 1930, 1960)
+	var dt := cal_date()
+	cal_days = days_from_date(y, int(dt[1]), mini(int(dt[2]), 28))
+	# les journaux historiques déjà largement passés sont marqués comme lus (pas d'avalanche de unes)
+	for i in D.HIST_EVENTS.size():
+		var dd: Array = D.HIST_EVENTS[i]["date"]
+		if not (i in events_seen) and cal_days - days_from_date(dd[0], dd[1], dd[2]) > 60:
+			events_seen.append(i)
+	cur_step = eff_cal_step()
+	if audio != null:
+		audio.set_year(y)
+	empire.refresh()
+	_dev_refresh()
+	show_banner("Dev : nous sommes le %s." % date_text())
+
+
+func _dev_cash(a: float) -> void:
+	money += a
+	book("divers", a)
+	play_sfx("cash", -10.0)
+
+
+func _dev_parrain(a: float) -> void:
+	empire.parrain += a
+	play_sfx("cash", -10.0)
+	show_banner("Dev : +%s sur le compte du Parrain (%s)." % [_usd(a), _usd(empire.parrain)])
+	empire.refresh()
+
+
+func _dev_give() -> void:
+	var wo: OptionButton = ui["dev_weapon"]
+	var to: OptionButton = ui["dev_target"]
+	if wo.selected < 0 or to.selected < 0:
+		return
+	var w := String(wo.get_item_metadata(wo.selected))
+	var who := int(to.get_item_metadata(to.selected))
+	if who == -1:
+		empire.boss["arme"] = w
+	for m in empire.men:
+		if who == -2 or int(m["id"]) == who:
+			m["arme"] = w
+	empire.update_guards()
+	empire.refresh()
+	show_banner("Dev : %s donné(e) à %s." % [ED.EQUIP[w]["nom"], to.get_item_text(to.selected)])
+
+
+func _dev_armory() -> void:
+	for id in ED.EQUIP:
+		empire.armory[id] = int(empire.armory.get(id, 0)) + 5
+	empire.refresh()
+	show_banner("Dev : l'armurerie est pleine.")
 
 
 func _cheat_cash() -> void:
@@ -6940,7 +7126,7 @@ const LEDGER_NAMES := {
 	"racket": "Racket des quartiers", "speakeasies": "Speakeasies", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
-	"evenements": "Événements du bar", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
+	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
 	"personnel": "Personnel du bar", "hommes": "Hommes de main", "lieutenants": "Lieutenants", "loyers": "Loyers et charges", "publicite": "Publicité",
 	"corruption": "Pots-de-vin et contacts", "blanchiment": "Frais de blanchiment", "matieres": "Matières premières", "parrain": "Compte du Parrain (virements)",
 	"achats": "Achats et divers (mobilier, armes, immobilier…)",

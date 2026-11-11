@@ -165,6 +165,16 @@ const EQUIP := {
 	"bar_a2":   { "auto": true,"nom": "BAR M1918A2",             "slot": "arme", "prix": 320.0, "combat": 11, "annee": [1941, 1, 1], "info": "Le fusil-mitrailleur de l'escouade, avec bipied."},
 	"casque":   {"nom": "Casque M1 et gilet de toile", "slot": "protection", "prix": 120.0, "protection": 0.55, "annee": [1941, 9, 1], "info": "L'équipement du GI, revendu au marché noir."},
 	"flak":     {"nom": "Gilet pare-éclats M1 (« flak »)", "slot": "protection", "prix": 260.0, "protection": 0.75, "annee": [1943, 6, 1], "info": "Plaques d'acier au manganèse cousues dans la toile : conçu pour les équipages de bombardiers."},
+	# après-guerre et années 50
+	"model10":    {"nom": "Smith & Wesson Model 10", "slot": "arme", "prix": 60.0, "combat": 3, "annee": [1946, 1, 1], "info": "Le revolver de toutes les polices d'Amérique : facile à trouver, difficile à tracer."},
+	"detective":  {"nom": "Colt Detective Special", "slot": "arme", "prix": 70.0, "combat": 3, "annee": [1946, 6, 1], "info": "Canon court de 2 pouces : il disparaît dans une poche de veston."},
+	"ppk":        {"nom": "Walther PPK", "slot": "arme", "prix": 90.0, "combat": 3, "annee": [1946, 1, 1], "info": "Petit pistolet allemand rapporté d'Europe par les GI."},
+	"silencieux": {"nom": "Pistolet .22 à silencieux", "slot": "arme", "prix": 220.0, "combat": 4, "annee": [1950, 1, 1], "info": "L'arme des contrats « propres » : pas de bruit, pas de témoin."},
+	"lupara":     {"nom": "Fusil à canon scié (« lupara »)", "slot": "arme", "prix": 50.0, "combat": 5, "annee": [1946, 1, 1], "info": "La signature sicilienne des règlements de comptes."},
+	"auto5":      {"nom": "Browning Auto-5", "slot": "arme", "prix": 150.0, "combat": 6, "annee": [1947, 1, 1], "info": "Fusil de chasse semi-automatique : cinq coups de chevrotine."},
+	"carbine_sp": {"nom": "Carabine M1 (surplus)", "slot": "arme", "prix": 110.0, "combat": 7, "annee": [1946, 1, 1], "info": "Des milliers sortent des stocks de l'armée à prix cassé."},
+	"m3_sp":      {"nom": "Grease Gun M3 (surplus)", "slot": "arme", "prix": 260.0, "combat": 8, "auto": true, "annee": [1946, 6, 1], "info": "Arme automatique : rare, chère et très surveillée par le FBI."},
+	"gilet_mil":  {"nom": "Gilet pare-éclats M1952 (surplus de Corée)", "slot": "protection", "prix": 180.0, "protection": 0.6, "annee": [1952, 1, 1], "info": "Plaques de nylon et de fibre de verre, conçues pour les Marines en Corée."},
 }
 
 static func era_ok(d: Dictionary, cal: Array) -> bool:

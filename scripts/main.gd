@@ -1970,14 +1970,23 @@ func _day_night() -> void:
 		env.adjustment_saturation = 0.72 if grey else 0.88
 		env.adjustment_contrast = 1.12 if grey else 1.06
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
-	for l in lamps:
+	for l in lamps.duplicate():
+		if not is_instance_valid(l):
+			lamps.erase(l)
+			continue
 		l.light_energy = n * 2.2
 	var flick := 1.0 if randf() > 0.01 else 0.3
-	for e in shop_neons:
+	for e in shop_neons.duplicate():
+		if not is_instance_valid(e["label"]):
+			shop_neons.erase(e)
+			continue
 		var sc: Color = e["col"]
 		var k := (0.3 + n * 0.8) * (0.25 if e["flick"] and randf() < 0.04 else 1.0)
 		e["label"].modulate = Color(sc.r * k, sc.g * k, sc.b * k, 1.0)
-	for s in neon_signs:
+	for s in neon_signs.duplicate():
+		if not is_instance_valid(s):
+			neon_signs.erase(s)
+			continue
 		s.modulate = Color(0.6, 0.15, 0.12).lerp(Color(2.4, 0.5, 0.4), maxf(n, 0.2) * flick) if bar_open() else Color(0.2, 0.08, 0.08)
 
 

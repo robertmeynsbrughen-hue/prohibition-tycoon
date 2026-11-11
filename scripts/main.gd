@@ -62,7 +62,8 @@ var reputation := 1.0
 var prestige := 0
 var today := {}
 var cal_days := 0				   # jours depuis le 1er janvier 1930
-var cal_step := 7				   # jours de calendrier par journée de jeu
+var cal_step := 0				   # jours de calendrier par journée de jeu (0 : calé sur la campagne)
+var cur_step := 7                  # pas effectif de la journée en cours
 var events_seen: Array = []
 var licensed := false
 var weather := "clair"
@@ -322,6 +323,7 @@ func _ready() -> void:
 	if in_title:
 		return
 	story.after_load()
+	cur_step = eff_cal_step()
 	c3d.refresh()
 	if loaded:
 		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
@@ -2555,9 +2557,9 @@ func _after(y: int, m: int, d: int) -> bool:
 func date_text() -> String:
 	var dt := cal_date()
 	var mname: String = D.MONTHS[dt[1] - 1]
-	if cal_step == 1:
+	if cur_step == 1:
 		return "%s %d %s %d" % [D.WEEKDAYS[(2 + cal_days) % 7], dt[2], mname, dt[0]]
-	if cal_step == 7:
+	if cur_step < 14:
 		return "Semaine du %d %s %d" % [dt[2], mname, dt[0]]
 	return "%s %d" % [mname.capitalize(), dt[0]]
 
@@ -2586,7 +2588,7 @@ func _sun_times() -> Vector2:
 
 func holiday() -> String:
 	# une fête tombe-t-elle pendant la période affichée ?
-	for i in cal_step:
+	for i in cur_step:
 		var dt := date_from_days(cal_days + i)
 		for h in D.HOLIDAYS:
 			if h[0] == dt[1] and h[1] == dt[2]:
@@ -2718,13 +2720,20 @@ func wage_mult() -> float:
 	return (1.3 if _after(1941, 12, 7) else 1.0) * mod("salaires")
 
 
+func eff_cal_step() -> int:
+	if cal_step != 0:
+		return cal_step
+	return int(story.cal_pace()) if story != null else 7
+
+
 func _new_calendar_day() -> void:
-	cal_days += cal_step
+	cal_days += cur_step
+	cur_step = eff_cal_step()
 	_roll_weather()
 	_check_events()
 	var h := holiday()
 	if h != "":
-		show_banner("C'est %s ! Plus de monde au bar cette %s." % [D.HOLIDAY_NAME[h], "semaine" if cal_step == 7 else "période"])
+		show_banner("C'est %s ! Plus de monde au bar cette %s." % [D.HOLIDAY_NAME[h], "semaine" if cur_step <= 7 else "période"])
 	_update_decorations()
 
 
@@ -2989,6 +2998,7 @@ func buy_license() -> void:
 
 func set_cal_step(s: int) -> void:
 	cal_step = s
+	cur_step = eff_cal_step()
 	show_banner("Rythme du calendrier : " + D.CAL_STEPS[s])
 	_refresh_menu()
 
@@ -5631,9 +5641,9 @@ func load_game() -> bool:
 	reputation = float(d.get("reputation", 1.0))
 	is_open = bool(d.get("is_open", true))
 	cal_days = int(d.get("cal_days", cal_days))
-	cal_step = int(d.get("cal_step", 7))
+	cal_step = int(d.get("cal_step", 0))
 	if not D.CAL_STEPS.has(cal_step):
-		cal_step = 7
+		cal_step = 0
 	events_seen = []
 	for e in d.get("events_seen", []):
 		events_seen.append(int(e))

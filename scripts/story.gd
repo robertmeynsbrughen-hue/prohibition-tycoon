@@ -27,7 +27,13 @@ const ACTS := [
 		"prime": 10000.0},
 ]
 
+# chaque acte a son époque : le calendrier avance plus ou moins vite pour que l'acte se termine vers la fin de son époque
+const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2]}
+const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945"}
+const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80}     # journées de jeu prévues par acte (≈ 15 h de campagne)
+
 var main
+var act_day := 0                # journée où l'acte en cours a commencé
 var act := 1                    # 1 à 4 ; 5 = campagne terminée
 var done: Array = []            # buts atteints de l'acte en cours
 var sandbox := false            # après la victoire : partie sans fin
@@ -78,6 +84,19 @@ func setup(m) -> void:
 	h.add_theme_constant_override("separation", 16)
 	v.add_child(h)
 	ui["end_btns"] = h
+
+
+func cal_pace() -> int:
+	# jours de calendrier par journée de jeu : on vise la fin de l'époque de l'acte au bout du temps prévu
+	if act > 4 or sandbox:
+		return 7
+	var e: Array = ERAS[act]
+	var rem_cal: int = main.days_from_date(int(e[0]), int(e[1]), int(e[2])) - int(main.cal_days)
+	if rem_cal <= 0:
+		return 1                 # l'époque est finie mais l'acte non : le temps ralentit jusqu'à ce que tu le termines
+	var elapsed := int(main.day) - act_day
+	var rem_days := maxi(int(EXPECT_DAYS[act] * 0.3), int(EXPECT_DAYS[act]) - elapsed)
+	return clampi(int(round(float(rem_cal) / float(rem_days))), 3, 40)
 
 
 func act_data() -> Dictionary:
@@ -157,6 +176,7 @@ func _next_act() -> void:
 	main.money += prime
 	main.empire.add_xp("quartier", 1.5 + act * 0.5)
 	act += 1
+	act_day = int(main.day)
 	done = []
 	main.play_sfx("cash")
 	if act > 4:
@@ -174,7 +194,7 @@ func _refresh_panel() -> void:
 		main.ui["camp_goals"].text = ""
 		return
 	var ad := act_data()
-	main.ui["camp_title"].text = ad["titre"]
+	main.ui["camp_title"].text = "%s (%s)" % [ad["titre"], ERA_NAMES[act]]
 	var lines := []
 	for g in ad["buts"]:
 		var gid: String = g[0]
@@ -242,11 +262,12 @@ func _hide_end() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"act": act, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
+	return {"act": act, "act_day": act_day, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
 
 
 func load_data(d: Dictionary) -> void:
 	act = clampi(int(d.get("act", 1)), 1, 5)
+	act_day = int(d.get("act_day", 0))
 	done = []
 	for g in d.get("done", []):
 		done.append(String(g))

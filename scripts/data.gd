@@ -127,7 +127,7 @@ const MONTHS := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet
 const WEEKDAYS := ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 const START_DATE := [1930, 3, 3]          # lundi 3 mars 1930
 # rythme : combien de jours du calendrier passent à chaque journée de jeu
-const CAL_STEPS := {1: "1 jour par journée (réaliste)", 7: "1 semaine par journée (conseillé)", 30: "1 mois par journée (rapide)"}
+const CAL_STEPS := {0: "Calé sur la campagne (conseillé)", 1: "1 jour par journée (réaliste)", 7: "1 semaine par journée", 30: "1 mois par journée (rapide)"}
 const LICENSE_PRICE := 500.0
 const LICENSE_TAX := 0.15
 

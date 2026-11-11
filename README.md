@@ -368,6 +368,15 @@ Chaque matin, l'argent blanchi par tes façades part sur le compte personnel du 
 
 Le prestige du Parrain apparaît dans le bilan de fin de partie.
 
+### Une campagne calée sur l'Histoire
+Chaque acte a son époque :
+- acte I : 1930-1931 ;
+- acte II : 1932-1933, jusqu'à la fin de la Prohibition ;
+- acte III : 1934-1938 ;
+- acte IV : 1939-1945.
+
+Avec le rythme « Calé sur la campagne », réglage par défaut dans les Options, le calendrier avance de 3 à 40 jours par journée de jeu, pour que chaque acte se termine vers la fin de son époque. Si l'époque est finie avant l'acte, le temps ralentit à 1 jour par journée jusqu'à ce que tu le termines. Durée visée : environ 180 journées de jeu, soit 15 à 20 heures, pour une victoire vers 1945. Après la victoire, le calendrier avance d'une semaine par journée.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

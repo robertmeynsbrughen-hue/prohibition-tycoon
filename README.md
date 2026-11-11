@@ -316,7 +316,7 @@ Tu peux aussi monter un **contrat sur un chef rival** (carte → quartier rival,
 
 Tes hommes voyagent d'une ville à l'autre, et l'alcool des speakeasies de Detroit et New York part par le train.
 
-**Les années 40.** Selon le calendrier, de nouvelles voitures apparaissent (Lincoln Continental 1940, Ford 1941, Cadillac 62, Dodge « Command Car »), ainsi que des armes de la Seconde Guerre mondiale (Colt 1911, M1 Garand, carabine M1, Thompson M1A1, Grease Gun, BAR, casque M1, gilet pare-éclats). Le trafic de la rue change aussi avec les années.
+**Les années 40.** Selon le calendrier, de nouvelles voitures apparaissent (Lincoln Continental 1940, Ford 1941, Mercedes-Benz 540K, Dodge « Command Car »), ainsi que des armes de la Seconde Guerre mondiale (Colt 1911, M1 Garand, carabine M1, Thompson M1A1, Grease Gun, BAR, casque M1, gilet pare-éclats). Le trafic de la rue change aussi avec les années.
 
 **Améliorations.**
 - Entrepôt agrandi vers la ruelle (1 500 $) : +100 places et 4 distillateurs de plus.

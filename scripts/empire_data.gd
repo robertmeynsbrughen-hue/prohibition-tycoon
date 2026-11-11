@@ -228,6 +228,6 @@ const VEHICLES := {
 	# les années 40 : débloquées par le calendrier
 	"lincoln40": {"nom": "Lincoln Continental 1940", "prix": 1300.0, "attaque": 4, "protection": 3, "modele": "lincoln40", "annee": [1939, 10, 1], "col": Color(0.1, 0.12, 0.2), "col2": Color(0.85, 0.82, 0.72), "info": "Long capot, roue de secours sur le coffre : l'élégance moderne."},
 	"ford41":   {"nom": "Ford Super De Luxe 1941", "prix": 650.0, "attaque": 4, "protection": 2, "modele": "ford41", "annee": [1940, 10, 1], "col": Color(0.28, 0.06, 0.06), "info": "Le V8 nouvelle génération : rapide et discrète."},
-	"cadillac41": {"nom": "Cadillac Series 62 (1941)", "prix": 1800.0, "attaque": 5, "protection": 7, "modele": "cadillac41", "annee": [1940, 10, 1], "col": Color(0.02, 0.02, 0.025), "info": "Calandre en caisson et jupes d'ailes : la voiture des parrains de l'après-guerre."},
+	"mercedes40": {"nom": "Mercedes-Benz 540K (1940)", "prix": 2000.0, "attaque": 6, "protection": 6, "modele": "mercedes40", "annee": [1940, 1, 1], "col": Color(0.1, 0.1, 0.11), "col2": Color(0.55, 0.48, 0.38), "info": "Le cabriolet allemand le plus cher du monde : calandre chromée, échappements apparents, roue de secours dans l'aile. Rien n'impressionne plus un juge."},
 	"dodge_wc": {"nom": "Dodge WC « Command Car » (surplus de l'armée)", "prix": 1100.0, "attaque": 5, "protection": 9, "modele": "dodge_wc", "annee": [1942, 6, 1], "col": Color(0.24, 0.27, 0.16), "col2": Color(0.55, 0.5, 0.36), "info": "Un véhicule de commandement « égaré » d'une base de l'armée. Increvable."},
 }

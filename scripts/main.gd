@@ -2251,7 +2251,7 @@ func _spawn_car() -> void:
 		c = P.truck(level0, pos, rot, randf() < 0.5)
 	elif _after(1940, 10, 1) and randf() < 0.45:
 		# les années 40 : les nouvelles carrosseries arrondies envahissent les rues
-		c = P.ford41(level0, pos, rot, rc) if randf() < 0.7 else P.cadillac41(level0, pos, rot, rc)
+		c = P.ford41(level0, pos, rot, rc) if randf() < 0.7 else P.lincoln40(level0, pos, rot, rc)
 	elif _after(1934, 1, 1) and randf() < 0.25:
 		c = P.ford_v8(level0, pos, rot, rc)
 	else:
@@ -5428,8 +5428,9 @@ func build_boss_car() -> void:
 			cadillac = P.duesenberg(level0, pos, PI, col, col2)
 		"ford41":
 			cadillac = P.ford41(level0, pos, PI, col)
-		"cadillac41":
-			cadillac = P.cadillac41(level0, pos, PI, col)
+		"mercedes40":
+			var col5: Color = vd.get("col2", Color(0.55, 0.48, 0.38))
+			cadillac = P.mercedes40(level0, pos, PI, col, col5)
 		"lincoln40":
 			var col3: Color = vd.get("col2", Color(0.8, 0.78, 0.7))
 			cadillac = P.lincoln40(level0, pos, PI, col, col3)

@@ -529,7 +529,7 @@ func eff_opinion(r: String) -> float:
 	var o := float(rel[r]["opinion"])
 	if r == "novak":
 		o += emp.owned().size() * 3.0
-	return o
+	return o + emp.coll_bonus("opinion")
 
 
 func etat(r: String) -> String:

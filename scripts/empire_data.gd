@@ -38,6 +38,25 @@ const DISTRICTS := {
 	"brooklyn_docks":  {"nom": "Docks de Brooklyn", "ville": "newyork", "rect": [536, 310, 258, 145], "richesse": 2, "police": 1, "owner": "marchetti", "bonus": "rhum"},
 }
 
+# ------------------------------------------------------------------ la collection du Parrain (achetée sur son compte personnel)
+# prestige : score du Parrain ; effets : preuves (−x % de preuves fédérales), acquit (+x au procès), rep (réputation, une fois),
+# loyaute (+x / jour pour tous les hommes), heat_decay (la pression retombe plus vite), opinion (diplomatie)
+const COLLECTION := {
+	"rolls":      {"cat": "voiture", "nom": "Rolls-Royce Phantom II", "prix": 3000.0, "prestige": 15, "rep": 0.03, "effet": "réputation +3 %", "une": "une Rolls-Royce", "info": "Carrosserie anglaise faite à la main, chauffeur en livrée compris."},
+	"hispano":    {"nom": "Hispano-Suiza J12", "cat": "voiture", "prix": 6000.0, "prestige": 25, "rep": 0.05, "effet": "réputation +5 %", "une": "une Hispano-Suiza", "info": "Douze cylindres, une cigogne en argent sur le bouchon de radiateur : la voiture des rois."},
+	"bugatti":    {"nom": "Bugatti Type 57 Atlantic", "cat": "voiture", "prix": 12000.0, "prestige": 45, "rep": 0.08, "annee": [1936, 6, 1], "effet": "réputation +8 %", "une": "une Bugatti", "info": "Une carrosserie rivetée en forme de goutte d'eau. Il n'en existe que quatre au monde."},
+	"impression": {"nom": "Paysage impressionniste (Giverny)", "cat": "art", "prix": 2500.0, "prestige": 12, "acquit": 0.03, "effet": "procès +3 %", "une": "une toile de maître", "info": "Des nymphéas sous la lumière du matin. Les juges et les sénateurs adorent dîner devant."},
+	"renaissance": {"nom": "Portrait de la Renaissance italienne", "cat": "art", "prix": 7000.0, "prestige": 30, "acquit": 0.05, "effet": "procès +5 %", "une": "un tableau de la Renaissance", "info": "Acheté à un comte ruiné de Florence. « Un placement », dit le Parrain."},
+	"stradivarius": {"nom": "Violon Stradivarius", "cat": "art", "prix": 9000.0, "prestige": 35, "opinion": 10.0, "effet": "diplomatie +10", "une": "un Stradivarius", "info": "Prêté pour un soir à l'orchestre symphonique : les autres parrains en parlent encore."},
+	"ming":       {"nom": "Vase de la dynastie Ming", "cat": "art", "prix": 4000.0, "prestige": 18, "loyaute": 0.3, "effet": "loyauté +0,3 / jour", "une": "un vase Ming", "info": "Les hommes le regardent avec respect. Celui qui le casse finit dans le lac."},
+	"cicero":     {"nom": "Appartement discret à Cicero", "cat": "planque", "prix": 1500.0, "prestige": 5, "preuves": 0.08, "effet": "preuves −8 %", "une": "une planque", "info": "Deux pièces au-dessus d'une blanchisserie. On y cache les livres de comptes."},
+	"wisconsin":  {"nom": "Chalet au bord d'un lac du Wisconsin", "cat": "planque", "prix": 3500.0, "prestige": 10, "preuves": 0.1, "heat_decay": 0.15, "effet": "preuves −10 %, pression −15 % plus vite", "une": "un chalet", "info": "Une cabane de bois avec une tour de guet et une piste pour les hydravions."},
+	"havane":     {"nom": "Villa à La Havane", "cat": "planque", "prix": 8000.0, "prestige": 25, "preuves": 0.12, "acquit": 0.05, "effet": "preuves −12 %, procès +5 %", "une": "une villa à Cuba", "info": "Rhum, casinos et pas d'extradition : la meilleure assurance contre l'agent Kane."},
+	"oakpark":    {"nom": "Maison bourgeoise à Oak Park", "cat": "propriete", "prix": 4000.0, "prestige": 15, "rep": 0.04, "loyaute": 0.2, "effet": "réputation +4 %, loyauté +0,2 / jour", "une": "une maison à Oak Park", "info": "Une pelouse, une clôture blanche et des voisins qui ne posent pas de questions."},
+	"lakeforest": {"nom": "Manoir de Lake Forest", "cat": "propriete", "prix": 15000.0, "prestige": 50, "rep": 0.08, "opinion": 15.0, "loyaute": 0.4, "effet": "réputation +8 %, diplomatie +15, loyauté +0,4 / jour", "une": "un manoir à Lake Forest", "info": "Vingt-deux pièces, une piscine, un court de tennis et des réceptions où se pressent le maire et les juges."},
+	"palmbeach":  {"nom": "Domaine de Palm Beach (Floride)", "cat": "propriete", "prix": 30000.0, "prestige": 80, "rep": 0.1, "heat_decay": 0.25, "acquit": 0.05, "effet": "réputation +10 %, pression −25 % plus vite, procès +5 %", "une": "un domaine en Floride", "info": "Une villa méditerranéenne face à l'océan, avec un yacht amarré au ponton. Le rêve américain, version Parrain."},
+}
+
 # ------------------------------------------------------------------ les villes
 const CITIES := {
 	"chicago": {"nom": "Chicago", "home": "maxwell", "prix": 0.0, "acte": 1, "eau": "LAC MICHIGAN",

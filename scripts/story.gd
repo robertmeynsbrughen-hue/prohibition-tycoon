@@ -192,7 +192,8 @@ func _bilan() -> String:
 	var lines := [
 		"Le boss : %s" % emp.boss_name(),
 		"Jours de règne : %d (jusqu'au %s)" % [days, main.date_text()],
-		"Fortune : %s · argent sale : %s" % [main._usd(main.money), main._usd(emp.dirty)],
+		"Fortune : %s en caisse · %s sur le compte du Parrain · argent sale : %s" % [main._usd(main.money), main._usd(emp.parrain), main._usd(emp.dirty)],
+		"Prestige du Parrain : %d (%d objet(s) de collection)" % [emp.parrain_score(), emp.collection.size()],
 		"Quartiers tenus : %d (Chicago %d · Detroit %d · New York %d)" % [emp.owned(false).size(), goal_value("quartiers_chicago") + 1, goal_value("quartiers_detroit"), goal_value("quartiers_newyork")],
 		"Hommes de main : %d · boss niveau %d" % [emp.men.size(), emp.level],
 		"Verres servis : %d · chefs rivaux éliminés : %d" % [int(main.obj_stat("verres")), int(main.stats.get("chefs", 0))],

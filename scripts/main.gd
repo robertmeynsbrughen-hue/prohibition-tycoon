@@ -1836,7 +1836,7 @@ func _process(delta: float) -> void:
 		pol._runs_process()
 		_speak_life(delta * speed_mult)
 		_shuttle_dispatch()
-		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")) * float(pol.mult("heat_decay")))
+		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")) * float(pol.mult("heat_decay")) * (1.0 + empire.coll_bonus("heat_decay")))
 		if heat >= 100.0 and not licensed:
 			_police_raid()
 		if pianist_playing():

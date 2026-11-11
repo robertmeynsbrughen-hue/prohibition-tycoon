@@ -354,6 +354,20 @@ Tes hommes voyagent d'une ville à l'autre, et l'alcool des speakeasies de Detro
   - New York : le Bowery Social Club, le métro aérien qui passe au-dessus de la rue, les escaliers de secours et les gratte-ciel Art déco à l'horizon.
 - **La Mercedes-Benz 540K (1940)** remplace la Cadillac 62 parmi les voitures des années 40.
 
+### Le compte du Parrain (Famille → Compte du Parrain)
+Chaque matin, l'argent blanchi par tes façades part sur le compte personnel du boss. C'est de l'argent propre, à l'abri des fédéraux.
+- **Réglages :** tu choisis la part versée au compte (0 à 100 %). Tu peux aussi reverser de l'argent dans la caisse de Joe's à tout moment.
+- **Ce que le compte achète :** des objets de collection, qui donnent du prestige au Parrain et des bonus permanents.
+
+| Catégorie | Exemples | Effets |
+|---|---|---|
+| Voitures de collection | Rolls-Royce, Hispano-Suiza, Bugatti Atlantic | réputation |
+| Œuvres d'art | toile impressionniste, portrait de la Renaissance, Stradivarius, vase Ming | procès, diplomatie, loyauté |
+| Planques | Cicero, chalet du Wisconsin, villa à La Havane | moins de preuves fédérales, la pression retombe plus vite |
+| Propriétés | Oak Park, manoir de Lake Forest, domaine de Palm Beach | réputation, diplomatie, loyauté, pression, procès |
+
+Le prestige du Parrain apparaît dans le bilan de fin de partie.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

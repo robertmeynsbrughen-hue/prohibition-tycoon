@@ -44,6 +44,9 @@ var boss_car := "cadillac"
 var trial := {}                 # procès fédéral en préparation
 var convictions := 0            # condamnations du boss (3 = fin de partie)
 var speak_rev_today := 0.0
+var parrain := 0.0              # compte personnel du Parrain (argent propre)
+var parrain_share := 1.0        # part de l'argent blanchi versée au compte
+var collection: Array = []      # objets de collection achetés
 var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
@@ -744,6 +747,8 @@ func _fed_daily() -> void:
 		gain -= 0.4
 	if kane_discredit > int(main.day) and gain > 0.0:
 		gain *= 0.5
+	if gain > 0.0:
+		gain *= maxf(0.5, 1.0 - coll_bonus("preuves"))
 	evidence = clampf(evidence + gain, 0.0, 100.0)
 	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
 		_indict()
@@ -837,7 +842,7 @@ func trial_chance() -> float:
 				ch += 0.15
 			"protege":
 				ch -= 0.05
-	ch += press_jury
+	ch += press_jury + coll_bonus("acquit")
 	ch -= float(trial["fuite"]) + 0.05 * convictions
 	return clampf(ch, 0.05, 0.95)
 
@@ -1173,6 +1178,105 @@ func _valentine_outrage(text: String) -> void:
 		rivals[k]["rancune"] = maxf(0.0, float(rivals[k].get("rancune", 0.0)) - 20.0)
 
 
+# ================================================================== LE COMPTE DU PARRAIN : FORTUNE PERSONNELLE ET COLLECTION
+
+func parrain_score() -> int:
+	var s := 0
+	for id in collection:
+		s += int(E.COLLECTION[id]["prestige"])
+	return s
+
+
+func coll_bonus(key: String) -> float:
+	var v := 0.0
+	for id in collection:
+		v += float(E.COLLECTION[id].get(key, 0.0))
+	return v
+
+
+func buy_collection(id: String) -> void:
+	var cd: Dictionary = E.COLLECTION[id]
+	var cost := float(cd["prix"]) * float(main.era_price_mult())
+	if collection.has(id) or parrain < cost or not era_ok(cd):
+		return
+	parrain -= cost
+	collection.append(id)
+	if cd.has("rep"):
+		main.reputation = minf(1.5, float(main.reputation) + float(cd["rep"]))
+	main.play_sfx("cash")
+	main.show_banner("Le Parrain s'offre : %s." % cd["nom"])
+	if int(cd["prestige"]) >= 30:
+		main.headline("LE PATRON DE JOE'S S'OFFRE %s" % String(cd["une"]).to_upper(), String(cd["info"]))
+	add_xp("investissement")
+	refresh()
+
+
+func set_parrain_share(v: float) -> void:
+	parrain_share = clampf(v, 0.0, 1.0)
+	refresh()
+
+
+func parrain_to_cash(amount: float) -> void:
+	var a := minf(amount, parrain)
+	if a <= 0.0:
+		return
+	parrain -= a
+	main.money += a
+	main.show_banner("%s reversés du compte du Parrain dans la caisse de Joe's (de l'argent propre)." % main._usd(a))
+	refresh()
+
+
+func _tab_parrain(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Le compte du Parrain — %s" % main._usd(parrain), 22, GOLD))
+	c.add_child(main._wrap("Un compte à la First National, au nom de %s. Chaque matin, l'argent blanchi par tes façades y est versé : c'est ta fortune personnelle, propre et à l'abri des fédéraux. Elle sert à acheter ce qui fait un vrai parrain : voitures de collection, œuvres d'art, planques et propriétés. Prestige du Parrain : %d." % [boss_name(), parrain_score()], 13, MUTED))
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 6)
+	sh.add_child(main._lbl("Part de l'argent blanchi versée au compte :", 14))
+	for v in [0.0, 0.25, 0.5, 0.75, 1.0]:
+		var fv: float = v
+		var b = main._btn("%d %%" % int(v * 100), func(): set_parrain_share(fv), 13)
+		b.toggle_mode = true
+		b.button_pressed = absf(parrain_share - v) < 0.01
+		sh.add_child(b)
+	c.add_child(sh)
+	var tr := HBoxContainer.new()
+	tr.add_theme_constant_override("separation", 6)
+	tr.add_child(main._lbl("Reverser dans la caisse :", 14))
+	for a in [500.0, 2000.0]:
+		var fa: float = a * float(main.era_price_mult())
+		var tb = main._btn(main._usd(fa), func(): parrain_to_cash(fa), 13)
+		tb.disabled = parrain < fa
+		tr.add_child(tb)
+	var allb = main._btn("Tout", func(): parrain_to_cash(parrain), 13)
+	allb.disabled = parrain <= 0.0
+	tr.add_child(allb)
+	c.add_child(tr)
+	var cats := {"voiture": "Voitures de collection", "art": "Œuvres d'art et objets précieux", "planque": "Planques", "propriete": "Propriétés"}
+	for cat in cats:
+		c.add_child(HSeparator.new())
+		c.add_child(main._lbl(cats[cat], 18, GOLD))
+		for id in E.COLLECTION:
+			var cd: Dictionary = E.COLLECTION[id]
+			if cd["cat"] != cat:
+				continue
+			var iid: String = id
+			var r := HBoxContainer.new()
+			r.add_theme_constant_override("separation", 10)
+			r.add_child(_fixed(main._lbl(cd["nom"], 15, GOLD if collection.has(id) else CREAM), 300))
+			r.add_child(_fixed(main._lbl(String(cd["effet"]), 12, GREEN), 230))
+			if collection.has(id):
+				r.add_child(_fixed(main._lbl("✓ dans ta collection", 13, GREEN), 170))
+			elif not era_ok(cd):
+				r.add_child(_fixed(main._lbl("🔒 en vente en %s" % era_text(cd), 13, MUTED), 170))
+			else:
+				var cost := float(cd["prix"]) * float(main.era_price_mult())
+				var b2 = main._btn("Acheter · %s" % main._usd(cost), func(): buy_collection(iid), 13)
+				b2.disabled = parrain < cost
+				r.add_child(_fixed(b2, 170))
+			r.add_child(main._lbl(cd["info"], 12, MUTED))
+			c.add_child(r)
+
+
 # ================================================================== RANCUNE, VENDETTAS ET CONTRATS SUR LES CHEFS
 
 func add_rancune(r: String, amount: float) -> void:
@@ -1353,7 +1457,14 @@ func on_day() -> String:
 		main.money -= fee
 		dirty -= amt
 		add_xp("verre", amt / 50.0)
-		parts.append("%s blanchis" % main._usd(amt))
+		var to_acc := minf((amt - fee) * parrain_share, maxf(0.0, main.money))
+		main.money -= to_acc
+		parrain += to_acc
+		parts.append("%s blanchis%s" % [main._usd(amt), (" (%s versés au compte du Parrain)" % main._usd(to_acc)) if to_acc > 0.0 else ""])
+	var lb := coll_bonus("loyaute")
+	if lb > 0.0:
+		for m in men:
+			m["loyaute"] = minf(100.0, float(m["loyaute"]) + lb)
 	dirty = clampf(dirty, 0.0, maxf(main.money, 0.0))
 	_fed_daily()
 	_rivals_day()
@@ -2837,7 +2948,7 @@ func _build_ui() -> void:
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 8)
 	h2.alignment = BoxContainer.ALIGNMENT_END
-	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"]]:
+	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["parrain", "Compte du Parrain"]]:
 		var tid2: String = t2[0]
 		var b2 = main._btn(t2[1], func(): open(tid2), 15)
 		b2.toggle_mode = true
@@ -2938,6 +3049,8 @@ func refresh() -> void:
 			pol.tab_diplomacy(c)
 		"affaires":
 			pol.tab_business(c)
+		"parrain":
+			_tab_parrain(c)
 		"garage":
 			_tab_garage(c)
 		"finances":
@@ -3328,7 +3441,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "press_cd": press_cd, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -3361,6 +3474,12 @@ func load_data(d: Dictionary) -> void:
 	cities_open = ["chicago"]
 	convictions = int(d.get("convictions", 0))
 	press_cd = int(d.get("press_cd", 0))
+	parrain = float(d.get("parrain", 0.0))
+	parrain_share = float(d.get("parrain_share", 1.0))
+	collection = []
+	for ci in d.get("collection", []):
+		if E.COLLECTION.has(String(ci)):
+			collection.append(String(ci))
 	kane_discredit = int(d.get("kane_discredit", 0))
 	press_jury = float(d.get("press_jury", 0.0))
 	stv_year = int(d.get("stv_year", 0))

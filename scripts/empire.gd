@@ -548,6 +548,33 @@ func win_chance(k: String, with_boss := false) -> float:
 	return clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
 
 
+func is_auto(m: Dictionary) -> bool:
+	var w := String(m.get("arme", ""))
+	return w != "" and E.EQUIP.has(w) and bool(E.EQUIP[w].get("auto", false))
+
+
+func gun_law_check(team: Array, k: String) -> void:
+	# lois locales sur les armes : à Detroit (1927) les armes automatiques, à New York (loi Sullivan) toute arme de poing
+	var c := city_of(k)
+	if c == "chicago":
+		return
+	var caught := []
+	for m in team:
+		if typeof(m) != TYPE_DICTIONARY or not men.has(m) or m["poste"] != "libre":
+			continue
+		var armed := String(m.get("arme", "")) != ""
+		var p := 0.0
+		if c == "detroit" and is_auto(m):
+			p = 0.15
+		elif c == "newyork" and armed:
+			p = 0.25 if is_auto(m) else 0.12
+		if p > 0.0 and randf() < p * (0.5 if pol.has_contact("procureur") else 1.0):
+			_arrest(m, "un contrôle de police (port d'arme illégal)")
+			caught.append(String(m["nom"]))
+	if not caught.is_empty():
+		main.show_banner("Port d'arme illégal à %s : %s arrêté(s) (Famille → Hommes de main pour la caution)." % [E.CITIES[c]["nom"], ", ".join(caught)])
+
+
 func boss_on_mission() -> bool:
 	for ms in missions:
 		if bool(ms.get("boss", false)):
@@ -612,6 +639,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 		main.show_banner("Tes hommes reviennent de %s : une autre famille y est passée avant eux." % nm)
 		return
 	var with_boss := bool(ms.get("boss", false))
+	gun_law_check(team, k)
 	if with_boss and main.cadillac != null:
 		main.cadillac.visible = true
 	var atk := power(team) + (boss_power() if with_boss else 0.0)
@@ -772,7 +800,7 @@ func _fed_daily() -> void:
 	if kane_discredit > int(main.day) and gain > 0.0:
 		gain *= 0.5
 	if gain > 0.0:
-		gain *= maxf(0.5, 1.0 - coll_bonus("preuves"))
+		gain *= maxf(0.5, 1.0 - coll_bonus("preuves")) * float(main.traf.evidence_mult())
 	evidence = clampf(evidence + gain, 0.0, 100.0)
 	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
 		_indict()
@@ -2148,7 +2176,7 @@ func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	var bz := D.BACK_Z
 	var ours: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-62, 0, bz + 1.5), 0.0)
 	var theirs := _rival_car(Vector3(58, 0, bz - 1.5), PI)
-	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "car_a": ours, "car_b": theirs,
+	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "team": attackers, "car_a": ours, "car_b": theirs,
 		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": [],
 		"boss": with_boss, "boss_g": null,
 		"path": [Vector3(-6.0, 0, 4.4), Vector3(-15.5, 0, 4.4), Vector3(-15.5, 0, bz + 1.5), Vector3(-37.0, 0, bz + 1.5)],
@@ -2295,6 +2323,7 @@ func _battle_result() -> void:
 	for m2 in men:
 		if m2["poste"] == "libre":
 			m2["loyaute"] = clampf(float(m2["loyaute"]) + (8.0 if scene["win"] else -6.0), 0.0, 100.0)
+	gun_law_check(scene.get("team", []), k)
 	update_guards()
 
 
@@ -2666,6 +2695,11 @@ func era_ok(d: Dictionary) -> bool:
 	return E.era_ok(d, main.cal_date())
 
 
+func nfa_mult(d: Dictionary) -> float:
+	# National Firearms Act (26 juin 1934) : 200 $ de taxe par arme automatique
+	return 1.5 if bool(d.get("auto", false)) and main._after(1934, 6, 26) else 1.0
+
+
 func era_text(d: Dictionary) -> String:
 	var a: Array = d.get("annee", [1930, 1, 1])
 	return "%s %d" % [D.MONTHS[int(a[1]) - 1], int(a[0])]
@@ -2674,7 +2708,7 @@ func era_text(d: Dictionary) -> String:
 func buy_equip(id: String) -> void:
 	if not era_ok(E.EQUIP[id]):
 		return
-	var cost := float(E.EQUIP[id]["prix"]) * float(main.era_price_mult())
+	var cost := float(E.EQUIP[id]["prix"]) * float(main.era_price_mult()) * nfa_mult(E.EQUIP[id])
 	if main.money < cost:
 		main.show_banner("Pas assez d'argent pour ça.")
 		return
@@ -2806,7 +2840,7 @@ func _tab_market(c: VBoxContainer) -> void:
 		var eff := ("+%d combat" % int(ed["combat"])) if ed["slot"] == "arme" else ("−%d %% de risque" % int(float(ed["protection"]) * 100))
 		r.add_child(_fixed(main._lbl(eff, 14, GREEN), 140))
 		r.add_child(_fixed(main._lbl("en stock : %d" % int(armory.get(id, 0)), 14), 110))
-		var price := float(ed["prix"]) * float(main.era_price_mult())
+		var price := float(ed["prix"]) * float(main.era_price_mult()) * nfa_mult(ed)
 		if not era_ok(ed):
 			r.add_child(main._lbl("🔒 arrive en %s" % era_text(ed), 13, MUTED))
 		else:
@@ -2972,7 +3006,7 @@ func _build_ui() -> void:
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 8)
 	h2.alignment = BoxContainer.ALIGNMENT_END
-	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["parrain", "Compte du Parrain"]]:
+	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["trafics", "Trafics"], ["parrain", "Compte du Parrain"]]:
 		var tid2: String = t2[0]
 		var b2 = main._btn(t2[1], func(): open(tid2), 15)
 		b2.toggle_mode = true
@@ -3075,6 +3109,8 @@ func refresh() -> void:
 			pol.tab_business(c)
 		"parrain":
 			_tab_parrain(c)
+		"trafics":
+			main.traf.tab(c)
 		"garage":
 			_tab_garage(c)
 		"finances":
@@ -3236,6 +3272,7 @@ func _city_panel(side: VBoxContainer) -> void:
 	side.add_child(main._lbl(cd["nom"], 22, GOLD))
 	side.add_child(main._wrap(cd["info"], 13, MUTED, 260))
 	side.add_child(main._wrap("Ta base serait %s : impossible à prendre, et le point de départ de tes conquêtes. Tes hommes de main voyagent entre les villes ; l'alcool des speakeasies part par le train de nuit." % E.DISTRICTS[cd["home"]]["nom"], 13, CREAM, 260))
+	side.add_child(main._wrap("Armes : " + String(cd["armes"]), 12, Color(1.0, 0.7, 0.4), 260))
 	var reason := city_lock_reason(city)
 	var cc: String = city
 	var b = main._btn("S'installer à %s · %s" % [cd["nom"], main._usd(float(cd["prix"]) * float(main.era_price_mult()))], func(): open_city(cc), 15)

@@ -405,6 +405,24 @@ S'ils ne sont plus payés, ils se vengent.
 | Accord douanier avec le Canada | contrebande 25 % moins chère, saisies divisées par deux |
 | Loi d'amnistie générale | tes hommes emprisonnés sont libérés et une condamnation du boss est effacée |
 
+### Les trafics (Famille → Trafics)
+
+| Trafic | Comment ça marche |
+|---|---|
+| Loterie clandestine (« numbers ») | Tu recrutes des runners quartier par quartier. Les quartiers pauvres rapportent le plus. Il arrive que le numéro gagnant sorte et que la banque paie. |
+| Prêt usuraire | Trois commerçants aux abois demandent un prêt à rembourser avec 60 % d'intérêts en 14 jours. Si l'un ne paie pas, envoie un homme le « convaincre ». |
+| Racket syndical | Le syndicat des projectionnistes de cinéma (à partir de 1934, 5 quartiers) et le syndicat du bâtiment (à partir de 1936, 7 quartiers, ×1,5 pendant la guerre). |
+| Marché noir du rationnement (1942-1946) | Imprimerie de faux tickets (jusqu'à 3 presses), réseau de revente (nylon, cigarettes, viande) et camions-citernes détournés. Les soupçons de l'OPA (bureau fédéral des prix) montent ; à 100, c'est la descente. L'inspecteur Moss s'achète dans l'onglet Corruption. |
+| Docks de New York | Chelsea et Brooklyn rapportent chaque jour. En 1942, la Navy propose l'« Opération Underworld » : surveiller les saboteurs en échange de 25 % de preuves en moins pendant la guerre. |
+| Contrats de l'armée (1941-1945) | Le transport pour Fort Sheridan rapporte de l'argent propre. Tu peux détourner des chargements, avec un risque de scandale. |
+| Recel des surplus (à partir d'août 1945) | Trois lots par jour (jeeps, camions, motos au garage ; pneus, radios, moteurs à l'entrepôt). Les lots « en règle » rapportent peu sans risque ; les lots « douteux » se revendent jusqu'à 2,5 fois leur prix mais peuvent finir dans le dossier de Kane. |
+
+**Les lois sur les armes**
+- **Chicago :** pas de loi stricte.
+- **Detroit (loi du Michigan de 1927) :** les armes automatiques sont interdites. Un homme qui en porte risque l'arrestation après chaque opération.
+- **New York (loi Sullivan de 1911) :** tout homme armé risque l'arrestation après chaque opération, et davantage avec une arme automatique.
+- **Partout, après la National Firearms Act de juin 1934 :** les mitraillettes coûtent 50 % de plus au marché noir.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

@@ -59,11 +59,11 @@ const COLLECTION := {
 
 # ------------------------------------------------------------------ les villes
 const CITIES := {
-	"chicago": {"nom": "Chicago", "home": "maxwell", "prix": 0.0, "acte": 1, "eau": "LAC MICHIGAN",
+	"chicago": {"nom": "Chicago", "home": "maxwell", "prix": 0.0, "acte": 1, "eau": "LAC MICHIGAN", "armes": "pas de loi locale stricte : tes hommes portent leurs armes librement.",
 		"info": "Ta ville natale."},
-	"detroit": {"nom": "Detroit", "home": "corktown", "prix": 4000.0, "acte": 3, "eau": "RIVIÈRE DETROIT · en face, le Canada (Windsor)",
+	"detroit": {"nom": "Detroit", "home": "corktown", "prix": 4000.0, "acte": 3, "eau": "RIVIÈRE DETROIT · en face, le Canada (Windsor)", "armes": "loi du Michigan de 1927 : permis obligatoire pour les pistolets, mitraillettes interdites. Un homme armé d'une arme automatique risque l'arrestation (15 %) après chaque opération.",
 		"info": "La porte du whisky canadien : chaque quartier des quais que tu tiens fait passer 10 bouteilles par jour à l'entrepôt. Le Purple Gang et les Canadiens de Lacasse tiennent la rivière."},
-	"newyork": {"nom": "New York", "home": "bowery", "prix": 9000.0, "acte": 4, "eau": "EAST RIVER · le port de New York",
+	"newyork": {"nom": "New York", "home": "bowery", "prix": 9000.0, "acte": 4, "eau": "EAST RIVER · le port de New York", "armes": "loi Sullivan (1911) : porter une arme de poing sans permis est un crime. Chaque homme armé risque l'arrestation (12 %, 25 % avec une arme automatique) après chaque opération.",
 		"info": "La plus grande ville du pays. Les docks font entrer le rhum des Caraïbes (Rum Row), Wall Street blanchit 400 $ par jour. Les Marchetti et la bande d'O'Rourke ne te laisseront pas faire."},
 }
 const CITY_BONUS_BOTTLES := 10        # bouteilles par jour et par quartier « quais »
@@ -114,7 +114,7 @@ const SKILLS := {
 	"tireur":       {"branche": "muscle",   "nom": "Tireur d'élite",      "max": 2, "req": "recruteur",   "info": "+12 % de force au combat par rang."},
 	"intimidation": {"branche": "muscle",   "nom": "Intimidation",        "max": 2, "req": "recruteur",   "info": "Racket 25 % plus rentable par rang, quartiers neutres plus faciles."},
 	"gardes":       {"branche": "muscle",   "nom": "Gardes du corps",     "max": 1, "req": "tireur",      "info": "Les attaques ennemies font 40 % de dégâts en moins."},
-	"thompson":     {"branche": "muscle",   "nom": "Mitraillettes Thompson", "max": 1, "req": "tireur",   "info": "Tes hommes sont armés de Tommy guns : +30 % de force."},
+	"thompson":     { "auto": true,"branche": "muscle",   "nom": "Mitraillettes Thompson", "max": 1, "req": "tireur",   "info": "Tes hommes sont armés de Tommy guns : +30 % de force."},
 	"ami_flics":    {"branche": "influence", "nom": "Ami des flics",      "max": 2, "req": "",            "info": "Pots-de-vin 20 % moins chers et pression qui retombe 25 % plus vite, par rang."},
 	"reseau":       {"branche": "influence", "nom": "Réseau",             "max": 2, "req": "ami_flics",   "info": "La publicité est 20 % plus efficace par rang."},
 	"avocat":       {"branche": "influence", "nom": "Avocat de la famille", "max": 2, "req": "ami_flics",  "info": "Les fédéraux accumulent 20 % de preuves en moins par rang."},
@@ -140,7 +140,7 @@ const EQUIP := {
 	"revolver": {"nom": "Revolver .38",            "slot": "arme", "prix": 25.0,  "combat": 2, "info": "Six coups, fiable, discret."},
 	"pompe":    {"nom": "Fusil à pompe",           "slot": "arme", "prix": 60.0,  "combat": 4, "info": "Dévastateur à courte portée."},
 	"thompson": {"nom": "Thompson M1921",          "slot": "arme", "prix": 150.0, "combat": 7, "info": "La « machine à écrire de Chicago »."},
-	"bar":      {"nom": "Fusil-mitrailleur BAR",   "slot": "arme", "prix": 260.0, "combat": 9, "info": "Matériel de l'armée, tombé d'un camion."},
+	"bar":      { "auto": true,"nom": "Fusil-mitrailleur BAR",   "slot": "arme", "prix": 260.0, "combat": 9, "info": "Matériel de l'armée, tombé d'un camion."},
 	"cuir":     {"nom": "Veste de cuir épais",     "slot": "protection", "prix": 20.0,  "protection": 0.2,  "info": "Mieux que rien."},
 	"gilet":    {"nom": "Gilet pare-balles",       "slot": "protection", "prix": 90.0,  "protection": 0.45, "info": "Plaques de coton et de soie tressée."},
 	"acier":    {"nom": "Plastron d'acier",        "slot": "protection", "prix": 200.0, "protection": 0.65, "info": "Lourd, mais il arrête presque tout."},
@@ -148,9 +148,9 @@ const EQUIP := {
 	"colt1911": {"nom": "Colt M1911A1",            "slot": "arme", "prix": 45.0,  "combat": 3, "annee": [1940, 1, 1], "info": "Le .45 de l'armée : arrête net un homme."},
 	"garand":   {"nom": "Fusil M1 Garand",         "slot": "arme", "prix": 180.0, "combat": 8, "annee": [1941, 6, 1], "info": "Huit coups semi-automatiques. Le « meilleur outil de combat jamais conçu »."},
 	"carbine":  {"nom": "Carabine M1",             "slot": "arme", "prix": 140.0, "combat": 7, "annee": [1942, 3, 1], "info": "Légère, maniable, parfaite pour la voiture."},
-	"thompson_m1": {"nom": "Thompson M1A1",        "slot": "arme", "prix": 170.0, "combat": 8, "annee": [1942, 6, 1], "info": "La Tommy gun simplifiée pour l'armée : chargeur droit de 30 coups."},
-	"grease":   {"nom": "Pistolet-mitrailleur M3 « Grease Gun »", "slot": "arme", "prix": 160.0, "combat": 8, "annee": [1943, 3, 1], "info": "Moche, bon marché, et terriblement efficace."},
-	"bar_a2":   {"nom": "BAR M1918A2",             "slot": "arme", "prix": 320.0, "combat": 11, "annee": [1941, 1, 1], "info": "Le fusil-mitrailleur de l'escouade, avec bipied."},
+	"thompson_m1": { "auto": true,"nom": "Thompson M1A1",        "slot": "arme", "prix": 170.0, "combat": 8, "annee": [1942, 6, 1], "info": "La Tommy gun simplifiée pour l'armée : chargeur droit de 30 coups."},
+	"grease":   { "auto": true,"nom": "Pistolet-mitrailleur M3 « Grease Gun »", "slot": "arme", "prix": 160.0, "combat": 8, "annee": [1943, 3, 1], "info": "Moche, bon marché, et terriblement efficace."},
+	"bar_a2":   { "auto": true,"nom": "BAR M1918A2",             "slot": "arme", "prix": 320.0, "combat": 11, "annee": [1941, 1, 1], "info": "Le fusil-mitrailleur de l'escouade, avec bipied."},
 	"casque":   {"nom": "Casque M1 et gilet de toile", "slot": "protection", "prix": 120.0, "protection": 0.55, "annee": [1941, 9, 1], "info": "L'équipement du GI, revendu au marché noir."},
 	"flak":     {"nom": "Gilet pare-éclats M1 (« flak »)", "slot": "protection", "prix": 260.0, "protection": 0.75, "annee": [1943, 6, 1], "info": "Plaques d'acier au manganèse cousues dans la toile : conçu pour les équipages de bombardiers."},
 }
@@ -174,6 +174,7 @@ const CONTACTS := {
 	"procureur":  {"nom": "Procureur Martin Shaw", "role": "Procureur du comté de Cook", "semaine": 80.0, "info": "Tes hommes arrêtés ressortent deux fois plus vite, et ses dossiers s'égarent : preuves fédérales −10 %."},
 	"commissaire": {"nom": "Commissaire Frank Doherty", "role": "Chef de la police de Chicago", "semaine": 120.0, "info": "Plus aucune descente tant que la pression reste sous 90, et le flic de patrouille demande deux fois moins."},
 	"fbi":        {"nom": "Harold Pryce", "role": "Directeur adjoint du Bureau fédéral", "semaine": 150.0, "info": "Des pièces disparaissent du dossier : preuves −30 %, le dossier baisse de 3 chaque matin, et un témoin à charge « perd » sa déposition chaque semaine."},
+	"opa":        {"nom": "Inspecteur Leland Moss", "role": "Inspecteur de l'OPA (bureau fédéral des prix, 1942-1946)", "semaine": 50.0, "info": "Pendant le rationnement, les soupçons de l'OPA sur ton marché noir montent deux fois moins vite."},
 	"senateur":   {"nom": "Sénateur Everett Caldwell", "role": "Sénateur de l'Illinois", "semaine": 200.0, "info": "Il fait voter les lois qui t'arrangent (une à la fois, voir plus bas)."},
 }
 

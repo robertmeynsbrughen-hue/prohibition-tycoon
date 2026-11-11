@@ -32,6 +32,7 @@ const MG := preload("res://scripts/minigames.gd")
 const STORY := preload("res://scripts/story.gd")
 const BC := preload("res://scripts/boss_creator.gd")
 const C3D := preload("res://scripts/cities3d.gd")
+const TRAF := preload("res://scripts/trafics.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -132,6 +133,7 @@ var mg                               # mini-jeux (minigames.gd)
 var story                            # campagne en quatre actes (story.gd)
 var bc                               # création / modification du boss (boss_creator.gd)
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
+var traf                             # trafics des années 30-40 (trafics.gd)
 var boss_figure: Node3D
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
@@ -287,6 +289,9 @@ func _ready() -> void:
 	c3d = C3D.new()
 	add_child(c3d)
 	c3d.setup(self)
+	traf = TRAF.new()
+	add_child(traf)
+	traf.setup(self, empire)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -1877,6 +1882,9 @@ func _advance_time(gdt: float) -> void:
 			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
 		var emp_txt: String = empire.on_day()
 		var pol_txt: String = pol.on_day()
+		var traf_txt: String = traf.on_day()
+		if traf_txt != "":
+			pol_txt = (pol_txt + ", " + traf_txt) if pol_txt != "" else traf_txt
 		if pol_txt != "":
 			emp_txt = (emp_txt + ", " + pol_txt) if emp_txt != "" else pol_txt
 		refresh_speakeasy_sites()
@@ -5672,7 +5680,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5797,6 +5805,9 @@ func load_game() -> bool:
 	var pol_d = d.get("politique", {})
 	if typeof(pol_d) == TYPE_DICTIONARY:
 		pol.load_data(pol_d)
+	var tr_d = d.get("trafics", {})
+	if typeof(tr_d) == TYPE_DICTIONARY:
+		traf.load_data(tr_d)
 	var st_d = d.get("campagne", {})
 	if typeof(st_d) == TYPE_DICTIONARY:
 		story.load_data(st_d)

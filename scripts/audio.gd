@@ -47,8 +47,9 @@ func _ready() -> void:
 	street.volume_db = -60.0
 	add_child(street)
 	street.play()
-	music.stream = _wav(_jazz(), true)
-	music.play()
+	_gen_tracks()
+	music.finished.connect(_on_music_end)
+	next_track()
 
 
 func play(id: String, vol_db := 0.0) -> void:
@@ -379,3 +380,168 @@ func radio(text: String) -> void:
 func radio_stop() -> void:
 	if DisplayServer.tts_is_speaking():
 		DisplayServer.tts_stop()
+
+
+# ------------------------------------------------------------------ musique d'époque : plusieurs disques selon les années, juke-box
+
+const TRACKS := {
+	"stomp":  {"nom": "« Maxwell Street Stomp » — hot jazz", "de": 1930, "a": 1938},
+	"blues":  {"nom": "« Lake Shore Blues » — blues lent", "de": 1930, "a": 1945},
+	"swing":  {"nom": "« State Street Swing » — big band", "de": 1936, "a": 1945},
+	"boogie": {"nom": "« Rationing Boogie » — boogie-woogie", "de": 1940, "a": 1945},
+}
+var tracks := {}
+var current := ""
+var year := 1930
+
+
+func _gen_tracks() -> void:
+	tracks["stomp"] = _wav(_jazz())
+	tracks["blues"] = _wav(_blues())
+	tracks["swing"] = _wav(_swing())
+	tracks["boogie"] = _wav(_boogie())
+
+
+func set_year(y: int) -> void:
+	if y == year and current != "":
+		return
+	year = y
+	if current == "" or not _in_era(current):
+		next_track()
+
+
+func _in_era(id: String) -> bool:
+	return year >= int(TRACKS[id]["de"]) and year <= int(TRACKS[id]["a"])
+
+
+func next_track() -> void:
+	var pool := []
+	for id in TRACKS:
+		if _in_era(id) and id != current:
+			pool.append(id)
+	if pool.is_empty():
+		pool = ["stomp"]
+	current = pool[randi() % pool.size()]
+	music.stream = tracks[current]
+	if music_on:
+		music.play()
+
+
+func track_name() -> String:
+	return String(TRACKS[current]["nom"]) if TRACKS.has(current) else ""
+
+
+func _on_music_end() -> void:
+	if music_on:
+		# deux fois sur trois on rejoue le même disque, sinon on change
+		if randf() < 0.35:
+			next_track()
+		else:
+			music.play()
+
+
+func _blues() -> PackedFloat32Array:
+	var beat := 60.0 / 74.0
+	var trip := beat / 3.0
+	var prog := [53, 58, 53, 53, 58, 58, 53, 53, 60, 58, 53, 60]       # fa, si bémol, do : blues en douze mesures
+	var b := _buf(prog.size() * 4 * beat)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1931
+	var scale := [0, 3, 5, 6, 7, 10, 12]
+	for bar in prog.size():
+		var root: int = prog[bar]
+		var t0 := bar * 4 * beat
+		for q in 4:
+			var bass: int = root + [0, 4, 7, 9][q] - 24
+			_tone(b, t0 + q * beat, beat * 0.66, _midi(float(bass)), 0.26, 3.5, [1.0, 0.5, 0.2])
+			_tone(b, t0 + q * beat + 2 * trip, trip, _midi(float(bass)), 0.12, 6.0, [1.0, 0.5, 0.2])
+		for n in [4, 7, 10]:
+			_tone(b, t0 + beat, beat * 1.6, _midi(float(root + n)), 0.05, 2.5, [1.0, 0.4, 0.15])
+			_tone(b, t0 + 3 * beat, beat * 1.6, _midi(float(root + n)), 0.045, 2.5, [1.0, 0.4, 0.15])
+		for e in 6:
+			if rng.randf() < 0.45:
+				var p: int = 53 + 12 + int(scale[rng.randi() % scale.size()])
+				_tone(b, t0 + e * 2 * trip + (trip if e % 2 == 1 else 0.0), beat * 0.9, _midi(float(p)), 0.08, 3.0, [1.0, 0.6, 0.3, 0.15])
+		for q2 in 4:
+			_noise(b, t0 + q2 * beat, 0.3, 0.035, 10.0, 0.95)
+			if q2 % 2 == 1:
+				_noise(b, t0 + q2 * beat, 0.2, 0.05, 12.0, 0.5)
+	_crackle(b)
+	_normalize(b, 0.8)
+	return b
+
+
+func _swing() -> PackedFloat32Array:
+	var beat := 60.0 / 168.0
+	var swing := beat * 0.66
+	var chords := [[48, [52, 55, 57, 62]], [45, [48, 52, 55, 60]], [50, [53, 57, 60, 64]], [55, [53, 57, 59, 62]]]
+	var bars := 16
+	var b := _buf(bars * 4 * beat)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1938
+	var riff := [0, -1, 2, -1, 3, 2, 0, -1]       # la phrase des cuivres (indices dans l'accord, −1 = silence)
+	for bar in bars:
+		var ch: Array = chords[bar % chords.size()]
+		var root: int = ch[0]
+		var tones: Array = ch[1]
+		var t0 := bar * 4 * beat
+		for q in 4:
+			_tone(b, t0 + q * beat, beat * 0.9, _midi(float(root - 12 + [0, 4, 7, 9][q])), 0.25, 4.0, [1.0, 0.45, 0.15])
+			_tone(b, t0 + q * beat, 0.12, 60.0, 0.1, 25.0)
+			_noise(b, t0 + q * beat, 0.25, 0.045, 12.0, 0.95)
+			if q % 2 == 1:
+				_noise(b, t0 + q * beat, 0.18, 0.055, 14.0, 0.55)
+		# section de cuivres : riff à l'unisson, sur les temps et les contretemps « swingués »
+		if bar % 4 != 3:
+			for e in 8:
+				var idx: int = riff[e]
+				if idx < 0:
+					continue
+				var at := t0 + int(e / 2) * beat + (swing if e % 2 == 1 else 0.0)
+				var n: int = int(tones[idx % tones.size()]) + 12
+				_tone(b, at, beat * 0.55, _midi(float(n)), 0.09, 5.0, [1.0, 0.7, 0.5, 0.35, 0.2])
+				_tone(b, at, beat * 0.55, _midi(float(n - 12)), 0.05, 5.0, [1.0, 0.7, 0.5, 0.3])
+		else:
+			for n2 in tones:
+				_tone(b, t0 + swing, beat * 2.5, _midi(float(n2) + 12.0), 0.05, 1.8, [1.0, 0.7, 0.5, 0.3])
+		# clarinette qui improvise par-dessus
+		for e2 in 8:
+			if rng.randf() < 0.3:
+				var at2 := t0 + int(e2 / 2) * beat + (swing if e2 % 2 == 1 else 0.0)
+				_tone(b, at2, beat * 0.5, _midi(float(int(tones[rng.randi() % tones.size()]) + 24)), 0.045, 6.0, [1.0, 0.1, 0.4, 0.05])
+	_crackle(b)
+	_normalize(b, 0.8)
+	return b
+
+
+func _boogie() -> PackedFloat32Array:
+	var beat := 60.0 / 150.0
+	var prog := [43, 43, 43, 43, 48, 48, 43, 43, 50, 48, 43, 50]        # sol, do, ré
+	var walk := [0, 4, 7, 9, 10, 9, 7, 4]
+	var b := _buf(prog.size() * 4 * beat)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1942
+	for bar in prog.size():
+		var root: int = prog[bar]
+		var t0 := bar * 4 * beat
+		for e in 8:
+			var at := t0 + int(e / 2) * beat + (beat * 0.62 if e % 2 == 1 else 0.0)
+			_tone(b, at, beat * 0.45, _midi(float(root + walk[e])), 0.2, 5.0, [1.0, 0.5, 0.25, 0.1])
+		for hit in 4:
+			if rng.randf() < 0.7:
+				for n in [4, 7, 10]:
+					_tone(b, t0 + hit * beat + beat * 0.62, beat * 0.3, _midi(float(root + 24 + n)), 0.04, 7.0, [1.0, 0.4, 0.2])
+			_noise(b, t0 + hit * beat, 0.15, 0.03, 18.0, 0.9)
+		if rng.randf() < 0.5:
+			for tr in 6:
+				_tone(b, t0 + 2 * beat + tr * beat / 6.0, beat / 6.0, _midi(float(root + 24 + (7 if tr % 2 == 0 else 10))), 0.05, 8.0, [1.0, 0.3])
+	_crackle(b)
+	_normalize(b, 0.8)
+	return b
+
+
+func _crackle(b: PackedFloat32Array) -> void:
+	for i in b.size():
+		b[i] += randf_range(-0.006, 0.006)
+		if randf() < 0.0004:
+			b[i] += randf_range(-0.25, 0.25)

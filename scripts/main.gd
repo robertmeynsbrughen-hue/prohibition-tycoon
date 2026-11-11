@@ -337,6 +337,7 @@ func _ready() -> void:
 		return
 	story.after_load()
 	cur_step = eff_cal_step()
+	audio.set_year(int(cal_date()[0]))
 	c3d.refresh()
 	if loaded:
 		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
@@ -1926,6 +1927,7 @@ func _advance_time(gdt: float) -> void:
 		_daily_news()
 		_auto_restock_wh()
 		_morning_advice()
+		audio.set_year(int(cal_date()[0]))
 		for a in ads_active:
 			heat = minf(100.0, heat + float(D.ADS[a]["heat"]) * heat_mult())
 		save_game()
@@ -6207,6 +6209,9 @@ func _build_ui() -> void:
 	ui["speak_btn"] = _btn("Speakeasies ▸", cycle_speakeasy, 15)
 	ui["speak_btn"].visible = false
 	hb.add_child(ui["speak_btn"])
+	ui["juke_btn"] = _btn("♪ Juke-box", func(): _jukebox_next(), 15)
+	ui["juke_btn"].visible = false
+	hb.add_child(ui["juke_btn"])
 	ui["city_btn"] = _btn("Villes ▸", func(): c3d.cycle(), 15)
 	ui["city_btn"].visible = false
 	hb.add_child(ui["city_btn"])
@@ -7185,6 +7190,14 @@ func set_speed(s: float) -> void:
 func _update_ui(delta: float) -> void:
 	if police_prot():
 		heat = 0.0
+	if ui.has("juke_btn"):
+		var has_juke := false
+		for o in placed:
+			if o["type"] == "jukebox":
+				has_juke = true
+				break
+		ui["juke_btn"].visible = has_juke
+		ui["juke_btn"].tooltip_text = "Sur la platine : " + audio.track_name() + "\nClique pour changer de disque."
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	ui["money"].text = _usd(money)
@@ -7273,6 +7286,12 @@ func _update_ui(delta: float) -> void:
 	if _office_refresh_t <= 0.0 and ui["office"].visible and office_tab == "production":
 		_office_refresh_t = 1.0
 		_refresh_office()
+
+
+func _jukebox_next() -> void:
+	audio.next_track()
+	satisfaction = minf(1.0, satisfaction + 0.01)
+	show_banner("♪ Le juke-box joue " + audio.track_name())
 
 
 func _toggle_panel_details() -> void:

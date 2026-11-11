@@ -121,6 +121,8 @@ var casino_people: Array = []
 var casino_node: Node3D
 var atelier_node: Node3D
 const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
+var wh_targets := {}                 # réappro auto de l'entrepôt : matière -> quantité voulue
+var wh_auto := true
 var wh_ext := false                  # entrepôt agrandi
 var parking := false                 # parking derrière le bar
 var salon_up: Array = []             # améliorations du Salon Rouge
@@ -1897,6 +1899,7 @@ func _advance_time(gdt: float) -> void:
 		_reset_today()
 		_new_calendar_day()
 		_daily_news()
+		_auto_restock_wh()
 		for a in ads_active:
 			heat = minf(100.0, heat + float(D.ADS[a]["heat"]) * heat_mult())
 		save_game()
@@ -2370,6 +2373,72 @@ func place_order() -> void:
 	cart.clear()
 	show_banner("Commande passée (%s). Le camion est en route." % _usd(tot))
 	_refresh_office()
+
+
+func _set_wh_target(k: String, d: int) -> void:
+	wh_targets[k] = clampi(int(wh_targets.get(k, 0)) + d, 0, 500)
+	if int(wh_targets[k]) == 0:
+		wh_targets.erase(k)
+	_refresh_office()
+
+
+func _toggle_wh_auto() -> void:
+	wh_auto = not wh_auto
+	_refresh_office()
+
+
+func _auto_restock_wh(force := false) -> void:
+	# une fois par jour, un camion du grossiste complète l'entrepôt jusqu'aux quantités voulues (si l'argent et la place suivent)
+	if not warehouse_owned or wh_targets.is_empty() or (not wh_auto and not force):
+		return
+	for t in trucks:
+		if t["kind"] == "delivery" and bool(t.get("auto", false)):
+			if force:
+				show_banner("Le camion de réapprovisionnement est déjà en route.")
+			return
+	var in_raw: Dictionary = raw["entrepot"]
+	var free := _capacity("entrepot") - _stored("entrepot")
+	var budget := money
+	var order := {}
+	var short := []
+	for k in D.RAW_KEYS:
+		var need := int(wh_targets.get(k, 0)) - int(in_raw[k])
+		if need <= 0:
+			continue
+		var unit := item_price(k)
+		var n := mini(need, free)
+		if unit > 0.0:
+			n = mini(n, int(floor(budget / unit)))
+		if n < need:
+			short.append(D.ITEMS[k]["nom"])
+		if n <= 0:
+			continue
+		order[k] = n
+		free -= n
+		budget -= n * unit
+	if order.is_empty():
+		if not short.is_empty():
+			show_banner("Réappro de l'entrepôt impossible : pas assez d'argent ou de place.")
+		elif force:
+			show_banner("L'entrepôt est déjà au niveau voulu.")
+		return
+	var tot := 0.0
+	for k2 in order:
+		tot += item_price(k2) * int(order[k2])
+	money -= tot
+	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
+	trucks.append(td)
+	empire.maybe_ambush(td)
+	stat_add("commandes")
+	show_banner("Réappro automatique de l'entrepôt : %d unités commandées (%s)%s." % [_units_of(order), _usd(tot), (" — incomplet : " + ", ".join(short)) if not short.is_empty() else ""])
+
+
+func _units_of(order: Dictionary) -> int:
+	var u := 0
+	for k in order:
+		u += int(order[k])
+	return u
 
 
 func _set_target(sp: String, d: int) -> void:
@@ -5601,7 +5670,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "mods": mods, "news_on": daily_news_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -5653,6 +5722,13 @@ func load_game() -> bool:
 	stand_tir = bool(d.get("stand_tir", false)) and annex_level >= 1
 	casino = bool(d.get("casino", false))
 	wh_ext = bool(d.get("wh_ext", false))
+	wh_auto = bool(d.get("wh_auto", true))
+	wh_targets = {}
+	var wt = d.get("wh_targets", {})
+	if typeof(wt) == TYPE_DICTIONARY:
+		for wk in wt:
+			if D.RAW_KEYS.has(String(wk)) and int(wt[wk]) > 0:
+				wh_targets[String(wk)] = int(wt[wk])
 	parking = bool(d.get("parking", false))
 	salon_up = []
 	for su in d.get("salon_up", []):
@@ -6586,8 +6662,26 @@ func _office_stocks(box: VBoxContainer) -> void:
 		if loc == "entrepot" and not warehouse_owned:
 			continue
 		box.add_child(_lbl("%s — réserve %d / %d places" % [D.LOC_NAME[loc], _stored(loc), _capacity(loc)], 18, GOLD))
+		if loc == "entrepot":
+			var ah := HBoxContainer.new()
+			ah.add_theme_constant_override("separation", 8)
+			var tg := _btn("Réappro auto : %s" % ("ACTIVÉ" if wh_auto else "désactivé"), _toggle_wh_auto, 14)
+			tg.add_theme_color_override("font_color", Color(0.55, 0.9, 0.5) if wh_auto else MUTED)
+			ah.add_child(tg)
+			ah.add_child(_btn("Commander maintenant", func(): _auto_restock_wh(true), 14))
+			box.add_child(ah)
+			box.add_child(_wrap("Règle la quantité voulue de chaque matière : chaque matin, le grossiste livre ce qui manque à l'entrepôt, si tu as l'argent et la place (les quantités sont réduites sinon).", 12, MUTED))
 		for k in D.RAW_KEYS:
-			_row(box, [_fixed(_lbl(D.ITEMS[k]["nom"], 15), 340), _lbl(str(raw[loc][k]), 16, GOLD)])
+			if loc != "entrepot":
+				_row(box, [_fixed(_lbl(D.ITEMS[k]["nom"], 15), 340), _lbl(str(raw[loc][k]), 16, GOLD)])
+				continue
+			var kk: String = k
+			var tgt := int(wh_targets.get(k, 0))
+			var have := int(raw[loc][k])
+			_row(box, [_fixed(_lbl(D.ITEMS[k]["nom"], 15), 340), _fixed(_lbl(str(have), 16, GOLD if tgt == 0 or have >= tgt else Color(1.0, 0.6, 0.35)), 50),
+				_lbl("viser", 12, MUTED), _btn("−10", func(): _set_wh_target(kk, -10), 12), _btn("−", func(): _set_wh_target(kk, -1), 12),
+				_fixed(_lbl(str(tgt) if tgt > 0 else "—", 15, CREAM), 40), _btn("+", func(): _set_wh_target(kk, 1), 12), _btn("+10", func(): _set_wh_target(kk, 10), 12),
+				_lbl("(%s l'unité)" % _usd(item_price(k)), 12, MUTED)])
 		box.add_child(HSeparator.new())
 	box.add_child(_lbl("Alcool prêt à servir au bar", 18, GOLD))
 	for sp in D.SPIRITS:

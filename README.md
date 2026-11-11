@@ -377,6 +377,12 @@ Chaque acte a son époque :
 
 Avec le rythme « Calé sur la campagne », réglage par défaut dans les Options, le calendrier avance de 3 à 40 jours par journée de jeu, pour que chaque acte se termine vers la fin de son époque. Si l'époque est finie avant l'acte, le temps ralentit à 1 jour par journée jusqu'à ce que tu le termines. Durée visée : environ 180 journées de jeu, soit 15 à 20 heures, pour une victoire vers 1945. Après la victoire, le calendrier avance d'une semaine par journée.
 
+### Réapprovisionnement automatique de l'entrepôt (Bureau → Stocks)
+Pour chaque matière première, tu règles la quantité voulue à l'entrepôt (−10, −, +, +10).
+- **Livraison :** chaque matin, le camion du grossiste apporte ce qui manque. S'il n'y a pas assez d'argent ou de place, les quantités sont réduites et une bannière te prévient.
+- **Commandes :** un bouton permet de commander tout de suite, un autre de mettre la livraison automatique en pause. Il n'y a qu'un camion automatique à la fois.
+- **Risque :** le camion peut se faire attaquer, comme une commande normale.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

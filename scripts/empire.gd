@@ -546,9 +546,18 @@ func win_chance(k: String, with_boss := false) -> float:
 	return clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
 
 
-func act_racket(k: String) -> void:
+func boss_on_mission() -> bool:
+	for ms in missions:
+		if bool(ms.get("boss", false)):
+			return true
+	return false
+
+
+func act_racket(k: String, with_boss := false) -> void:
 	# les hommes libres partent en mission ; résultat à leur retour (3 h de jeu)
 	var idle_men := men_at("libre")
+	if with_boss and (boss_wounded() or boss_on_mission()):
+		return
 	if idle_men.is_empty():
 		main.show_banner("Il te faut des hommes libres (Famille → Hommes de main).")
 		return
@@ -559,8 +568,14 @@ func act_racket(k: String) -> void:
 		m["poste"] = "mission"
 		ids.append(int(m["id"]))
 	var nm: String = E.DISTRICTS[k]["nom"]
-	missions.append({"type": "racket", "k": k, "ids": ids, "start": float(main.game_min), "end": float(main.game_min) + 180.0 * float(pol.mult("mission_time"))})
-	main.show_banner("%d homme(s) partent « convaincre » les commerçants de %s. Retour dans 3 h." % [ids.size(), nm])
+	missions.append({"type": "racket", "k": k, "ids": ids, "boss": with_boss, "start": float(main.game_min), "end": float(main.game_min) + 180.0 * float(pol.mult("mission_time"))})
+	if with_boss:
+		main.show_banner("Le boss monte dans sa %s avec %d homme(s) pour « convaincre » les commerçants de %s. Retour dans 3 h." % [car_name(), ids.size(), nm])
+		main.refresh_boss_figure()
+		if main.cadillac != null:
+			main.cadillac.visible = false
+	else:
+		main.show_banner("%d homme(s) partent « convaincre » les commerçants de %s. Retour dans 3 h." % [ids.size(), nm])
 	_log("%d hommes partis racketter %s." % [ids.size(), nm])
 	update_guards()
 	_show_missions()
@@ -594,14 +609,20 @@ func _resolve_mission(ms: Dictionary) -> void:
 	if districts[k]["owner"] != "neutre":
 		main.show_banner("Tes hommes reviennent de %s : une autre famille y est passée avant eux." % nm)
 		return
-	var atk := power(team)
-	var chance := clampf(atk / (atk + _district_def(k)), 0.05, 0.92)
-	if randf() < chance:
+	var with_boss := bool(ms.get("boss", false))
+	if with_boss and main.cadillac != null:
+		main.cadillac.visible = true
+	var atk := power(team) + (boss_power() if with_boss else 0.0)
+	var chance := clampf(atk / (atk + _district_def(k)) + (car_bonus("attaque") if with_boss else 0.0), 0.05, 0.95)
+	var won := randf() < chance
+	var btxt := _boss_after_fight(won) if with_boss else ""
+	main.refresh_boss_figure()
+	if won:
 		districts[k]["owner"] = "joueur"
 		districts[k]["defense"] = 0
 		add_xp("racket")
 		main.play_sfx("cash")
-		main.show_banner("Mission réussie ! Les commerçants de %s paieront ta « protection » : +%s par jour." % [nm, main._usd(racket_income(k))])
+		main.show_banner("Mission réussie ! Les commerçants de %s paieront ta « protection » : +%s par jour.%s" % [nm, main._usd(racket_income(k)), btxt])
 		_log("Racket réussi à %s." % nm)
 	else:
 		var msg := "Mission ratée : les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
@@ -609,7 +630,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 			var victim: Dictionary = team[randi() % team.size()]
 			msg += " " + _arrest(victim, nm)
 		main.heat = minf(100.0, float(main.heat) + 8.0)
-		main.show_banner(msg)
+		main.show_banner(msg + btxt)
 		_log("Racket raté à %s." % nm)
 	update_guards()
 	_show_missions()
@@ -632,7 +653,8 @@ func _show_missions() -> void:
 		var left := maxi(0, int(float(ms["end"]) - float(main.game_min)))
 		var span := maxf(1.0, float(ms["end"]) - float(ms["start"]))
 		var pct := int(clampf(1.0 - left / span, 0.0, 1.0) * 100.0)
-		lines.append("Racket à %s · %d homme(s) · retour dans %d h %02d (%d %%)" % [E.DISTRICTS[ms["k"]]["nom"], _mission_team(ms).size(), int(left / 60), left % 60, pct])
+		var mfmt := "Racket à %s · le boss et %d homme(s)" if bool(ms.get("boss", false)) else "Racket à %s · %d homme(s)"
+		lines.append((mfmt + " · retour dans %d h %02d (%d %%)") % [E.DISTRICTS[ms["k"]]["nom"], _mission_team(ms).size(), int(left / 60), left % 60, pct])
 	ui["missions_text"].text = "\n".join(lines)
 
 
@@ -3247,6 +3269,9 @@ func _district_panel(side: VBoxContainer) -> void:
 				var b1 = main._btn("Envoyer racketter (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_racket(k), 14)
 				b1.disabled = idle_men.is_empty()
 				side.add_child(b1)
+				var b1b = main._btn("Racketter avec le boss et sa %s (%d %%)" % [car_name(), int(win_chance(k, true) * 100)], func(): act_racket(k, true), 14)
+				b1b.disabled = idle_men.is_empty() or boss_wounded() or boss_on_mission()
+				side.add_child(b1b)
 				side.add_child(main._wrap("Tous tes hommes libres partent ; ils reviennent avec le résultat au bout de 3 h de jeu.", 12, MUTED, 260))
 		"joueur":
 			side.add_child(main._lbl("Racket : %s par jour" % main._usd(racket_income(k)), 14, GREEN))

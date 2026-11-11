@@ -5412,7 +5412,7 @@ func refresh_boss_figure() -> void:
 	if boss_figure != null and is_instance_valid(boss_figure):
 		boss_figure.queue_free()
 	boss_figure = null
-	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false):
+	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false) or empire.boss_on_mission():
 		return
 	boss_figure = BC.make_person(self, empire.boss_profile())
 	level0.add_child(boss_figure)

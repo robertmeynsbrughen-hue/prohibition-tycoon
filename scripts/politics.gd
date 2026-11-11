@@ -307,7 +307,144 @@ func lt_fire(role: String) -> void:
 		emp.refresh()
 
 
+# ================================================================== LE BOSS EN PRISON : LES LIEUTENANTS CONVOITENT SA PLACE
+
+func _prison_lts_day() -> void:
+	# appelé chaque jour quand le boss est en prison : l'ambition grimpe, certains se servent dans la caisse, un seul ose le coup d'État
+	if not emp.boss_in_prison() or lts.is_empty():
+		return
+	var worst := ""
+	var worst_v := -999.0
+	for role in lts.keys():
+		var l: Dictionary = lts[role]
+		l["ambition"] = minf(100.0, float(l["ambition"]) + 3.0)
+		l["loyaute"] = maxf(0.0, float(l["loyaute"]) - (0.5 if role == "consigliere" else 1.5))
+		var greed := float(l["ambition"]) - float(l["loyaute"])
+		if greed > 10.0 and main.money > 0.0:
+			var skim := maxf(0.0, main.money) * clampf(greed / 1000.0, 0.01, 0.06)
+			main.money -= skim
+			l["magot"] = float(l.get("magot", 0.0)) + skim
+		if greed > worst_v:
+			worst_v = greed
+			worst = role
+	if worst != "" and worst_v > 30.0 and randf() < 0.35 and not main.ui["dialog"].visible:
+		_coup_attempt(worst)
+
+
+func _coup_attempt(role: String) -> void:
+	var l: Dictionary = lts[role]
+	var loyal := 0
+	var shaky := 0
+	for m in emp.men:
+		if float(m["loyaute"]) >= 50.0:
+			loyal += 1
+		else:
+			shaky += 1
+	var txt := "Au parloir, ton avocat te glisse un mot : %s, ton %s, réunit les hommes dans l'arrière-salle de Joe's. Il dit que « le patron ne reviendra pas » et se fait appeler « le nouveau patron ».\n\nIl s'est déjà servi : %s pris dans la caisse depuis ton incarcération.\nHommes fidèles : %d · hommes qui hésitent : %d." % [l["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower(), main._usd(float(l.get("magot", 0.0))), loyal, shaky]
+	main._event_dialog("Coup d'État dans la famille", txt, [
+		["Ordonner à tes fidèles de l'éliminer (%d %%)" % int(_coup_kill_chance() * 100), func(): _coup_answer(role, 0)],
+		["Lui promettre la moitié des affaires (25 %% de ta caisse)", func(): _coup_answer(role, 1)],
+		["Laisser faire, et régler ça à ta sortie", func(): _coup_answer(role, 2)]])
+
+
+func _coup_kill_chance() -> float:
+	var loyal := 0
+	for m in emp.men:
+		if float(m["loyaute"]) >= 50.0:
+			loyal += 1
+	return clampf(0.25 + loyal * 0.1 + (0.15 if has_lt("securite") else 0.0), 0.1, 0.9)
+
+
+func _coup_answer(role: String, ch: int) -> void:
+	if not has_lt(role):
+		return
+	var l: Dictionary = lts[role]
+	var nm: String = l["nom"]
+	match ch:
+		0:
+			if randf() < _coup_kill_chance():
+				main.money += float(l.get("magot", 0.0))
+				lts.erase(role)
+				for m in emp.men:
+					m["loyaute"] = minf(100.0, float(m["loyaute"]) + 10.0)
+				main.heat = minf(100.0, float(main.heat) + 8.0)
+				main.headline("RÈGLEMENT DE COMPTES À MAXWELL STREET", "%s, figure montante de la pègre, a été retrouvé dans le coffre d'une voiture. La police y voit la main d'un patron « pourtant derrière les barreaux »." % nm)
+				main.show_banner("Tes fidèles ont réglé le problème : le magot de %s revient dans ta caisse." % nm)
+			else:
+				_coup_success(role)
+		1:
+			var cut := maxf(0.0, main.money) * 0.25
+			main.money -= cut
+			l["ambition"] = maxf(0.0, float(l["ambition"]) - 50.0)
+			l["loyaute"] = minf(100.0, float(l["loyaute"]) + 30.0)
+			main.show_banner("%s accepte ta proposition (%s). Il attendra ta sortie… en principe." % [nm, main._usd(cut)])
+		2:
+			l["traitre"] = true
+			main.show_banner("%s tient la famille en ton absence. Il se servira dans la caisse jusqu'à ta sortie." % nm)
+	emp.refresh()
+
+
+func _coup_success(role: String) -> void:
+	var l: Dictionary = lts[role]
+	var nm: String = l["nom"]
+	lts.erase(role)
+	var gone := []
+	for m in emp.men.duplicate():
+		if float(m["loyaute"]) < 50.0 and m["poste"] != "prison" and m["poste"] != "hopital" and m["poste"] != "mission":
+			gone.append(String(m["nom"]))
+			emp.men.erase(m)
+	var lost := []
+	var mine: Array = emp.owned()
+	mine.shuffle()
+	for i in mini(2, mine.size()):
+		var k: String = mine[i]
+		emp.districts[k]["owner"] = "neutre"
+		emp.districts[k]["speakeasy"] = false
+		lost.append(String(E.DISTRICTS[k]["nom"]))
+	var stolen := maxf(0.0, main.money) * 0.3
+	main.money -= stolen
+	emp.update_guards()
+	main.refresh_speakeasy_sites()
+	main.headline("SCISSION DANS LA FAMILLE DE JOE'S", "Profitant de l'incarcération du patron, %s a fait sécession en emportant %s, %d homme(s) et %s." % [nm, main._usd(stolen), gone.size(), ("les quartiers de " + ", ".join(lost)) if not lost.is_empty() else "ses contacts"])
+	main._event_dialog("Trahison", "Ton commando a échoué. %s a fait sécession.\n\nPartis avec lui : %s.\nQuartiers perdus : %s.\nArgent volé : %s." % [nm, ", ".join(gone) if not gone.is_empty() else "personne", ", ".join(lost) if not lost.is_empty() else "aucun", main._usd(stolen)], [["Il me le paiera", func(): pass]])
+
+
+func on_boss_release() -> void:
+	# à la sortie de prison : on règle ses comptes avec ceux qui ont trahi
+	for role in lts.keys():
+		var l: Dictionary = lts[role]
+		if not bool(l.get("traitre", false)):
+			continue
+		var r2: String = role
+		main._event_dialog("Le retour du patron", "%s a tenu la famille pendant ton absence… et s'est servi : %s ont disparu de la caisse.\n\nQue fais-tu de lui ?" % [l["nom"], main._usd(float(l.get("magot", 0.0)))], [
+			["Le liquider et récupérer le magot", func(): _release_answer(r2, 0)],
+			["Lui pardonner (loyauté +40)", func(): _release_answer(r2, 1)]])
+
+
+func _release_answer(role: String, ch: int) -> void:
+	if not has_lt(role):
+		return
+	var l: Dictionary = lts[role]
+	if ch == 0:
+		main.money += float(l.get("magot", 0.0))
+		main.show_banner("%s ne trahira plus personne. Le magot revient dans ta caisse." % l["nom"])
+		lts.erase(role)
+		main.heat = minf(100.0, float(main.heat) + 6.0)
+		for m in emp.men:
+			m["loyaute"] = minf(100.0, float(m["loyaute"]) + 5.0)
+	else:
+		l["traitre"] = false
+		l["magot"] = 0.0
+		l["loyaute"] = minf(100.0, float(l["loyaute"]) + 40.0)
+		l["ambition"] = maxf(0.0, float(l["ambition"]) - 30.0)
+		main.show_banner("%s baisse les yeux et te remercie. On verra combien de temps ça dure." % l["nom"])
+	emp.refresh()
+
+
 func _lts_day() -> void:
+	if emp.boss_in_prison():
+		_prison_lts_day()
+		return
 	var power_f: float = emp.owned().size() / 4.0
 	for role in lts.keys():
 		var l: Dictionary = lts[role]
@@ -687,7 +824,8 @@ func load_data(d: Dictionary) -> void:
 	var ld: Dictionary = d.get("lts", {})
 	for role in ld:
 		if E.LIEUTENANTS.has(role):
-			lts[role] = {"nom": String(ld[role].get("nom", "?")), "loyaute": float(ld[role].get("loyaute", 60)), "ambition": float(ld[role].get("ambition", 20)), "salaire": float(ld[role].get("salaire", 10))}
+			lts[role] = {"nom": String(ld[role].get("nom", "?")), "loyaute": float(ld[role].get("loyaute", 60)), "ambition": float(ld[role].get("ambition", 20)), "salaire": float(ld[role].get("salaire", 10)),
+				"magot": float(ld[role].get("magot", 0.0)), "traitre": bool(ld[role].get("traitre", false))}
 	var rd: Dictionary = d.get("rel", {})
 	for r in rd:
 		if rel.has(r):

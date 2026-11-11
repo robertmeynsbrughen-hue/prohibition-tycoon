@@ -330,6 +330,30 @@ Tes hommes voyagent d'une ville à l'autre, et l'alcool des speakeasies de Detro
 - Chaque speakeasy a son propre stock. Il vend chaque matin, et tu règles les quantités visées par alcool.
 - La cave est plus lumineuse, le brouhaha du bar moins fort, et le panneau de droite a été repensé avec des jauges et des tuiles.
 
+### Saint-Valentin, presse, trahisons et villes en 3D
+
+- **Le massacre de la Saint-Valentin.** Un 14 février, une seule fois dans la partie, une famille rivale de Chicago tend un piège : un faux chargement de whisky dans un garage de North Clark Street. Tu peux :
+  - envoyer tes hommes, au risque d'un massacre ;
+  - envoyer d'abord un guetteur ;
+  - retourner le piège contre eux ;
+  - ne pas y aller.
+
+  S'il y a un massacre, il fait la Une de tout le pays : pression +35 et dossier fédéral +25.
+- **Les campagnes de presse contre l'agent Kane** (Famille → Argent sale & fédéraux, une tous les 7 jours) :
+  - « le scandale des écoutes » : les preuves montent deux fois moins vite pendant 10 jours ;
+  - « le bienfaiteur de Maxwell Street » : réputation, pression en baisse et +10 % au prochain procès ;
+  - « les photos compromettantes » prises au Salon Rouge : une chance sur deux que Kane soit muté en Alaska, sinon il porte plainte.
+- **Les lieutenants et la prison.** Quand le boss est en prison, l'ambition de ses lieutenants grimpe et certains se servent dans la caisse. Le plus gourmand tente un coup d'État. Tu peux alors :
+  - le faire éliminer par tes fidèles (les chances dépendent de leur nombre) ;
+  - lui céder la moitié des affaires ;
+  - laisser faire et régler ça à ta sortie : le liquider ou lui pardonner.
+
+  Si le commando échoue, le lieutenant fait sécession avec l'argent, les hommes peu loyaux et deux quartiers.
+- **Detroit et New York en 3D.** Une fois une ville ouverte, le bouton « Villes ▸ » en bas de l'écran (ou « Aller voir » sur la carte) t'y emmène.
+  - Detroit : le Corktown Hotel, les usines automobiles qui fument, la rivière avec ses vedettes de contrebandiers, le pont suspendu et le Canada en face.
+  - New York : le Bowery Social Club, le métro aérien qui passe au-dessus de la rue, les escaliers de secours et les gratte-ciel Art déco à l'horizon.
+- **La Mercedes-Benz 540K (1940)** remplace la Cadillac 62 parmi les voitures des années 40.
+
 ### Le calendrier historique (1930 → 1945)
 - Une vraie date en haut de l'écran. Par défaut, chaque journée de jeu fait avancer le calendrier d'**une semaine** (réglable dans le Menu : 1 jour, 1 semaine ou 1 mois).
 - **Saisons** : jours courts en hiver et longs en été, neige et pluie (elles ralentissent la rue mais remplissent le bar).

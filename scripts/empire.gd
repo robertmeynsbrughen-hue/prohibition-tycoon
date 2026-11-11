@@ -44,6 +44,10 @@ var boss_car := "cadillac"
 var trial := {}                 # procès fédéral en préparation
 var convictions := 0            # condamnations du boss (3 = fin de partie)
 var speak_rev_today := 0.0
+var press_cd := 0              # prochaine campagne de presse possible (jour)
+var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
+var press_jury := 0.0          # bonus d'acquittement offert par la presse
+var stv_year := 0              # année du dernier « 14 février »
 var pending_driveby := ""       # vendetta : mitraillage de Joe's programmé
 var city := "chicago"           # ville affichée sur la carte
 var cities_open: Array = ["chicago"]
@@ -455,6 +459,7 @@ func open_city(c: String) -> void:
 	main.play_sfx("horn")
 	main.headline("LA FAMILLE DÉBARQUE À %s" % String(cd["nom"]).to_upper(), "Un nouveau venu de Chicago a posé ses valises à %s : la pègre locale est sur les dents. %s" % [E.DISTRICTS[hk]["nom"], cd["info"]])
 	_log("La famille s'installe à %s." % cd["nom"])
+	main.c3d.refresh()
 	refresh()
 
 
@@ -737,6 +742,8 @@ func _fed_daily() -> void:
 		gain *= 0.7
 	if dirty < 200.0:
 		gain -= 0.4
+	if kane_discredit > int(main.day) and gain > 0.0:
+		gain *= 0.5
 	evidence = clampf(evidence + gain, 0.0, 100.0)
 	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
 		_indict()
@@ -830,6 +837,7 @@ func trial_chance() -> float:
 				ch += 0.15
 			"protege":
 				ch -= 0.05
+	ch += press_jury
 	ch -= float(trial["fuite"]) + 0.05 * convictions
 	return clampf(ch, 0.05, 0.95)
 
@@ -903,6 +911,7 @@ func witness_action(i: int, how: String) -> void:
 func _verdict() -> void:
 	var ch := trial_chance()
 	trial = {}
+	press_jury = 0.0
 	if randf() < ch:
 		evidence = 25.0
 		add_xp("proces")
@@ -949,6 +958,7 @@ func buy_release() -> void:
 	main.money -= cost
 	boss["prison"] = 0
 	evidence = minf(100.0, evidence + 10.0)
+	pol.on_boss_release()
 	main.show_banner("Le directeur de la prison a signé une libération anticipée « pour bonne conduite ». Le boss est de retour !")
 	_log("Le boss sort de prison plus tôt que prévu.")
 	refresh()
@@ -958,7 +968,8 @@ func _prison_day() -> void:
 	if not boss_in_prison():
 		if int(boss.get("prison", 0)) == int(main.day):
 			boss["prison"] = 0
-			main.headline("LE PATRON DE JOE'S EST LIBRE", "Après sa peine, le boss a franchi les portes du pénitencier ce matin. Une Cadillac noire l'attendait.")
+			main.headline("LE PATRON DE JOE'S EST LIBRE", "Après sa peine, le boss a franchi les portes du pénitencier ce matin. Une voiture noire l'attendait.")
+			pol.on_boss_release()
 		return
 	for m in men:
 		if not pol.has_lt("consigliere"):
@@ -1010,6 +1021,156 @@ func _trial_panel(c: VBoxContainer) -> void:
 		c.add_child(row)
 	if no_men:
 		c.add_child(main._wrap("Il faut un homme libre pour s'occuper des témoins.", 12, RED))
+
+
+# ================================================================== CAMPAGNES DE PRESSE CONTRE L'AGENT KANE
+
+const PRESS := {
+	"scandale":   {"nom": "Le scandale des écoutes", "prix": 500.0, "info": "Le Chicago Courier révèle les méthodes de Kane : écoutes illégales, perquisitions sans mandat. Pendant 10 jours, les preuves montent deux fois moins vite. Risque de retour de bâton : 25 %."},
+	"bienfaiteur": {"nom": "Le bienfaiteur de Maxwell Street", "prix": 400.0, "info": "Soupes populaires et photos avec les orphelins : réputation +10 %, pression −15, et +10 % d'acquittement au prochain procès (jury attendri)."},
+	"kompromat":  {"nom": "Les photos compromettantes", "prix": 900.0, "info": "Kane photographié au Salon Rouge avec une hôtesse. 50 % : il est muté et le dossier retombe à 30. Sinon, il porte plainte : preuves +20. (Il faut le Salon Rouge.)"},
+}
+
+
+func press_ready() -> bool:
+	return int(main.day) >= press_cd
+
+
+func press_campaign(id: String) -> void:
+	var pd: Dictionary = PRESS[id]
+	var cost := float(pd["prix"]) * float(main.era_price_mult())
+	if not press_ready() or main.money < cost or not fed_active:
+		return
+	if id == "kompromat" and main.annex_level < 2:
+		return
+	main.money -= cost
+	press_cd = int(main.day) + 7
+	match id:
+		"scandale":
+			if randf() < 0.25:
+				evidence = minf(100.0, evidence + 10.0)
+				main.headline("LE COURIER ACCUSÉ DE ROULER POUR LA PÈGRE", "Le procureur produit les reçus : le journal aurait été payé pour salir l'%s. L'enquête redouble d'ardeur." % E.FED_AGENT)
+			else:
+				kane_discredit = int(main.day) + 10
+				main.headline("L'AGENT KANE ESPIONNE LES HONNÊTES GENS", "Écoutes illégales, perquisitions sans mandat : le Chicago Courier révèle les méthodes de l'%s. Le sénateur de l'Illinois demande des comptes." % E.FED_AGENT)
+		"bienfaiteur":
+			main.reputation = minf(1.5, float(main.reputation) + 0.1)
+			main.heat = maxf(0.0, float(main.heat) - 15.0)
+			press_jury = 0.1
+			main.headline("LA SOUPE POPULAIRE DE MAXWELL STREET", "Chaque matin, des centaines de chômeurs reçoivent un repas chaud offert par « un commerçant du quartier ». Les mères de famille le surnomment « le bienfaiteur ».")
+		"kompromat":
+			if randf() < 0.5:
+				evidence = 30.0
+				trial = {}
+				kane_discredit = int(main.day) + 15
+				main.headline("L'AGENT KANE MUTÉ EN ALASKA", "Après la publication de photos embarrassantes prises dans un établissement de nuit, l'%s a été réaffecté « à sa demande » au bureau de Juneau. Son successeur reprend le dossier à zéro." % E.FED_AGENT)
+			else:
+				evidence = minf(100.0, evidence + 20.0)
+				main.headline("KANE PORTE PLAINTE POUR CHANTAGE", "L'%s affirme avoir été piégé et produit le photographe, arrêté hier soir. « Ils paieront », a-t-il déclaré." % E.FED_AGENT)
+	add_xp("proces", 0.5)
+	refresh()
+
+
+func _press_panel(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Campagnes de presse contre l'agent Kane", 18, GOLD))
+	if not fed_active:
+		c.add_child(main._wrap("Les fédéraux ne s'intéressent pas encore à toi.", 12, MUTED))
+		return
+	if kane_discredit > int(main.day):
+		c.add_child(main._lbl("Kane est discrédité : les preuves montent deux fois moins vite (encore %d jour(s))." % (kane_discredit - int(main.day)), 13, GREEN))
+	if press_jury > 0.0:
+		c.add_child(main._lbl("Jury attendri au prochain procès : +%d %%." % int(press_jury * 100), 13, GREEN))
+	if not press_ready():
+		c.add_child(main._lbl("Prochaine campagne possible dans %d jour(s)." % (press_cd - int(main.day)), 13, MUTED))
+	for id in PRESS:
+		var pid: String = id
+		var pd: Dictionary = PRESS[id]
+		var cost := float(pd["prix"]) * float(main.era_price_mult())
+		var b = main._btn("%s · %s" % [pd["nom"], main._usd(cost)], func(): press_campaign(pid), 14)
+		b.disabled = not press_ready() or main.money < cost or (id == "kompromat" and main.annex_level < 2)
+		c.add_child(b)
+		c.add_child(main._wrap(pd["info"], 12, MUTED))
+
+
+# ================================================================== LE MASSACRE DE LA SAINT-VALENTIN
+
+func _valentine_check() -> void:
+	var cd: Array = main.cal_date()
+	if stv_year != 0 or int(cd[1]) != 2 or int(cd[2]) != 14:
+		return
+	if men.size() < 4 or main.ui["dialog"].visible:
+		return
+	var cands := []
+	for r in _alive_rivals():
+		if rival_city(r) == "chicago" and not pol.at_peace(r):
+			cands.append(r)
+	if cands.is_empty():
+		return
+	stv_year = int(cd[0])
+	var r2: String = cands[randi() % cands.size()]
+	var rn: String = E.RIVALS[r2]["nom"]
+	main._event_dialog("14 février : un rendez-vous dans un garage", "Un intermédiaire propose à tes hommes un chargement de whisky canadien « tombé d'un camion », à moitié prix. Rendez-vous ce matin, 10 h 30, dans un garage de North Clark Street.\n\nQuelque chose cloche : l'intermédiaire a déjà travaillé pour %s." % rn, [
+		["Envoyer 4 hommes chercher la marchandise", func(): _valentine_answer(r2, 0)],
+		["Envoyer d'abord un guetteur (50 $)", func(): _valentine_answer(r2, 1)],
+		["Retourner le piège : les attendre armés", func(): _valentine_answer(r2, 2)],
+		["Ne pas y aller", func(): _valentine_answer(r2, 3)]])
+
+
+func _valentine_answer(r: String, ch: int) -> void:
+	var rn: String = E.RIVALS[r]["nom"]
+	match ch:
+		0:
+			var team := men_at("libre")
+			if team.size() < 2:
+				team = men.duplicate()
+			team.shuffle()
+			var dead := []
+			for i in mini(4, team.size()):
+				var m: Dictionary = team[i]
+				if randf() < 0.75:
+					dead.append(String(m["nom"]))
+					_kill_man(m, "dans le massacre du garage de North Clark Street")
+			_valentine_outrage("Sept hommes en costume, alignés contre le mur d'un garage de North Clark Street… Des tueurs déguisés en policiers ont ouvert le feu à la mitraillette. Parmi les victimes : %s. Toute l'Amérique est sous le choc." % (", ".join(dead) if not dead.is_empty() else "des inconnus"))
+			add_rancune(r, -30.0)
+			rivals[r]["rancune"] = 0.0
+			pol.offend(r, 0.0)
+			main.show_banner("Le piège de %s s'est refermé sur tes hommes." % rn)
+		1:
+			main.money -= 50.0
+			main._event_dialog("Le guetteur revient", "Ton guetteur a vu une fausse voiture de police garée devant le garage, et des hommes de %s en uniforme à l'intérieur. C'était un piège.\n\nTu peux les laisser là… ou les prendre à revers." % rn, [
+				["Les prendre à revers", func(): _valentine_answer(r, 2)],
+				["Rentrer sans bruit", func(): main.show_banner("Tes hommes rentrent sains et saufs. %s ne perd rien pour attendre." % rn)]])
+		2:
+			var atk := power(men_at("libre")) + (boss_power() if not boss_wounded() else 0.0) * 0.5
+			var def := float(rivals[r]["men"]) * 2.0 + 6.0
+			if atk > 0.0 and randf() < atk / (atk + def):
+				var killed := mini(int(rivals[r]["men"]), randi_range(4, 7))
+				rivals[r]["men"] = maxf(0.0, float(rivals[r]["men"]) - killed)
+				if float(rivals[r]["men"]) <= 0.0:
+					rivals[r]["alive"] = false
+					main.stat_add("chefs")
+				add_xp("defense", 2.0)
+				_valentine_outrage("Au petit matin, dans un garage de North Clark Street : %d hommes de %s fauchés à la mitraillette par des tueurs « qui les attendaient ». Le pays découvre l'horreur de la guerre des gangs." % [killed, rn])
+				main.show_banner("Le piège s'est retourné contre %s : %d de leurs hommes sont morts." % [rn, killed])
+			else:
+				for m2 in men_at("libre"):
+					if dies(m2, 0.4):
+						_casualty(m2, "dans la fusillade du garage")
+				_valentine_outrage("Fusillade dans un garage de North Clark Street : deux bandes rivales se sont affrontées pendant de longues minutes. Le bilan est lourd.")
+				main.show_banner("Ils étaient plus nombreux que prévu : tes hommes ont dû battre en retraite.")
+		3:
+			main.show_banner("Tu flaires le piège et tu restes chez toi. Le garage restera vide ce matin.")
+	update_guards()
+	refresh()
+
+
+func _valentine_outrage(text: String) -> void:
+	main.headline("LE MASSACRE DE LA SAINT-VALENTIN", text)
+	main.heat = minf(100.0, float(main.heat) + 35.0)
+	fed_active = true
+	evidence = minf(100.0, evidence + 25.0)
+	for k in rivals:
+		rivals[k]["rancune"] = maxf(0.0, float(rivals[k].get("rancune", 0.0)) - 20.0)
 
 
 # ================================================================== RANCUNE, VENDETTAS ET CONTRATS SUR LES CHEFS
@@ -1163,6 +1324,7 @@ func on_day() -> String:
 			main.show_banner("%s a trahi la famille !" % m["nom"])
 	_hospital_prison_day()
 	_prison_day()
+	_valentine_check()
 	if not trial.is_empty() and int(main.day) >= int(trial["jour"]):
 		_verdict()
 	# racket
@@ -2927,6 +3089,11 @@ func _tab_map(c: VBoxContainer) -> void:
 		rv.add_child(main._lbl(t2, 13, rcol.lightened(0.25)))
 
 
+func _visit_city(c: String) -> void:
+	close()
+	main.c3d.focus(c)
+
+
 func _city_panel(side: VBoxContainer) -> void:
 	var cd: Dictionary = E.CITIES[city]
 	side.add_child(main._lbl(cd["nom"], 22, GOLD))
@@ -2955,6 +3122,8 @@ func _district_panel(side: VBoxContainer) -> void:
 		return
 	if is_home(k):
 		side.add_child(main._wrap("Ta base à %s : un hôtel discret où tes hommes logent entre deux affaires. Personne ne peut te la prendre." % E.CITIES[city_of(k)]["nom"], 13, MUTED, 260))
+		var vc: String = city_of(k)
+		side.add_child(main._btn("Aller voir (3D)", func(): _visit_city(vc), 14))
 		return
 	match o:
 		"neutre":
@@ -3133,6 +3302,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Le dossier fédéral", 20, GOLD))
 	_trial_panel(c)
+	_press_panel(c)
 	if not fed_active:
 		c.add_child(main._wrap("Pour l'instant, Washington ne s'intéresse pas à toi. Ça changera en 1931… ou plus tôt si l'argent sale s'accumule.", 13, MUTED))
 	else:
@@ -3158,7 +3328,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "press_cd": press_cd, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -3190,6 +3360,10 @@ func load_data(d: Dictionary) -> void:
 	districts[E.HOME]["owner"] = "joueur"
 	cities_open = ["chicago"]
 	convictions = int(d.get("convictions", 0))
+	press_cd = int(d.get("press_cd", 0))
+	kane_discredit = int(d.get("kane_discredit", 0))
+	press_jury = float(d.get("press_jury", 0.0))
+	stv_year = int(d.get("stv_year", 0))
 	pending_driveby = String(d.get("pending_driveby", ""))
 	trial = {}
 	var tr = d.get("trial", {})

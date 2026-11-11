@@ -31,6 +31,7 @@ const POL := preload("res://scripts/politics.gd")
 const MG := preload("res://scripts/minigames.gd")
 const STORY := preload("res://scripts/story.gd")
 const BC := preload("res://scripts/boss_creator.gd")
+const C3D := preload("res://scripts/cities3d.gd")
 
 # ------------------------------------------------------------------ temps
 var min_per_sec := 2.0
@@ -127,6 +128,7 @@ var stand_tir := false               # stand de tir dans la cour (mini-jeu d'ent
 var mg                               # mini-jeux (minigames.gd)
 var story                            # campagne en quatre actes (story.gd)
 var bc                               # création / modification du boss (boss_creator.gd)
+var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var boss_figure: Node3D
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
@@ -279,6 +281,9 @@ func _ready() -> void:
 	bc = BC.new()
 	add_child(bc)
 	bc.setup(self)
+	c3d = C3D.new()
+	add_child(c3d)
+	c3d.setup(self)
 	_build_ghost()
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
@@ -317,6 +322,7 @@ func _ready() -> void:
 	if in_title:
 		return
 	story.after_load()
+	c3d.refresh()
 	if loaded:
 		show_banner("Partie chargée : jour %d (emplacement %d)" % [day, launch_slot])
 	else:
@@ -5826,6 +5832,9 @@ func _build_ui() -> void:
 	ui["speak_btn"] = _btn("Speakeasies ▸", cycle_speakeasy, 15)
 	ui["speak_btn"].visible = false
 	hb.add_child(ui["speak_btn"])
+	ui["city_btn"] = _btn("Villes ▸", func(): c3d.cycle(), 15)
+	ui["city_btn"].visible = false
+	hb.add_child(ui["city_btn"])
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Bureau", func(): open_office(office_tab), 15))
 	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)

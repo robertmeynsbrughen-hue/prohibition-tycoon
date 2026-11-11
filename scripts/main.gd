@@ -2690,10 +2690,18 @@ func era_price_mult() -> float:
 	return 0.75 if repealed() else 1.0
 
 
+func growth_heat() -> float:
+	# au début, un petit bar n'intéresse guère la police : la pression monte moins vite tant que la famille est petite.
+	# 45 % au niveau 1 du boss, puis +5,5 % par niveau, plein régime au niveau 11.
+	if empire == null:
+		return 0.45
+	return clampf(0.45 + 0.055 * (int(empire.level) - 1), 0.45, 1.0)
+
+
 func heat_mult() -> float:
 	if licensed:
 		return 0.0
-	return (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat") * decor_val("heat") * (0.9 if empire != null and empire.perk("flic") else 1.0)
+	return growth_heat() * (0.3 if repealed() else 1.0) * mod("heat") * (pol.mult("heat") if pol != null else 1.0) * cab_mult("heat") * decor_val("heat") * (0.9 if empire != null and empire.perk("flic") else 1.0)
 
 
 func item_price(k: String) -> float:
@@ -6696,6 +6704,7 @@ func _update_ui(delta: float) -> void:
 	ui["g_rep_lbl"].text = "Réputation %d %%" % int(reputation * 100)
 	ui["g_heat"].value = heat
 	ui["g_heat_lbl"].text = "Police %d" % int(heat)
+	ui["g_heat_lbl"].tooltip_text = "La pression monte à %d %% de son rythme normal (petite famille : la police s'intéresse moins à toi jusqu'au niveau 11 du boss)." % int(growth_heat() * 100)
 	ui["g_heat_lbl"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if heat >= 60.0 else CREAM)
 	var ev: float = empire.evidence
 	ui["g_dossier"].value = ev

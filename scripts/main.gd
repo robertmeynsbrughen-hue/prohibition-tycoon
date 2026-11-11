@@ -6694,7 +6694,9 @@ func _update_ui(delta: float) -> void:
 	ui["g_rep"].value = clampf(reputation * 100.0 / 1.5, 0.0, 100.0)
 	ui["g_sat_lbl"].text = "Satisfaction %d %%" % int(satisfaction * 100)
 	ui["g_rep_lbl"].text = "Réputation %d %%" % int(reputation * 100)
+	ui["g_heat"].value = heat
 	ui["g_heat_lbl"].text = "Police %d" % int(heat)
+	ui["g_heat_lbl"].add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if heat >= 60.0 else CREAM)
 	var ev: float = empire.evidence
 	ui["g_dossier"].value = ev
 	ui["g_dossier_lbl"].text = ("Dossier %d" % int(ev)) if empire.fed_active else "Dossier —"

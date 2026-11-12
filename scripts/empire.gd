@@ -55,7 +55,10 @@ var first_bottle := {}          # la première bouteille de Joe's : {"sp", "anne
 var first_brew := ""
 var brothels: Array = []        # villes où la famille tient une maison close (sous la planque de l'hôtel)
 const BROTHEL_GIRLS := 5
-const BROTHEL_HEAT := 2.5       # pression ajoutée chaque jour par maison close            # spiritueux de la toute première fournée produite par le joueur
+const BROTHEL_HEAT := 2.5       # pression ajoutée chaque jour par maison close
+var casinos: Array = []         # villes où la famille tient un casino clandestin (dans l'hôtel, sous la planque)
+const CASINO_HEAT := 2.0
+const CASINO_START := [1940, 1, 1]            # spiritueux de la toute première fournée produite par le joueur
 var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
@@ -524,8 +527,9 @@ func city_lock_reason(c: String) -> String:
 func lose_city(c: String) -> void:
 	# la ville est perdue (révolution) : quartiers rendus, hommes rappelés, bars fermés
 	cities_open.erase(c)
-	if brothels.has(c):
+	if brothels.has(c) or casinos.has(c):
 		brothels.erase(c)
+		casinos.erase(c)
 		if main.c3d != null:
 			main.c3d.rebuild(c)
 	for k in districts:
@@ -1785,6 +1789,9 @@ func on_day() -> String:
 	var bt := _brothels_day()
 	if bt != "":
 		parts.append(bt)
+	var ct := _casinos_day()
+	if ct != "":
+		parts.append(ct)
 	var cb := _city_bonus_day()
 	if cb != "":
 		parts.append(cb)
@@ -3808,6 +3815,7 @@ func _tab_map(c: VBoxContainer) -> void:
 	if unlocked:
 		_district_panel(side)
 		_brothel_ui(side)
+		_city_casino_ui(side)
 	else:
 		_city_panel(side)
 	c.add_child(HSeparator.new())
@@ -3872,6 +3880,54 @@ func close_brothel(c: String) -> void:
 	refresh()
 
 
+func casino_city_on() -> bool:
+	return main._after(int(CASINO_START[0]), int(CASINO_START[1]), int(CASINO_START[2]))
+
+
+func city_casino_cost() -> float:
+	return snappedf(6000.0 * float(main.era_price_mult()), 10.0)
+
+
+func city_casino_gain() -> float:
+	return 260.0 * float(main.era_price_mult())
+
+
+func build_city_casino(c: String) -> void:
+	if c == "chicago" or casinos.has(c) or not casino_city_on() or not city_full(c) or main.dirty_cash() < city_casino_cost():
+		return
+	main.pay_dirty(city_casino_cost())
+	main.book("casino", -city_casino_cost())
+	casinos.append(c)
+	if main.c3d != null:
+		main.c3d.rebuild(c)
+	main.headline("ON JOUE GROS À %s" % String(E.CITIES[c]["nom"]).to_upper(), "Roulette, baccara et machines à sous : un étage entier de l'hôtel de la famille s'est transformé en salle de jeu. La police dit n'avoir « rien remarqué ».")
+	main.show_banner("Casino clandestin ouvert à %s, dans l'hôtel : environ %s par jour. La pression policière montera chaque jour." % [E.CITIES[c]["nom"], main._usd(city_casino_gain())])
+	refresh()
+
+
+func close_city_casino(c: String) -> void:
+	if not casinos.has(c):
+		return
+	casinos.erase(c)
+	if main.c3d != null:
+		main.c3d.rebuild(c)
+	main.show_banner("Le casino de %s ferme : les tables partent au garde-meuble." % E.CITIES[c]["nom"])
+	refresh()
+
+
+func _casinos_day() -> String:
+	if casinos.is_empty():
+		return ""
+	var g := 0.0
+	for c in casinos:
+		g += city_casino_gain() * randf_range(0.5, 1.5)
+	main.heat = minf(100.0, float(main.heat) + CASINO_HEAT * casinos.size() * main.heat_mult())
+	main.money += g
+	main.book("casino", g)
+	dirty_income(g)
+	return "casinos clandestins +%s" % main._usd(g)
+
+
 func _brothels_day() -> String:
 	if brothels.is_empty():
 		return ""
@@ -3900,6 +3956,26 @@ func _brothel_ui(c: VBoxContainer) -> void:
 	b.disabled = not full or main.dirty_cash() < brothel_cost()
 	c.add_child(b)
 	c.add_child(main._wrap(("Une seule par ville. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED, 260))
+
+
+func _city_casino_ui(c: VBoxContainer) -> void:
+	if city == "chicago" or not city_open(city):
+		return
+	c.add_child(HSeparator.new())
+	var nm: String = E.CITIES[city]["nom"]
+	if casinos.has(city):
+		c.add_child(main._wrap("🎰 Casino clandestin de %s, dans l'hôtel" % nm, 15, GOLD, 260))
+		c.add_child(main._wrap("Environ %s par jour (argent sale). +%s de pression policière par jour." % [main._usd(city_casino_gain()), str(CASINO_HEAT)], 12, MUTED, 260))
+		c.add_child(main._btn("Fermer le casino", func(): close_city_casino(city), 12))
+		return
+	if not casino_city_on():
+		c.add_child(main._wrap("🎰 Casinos clandestins : à partir de 1940.", 12, MUTED, 260))
+		return
+	var full := city_full(city)
+	var b = main._btn("🎰 Ouvrir un casino clandestin\n· %s" % main._usd(city_casino_cost()), func(): build_city_casino(city), 13)
+	b.disabled = not full or main.dirty_cash() < city_casino_cost()
+	c.add_child(b)
+	c.add_child(main._wrap(("Un étage de l'hôtel : roulette, baccara, bandits manchots. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(city_casino_gain()), str(CASINO_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED, 260))
 
 
 func _visit_city(c: String) -> void:
@@ -4182,7 +4258,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "casinos": casinos, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -4223,6 +4299,10 @@ func load_data(d: Dictionary) -> void:
 	var fb_d = d.get("first_bottle", {})
 	first_bottle = fb_d if typeof(fb_d) == TYPE_DICTIONARY else {}
 	first_brew = String(d.get("first_brew", ""))
+	casinos = []
+	for cc in d.get("casinos", []):
+		if E.CITIES.has(String(cc)) and String(cc) != "chicago":
+			casinos.append(String(cc))
 	brothels = []
 	for bc in d.get("brothels", []):
 		if E.CITIES.has(String(bc)) and String(bc) != "chicago":

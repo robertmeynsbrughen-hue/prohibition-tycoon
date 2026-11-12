@@ -88,14 +88,22 @@ func _build(c: String) -> void:
 func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, h: float) -> void:
 	# la base de la famille : un immeuble dont le dernier étage est une suite de luxe vue en coupe (la planque)
 	var brick := P.tmat(col, "brique")
-	var hb := h - 3.4                                   # hauteur sous la suite
+	# sous la planque, les étages vus en coupe : le casino clandestin, puis la maison close (l'hôtel grandit d'autant)
 	var bro: bool = main.empire.brothels.has(_cur_city)
-	var hm := hb - 3.3 if bro else hb                   # avec une maison close, l'étage sous la planque est vu en coupe
+	var cas: bool = main.empire.casinos.has(_cur_city)
+	var extra := (1 if bro else 0) + (1 if cas else 0)
+	var hm := h - 3.4                                   # hauteur de la partie pleine
+	var hb := hm + 3.3 * extra                          # hauteur sous la suite
 	P.box(g, Vector3(14, hm, 10), Vector3(x, hm / 2.0, -6.2), brick)
 	P.box(g, Vector3(14.4, 0.3, 10.4), Vector3(x, hb + 0.15, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+	var fy := hm
+	if cas:
+		P.box(g, Vector3(14.4, 0.2, 10.4), Vector3(x, fy + 0.1, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+		_casino_floor(g, x, fy + 0.2, brick)
+		fy += 3.3
 	if bro:
-		P.box(g, Vector3(14.4, 0.2, 10.4), Vector3(x, hm + 0.1, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
-		_brothel_floor(g, x, hm + 0.2, brick)
+		P.box(g, Vector3(14.4, 0.2, 10.4), Vector3(x, fy + 0.1, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+		_brothel_floor(g, x, fy + 0.2, brick)
 	var win := P.emissive(Color(1.0, 0.82, 0.5), 0.9)
 	var fl := 0
 	while 3.6 + fl * 3.2 + 0.85 < hm - 0.2:              # seulement les étages qui tiennent sous la corniche
@@ -127,6 +135,81 @@ func rebuild(c: String) -> void:
 			old.queue_free()
 	if main.empire.city_open(c):
 		_build(c)
+
+
+func _casino_floor(g: Node3D, x: float, y: float, brick: Material) -> void:
+	# le casino clandestin, un étage de l'hôtel vu en coupe : lumineux, doré, plein de joueurs
+	var wall := P.tmat(Color(0.35, 0.1, 0.12), "papier", 1.2)
+	var wood := P.tmat(Color(0.32, 0.16, 0.08), "planche", 1.0, 0.45)
+	var felt := P.mat(Color(0.06, 0.38, 0.18), 0.95)
+	var gold := P.metal(Color(0.92, 0.75, 0.32), 0.18)
+	var s := Node3D.new()
+	s.position = Vector3(x, y, -6.2)
+	g.add_child(s)
+	P.box(s, Vector3(13.6, 0.06, 9.6), Vector3(0, 0.03, 0), P.mat(Color(0.8, 0.65, 0.3), 0.4))
+	P.box(s, Vector3(13.2, 0.06, 9.2), Vector3(0, 0.05, 0), P.tmat(Color(0.5, 0.07, 0.08), "damier", 3.0, 0.95))
+	P.box(s, Vector3(14, 3.2, 0.3), Vector3(0, 1.6, -4.85), brick)
+	P.box(s, Vector3(13.4, 3.0, 0.04), Vector3(0, 1.6, -4.68), wall)
+	for sx in [-6.85, 6.85]:
+		P.box(s, Vector3(0.3, 3.2, 10), Vector3(sx, 1.6, 0), brick)
+		P.box(s, Vector3(0.04, 3.0, 9.4), Vector3(sx * 0.975, 1.6, 0), wall)
+		P.box(s, Vector3(0.3, 3.2, 0.3), Vector3(sx, 1.6, 4.85), brick)
+	P.box(s, Vector3(14, 0.8, 0.3), Vector3(0, 0.4, 4.85), brick)
+	P.box(s, Vector3(14, 0.06, 0.1), Vector3(0, 0.82, 4.85), gold)
+	# néon et miroirs au fond
+	var ns := P.label(s, "♦ CASINO ♠", Vector3(0, 2.5, -4.6), 80, Color(1.0, 0.8, 0.4))
+	ns.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	ns.modulate = Color(2.4, 1.7, 0.6)
+	for mx in [-4.5, 4.5]:
+		P.box(s, Vector3(2.4, 1.4, 0.05), Vector3(mx, 1.8, -4.62), P.metal(Color(0.85, 0.85, 0.88), 0.05))
+	# roulette
+	P.box(s, Vector3(2.6, 0.85, 1.2), Vector3(-3.6, 0.45, -1.8), wood)
+	P.box(s, Vector3(2.4, 0.04, 1.0), Vector3(-3.6, 0.89, -1.8), felt)
+	var wheel := P.cyl(s, 0.4, 0.06, Vector3(-4.4, 1.0, -1.8), P.mat(Color(0.55, 0.06, 0.06), 0.5))
+	var tw := wheel.create_tween().set_loops()
+	tw.tween_property(wheel, "rotation:y", TAU, 2.5).from(0.0)
+	P.cyl(s, 0.06, 0.18, Vector3(-4.4, 1.1, -1.8), gold)
+	# blackjack et baccara
+	for bx in [0.3, 3.6]:
+		P.cyl(s, 0.95, 0.85, Vector3(bx, 0.45, -1.4), wood)
+		P.cyl(s, 0.88, 0.04, Vector3(bx, 0.89, -1.4), felt)
+		for i in 5:
+			P.box(s, Vector3(0.12, 0.005, 0.17), Vector3(bx - 0.5 + i * 0.25, 0.92, -1.0), P.mat(Color(0.95, 0.93, 0.87)))
+	# bandits manchots le long du mur de droite
+	for i2 in 5:
+		var m := Node3D.new()
+		m.position = Vector3(6.2, 0.05, -3.6 + i2 * 0.9)
+		m.rotation.y = -PI / 2.0
+		s.add_child(m)
+		P.box(m, Vector3(0.6, 1.0, 0.5), Vector3(0, 0.5, 0), P.mat(Color(0.55, 0.08, 0.08), 0.4))
+		P.box(m, Vector3(0.62, 0.5, 0.52), Vector3(0, 1.25, 0), P.metal(Color(0.85, 0.85, 0.88), 0.15))
+		P.box(m, Vector3(0.42, 0.22, 0.04), Vector3(0, 1.28, 0.27), P.emissive(Color(1.0, 0.95, 0.75), 1.8))
+		P.box(m, Vector3(0.6, 0.14, 0.5), Vector3(0, 1.57, 0), P.emissive(Color(1.0, 0.5, 0.2), 1.5))
+	# caisse aux jetons
+	P.box(s, Vector3(1.4, 1.1, 0.8), Vector3(-6.0, 0.55, 2.8), wood)
+	for bb in 5:
+		P.cyl(s, 0.015, 0.9, Vector3(-6.4 + bb * 0.2, 1.55, 2.5), gold)
+	# lustres : beaucoup de lumière
+	for lp in [Vector3(-3.5, 2.6, -0.8), Vector3(2.0, 2.6, -0.8), Vector3(0, 2.6, 2.6)]:
+		P.light(s, lp, 8.0, Color(1.0, 0.85, 0.6), 2.2)
+		P.sphere(s, 0.25, lp + Vector3(0, 0.2, 0), P.emissive(Color(1.0, 0.9, 0.65), 3.0))
+		for k in 6:
+			var a := k * TAU / 6.0
+			P.sphere(s, 0.06, lp + Vector3(cos(a) * 0.4, 0.1, sin(a) * 0.4), P.emissive(Color(1.0, 0.95, 0.85), 3.5))
+	# croupiers et joueurs
+	var ppl := [[Vector3(-3.6, 0.06, -2.7), 0.0, "croupier"], [Vector3(0.3, 0.06, -2.5), 0.0, "croupier"], [Vector3(3.6, 0.06, -2.5), 0.0, "croupier"],
+		[Vector3(-3.0, 0.06, -0.8), PI, "joueur"], [Vector3(-4.2, 0.06, -0.8), PI, "joueur"], [Vector3(0.9, 0.06, -0.2), PI + 0.4, "joueur"],
+		[Vector3(-0.3, 0.06, -0.2), PI - 0.4, "joueur"], [Vector3(3.6, 0.06, -0.1), PI, "joueur"], [Vector3(5.4, 0.06, -1.8), PI / 2.0, "joueur"]]
+	for pp in ppl:
+		var pr = PERSON.new()
+		s.add_child(pr)
+		if pp[2] == "croupier":
+			pr.setup(main, "barman", Color(0.08, 0.08, 0.09), Color(0, 0, 0), "none")
+		else:
+			pr.setup(main, "passant", [Color(0.15, 0.15, 0.2), Color(0.4, 0.3, 0.2), Color(0.6, 0.05, 0.15)][randi() % 3], Color(0.1, 0.1, 0.1), "fedora" if randf() < 0.6 else "none")
+		pr.state = "idle"
+		pr.position = pp[0]
+		pr.rotation.y = pp[1]
 
 
 func _brothel_floor(g: Node3D, x: float, y: float, brick: Material) -> void:

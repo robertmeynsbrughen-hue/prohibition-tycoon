@@ -665,3 +665,8 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 ### Soirée au manoir et première bouteille (Boss → Compte du Parrain)
 - Avec le manoir de Lake Forest ou le domaine de Palm Beach, un dîner par mois (500 $) : un grand hôtelier (gros contrat de 12 à 20 bouteilles par jour pendant 20 jours, 25 % au-dessus du prix, que la distillerie doit pouvoir servir) ou un parrain rival (trêve de 40 jours : plus d'embuscades sur les livraisons de tes bars dans ses quartiers).
 - **La première bouteille de Joe's** : avant l'abrogation, garde une bouteille de ta première fournée. Elle reste dans la collection et passe à l'héritier. À partir de 1946, avec une marque légale et un héritier majeur (ou après une succession), expose-la : vitrine dans le bar, derrière les barmans, réputation de la marque +15 et contrats +10 %.
+
+### Étage de Joe's, casinos et maisons closes
+- **Premier étage** (Bureau → Immobilier) : 24 places de plus, un comptoir avec son barman, un escalier extérieur en fer. Bouton « Étage » en bas pour y monter. Le **bureau** quitte le sous-sol et s'installe à l'étage dans une pièce de luxe (bibliothèque, coffre, lustre de cristal) ; au sous-sol, sa place devient une salle de baccara avec un bar.
+- **Casino du sous-sol** (disponible dès le début) : plus lumineux, colonnes dorées, bandits manchots, néon.
+- **Dans chaque ville entièrement tenue** (hors Chicago), depuis la carte : une **maison close** (5 filles, +2,5 de pression par jour) et, à partir de 1940, un **casino clandestin** (+2 de pression par jour). Ils occupent des étages de l'hôtel sous la planque, vus en coupe ; l'hôtel grandit d'autant.

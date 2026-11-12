@@ -20,12 +20,17 @@ const SIGNS := {
 	50: [["MOTEL", Color(2.6, 0.3, 1.2)], ["TV · RADIO", Color(0.3, 2.0, 2.6)], ["DINER 24 H", Color(2.6, 0.4, 0.4)], ["LAVERIE", Color(0.4, 2.2, 2.4)],
 		["DISQUES", Color(2.4, 0.6, 2.2)], ["BOWLING", Color(2.6, 1.0, 0.3)], ["COCKTAILS", Color(2.6, 0.3, 1.0)], ["SODA FOUNTAIN", Color(0.5, 2.4, 1.4)],
 		["AUTO-ÉCOLE", Color(2.4, 2.2, 0.4)], ["DRIVE-IN", Color(2.6, 1.6, 0.3)], ["CINÉMASCOPE", Color(2.6, 2.2, 0.6)], ["COIFFEUR", Color(0.4, 1.4, 2.6)]],
+	60: [["DISCOTHÈQUE", Color(2.6, 0.4, 2.2)], ["TV COULEUR", Color(0.4, 2.4, 2.6)], ["SNACK-BAR", Color(2.6, 1.2, 0.3)], ["MOTEL", Color(2.6, 0.3, 1.2)],
+		["DISQUES 45 T", Color(2.4, 0.6, 2.2)], ["BOWLING", Color(2.6, 1.0, 0.3)], ["COCKTAILS", Color(2.6, 0.3, 1.0)], ["PIZZERIA", Color(0.5, 2.4, 0.6)],
+		["LAVERIE", Color(0.4, 2.2, 2.4)], ["AGENCE DE VOYAGES", Color(2.4, 2.2, 0.4)], ["CINÉMA", Color(2.6, 2.2, 0.6)], ["COIFFURE", Color(1.4, 0.6, 2.6)]],
 }
 const POSTERS := {
 	40: [["ACHETEZ DES\nBONS DE GUERRE", Color(0.12, 0.2, 0.45)], ["RATIONNEMENT :\nPARTAGEZ !", Color(0.55, 0.12, 0.1)], ["L'ARMÉE\nVOUS ATTEND", Color(0.2, 0.3, 0.2)],
 		["SODA KOLA\n5 ¢", Color(0.75, 0.15, 0.1)], ["SILENCE !\nL'ENNEMI ÉCOUTE", Color(0.25, 0.22, 0.18)], ["BOXE\nSAMEDI 20 H", Color(0.7, 0.6, 0.2)]],
 	50: [["ROCK'N'ROLL\nSAMEDI SOIR", Color(0.85, 0.2, 0.45)], ["LA TÉLÉVISION\nPOUR TOUS", Color(0.2, 0.55, 0.65)], ["SODA KOLA\nGLACÉ", Color(0.8, 0.12, 0.12)],
 		["DRIVE-IN\nCE SOIR", Color(0.9, 0.6, 0.15)], ["NOUVEAUX\nMODÈLES 195X", Color(0.3, 0.6, 0.45)], ["LESSIVE\nTIDY", Color(0.3, 0.45, 0.85)]],
+	60: [["CE SOIR :\nTWIST !", Color(0.9, 0.3, 0.6)], ["LA CONQUÊTE\nDE L'ESPACE", Color(0.15, 0.25, 0.55)], ["SODA KOLA\nLE GOÛT JEUNE", Color(0.8, 0.12, 0.12)],
+		["VOTEZ\nKENNEDY", Color(0.2, 0.3, 0.6)], ["CONCERT\nROCK SAMEDI", Color(0.85, 0.5, 0.1)], ["TV COULEUR\nEN VITRINE", Color(0.3, 0.6, 0.55)]],
 }
 
 
@@ -35,6 +40,8 @@ func setup(m) -> void:
 
 func decade() -> int:
 	var y := int(main.cal_date()[0])
+	if y >= 1960:
+		return 60
 	if y >= 1950:
 		return 50
 	if y >= 1940:
@@ -59,7 +66,7 @@ func on_day() -> void:
 
 
 func _done_title(e: int) -> String:
-	return {30: "JOE'S RETROUVE SON CHARME D'AVANT-GUERRE", 40: "JOE'S FAIT PEAU NEUVE POUR LES ANNÉES 40", 50: "JOE'S ENTRE DANS LES ANNÉES 50"}.get(e, "JOE'S FAIT PEAU NEUVE")
+	return {30: "JOE'S RETROUVE SON CHARME D'AVANT-GUERRE", 40: "JOE'S FAIT PEAU NEUVE POUR LES ANNÉES 40", 50: "JOE'S ENTRE DANS LES ANNÉES 50", 60: "JOE'S PASSE AUX ANNÉES 60"}.get(e, "JOE'S FAIT PEAU NEUVE")
 
 
 func _done_text(e: int) -> String:
@@ -68,6 +75,8 @@ func _done_text(e: int) -> String:
 			return "Une grande enseigne verticale au néon, des murs crème, du linoléum et une radio pour suivre les nouvelles du front. Dans la rue, drapeaux étoilés et affiches des bons de guerre."
 		50:
 			return "Néon rose géant, comptoir en formica rouge cerclé de chrome, carrelage en damier et télévision au-dessus du bar. La rue s'est couverte de néons et de réverbères modernes."
+		60:
+			return "Les néons changent de couleur, les affiches parlent de twist et de conquête spatiale, et un juke-box tout neuf joue la musique de la jeunesse. La rue entre dans l'ère moderne."
 	return "La rue retrouve ses enseignes d'avant-guerre."
 
 
@@ -112,8 +121,8 @@ func _restyle_signs() -> void:
 			var e: Array = lst[(i * 7 + 3) % lst.size()]
 			l.text = e[0]
 			sn["col"] = e[1]
-			l.font_size = 64 if era == 50 else 58
-			if era == 50:
+			l.font_size = 64 if era >= 50 else 58
+			if era >= 50:
 				# cadre de néon autour de l'enseigne
 				var p: Vector3 = l.position
 				var c: Color = e[1]
@@ -150,7 +159,7 @@ func _restyle_awnings() -> void:
 		if n == null or not is_instance_valid(n):
 			continue
 		n.visible = era != 50
-		if era == 50:
+		if era >= 50:
 			# auvent plat moderne en aluminium, avec un liseré de néon
 			var p: Vector3 = aw["pos"]
 			var w: float = aw["w"]
@@ -184,7 +193,7 @@ func _restyle_lamps() -> void:
 		if n == null or not is_instance_valid(n):
 			continue
 		n.visible = era != 50
-		if era == 50:
+		if era >= 50:
 			# réverbère « tête de cobra » : bras courbé et tête plate
 			var p: Vector3 = lh["pos"]
 			var side := 1.0 if p.z < 5.0 else -1.0
@@ -227,7 +236,7 @@ func _restyle_bar() -> void:
 			layer.add_child(v)
 			main.neon_signs.append(v)
 			_flag(Vector3(5.4, 3.2, -0.8))
-		50:
+		50, 60:
 			# néon rose géant en écriture cursive, flèche lumineuse « COCKTAILS » et bandeau de chrome
 			neon.text = "Joe's"
 			neon.font_size = 190
@@ -266,7 +275,7 @@ func _bar_interior() -> void:
 				t.position = Vector3(x, 2.6, -12.8)
 				t.modulate = Color(0.95, 0.92, 0.85)
 				layer.add_child(t)
-		50:
+		50, 60:
 			# télévision au-dessus du bar et horloge au néon
 			P.box(layer, Vector3(0.7, 0.55, 0.45), Vector3(-5.2, 3.2, -10.2), P.mat(Color(0.35, 0.22, 0.12), 0.4))
 			P.box(layer, Vector3(0.5, 0.4, 0.02), Vector3(-5.2, 3.22, -9.97), P.emissive(Color(0.6, 0.75, 0.9), 1.0))
@@ -287,7 +296,7 @@ func base_mat(slot: String):
 					return P.mat(Color(0.42, 0.3, 0.24), 0.45)
 				"comptoir":
 					return [P.tmat(Color(0.32, 0.18, 0.09), "planche", 0.8, 0.4), P.metal(Color(0.7, 0.72, 0.74), 0.25)]
-		50:
+		50, 60:
 			match slot:
 				"murs":
 					return P.mat(Color(0.55, 0.78, 0.74), 0.5)

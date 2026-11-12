@@ -678,3 +678,9 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 ### Le testament et le juge
 - **Le testament** (Boss → Famille & Commission) : le fondateur a 35 ans en 1930. À 60 ans, il désigne l'héritier et le lieutenant qui deviendra consigliere. Les enfants écartés réclament leur part (payer depuis le compte du Parrain, ou risquer qu'ils passent chez un rival) ; les lieutenants déçus complotent (acheter leur loyauté ou les chasser). Passé 70 ans, le patron peut mourir de sa belle mort : l'héritier désigné prend la relève.
 - **Le juge fédéral** : une nuit, une hôtesse du Salon Rouge reconnaît le juge Harold T. Whitfield et des photos sont prises. Les garder (+25 % d'acquittement au prochain procès), les vendre à un rival, ou les échanger contre la libération d'un homme en prison. S'il découvre qui le tient, il devient ton pire ennemi (−15 % à chaque procès).
+
+### Les années 60 (acte VII, 1960-1969) — en préparation
+- **Acte VII — L'empire face aux Kennedy** : ouvrir 4 affaires des années 60, amasser 400 000 $, placer 500 000 $ sur le compte du Parrain, atteindre 80 de respectabilité. La victoire finale arrive à la fin des années 60.
+- **Affaires** (Finances → Trafics, sous celles des années 50) : prêts du fonds de pension des camionneurs, ramassage des ordures, distributeurs automatiques, paris par téléphone, fret d'O'Hare (1963), autoroutes inter-États, casinos des Bahamas (1963), discothèques (1964), voyages de joueurs vers Las Vegas.
+- **Événements** : l'élection Kennedy de 1960 (faire voter Chicago… et être trahi par Robert Kennedy), la croisade de RFK, la baie des Cochons (prêter des hommes à la CIA), les audiences Valachi, Dallas, les Beatles, les émeutes de la convention de 1968, les premiers pas sur la Lune.
+- La rue se met à la mode des années 60 (néons, affiches) ; menu dev : années 1961, 1964, 1968.

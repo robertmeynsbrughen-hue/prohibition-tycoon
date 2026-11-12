@@ -448,6 +448,8 @@ func tab(c: VBoxContainer) -> void:
 	_surplus_tab(c)
 	if main.fif != null:
 		main.fif.tab(c)
+	if main.s60 != null:
+		main.s60.tab(c)
 	# lois sur les armes
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Les lois sur les armes", 18, GOLD))

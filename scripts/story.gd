@@ -1,5 +1,5 @@
 extends Node
-## La campagne en six actes : du petit bar de 1930 au Parrain de l'Amérique en 1959, dans une seule partie, avec une fin, un bilan et une fin de partie possible.
+## La campagne en sept actes : du petit bar de 1930 au Parrain de l'Amérique, jusqu'à la fin des années 60, dans une seule partie, avec une fin, un bilan et une fin de partie possible.
 
 const ED := preload("res://scripts/empire_data.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
@@ -33,13 +33,17 @@ const ACTS := [
 		"texte": "Chromes, néons et rock'n'roll : l'argent coule à flots. Les casinos poussent dans le désert du Nevada et sur le Malecón de La Havane. Le FBI, lui, jure toujours que la Mafia n'existe pas.",
 		"buts": [["fortune", "Amasser 150 000 $", 150000], ["parrain", "Placer 200 000 $ sur le compte du Parrain", 200000], ["quartiers", "Tenir 20 quartiers", 20], ["respect", "Atteindre 75 de respect", 75]],
 		"prime": 50000.0},
+	{"titre": "Acte VII — L'empire face aux Kennedy", "une": "LE NOUVEAU MINISTRE DE LA JUSTICE A UNE LISTE",
+		"texte": "Un jeune président, son frère à la Justice, et une Amérique qui découvre à la télévision le mot « Cosa Nostra ». L'empire doit se moderniser — fonds de pension, Bahamas, autoroutes — ou mourir.",
+		"buts": [["annees60", "Ouvrir 4 affaires des années 60", 4], ["fortune", "Amasser 400 000 $", 400000], ["parrain", "Placer 500 000 $ sur le compte du Parrain", 500000], ["respect", "Atteindre 80 de respect", 80]],
+		"prime": 100000.0},
 ]
-const LAST := 6                 # dernier acte : la partie continue après 1945 jusqu'à la fin des années 50
+const LAST := 7                 # dernier acte : la partie continue jusqu'à la fin des années 60
 
 # chaque acte a son époque : le calendrier avance plus ou moins vite pour que l'acte se termine vers la fin de son époque
-const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2], 5: [1952, 12, 31], 6: [1959, 12, 31]}
-const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945", 5: "1946-1952", 6: "1953-1959"}
-const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80, 5: 70, 6: 80}     # journées de jeu prévues par acte (≈ 15 h de campagne)
+const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2], 5: [1952, 12, 31], 6: [1959, 12, 31], 7: [1969, 12, 31]}
+const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945", 5: "1946-1952", 6: "1953-1959", 7: "1960-1969"}
+const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80, 5: 70, 6: 80, 7: 90}     # journées de jeu prévues par acte (≈ 15 h de campagne)
 
 var main
 var act_day := 0                # journée où l'acte en cours a commencé
@@ -142,6 +146,8 @@ func goal_value(id: String) -> int:
 			return n
 		"commission":
 			return 1 if main.dyn != null and String(main.dyn.commission) == "membre" else 0
+		"annees60":
+			return main.s60.owned.size() if main.s60 != null else 0
 		"parrain":
 			return int(emp.parrain)
 		"collection":
@@ -263,7 +269,7 @@ func _continue_50s() -> void:
 
 func victory() -> void:
 	act = LAST + 1
-	_show_end("LE PARRAIN DE L'AMÉRIQUE", "Trente ans après l'ouverture d'un petit bar sur Maxwell Street, ta famille tient Chicago, Detroit et New York, siège à la Commission et dort sur une fortune. Les commissions du Sénat sont passées, le FBI n'a rien prouvé.\n\nTu as gagné la campagne !", GOLD,
+	_show_end("LE PARRAIN DE L'AMÉRIQUE", "Quarante ans après l'ouverture d'un petit bar sur Maxwell Street, ta famille tient Chicago, Detroit et New York, siège à la Commission et dort sur une fortune. Les commissions du Sénat, Robert Kennedy et le FBI sont passés : personne n'a rien prouvé.\n\nTu as gagné la campagne !", GOLD,
 		[["Continuer à régner (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
 	main.headline("LE PARRAIN DE L'AMÉRIQUE", "Les journaux l'appellent « l'homme qui a survécu à tout » : la Prohibition, la guerre, les fédéraux et les sénateurs.")
 

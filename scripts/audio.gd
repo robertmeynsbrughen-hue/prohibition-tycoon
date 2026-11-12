@@ -386,9 +386,9 @@ func radio_stop() -> void:
 
 const TRACKS := {
 	"stomp":  {"nom": "« Maxwell Street Stomp » — hot jazz", "de": 1930, "a": 1938},
-	"blues":  {"nom": "« Lake Shore Blues » — blues lent", "de": 1930, "a": 1960},
-	"swing":  {"nom": "« State Street Swing » — big band", "de": 1936, "a": 1960},
-	"boogie": {"nom": "« Rationing Boogie » — boogie-woogie", "de": 1940, "a": 1960},
+	"blues":  {"nom": "« Lake Shore Blues » — blues lent", "de": 1930, "a": 1970},
+	"swing":  {"nom": "« State Street Swing » — big band", "de": 1936, "a": 1970},
+	"boogie": {"nom": "« Rationing Boogie » — boogie-woogie", "de": 1940, "a": 1970},
 }
 var tracks := {}
 var current := ""

@@ -35,6 +35,7 @@ const LIST := [
 	["quartier", "Le bienfaiteur de Maxwell Street", "Acheter les six petits commerces du quartier."],
 	["bienfaiteur", "Un homme de cœur", "Atteindre +20 de respectabilité grâce à la charité."],
 	["mirage", "Le Mirage d'Or", "Ouvrir l'hôtel-casino de Las Vegas."],
+	["suisse", "Un chalet en Suisse", "Acheter la villa Belvédère, à Montreux."],
 	["proprio", "Propriétaire", "Posséder quatre immeubles."],
 	["wallstreet", "Le loup de LaSalle Street", "Réaliser 50 000 $ de plus-values."],
 	["fisc", "Le contribuable modèle", "Survivre à trois contrôles fiscaux."],

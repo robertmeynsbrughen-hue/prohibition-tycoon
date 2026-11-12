@@ -1,0 +1,580 @@
+extends Node
+## L'Europe et la Suisse (1943-1949) : colis de contrebande glissés dans les convois de l'US Army (cigarettes,
+## nylon, café, sucre, pénicilline) vers Naples, Marseille et Brême ; billets glissés dans les colis pour la police
+## militaire ; colis gratuits pour nos soldats (chewing-gum et Coca-Cola) ; compte numéroté en Suisse en francs
+## suisses, lingots d'or achetés à Zurich et ramenés en bateau (la détention d'or est interdite aux États-Unis
+## depuis 1933), revendus en dollars propres ou versés au compte du Parrain ; et un manoir au bord du Léman.
+
+const GOLD := Color(0.91, 0.78, 0.45)
+const CREAM := Color(0.93, 0.89, 0.78)
+const MUTED := Color(0.66, 0.6, 0.48)
+const RED := Color(1.0, 0.45, 0.35)
+const GREEN := Color(0.55, 0.9, 0.5)
+
+const DESTS := {
+	"naples":    {"nom": "Naples (administration militaire alliée)", "de": 1943.75, "mp": 0.25, "cut": 0.2, "cut_by": "la Camorra", "mult": 1.0},
+	"marseille": {"nom": "Marseille (port de débarquement)", "de": 1944.65, "mp": 0.22, "cut": 0.1, "cut_by": "le milieu marseillais", "mult": 0.9},
+	"breme":     {"nom": "Brême (zone d'occupation américaine)", "de": 1945.4, "mp": 0.3, "cut": 0.0, "cut_by": "", "mult": 1.25},
+}
+# prix d'achat d'un lot aux États-Unis, prix de vente du lot en Europe
+const GOODS := {
+	"cigarettes": {"nom": "Cigarettes (50 cartouches)", "achat": 90.0, "vente": 420.0, "risque": 0.0, "stock": 50},
+	"nylon":      {"nom": "Bas nylon (100 paires)", "achat": 120.0, "vente": 480.0, "risque": 0.0},
+	"cafe":       {"nom": "Café (5 sacs)", "achat": 80.0, "vente": 300.0, "risque": 0.0},
+	"sucre":      {"nom": "Sucre (10 sacs)", "achat": 60.0, "vente": 210.0, "risque": 0.0},
+	"penicilline": {"nom": "Pénicilline (100 doses)", "achat": 300.0, "vente": 1800.0, "risque": 0.12, "de": 1944.4},
+}
+const BRIBES := [[0.0, "rien"], [0.05, "quelques billets (5 %)"], [0.12, "une liasse (12 %)"]]
+const BRIBE_CUT := [1.0, 0.5, 0.2]
+const GOLD_USD_KG := 1125.0                 # 35 $ l'once : le prix officiel
+const MANOR_CHF := 380000.0
+
+var main
+var emp
+var contact := false            # le sergent de l'intendance, à la base de l'armée de Brooklyn
+var camorra := false            # accord avec la Camorra (plus de part prélevée à Naples)
+var parcels: Array = []         # {dest, goods, bribe, jour, valeur, mode}
+var sel_dest := "naples"
+var sel_goods := {}
+var sel_bribe := 1
+var sel_mode := "chf"
+var chf := 0.0                  # compte numéroté à Zurich (francs suisses)
+var gold_ch := 0                # kilos d'or au coffre, à Zurich
+var gold_us := 0                # kilos d'or arrivés aux États-Unis
+var ships: Array = []           # {kg, jour, bribe}
+var manor := false
+var account := false            # compte numéroté ouvert
+var goodwill := 0.0             # gratitude des familles de soldats (respectabilité)
+var gw_cd := 0
+var sent := 0
+var earned := 0.0
+
+
+func setup(m, e) -> void:
+	main = m
+	emp = e
+
+
+func _day() -> int:
+	return int(main.day)
+
+
+func _ydec() -> float:
+	var d: Array = main.cal_date()
+	return float(d[0]) + (float(d[1]) - 1.0) / 12.0
+
+
+func open_years() -> bool:
+	return _ydec() >= 1943.75 and _ydec() < 1950.0
+
+
+func at_war() -> bool:
+	return _ydec() >= 1941.95 and _ydec() < 1945.67
+
+
+func rate() -> float:
+	# francs suisses pour un dollar
+	return 5.18 if _ydec() < 1936.75 else 4.3
+
+
+func dest_open(d: String) -> bool:
+	return _ydec() >= float(DESTS[d]["de"])
+
+
+func good_open(g: String) -> bool:
+	return _ydec() >= float(GOODS[g].get("de", 0.0))
+
+
+func market_mult() -> float:
+	# la fin du rationnement et le plan Marshall font fondre les marges
+	var y := _ydec()
+	if y < 1947.0:
+		return 1.0
+	return maxf(0.25, 1.0 - (y - 1947.0) * 0.3)
+
+
+func respect_bonus() -> float:
+	return minf(15.0, goodwill) + (10.0 if manor else 0.0)
+
+
+func prestige() -> int:
+	return 25 if manor else 0
+
+
+func swiss_open() -> bool:
+	return account
+
+
+# ------------------------------------------------------------------ la journée
+
+func on_day() -> String:
+	var out: Array = []
+	goodwill = maxf(0.0, goodwill - 0.05)
+	for p in parcels.duplicate():
+		if _day() >= int(p["jour"]):
+			parcels.erase(p)
+			out.append(_arrive(p))
+	for s in ships.duplicate():
+		if _day() >= int(s["jour"]):
+			ships.erase(s)
+			out.append(_ship_arrive(s))
+	if chf > 0.0 and _day() % 30 == 0:
+		chf *= 1.01                 # intérêts de la banque privée
+	return ", ".join(out.filter(func(x): return String(x) != ""))
+
+
+# ------------------------------------------------------------------ les colis
+
+func recruit_contact() -> void:
+	if contact or main.dirty_cash() < 2500.0:
+		return
+	main.pay_dirty(2500.0)
+	main.book("corruption", -2500.0)
+	contact = true
+	main._event_dialog("Le sergent de l'intendance", "Le sergent-chef Dutch Kowalski gère les entrepôts de la base de l'armée de Brooklyn. Pour 2 500 $ et un pourcentage, tes caisses voyageront avec les rations, étiquetées « matériel médical » ou « courrier des troupes ».\n\nGlisse quelques billets dans chaque colis : la police militaire de l'autre côté ouvre moins les caisses qui paient.", [["Marché conclu", func(): pass]])
+	emp.refresh()
+
+
+func parcel_cost() -> float:
+	var c := 0.0
+	for g in sel_goods:
+		if GOODS.has(g):
+			var n := int(sel_goods[g])
+			if g == "cigarettes":
+				var from_stock: int = mini(int(main.coups.cig_stock) / 50, n)
+				c += float(GOODS[g]["achat"]) * (n - from_stock)
+			else:
+				c += float(GOODS[g]["achat"]) * n
+	return c * float(main.era_price_mult())
+
+
+func parcel_value() -> float:
+	var v := 0.0
+	for g in sel_goods:
+		if GOODS.has(g):
+			v += float(GOODS[g]["vente"]) * int(sel_goods[g])
+	return v * float(DESTS[sel_dest]["mult"]) * market_mult()
+
+
+func bribe_cost() -> float:
+	return snappedf(parcel_value() * float(BRIBES[sel_bribe][0]), 5.0)
+
+
+func set_sel(what: String, v) -> void:
+	match what:
+		"dest":
+			sel_dest = String(v)
+		"bribe":
+			sel_bribe = int(v)
+		_:
+			sel_mode = String(v)
+	emp.refresh()
+
+
+func adj(g: String, step: int) -> void:
+	sel_goods[g] = clampi(int(sel_goods.get(g, 0)) + step, 0, 10)
+	emp.refresh()
+
+
+func send() -> void:
+	var lots := 0
+	for g in sel_goods:
+		if GOODS.has(g):
+			lots += int(sel_goods[g])
+	if not contact or lots <= 0 or not dest_open(sel_dest):
+		return
+	var cost := parcel_cost() + bribe_cost() + 50.0 * lots     # la part du sergent
+	if main.dirty_cash() < cost:
+		main.show_banner("Il faut %s d'argent sale pour ce colis." % main._usd(cost))
+		return
+	main.pay_dirty(cost)
+	main.book("europe", -cost)
+	var goods := {}
+	for g2 in sel_goods:
+		if GOODS.has(g2) and int(sel_goods[g2]) > 0:
+			goods[g2] = int(sel_goods[g2])
+	if goods.has("cigarettes"):
+		var take: int = mini(int(main.coups.cig_stock), int(goods["cigarettes"]) * 50)
+		main.coups.cig_stock = int(main.coups.cig_stock) - take
+	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + randi_range(3, 5), "valeur": parcel_value(), "mode": sel_mode})
+	sel_goods = {}
+	sent += 1
+	main.show_banner("Le colis embarque à Brooklyn dans un convoi pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
+	emp.refresh()
+
+
+func _arrive(p: Dictionary) -> String:
+	var d: Dictionary = DESTS[p["dest"]]
+	var town := String(d["nom"]).split(" (")[0]
+	var goods: Dictionary = p["goods"]
+	if _ydec() < 1944.5 and randf() < 0.06:
+		main.show_banner("Le convoi pour %s a été torpillé par un sous-marin allemand au large des Açores. Ton colis est par le fond." % town)
+		return ""
+	var risk := float(d["mp"])
+	if goods.has("penicilline"):
+		risk += float(GOODS["penicilline"]["risque"])
+	risk *= float(BRIBE_CUT[int(p["bribe"])])
+	if randf() < risk:
+		emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
+		var txt := "La police militaire a ouvert ton colis sur les quais de %s : tout est saisi." % town
+		if randf() < 0.2:
+			contact = false
+			txt += " Le sergent Kowalski est arrêté par la CID : il faudra trouver un autre contact."
+		main.show_banner(txt)
+		return ""
+	var v := float(p["valeur"]) * randf_range(0.85, 1.15)
+	var cut_txt := ""
+	if float(d["cut"]) > 0.0 and not (p["dest"] == "naples" and camorra):
+		v *= 1.0 - float(d["cut"])
+		cut_txt = " (après la part de %s)" % d["cut_by"]
+	earned += v
+	if String(p["mode"]) == "chf":
+		chf += v * rate()
+		main.show_banner("Colis vendu à %s%s : %s CHF versés sur ton compte à Zurich." % [town, cut_txt, _chf(v * rate())])
+	else:
+		var g := v * 0.92
+		main.money += g
+		main.book("europe", g)
+		emp.dirty_income(g)
+		main.show_banner("Colis vendu à %s%s : %s rapportés en liquide." % [town, cut_txt, main._usd(g)])
+	return "colis vendu à %s" % town
+
+
+func camorra_deal() -> void:
+	if camorra or main.dirty_cash() < 4000.0:
+		return
+	main.pay_dirty(4000.0)
+	main.book("europe", -4000.0)
+	camorra = true
+	main.show_banner("Don Ciccio, à Naples, prend l'argent et ta parole : tes colis passeront sans péage.")
+	emp.refresh()
+
+
+# ------------------------------------------------------------------ colis gratuits pour nos garçons
+
+func goodwill_cost() -> float:
+	return 600.0 * float(main.era_price_mult())
+
+
+func send_goodwill() -> void:
+	if not at_war() or _day() < gw_cd or main.money + main.dirty_cash() < goodwill_cost():
+		return
+	main.pay_dirty_first(goodwill_cost())
+	main.book("charite", -goodwill_cost())
+	gw_cd = _day() + 6
+	goodwill = minf(30.0, goodwill + 4.0)
+	main.reputation = minf(1.5, float(main.reputation) + 0.05)
+	main.heat = maxf(0.0, float(main.heat) - 5.0)
+	if main.pol != null:
+		for r in main.pol.rel:
+			main.pol.rel[r]["opinion"] = float(main.pol.rel[r]["opinion"]) + 1.0
+	var lines := ["« Merci à nos amis de Maxwell Street ! » Une photo de GI mâchant du chewing-gum fait la une du Tribune.",
+		"Des caisses de Coca-Cola et de chewing-gum arrivent sur le front d'Italie. Les mères du quartier te saluent à la messe.",
+		"Un aumônier écrit pour remercier « le généreux commerçant de Chicago ». La lettre est affichée au comptoir de Joe's."]
+	main.show_banner(lines[randi() % lines.size()])
+	emp.refresh()
+
+
+# ------------------------------------------------------------------ la Suisse
+
+func _chf(v: float) -> String:
+	var s := str(int(round(v)))
+	var out := ""
+	while s.length() > 3:
+		out = "'" + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
+func open_account() -> void:
+	if account or main.dirty_cash() < 2000.0:
+		return
+	main.pay_dirty(2000.0)
+	main.book("europe", -2000.0)
+	account = true
+	main.show_banner("Un avocat de Zurich ouvre un compte numéroté à la Banque Lombard & Cie. Ton nom n'apparaîtra nulle part.")
+	emp.refresh()
+
+
+func deposit(usd: float) -> void:
+	if not swiss_open() or main.dirty_cash() < usd:
+		return
+	main.pay_dirty(usd)
+	main.book("europe", -usd)
+	chf += usd * 0.94 * rate()
+	main.show_banner("Une valise part pour Zurich par un « diplomate » : %s CHF crédités (commission du passeur 6 %%)." % _chf(usd * 0.94 * rate()))
+	emp.refresh()
+
+
+func withdraw(usd: float) -> void:
+	var need := usd * rate() / 0.94
+	if chf < need:
+		return
+	chf -= need
+	main.money += usd
+	main.book("europe", usd)
+	emp.dirty_income(usd)
+	main.show_banner("Une valise revient de Zurich : %s en liquide." % main._usd(usd))
+	emp.refresh()
+
+
+func gold_chf() -> float:
+	return GOLD_USD_KG * rate() * 1.02
+
+
+func buy_gold(kg: int) -> void:
+	if chf < gold_chf() * kg:
+		return
+	chf -= gold_chf() * kg
+	gold_ch += kg
+	main.show_banner("%d lingot(s) d'un kilo sortent de la fonderie de Neuchâtel. Ils dorment au coffre de la banque." % kg)
+	emp.refresh()
+
+
+func ship_gold(kg: int, bribe: bool) -> void:
+	kg = mini(kg, gold_ch)
+	if kg <= 0:
+		return
+	var b := 150.0 * kg if bribe else 0.0
+	if main.dirty_cash() < b + 200.0:
+		return
+	main.pay_dirty(b + 200.0)
+	main.book("europe", -(b + 200.0))
+	gold_ch -= kg
+	ships.append({"kg": kg, "jour": _day() + randi_range(4, 6), "bribe": bribe})
+	main.show_banner("%d kg d'or quittent Gênes dans la double coque d'un cargo de bananes. Destination : les docks de New York." % kg)
+	emp.refresh()
+
+
+func _ship_arrive(s: Dictionary) -> String:
+	var risk := 0.18
+	if bool(s["bribe"]):
+		risk *= 0.35
+	if main.traf != null and String(main.traf.underworld) == "oui":
+		risk *= 0.5
+	if randf() < risk:
+		emp.evidence = minf(100.0, float(emp.evidence) + 6.0)
+		main.headline("SAISIE RECORD D'OR SUR LES DOCKS", "Les douaniers ont découvert %d kg d'or dans un cargo venu de Gênes. Depuis 1933, la détention d'or est interdite aux particuliers." % int(s["kg"]))
+		return ""
+	gold_us += int(s["kg"])
+	main.show_banner("%d kg d'or arrivés à bon port, cachés dans l'entrepôt d'un bijoutier de la 47e rue." % int(s["kg"]))
+	return "%d kg d'or arrivés" % int(s["kg"])
+
+
+func gold_usd_price() -> float:
+	# la détention d'or étant interdite, le marché noir paie une prime
+	return GOLD_USD_KG * 1.3
+
+
+func sell_gold(kg: int, to_parrain: bool) -> void:
+	kg = mini(kg, gold_us)
+	if kg <= 0:
+		return
+	gold_us -= kg
+	var v := gold_usd_price() * kg * randf_range(0.95, 1.05)
+	if to_parrain:
+		emp.parrain = float(emp.parrain) + v
+		main.show_banner("Le bijoutier fond l'or en bijoux « hérités » : %s versés sur le compte du Parrain." % main._usd(v))
+	else:
+		main.money += v
+		main.book("europe", v)
+		if main.com != null:
+			main.com.declare(v)
+		main.show_banner("Vendu à des bijoutiers et des dentistes : %s, en argent propre, déclarés comme « négoce de métaux »." % main._usd(v))
+	emp.refresh()
+
+
+func buy_manor() -> void:
+	if manor or chf < MANOR_CHF:
+		return
+	chf -= MANOR_CHF
+	manor = true
+	main.headline("UN MYSTÉRIEUX AMÉRICAIN ACHÈTE LA VILLA BELVÉDÈRE", "La plus belle demeure de Montreux, au bord du lac Léman, a été vendue à « un homme d'affaires de Chicago » qui a payé comptant.")
+	if main.succ != null:
+		main.succ.unlock("suisse")
+	emp.refresh()
+
+
+# ------------------------------------------------------------------ l'onglet
+
+func _row(c: Control) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	c.add_child(r)
+	return r
+
+
+func tab_europe(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("✈ Colis pour l'Europe, par l'US Army", 20, GOLD))
+	if not open_years():
+		c.add_child(main._wrap("L'Europe libérée meurt de faim et paie tout au marché noir… mais pas encore, ou plus : ce trafic existe de fin 1943 à 1949.", 13, MUTED))
+	else:
+		c.add_child(main._wrap("Tes caisses voyagent dans les convois militaires, étiquetées « matériel médical ». À l'arrivée, cigarettes, bas nylon, café, sucre et pénicilline valent une fortune. La police militaire ouvre les caisses : glisse des billets dedans. À Naples, la Camorra prélève sa part. Après 1947, les marges fondent (aujourd'hui : ×%.2f)." % market_mult(), 12, MUTED))
+		if not contact:
+			var b = main._btn("Acheter le sergent de l'intendance de Brooklyn · 2 500 $ sale", func(): recruit_contact(), 14)
+			b.disabled = main.dirty_cash() < 2500.0
+			c.add_child(b)
+		else:
+			var rd := _row(c)
+			rd.add_child(main._lbl("Destination :", 14, CREAM))
+			for d in DESTS:
+				var dd: String = d
+				var db = main._btn(("✓ " if sel_dest == d else "") + String(DESTS[d]["nom"]).split(" (")[0], func(): set_sel("dest", dd), 13)
+				db.disabled = not dest_open(d)
+				if not dest_open(d):
+					db.tooltip_text = "Pas encore libérée."
+				rd.add_child(db)
+			for g in GOODS:
+				var gg: String = g
+				var r := _row(c)
+				r.add_child(main._fixed(main._lbl(String(GOODS[g]["nom"]), 13, CREAM if good_open(g) else MUTED), 260))
+				r.add_child(main._fixed(main._lbl("achat %s · vente ≈ %s le lot" % [main._usd(float(GOODS[g]["achat"]) * float(main.era_price_mult())), main._usd(float(GOODS[g]["vente"]) * float(DESTS[sel_dest]["mult"]) * market_mult())], 12, MUTED), 290))
+				if good_open(g):
+					r.add_child(main._btn("−", func(): adj(gg, -1), 12))
+					r.add_child(main._fixed(main._lbl(str(int(sel_goods.get(g, 0))), 14, GOLD), 26))
+					r.add_child(main._btn("+", func(): adj(gg, 1), 12))
+					if g == "cigarettes":
+						r.add_child(main._lbl("(%d cartouches en stock à l'entrepôt, prises en priorité)" % int(main.coups.cig_stock), 11, MUTED))
+				else:
+					r.add_child(main._lbl("🔒 dès mi-1944", 12, MUTED))
+			var rb := _row(c)
+			rb.add_child(main._lbl("Billets glissés pour la police militaire :", 13, CREAM))
+			for i in BRIBES.size():
+				var ii: int = i
+				rb.add_child(main._btn(("✓ " if sel_bribe == i else "") + String(BRIBES[i][1]), func(): set_sel("bribe", ii), 12))
+			var risk := float(DESTS[sel_dest]["mp"]) * float(BRIBE_CUT[sel_bribe]) + (0.12 * float(BRIBE_CUT[sel_bribe]) if int(sel_goods.get("penicilline", 0)) > 0 else 0.0)
+			rb.add_child(main._lbl("risque de fouille ≈ %d %%" % int(risk * 100), 12, RED if risk > 0.15 else GREEN))
+			var rm := _row(c)
+			rm.add_child(main._lbl("Paiement :", 13, CREAM))
+			rm.add_child(main._btn(("✓ " if sel_mode == "chf" else "") + "sur le compte suisse (CHF)", func(): set_sel("mode", "chf"), 12))
+			rm.add_child(main._btn(("✓ " if sel_mode == "usd" else "") + "en dollars liquides (sale, −8 %)", func(): set_sel("mode", "usd"), 12))
+			var lots := 0
+			for g3 in sel_goods:
+				if GOODS.has(g3):
+					lots += int(sel_goods[g3])
+			var cost := parcel_cost() + bribe_cost() + 50.0 * lots
+			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), main._usd(parcel_value())], func(): send(), 14)
+			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open())
+			if sel_mode == "chf" and not swiss_open():
+				sb.tooltip_text = "Ouvre d'abord un compte en Suisse (onglet Suisse)."
+			c.add_child(sb)
+			if not camorra and dest_open("naples"):
+				var cb = main._btn("Accord avec la Camorra (plus de part prélevée à Naples) · 4 000 $ sale", func(): camorra_deal(), 12)
+				cb.disabled = main.dirty_cash() < 4000.0
+				c.add_child(cb)
+			for p in parcels:
+				c.add_child(main._lbl("   📦 colis pour %s · arrivée le jour %d · valeur ≈ %s" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], int(p["jour"]), main._usd(float(p["valeur"]))], 12, CREAM))
+			c.add_child(main._lbl("Colis envoyés : %d · vendus pour %s au total" % [sent, main._usd(earned)], 12, MUTED))
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🎖 Colis gratuits pour nos garçons", 18, GOLD))
+	c.add_child(main._wrap("Des caisses de chewing-gum et de Coca-Cola achetées en gros, envoyées gratuitement aux soldats alliés en Europe : les familles du quartier n'oublient pas. Réputation +5 %%, respectabilité +4 (jusqu'à +15, s'efface lentement), pression −5, et même les autres familles apprécient. Pendant la guerre uniquement. Gratitude actuelle : +%d." % int(minf(15.0, goodwill)), 12, MUTED))
+	if at_war():
+		var gb = main._btn("Envoyer 50 caisses de chewing-gum et de Coca-Cola · %s" % main._usd(goodwill_cost()), func(): send_goodwill(), 14)
+		gb.disabled = _day() < gw_cd or main.money + main.dirty_cash() < goodwill_cost()
+		if _day() < gw_cd:
+			gb.text = "Prochain envoi possible le jour %d" % gw_cd
+		c.add_child(gb)
+	else:
+		c.add_child(main._lbl("Possible de décembre 1941 à août 1945.", 12, MUTED))
+
+
+func tab_suisse(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("🇨🇭 La Suisse : compte numéroté, or et manoir", 20, GOLD))
+	c.add_child(main._wrap("Un compte numéroté à Zurich, en francs suisses (1 $ = %.2f CHF). Personne ne le voit : ni le fisc, ni le FBI, ni les familles rivales (il ne compte pas dans ta fortune visible). L'or se paie en francs ; la détention d'or est interdite aux États-Unis depuis 1933, alors on le fait entrer en contrebande et un bijoutier le rachète avec une prime." % rate(), 12, MUTED))
+	if not swiss_open():
+		var b = main._btn("Ouvrir un compte numéroté chez Lombard & Cie · 2 000 $ sale", func(): open_account(), 14)
+		b.disabled = main.dirty_cash() < 2000.0
+		c.add_child(b)
+		return
+	c.add_child(main._lbl("Solde : %s CHF (≈ %s) · intérêts 1 %% par mois" % [_chf(chf), main._usd(chf / rate())], 17, GREEN))
+	var r := _row(c)
+	r.add_child(main._lbl("Envoyer une valise (argent sale, −6 %) :", 13, CREAM))
+	for v in [1000.0, 5000.0, 20000.0]:
+		var vv: float = v
+		var bd = main._btn(main._usd(v), func(): deposit(vv), 12)
+		bd.disabled = main.dirty_cash() < v
+		r.add_child(bd)
+	var r2 := _row(c)
+	r2.add_child(main._lbl("Rapatrier en liquide (sale, −6 %) :", 13, CREAM))
+	for v2 in [1000.0, 5000.0, 20000.0]:
+		var vv2: float = v2
+		var bw = main._btn(main._usd(v2), func(): withdraw(vv2), 12)
+		bw.disabled = chf < v2 * rate() / 0.94
+		r2.add_child(bw)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🥇 L'or", 17, GOLD))
+	c.add_child(main._lbl("Au coffre à Zurich : %d kg · en route : %d kg · aux États-Unis : %d kg" % [gold_ch, _shipping(), gold_us], 14, CREAM))
+	var r3 := _row(c)
+	r3.add_child(main._lbl("Acheter (%s CHF le kilo) :" % _chf(gold_chf()), 13, CREAM))
+	for kg in [1, 5, 20]:
+		var kk: int = kg
+		var bg = main._btn("%d kg" % kg, func(): buy_gold(kk), 12)
+		bg.disabled = chf < gold_chf() * kg
+		r3.add_child(bg)
+	var r4 := _row(c)
+	r4.add_child(main._lbl("Ramener en bateau (200 $ de fret) :", 13, CREAM))
+	var bs1 = main._btn("Tout (%d kg)" % gold_ch, func(): ship_gold(gold_ch, false), 12)
+	bs1.disabled = gold_ch <= 0
+	r4.add_child(bs1)
+	var bs2 = main._btn("Tout, en payant les douaniers (%s)" % main._usd(150.0 * gold_ch), func(): ship_gold(gold_ch, true), 12)
+	bs2.disabled = gold_ch <= 0 or main.dirty_cash() < 150.0 * gold_ch + 200.0
+	r4.add_child(bs2)
+	var risk := 0.18 * (0.5 if main.traf != null and String(main.traf.underworld) == "oui" else 1.0)
+	r4.add_child(main._lbl("saisie ≈ %d %% (%d %% en payant)" % [int(risk * 100), int(risk * 35)], 12, MUTED))
+	var r5 := _row(c)
+	r5.add_child(main._lbl("Revendre aux États-Unis (≈ %s le kilo) :" % main._usd(gold_usd_price()), 13, CREAM))
+	var b5 = main._btn("en dollars propres", func(): sell_gold(gold_us, false), 12)
+	b5.disabled = gold_us <= 0
+	r5.add_child(b5)
+	var b6 = main._btn("sur le compte du Parrain", func(): sell_gold(gold_us, true), 12)
+	b6.disabled = gold_us <= 0
+	r5.add_child(b6)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🏰 La villa Belvédère, à Montreux", 17, GOLD))
+	c.add_child(main._wrap("Une demeure 1900 au bord du lac Léman, avec ponton, roseraie et vue sur les Dents du Midi. Le Parrain y passe l'été loin des fédéraux. Respectabilité +10, prestige du Parrain +25.", 12, MUTED))
+	if manor:
+		c.add_child(main._lbl("✓ La villa est à toi.", 15, GREEN))
+	else:
+		var bm = main._btn("Acheter la villa · %s CHF" % _chf(MANOR_CHF), func(): buy_manor(), 14)
+		bm.disabled = chf < MANOR_CHF
+		c.add_child(bm)
+
+
+func _shipping() -> int:
+	var n := 0
+	for s in ships:
+		n += int(s["kg"])
+	return n
+
+
+func save_data() -> Dictionary:
+	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
+		"manor": manor, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account}
+
+
+func load_data(d: Dictionary) -> void:
+	contact = bool(d.get("contact", false))
+	camorra = bool(d.get("camorra", false))
+	parcels = []
+	for p in d.get("parcels", []):
+		if typeof(p) == TYPE_DICTIONARY and DESTS.has(String(p.get("dest", ""))):
+			var gd := {}
+			var g0 = p.get("goods", {})
+			if typeof(g0) == TYPE_DICTIONARY:
+				for g in g0:
+					gd[String(g)] = int(g0[g])
+			parcels.append({"dest": String(p["dest"]), "goods": gd, "bribe": int(p.get("bribe", 0)), "jour": int(p.get("jour", 0)), "valeur": float(p.get("valeur", 0.0)), "mode": String(p.get("mode", "usd"))})
+	chf = float(d.get("chf", 0.0))
+	gold_ch = int(d.get("gold_ch", 0))
+	gold_us = int(d.get("gold_us", 0))
+	ships = []
+	for s in d.get("ships", []):
+		if typeof(s) == TYPE_DICTIONARY:
+			ships.append({"kg": int(s.get("kg", 0)), "jour": int(s.get("jour", 0)), "bribe": bool(s.get("bribe", false))})
+	manor = bool(d.get("manor", false))
+	goodwill = float(d.get("goodwill", 0.0))
+	gw_cd = int(d.get("gw_cd", 0))
+	sent = int(d.get("sent", 0))
+	earned = float(d.get("earned", 0.0))
+	sel_goods = {}
+	account = bool(d.get("compte", false)) or chf > 0.0 or manor

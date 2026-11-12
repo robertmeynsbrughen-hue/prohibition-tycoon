@@ -2288,6 +2288,9 @@ func _pick_ctype() -> String:
 
 func _spawn_passerby(anywhere: bool) -> void:
 	if people.size() > 75:
+		# des personnages supprimés ailleurs peuvent rester dans la liste et bloquer l'arrivée des passants
+		people = people.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
+	if people.size() > 75:
 		return
 	var ct := _pick_ctype()
 	var cd: Dictionary = D.CLIENTS[ct]
@@ -7231,6 +7234,7 @@ func _build_dev_menu() -> void:
 	v.add_child(h2)
 	v.add_child(_btn("Mettre la rue et le bar à la mode de l'année (sans travaux)", func(): reno.force_now(), 12))
 	v.add_child(_btn("Annuler l'exclusion de la Commission (redevenir membre)", _dev_unexclude, 12))
+	v.add_child(_btn("Diagnostic : pourquoi personne ne vient ?", _dev_diag, 12))
 	v.add_child(HSeparator.new())
 	# --- argent
 	v.add_child(_lbl("Argent", 14, GOLD))
@@ -7324,6 +7328,21 @@ func dev_set_year(y: int) -> void:
 	empire.refresh()
 	_dev_refresh()
 	show_banner("Dev : nous sommes le %s." % date_text())
+
+
+func _dev_diag() -> void:
+	var states := {}
+	for x in people:
+		if is_instance_valid(x):
+			states[x.state] = int(states.get(x.state, 0)) + 1
+		else:
+			states["(supprimé)"] = int(states.get("(supprimé)", 0)) + 1
+	var free_seats := 0
+	for s in seats:
+		if seats[s]["taken"] == null or not is_instance_valid(seats[s]["taken"]):
+			free_seats += 1
+	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (au-delà de 75, plus aucun passant) : %s\nPlaces libres : %d / %d · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
+	_event_dialog("[DEV] Diagnostic de la rue", txt, [["OK", func(): pass]])
 
 
 func _dev_unexclude() -> void:

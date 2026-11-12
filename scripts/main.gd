@@ -1112,21 +1112,30 @@ func _build_site() -> void:
 		var st := Node3D.new()
 		st.name = "Stock"
 		site_node.add_child(st)
-		if empire != null and bool(empire.first_bottle.get("expo", false)):
-			_bottle_case(site_node, Vector3(3.9, 0, -5.3))
 	else:
 		P.lot_for_sale(site_node)
 		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("catalogue"))
 	storage_dirty = true
+	place_first_bottle()
+
+
+var bottle_case_node: Node3D
 
 
 func place_first_bottle() -> void:
-	if warehouse_owned:
-		_build_site()
+	# la vitrine trône dans le bar, contre le mur du fond derrière les barmans (entre les étagères et le piano)
+	if bottle_case_node != null and is_instance_valid(bottle_case_node):
+		bottle_case_node.queue_free()
+	bottle_case_node = null
+	if empire == null or level0 == null or not bool(empire.first_bottle.get("expo", false)):
+		return
+	bottle_case_node = Node3D.new()
+	level0.add_child(bottle_case_node)
+	_bottle_case(bottle_case_node, Vector3(2.55, 0, -12.45))
 
 
 func _bottle_case(parent: Node3D, p: Vector3) -> void:
-	# la vitrine de la première bouteille de Joe's, dans le hall de la distillerie
+	# la vitrine de la première bouteille de Joe's
 	var g := Node3D.new()
 	g.position = p
 	parent.add_child(g)

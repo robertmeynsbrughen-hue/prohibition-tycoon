@@ -1486,7 +1486,7 @@ func show_first_bottle() -> void:
 	main.brand.heritage = true
 	main.brand.reputation = minf(100.0, float(main.brand.reputation) + 15.0)
 	var who: String = boss_name() if main.dyn.generation > 0 else String(main.dyn.heir().get("nom", "l'héritier"))
-	main.headline("LA BOUTEILLE QUI A TOUT COMMENCÉ", "Dans le hall de la distillerie %s, une vitrine abrite désormais une vieille bouteille cachetée, « Joe's, %d », produite en pleine Prohibition. %s la présente comme « l'acte de naissance de la maison ». Les visiteurs se pressent." % [main.brand.brand_name, int(first_bottle["annee"]), who])
+	main.headline("LA BOUTEILLE QUI A TOUT COMMENCÉ", "Derrière le comptoir de Joe's, berceau de la marque %s, une vitrine abrite désormais une vieille bouteille cachetée, « Joe's, %d », produite en pleine Prohibition. %s la présente comme « l'acte de naissance de la maison ». Les visiteurs se pressent." % [main.brand.brand_name, int(first_bottle["annee"]), who])
 	main.place_first_bottle()
 	refresh()
 
@@ -1507,10 +1507,10 @@ func _first_bottle_ui(c: VBoxContainer) -> void:
 		return
 	var sp := String(first_bottle.get("sp", "whisky"))
 	if bool(first_bottle.get("expo", false)):
-		c.add_child(main._wrap("Exposée dans la distillerie : « Joe's, %d » (%s). La marque a une histoire : contrats +10 %%." % [int(first_bottle.get("annee", 1930)), sp], 13, GREEN))
+		c.add_child(main._wrap("Exposée au bar, derrière les barmans : « Joe's, %d » (%s). La marque a une histoire : contrats +10 %%." % [int(first_bottle.get("annee", 1930)), sp], 13, GREEN))
 		return
 	c.add_child(main._wrap("Dans le coffre du Parrain : « Joe's, %d » (%s), cachetée à la cire. Elle passera à l'héritier avec le reste de la collection." % [int(first_bottle.get("annee", 1930)), sp], 13, CREAM))
-	var eb = main._btn("Exposer la bouteille dans la distillerie (réputation de la marque +15, contrats +10 %)", show_first_bottle, 13)
+	var eb = main._btn("Exposer la bouteille au bar, derrière le comptoir (réputation de la marque +15, contrats +10 %)", show_first_bottle, 13)
 	eb.disabled = not can_show_bottle()
 	c.add_child(eb)
 	if not can_show_bottle():

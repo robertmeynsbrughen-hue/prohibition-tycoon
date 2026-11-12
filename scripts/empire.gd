@@ -2432,7 +2432,11 @@ func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	var bz := D.BACK_Z
 	var ours: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-62, 0, bz + 1.5), 0.0)
 	var theirs := _rival_car(Vector3(58, 0, bz - 1.5), PI)
-	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "team": attackers, "car_a": ours, "car_b": theirs,
+	# plus de 5 hommes (boss compris) : une deuxième voiture de la famille suit en renfort
+	var second: Node3D = null
+	if attackers.size() + (1 if with_boss else 0) > 5:
+		second = P.sedan(main.level0, Vector3(-72, 0, bz + 1.5), Color(0.03, 0.03, 0.035), 0.0)
+	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "team": attackers, "car_a": ours, "car_b": theirs, "car_a2": second,
 		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": [],
 		"boss": with_boss, "boss_g": null,
 		"path": [Vector3(-6.0, 0, 4.4), Vector3(-15.5, 0, 4.4), Vector3(-15.5, 0, bz + 1.5), Vector3(-37.0, 0, bz + 1.5)],
@@ -2448,6 +2452,10 @@ func _battle_process(dt: float) -> void:
 	var bz := D.BACK_Z
 	var ba := ca.position.x
 	var bb := cb.position.x
+	var c2: Node3D = scene.get("car_a2")
+	if c2 != null and not is_instance_valid(c2):
+		c2 = null
+	var b2x := c2.position.x if c2 != null else 0.0
 	match scene["phase"]:
 		"arrive":
 			var a_ok := false
@@ -2458,17 +2466,25 @@ func _battle_process(dt: float) -> void:
 				a_ok = absf(ca.position.x + 37.0) < 0.1
 			if (cb.position.x + 25.0) > 0.1 or not a_ok:
 				cb.position.x = move_toward(cb.position.x, -25.0, maxf(4.0, (cb.position.x + 25.0) * 1.2) * dt)
-			if a_ok and absf(cb.position.x + 25.0) < 0.1:
+			var c2_ok := true
+			if c2 != null:
+				c2.position.x = move_toward(c2.position.x, -42.5, maxf(4.0, (-42.5 - c2.position.x) * 1.2) * dt)
+				c2_ok = absf(c2.position.x + 42.5) < 0.1
+			if a_ok and c2_ok and absf(cb.position.x + 25.0) < 0.1:
 				main.play_sfx("brake")
+				if c2 != null:
+					c2.rotation.y = 0.35
 				if not scene["boss"]:
 					ca.rotation.y = 0.35
 				cb.rotation.y = PI + 0.35
-				var na := mini(4, (scene["attackers"] as Array).size())
+				var na := mini(8 if c2 != null else 4, (scene["attackers"] as Array).size())
 				var nb := clampi(int(districts[scene["k"]]["defense"]), 2, 4)
 				var a: Array = scene["a"]
 				var b: Array = scene["b"]
 				for i in na:
-					a.append(_gunman(Vector3(-35.2 + randf_range(-0.4, 0.4), 0, bz - 2.4 + i * 1.6), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+					# les 4 premiers descendent de la première voiture, les suivants de la voiture de renfort
+					var gx := -35.2 if i < 4 else -40.6
+					a.append(_gunman(Vector3(gx + randf_range(-0.4, 0.4), 0, bz - 2.4 + (i % 4) * 1.6), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
 				if scene["boss"]:
 					var bg = _gunman(Vector3(-36.0, 0, bz - 0.8), PI / 2.0, Color(0.12, 0.09, 0.07), Color(0.9, 0.87, 0.8))
 					a.append(bg)
@@ -2533,6 +2549,10 @@ func _battle_process(dt: float) -> void:
 				ca.rotation.y = lerpf(ca.rotation.y, PI if not scene["win"] else 0.0, minf(1.0, dt * 3.0))
 				if not scene["win"]:
 					ca.position.x -= sp
+			if c2 != null:
+				c2.rotation.y = lerpf(c2.rotation.y, PI if not scene["win"] else 0.0, minf(1.0, dt * 3.0))
+				if not scene["win"] or float(scene["t"]) > 4.0:
+					c2.position.x -= sp
 			if float(scene["t"]) > 4.0 and scene.get("all", []).size() > 0:
 				for g in scene.get("all", []):
 					_free_node(g)
@@ -2543,10 +2563,14 @@ func _battle_process(dt: float) -> void:
 				else:
 					ca.queue_free()
 				cb.queue_free()
+				if c2 != null:
+					c2.queue_free()
 				scene = {}
 				return
 	P.spin_wheels(ca, absf(ca.position.x - ba))
 	P.spin_wheels(cb, absf(cb.position.x - bb))
+	if c2 != null:
+		P.spin_wheels(c2, absf(c2.position.x - b2x))
 
 
 func _battle_result() -> void:

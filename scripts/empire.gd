@@ -887,6 +887,7 @@ func legalize_bar(k: String) -> void:
 	main.money -= cost
 	main.book("achats", -cost)
 	districts[k]["bar_legal"] = true
+	main.rebuild_speakeasy(k)
 	main.play_sfx("cash", -6.0)
 	main.show_banner("Le speakeasy de %s devient un bar légal : licence au mur, argent propre, plus de descentes. Il reste à toi même si le quartier change de mains." % E.DISTRICTS[k]["nom"])
 	_log("Bar légalisé à %s." % E.DISTRICTS[k]["nom"])

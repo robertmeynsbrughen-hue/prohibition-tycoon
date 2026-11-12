@@ -4979,7 +4979,48 @@ func _build_speakeasy(k: String) -> void:
 	bm.state = "idle"
 	bm.position = Vector3(sx - 1.5, 0, -9.2)
 	_speak_upgrades(g, k, sx, seats_l, neon)
+	if empire.is_legal_bar(k):
+		_legal_bar_props(g, sx)
 	speak_sites[k] = {"node": g, "x": sx, "seats": seats_l, "sitters": [], "acc": 0.0, "name": nm}
+
+
+func _legal_bar_props(g: Node3D, sx: float) -> void:
+	# bar licencié : grand néon « BAR » vertical sur la façade, et l'ardoise de la carte des alcools sur le trottoir
+	var pole := P.metal(Color(0.15, 0.15, 0.16), 0.4)
+	P.box(g, Vector3(0.06, 0.06, 0.8), Vector3(sx + 4.6, 3.6, -0.6), pole)
+	P.box(g, Vector3(0.7, 2.2, 0.16), Vector3(sx + 4.6, 3.0, -0.2), P.mat(Color(0.06, 0.04, 0.05), 0.4))
+	var nb := Label3D.new()
+	nb.text = "B\nA\nR"
+	nb.font_size = 110
+	nb.pixel_size = 0.006
+	nb.line_spacing = -18.0
+	nb.position = Vector3(sx + 4.6, 3.0, -0.1)
+	nb.modulate = Color(2.4, 0.5, 0.6)
+	g.add_child(nb)
+	shop_neons.append({"label": nb, "col": Color(2.4, 0.5, 0.6), "flick": false})
+	P.light(g, Vector3(sx + 4.6, 3.0, 0.6), 4.0, Color(1.0, 0.3, 0.35), 1.2)
+	# ardoise en chevalet sur le trottoir : la carte des alcools avec les prix du verre
+	var board := Node3D.new()
+	board.position = Vector3(sx + 2.2, 0.15, 0.9)
+	g.add_child(board)
+	var wood := P.mat(Color(0.35, 0.2, 0.1), 0.6)
+	for side in [-1.0, 1.0]:
+		var leg := P.box(board, Vector3(0.75, 1.15, 0.04), Vector3(0, 0.55, side * 0.14), wood)
+		leg.rotation.x = side * 0.22
+	var slate := P.box(board, Vector3(0.62, 0.9, 0.02), Vector3(0, 0.6, 0.165), P.mat(Color(0.08, 0.1, 0.09), 0.9))
+	slate.rotation.x = 0.22
+	var lines := ["CARTE"]
+	for sp in D.SPIRITS:
+		lines.append("%s %s" % [D.SPIRIT_NAME[sp], _usd(float(prices[sp]))])
+	var lbl := Label3D.new()
+	lbl.text = "\n".join(lines)
+	lbl.font_size = 22
+	lbl.pixel_size = 0.0045
+	lbl.modulate = Color(0.95, 0.95, 0.9)
+	lbl.position = Vector3(0, 0.62, 0.19)
+	lbl.rotation.x = 0.22
+	lbl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	board.add_child(lbl)
 
 
 func _speak_upgrades(g: Node3D, k: String, sx: float, seats_l: Array, neon: Label3D) -> void:

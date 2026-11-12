@@ -466,6 +466,8 @@ func respect() -> int:
 		s += 8.0
 	if main.f40 != null:
 		s += float(main.f40.respect_bonus())
+	if main.jrn != null and main.jrn.paper:
+		s += 5.0
 	if married():
 		s += 5.0
 	if not heir().is_empty():

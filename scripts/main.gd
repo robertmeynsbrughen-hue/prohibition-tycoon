@@ -35,6 +35,7 @@ const C3D := preload("res://scripts/cities3d.gd")
 const TRAF := preload("res://scripts/trafics.gd")
 const FIF := preload("res://scripts/fifties.gd")
 const F40 := preload("res://scripts/forties.gd")
+const JRN := preload("res://scripts/journal.gd")
 const COM := preload("res://scripts/commerces.gd")
 const BRAND := preload("res://scripts/brand.gd")
 const CIV := preload("res://scripts/civic.gd")
@@ -156,6 +157,7 @@ var bc                               # création / modification du boss (boss_cr
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var traf                             # trafics des années 30-40 (trafics.gd)
 var fif                              # affaires et événements des années 50 (fifties.gd)
+var jrn                              # le journal et les vedettes du cabaret (journal.gd)
 var f40                              # machines à sous, recel, chantiers, conscription, bons, pénicilline, GI (forties.gd)
 var com                              # commerces légaux de State Street (commerces.gd)
 var brand                            # marque d'alcool légale après 1933 (brand.gd)
@@ -340,6 +342,9 @@ func _ready() -> void:
 	f40 = F40.new()
 	add_child(f40)
 	f40.setup(self, empire)
+	jrn = JRN.new()
+	add_child(jrn)
+	jrn.setup(self, empire)
 	com = COM.new()
 	add_child(com)
 	com.setup(self, empire)
@@ -2156,6 +2161,9 @@ func _advance_time(gdt: float) -> void:
 		var traf_txt: String = traf.on_day()
 		var fif_txt: String = fif.on_day()
 		var f40_txt: String = f40.on_day()
+		var j_txt: String = jrn.on_day()
+		if j_txt != "":
+			f40_txt = (f40_txt + ", " + j_txt) if f40_txt != "" else j_txt
 		if f40_txt != "":
 			fif_txt = (f40_txt + ", " + fif_txt) if fif_txt != "" else f40_txt
 		var com_txt: String = com.on_day()
@@ -2403,7 +2411,9 @@ func entry_chance(ct: String, sp: String) -> float:
 	if _has_jukebox():
 		bonus *= 1.08
 	bonus *= (1.0 + 0.08 * sk("charisme")) * mod("clients") * cab_mult("clients") * decor_mult(ct)
-	if ct == "chic" and show_on and ED.ACTS.has(act):
+	if ct == "chic" and jrn != null and jrn.star_on():
+		bonus *= 1.0 + float(jrn.star_chic())
+	elif ct == "chic" and show_on and ED.ACTS.has(act):
 		bonus *= 1.0 + float(ED.ACTS[act].get("chic", 0.0))
 	if ct == "chic" and prestige < 6:
 		bonus *= 0.15
@@ -6382,6 +6392,8 @@ func _office_decor(box: VBoxContainer) -> void:
 # ================================================================== CABARET (scène dans la salle agrandie)
 
 func cab_mult(key: String) -> float:
+	if jrn != null and jrn.star_on():
+		return float(jrn.star_mult(key))
 	if not show_on or not ED.ACTS.has(act):
 		return 1.0
 	return float(ED.ACTS[act].get(key, 1.0))
@@ -6439,7 +6451,17 @@ func _cabaret_hour() -> void:
 	if not cabaret or not bar_ext:
 		return
 	var h := int(hour())
-	if h == 20 and not show_on and act != "" and bar_open():
+	if h == 20 and not show_on and jrn.has_star() and bar_open():
+		var sfee: float = jrn.night_fee()
+		if money < sfee:
+			show_banner("Pas d'argent pour le cachet de %s ce soir : pas de spectacle." % jrn.star_name())
+			return
+		money -= sfee
+		book("evenements", -sfee)
+		_spawn_performers()
+		show_banner("Ce soir sur la scène de Joe's : %s !" % jrn.star_name())
+		jrn.evening()
+	elif h == 20 and not show_on and act != "" and bar_open():
 		var cost := float(ED.ACTS[act]["prix"]) * era_price_mult()
 		if money < cost:
 			show_banner("Pas d'argent pour payer les artistes ce soir : pas de spectacle.")
@@ -6451,7 +6473,7 @@ func _cabaret_hour() -> void:
 		show_banner("Ce soir sur la scène de Joe's : %s !" % ED.ACTS[act]["nom"])
 	elif show_on and (h == 2 or not bar_open()):
 		_end_show()
-	elif show_on and ED.ACTS[act].get("paris", false):
+	elif show_on and ED.ACTS.has(act) and not jrn.star_on() and ED.ACTS[act].get("paris", false):
 		var bets := randf_range(5.0, 25.0) * era_price_mult()
 		money += bets
 		book("cabaret", bets)
@@ -6478,7 +6500,7 @@ func _spawn_performers() -> void:
 		"boxe": [["passant", Color(0.9, 0.88, 0.85), Color(0, 0, 0), "none"], ["passant", Color(0.6, 0.15, 0.12), Color(0, 0, 0), "none"]],
 		"vedette": [["hotesse", Color(0.75, 0.05, 0.08), Color(0, 0, 0), "bun"]],
 	}
-	var arr: Array = looks.get(act, [])
+	var arr: Array = looks.get(jrn.star_look() if jrn != null and jrn.has_star() else act, [])
 	for i in arr.size():
 		var lk: Array = arr[i]
 		var pf = PERSON.new()
@@ -6549,6 +6571,7 @@ func _office_cabaret(box: VBoxContainer) -> void:
 		bt.button_pressed = act == a
 		box.add_child(bt)
 		box.add_child(_lbl("      %s — %s" % [ad["info"], ", ".join(eff)], 12, MUTED))
+	jrn.tab_stars(box)
 
 
 
@@ -6921,7 +6944,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7061,6 +7084,9 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
+	var j_d = d.get("journal", {})
+	if typeof(j_d) == TYPE_DICTIONARY:
+		jrn.load_data(j_d)
 	var f4_d = d.get("annees40", {})
 	if typeof(f4_d) == TYPE_DICTIONARY:
 		f40.load_data(f4_d)

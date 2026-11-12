@@ -3594,7 +3594,7 @@ const FAM_CATS := [
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["lieutenants", "Lieutenants"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
-	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"]]],
+	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
 var fam_last := {}
 
@@ -3675,6 +3675,8 @@ func refresh() -> void:
 			pol.tab_lieutenants(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)
+		"presse":
+			main.jrn.tab_press(c)
 		"affaires":
 			pol.tab_business(c)
 		"parrain":

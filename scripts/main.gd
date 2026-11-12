@@ -1199,6 +1199,7 @@ func buy_warehouse() -> void:
 	warehouse_owned = true
 	_build_site()
 	show_banner("L'entrepôt de la 12e rue est à toi ! Installe-y des alambics et des colonnes (mode construction).")
+	move_cave_stock()
 	_refresh_office()
 
 
@@ -7241,7 +7242,26 @@ func load_game() -> bool:
 			o["still"]["running"] = bool(st.get("running", false))
 			o["still"]["t"] = float(st.get("t", 0.0))
 			o["still"]["auto"] = bool(st.get("auto", true))
+	move_cave_stock()
 	return true
+
+
+# Au lancement (et à l'achat de l'entrepôt) : tout le stock du sous-sol part à l'entrepôt.
+func move_cave_stock() -> void:
+	if not warehouse_owned:
+		return
+	var moved: Array = []
+	for k in raw["cave"].keys():
+		var n := int(raw["cave"][k])
+		if n <= 0:
+			continue
+		raw["entrepot"][k] = int(raw["entrepot"].get(k, 0)) + n
+		raw["cave"][k] = 0
+		moved.append("%d %s" % [n, String(k)])
+	if moved.is_empty():
+		return
+	print("Stock du sous-sol déplacé à l'entrepôt : ", ", ".join(moved))
+	show_banner("Stock du sous-sol déplacé à l'entrepôt : " + ", ".join(moved))
 
 
 func new_game() -> void:

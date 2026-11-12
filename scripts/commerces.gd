@@ -18,8 +18,8 @@ const LOTS := {
 	"raffinerie": [-37.0, 5.7, 7.5],
 	"malterie": [-31.0, 5.7, 6.0],
 	"verrerie": [-25.0, 5.7, 5.5],
-	"garage": [23.0, 6.8, 4.2],
-	"cinema": [30.1, 6.8, 4.4],
+	"garage": [26.0, 6.8, 4.2],
+	"cinema": [33.1, 6.8, 4.4],
 	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
 	"tonnellerie": [-40.0, 7.0, 3.6, "sud"],
 	"moulin": [40.0, 7.0, 3.6, "sud"],

@@ -290,6 +290,8 @@ func _sign() -> void:
 	if sign_node != null and is_instance_valid(sign_node):
 		sign_node.queue_free()
 	sign_node = null
+	if main.level0 != null and main.warehouse_owned and brand_name != "":
+		main._build_site()             # la façade de l'entrepôt prend le nom de la marque
 	if brand_name == "" or main.level0 == null:
 		return
 	sign_node = Node3D.new()
@@ -298,7 +300,7 @@ func _sign() -> void:
 	l.text = "%s DISTILLING Co." % brand_name.to_upper()
 	l.font_size = 64
 	l.pixel_size = 0.006
-	l.position = Vector3(14.0, 5.35, -12.75)      # en haut du mur du fond de l'entrepôt (WH_X = 14)
+	l.position = Vector3(17.0, 5.35, -12.75)      # en haut du mur du fond de l'entrepôt (WH_X = 17)
 	l.modulate = Color(1.0, 0.85, 0.5)
 	l.outline_size = 8
 	l.outline_modulate = Color(0.15, 0.08, 0.02)

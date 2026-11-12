@@ -580,7 +580,7 @@ static func lot_for_sale(n: Node3D) -> void:
 		box(n, Vector3(0.6, 0.5, 0.6), Vector3(-3 + i * 1.6, 0.25, -2 + (i % 2)), mat(Color(0.4, 0.3, 0.18)))
 
 
-static func warehouse(n: Node3D, ext := false) -> void:
+static func warehouse(n: Node3D, ext := false, sign_text := "") -> void:
 	# entrepôt en coupe : murs bas côté rue et côtés, mur du fond haut, grande porte
 	var brick := tmat(Color(0.52, 0.28, 0.21), "brique")
 	var low := tmat(Color(0.42, 0.23, 0.17), "brique")
@@ -606,10 +606,8 @@ static func warehouse(n: Node3D, ext := false) -> void:
 	for x in [-2.0, 2.0]:
 		box(n, Vector3(0.3, 4.2, 0.3), Vector3(x, 2.1, 6.0), low)
 	box(n, Vector3(4.3, 0.5, 0.35), Vector3(0, 4.2, 6.0), low)
-	for x in [-3.0, 0.0, 3.0]:
-		box(n, Vector3(0.12, 0.25, 12), Vector3(x, 5.8, 0), metal(Color(0.3, 0.3, 0.32), 0.5))
 	var sgn := Label3D.new()
-	sgn.text = "ENTREPÔT\nMORETTI & FILS"
+	sgn.text = sign_text if sign_text != "" else "ENTREPÔT\nMORETTI & FILS"
 	sgn.font_size = 72
 	sgn.pixel_size = 0.008
 	sgn.position = Vector3(0, 4.9, 6.2)

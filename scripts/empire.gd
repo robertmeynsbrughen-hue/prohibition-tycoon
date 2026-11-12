@@ -343,6 +343,7 @@ func update_guards() -> void:
 	var n := men_at("bar").size()
 	for i in main.guards.size():
 		main.guards[i].visible = i < n
+	main.update_extra_guards(men_at("bar"))
 	sync_guard_guns()
 	main.refresh_boss_figure()
 
@@ -2100,17 +2101,50 @@ func _resurgence_day() -> void:
 			continue
 		if int(main.day) - int(rd.get("dead_day", 0)) < 12:
 			continue
+		if rd.has("exil") and int(main.day) < int(rd.get("exil_back", 0)):
+			continue                    # elle se refait une santé ailleurs
 		cands.append(r)
 	if cands.is_empty() or randf() > 0.12 + 0.02 * cands.size():
 		return
 	var r2: String = cands[randi() % cands.size()]
 	var rd2: Dictionary = rivals[r2]
 	var yr := int(main.cal_date()[0])
+	var home_c := rival_city(r2)
+	var capo: Dictionary = main.org.capo_of(home_c) if main.org != null else {}
+	var from_exile := rd2.has("exil")
+	if not capo.is_empty() and not from_exile and randf() < 0.65:
+		# le capo de la ville étouffe le retour dans l'œuf : la famille part se refaire ailleurs, dans une ville que tu ne tiens pas
+		resurgence_cd = int(main.day) + 6
+		var free_c := []
+		for c in E.CITIES:
+			if not city_open(c) and c != home_c:
+				free_c.append(c)
+		var cn: String = E.CITIES[home_c]["nom"]
+		if free_c.is_empty():
+			rd2["dead_day"] = int(main.day)
+			main.show_banner("Ton capo %s a étouffé dans l'œuf le retour de %s à %s." % [capo["nom"], E.RIVALS[r2]["nom"], cn])
+			return
+		var ex: String = free_c[randi() % free_c.size()]
+		rd2["exil"] = ex
+		rd2["exil_day"] = int(main.day)
+		rd2["exil_back"] = int(main.day) + randi_range(15, 30)
+		main.headline("%s CHASSÉE DE %s" % [String(E.RIVALS[r2]["nom"]).to_upper(), cn.to_upper()], "Les héritiers de %s ont tenté de relever la famille, mais les hommes de %s les attendaient. Ils seraient partis s'installer à %s pour s'y refaire." % [E.RIVALS[r2]["boss"], capo["nom"], E.CITIES[ex]["nom"]])
+		main.show_banner("Ton capo %s a chassé %s de %s. Ils se replient à %s… et reviendront plus forts." % [capo["nom"], E.RIVALS[r2]["nom"], cn, E.CITIES[ex]["nom"]])
+		return
 	var gen := int(rd2.get("gen", 0)) + 1
 	rd2["gen"] = gen
 	rd2["alive"] = true
 	rd2["rancune"] = 60.0
 	rd2["men"] = float(E.RIVALS[r2]["men"]) * (1.0 + (yr - 1930) * 0.06 + gen * 0.25)
+	var exile_txt := ""
+	if from_exile:
+		# elle s'est développée loin de toi : elle revient bien plus nombreuse
+		var away := int(main.day) - int(rd2.get("exil_day", int(main.day)))
+		rd2["men"] = float(rd2["men"]) * (1.5 + minf(1.0, away * 0.02))
+		exile_txt = " Elle revient de %s, où elle s'est refait une santé pendant %d jours." % [E.CITIES[String(rd2["exil"])]["nom"], away]
+		rd2.erase("exil")
+		rd2.erase("exil_day")
+		rd2.erase("exil_back")
 	resurgence_cd = int(main.day) + 6
 	# elle soulève les quartiers les moins bien tenus de sa ville (ou s'installe sur un quartier neutre)
 	var city_k := []
@@ -2119,11 +2153,14 @@ func _resurgence_day() -> void:
 			city_k.append(k)
 	city_k.sort_custom(func(a, b): return int(districts[a]["defense"]) < int(districts[b]["defense"]))
 	var taken := []
+	var max_take := 2 + mini(gen, 2) - (1 if not capo.is_empty() else 0)
 	for k2 in city_k:
-		if taken.size() >= 2 + mini(gen, 2):
+		if taken.size() >= max_take:
 			break
 		if String(districts[k2]["owner"]) == "joueur" and int(districts[k2]["defense"]) >= 6:
 			continue
+		if String(districts[k2]["owner"]) == "joueur" and not capo.is_empty() and men_at(k2).size() >= 2:
+			continue                    # les garnisons du capo tiennent bon
 		districts[k2]["owner"] = r2
 		districts[k2]["defense"] = 4 + gen
 		taken.append(String(E.DISTRICTS[k2]["nom"]))
@@ -2137,7 +2174,7 @@ func _resurgence_day() -> void:
 	main.show_banner("⚠ %s est de retour à %s !" % [E.RIVALS[r2]["nom"], cname])
 	main.play_sfx("chime")
 	var rc := rival_city(r2)
-	main._event_dialog("⚠ Retour d'une famille rivale", "%s est de retour à %s.\n\n%s a repris le flambeau avec %d hommes et s'est emparé de : %s.\n\nRenforce tes quartiers ou reprends-les avant qu'elle ne grandisse." % [E.RIVALS[r2]["nom"], cname, who, int(rd2["men"]), ", ".join(taken)], [
+	main._event_dialog("⚠ Retour d'une famille rivale", "%s est de retour à %s.%s\n\n%s a repris le flambeau avec %d hommes et s'est emparé de : %s.\n\nRenforce tes quartiers ou reprends-les avant qu'elle ne grandisse." % [E.RIVALS[r2]["nom"], cname, exile_txt, who, int(rd2["men"]), ", ".join(taken)], [
 		["Voir %s sur la carte" % cname, _show_city.bind(rc)],
 		["Plus tard", func(): pass]])
 
@@ -2685,8 +2722,8 @@ func _start_battle(k: String, attackers: Array, with_boss := false) -> void:
 	scene = {"type": "battle", "phase": "arrive", "t": 0.0, "k": k, "rival": r, "win": win, "team": attackers, "car_a": ours, "car_b": theirs, "car_a2": second,
 		"attackers": attackers, "our_dead": our_dead, "their_dead": their_dead, "a": [], "b": [], "acc": 0.0, "falls": [],
 		"boss": with_boss, "boss_g": null,
-		"path": [Vector3(-6.0, 0, 4.4), Vector3(-15.5, 0, 4.4), Vector3(-15.5, 0, bz + 1.5), Vector3(-37.0, 0, bz + 1.5)],
-		"home": [Vector3(-18.5, 0, bz + 1.5), Vector3(-18.5, 0, 4.6), Vector3(-6.0, 0, 4.6), Vector3(-2.6, 0, 2.6)]}
+		"path": [Vector3(9.7, 0, 4.4), Vector3(-15.5, 0, 4.4), Vector3(-15.5, 0, bz + 1.5), Vector3(-37.0, 0, bz + 1.5)],
+		"home": [Vector3(-18.5, 0, bz + 1.5), Vector3(-18.5, 0, 4.6), Vector3(9.7, 0, 4.6), Vector3(9.7, 0, -3.4)]}
 	main.set_level(0)
 	main.cam_pivot.position = Vector3(-30, 0, bz)
 	main.show_banner("Tes hommes partent régler son compte à %s dans la ruelle O'Leary…" % E.RIVALS[r]["nom"])
@@ -3018,11 +3055,11 @@ func send_heist(n: int) -> void:
 	var car: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-78, 0, 4.6), 0.0)
 	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,
 		"truck": truck, "car": car, "a": [], "b": [], "all": [], "falls": [], "boss": with_boss, "boss_g": null,
-		"path": [Vector3(1.0, 0, 4.6), Vector3(19.5, 0, 4.6)], "home": [Vector3(16.0, 0, 4.6), Vector3(0.5, 0, 4.6), Vector3(-2.6, 0, 2.6)]}
+		"path": [Vector3(9.7, 0, 4.6), Vector3(19.5, 0, 4.6)], "home": [Vector3(16.0, 0, 4.6), Vector3(9.7, 0, 4.6), Vector3(9.7, 0, -3.4)]}
 	offer = {}
 	_show_offer()
 	main.set_level(0)
-	main.cam_pivot.position = Vector3(14, 0, 3)
+	main.cam_pivot.position = Vector3(17, 0, 3)
 	main.show_banner(("Le boss démarre sa %s : " % car_name() if with_boss else "") + "tes %d hommes foncent intercepter le camion de %s…" % [team.size(), E.RIVALS[r]["nom"]])
 
 
@@ -3478,8 +3515,8 @@ func _drive(car: Node3D, pts: Array, spd: float, dt: float) -> bool:
 
 func _park_cadillac() -> void:
 	if main.cadillac != null:
-		main.cadillac.position = Vector3(-2.6, 0, 2.6)
-		main.cadillac.rotation.y = PI
+		main.cadillac.position = Vector3(9.7, 0, -3.4)      # main.BOSS_PARK
+		main.cadillac.rotation.y = PI / 2.0
 
 
 # ================================================================== GARAGE : LES VOITURES DU BOSS
@@ -4615,6 +4652,10 @@ func load_data(d: Dictionary) -> void:
 	for r in rs:
 		if rivals.has(r):
 			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true)), "rancune": float(rs[r].get("rancune", 0.0)), "dead_day": int(rs[r].get("dead_day", 0)), "gen": int(rs[r].get("gen", 0))}
+			if rs[r].has("exil"):
+				rivals[r]["exil"] = String(rs[r]["exil"])
+				rivals[r]["exil_day"] = int(rs[r].get("exil_day", 0))
+				rivals[r]["exil_back"] = int(rs[r].get("exil_back", 0))
 	men = []
 	for m in d.get("men", []):
 		var p := String(m.get("poste", "libre"))

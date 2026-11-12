@@ -232,6 +232,7 @@ var barman_nodes: Array = []
 var waitress_nodes: Array = []
 var hostess_nodes: Array = []
 var guards: Array = []
+var extra_guards: Array = []         # gardes postés au croisement (4 hommes au bar) et devant l'entrepôt (6 hommes)
 var pianist_node = null
 var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
@@ -259,7 +260,10 @@ var areas1: Array = []
 const STREET_Z := 0.6
 const STREET_END := 46.0
 const DOOR_X := 0.0
-const WH_X := 14.0                  # centre de l'entrepôt
+const WH_X := 17.0                  # centre de l'entrepôt (décalé de 3 m en 1943 pour la place de parking du boss)
+const WH_SHIFT := 3                  # décalage appliqué aux anciennes sauvegardes
+const BOSS_PARK := Vector3(9.7, 0, -3.4)    # la place du boss, dans le passage entre Joe's et l'entrepôt
+const BOSS_PARK_ROT := PI / 2.0
 var door_front := Vector3(DOOR_X, 0, STREET_Z)
 var door_in := Vector3(DOOR_X, 0, -2.2)
 
@@ -575,7 +579,7 @@ func _build_street() -> void:
 		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
 	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var main_excl := [[-12.4, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [19.5, 33.6]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
+	var main_excl := [[-12.4, 22.5], [36.3, 47.0], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [22.5, 36.3]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
 	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [-43.6, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6]]):   # + lots sud des commerces
@@ -587,7 +591,7 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.7, 30.6]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.0, 34.0]]))
 	# réverbères
 	for lx in range(-42, 46, 12):
 		if absf(lx - cx) > 5.0:
@@ -1182,7 +1186,10 @@ func _build_site() -> void:
 	site_node.position = Vector3(WH_X, 0, -7)
 	level0.add_child(site_node)
 	if warehouse_owned:
-		P.warehouse(site_node, wh_ext)
+		var wsign := ""
+		if brand != null and String(brand.brand_name) != "":
+			wsign = "%s\nBRASSERIE · DISTILLERIE" % String(brand.brand_name).to_upper()
+		P.warehouse(site_node, wh_ext, wsign)
 		var st := Node3D.new()
 		st.name = "Stock"
 		site_node.add_child(st)
@@ -5873,7 +5880,7 @@ func _build_backlots() -> void:
 			l.pixel_size = 0.008
 			_click_area(g, Vector3(WH_X, 1.0, -18.2), Vector3(9.0, 2.0, 8.0), func(): open_office("batiments"))
 	# le parking de Joe's
-	var px := 25.0
+	var px := 28.5
 	var pz := -18.2
 	if parking:
 		P.box(g, Vector3(11.0, 0.03, 9.4), Vector3(px, 0.015, pz), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
@@ -6665,7 +6672,7 @@ func _office_cabaret(box: VBoxContainer) -> void:
 func _build_garage() -> void:
 	var n := Node3D.new()
 	level0.add_child(n)
-	var cx := 39.1
+	var cx := 41.6
 	P.box(n, Vector3(10.6, 5.0, 10), Vector3(cx, 2.5, -6.2), P.tmat(Color(0.5, 0.4, 0.32), "brique"))
 	P.box(n, Vector3(10.9, 0.35, 10.3), Vector3(cx, 5.15, -6.2), P.mat(Color(0.3, 0.24, 0.2)))
 	P.box(n, Vector3(4.2, 3.3, 0.08), Vector3(cx - 1.8, 1.65, -1.17), P.mat(Color(0.06, 0.06, 0.07)))
@@ -6687,6 +6694,33 @@ func _build_garage() -> void:
 	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))
 
 
+func update_extra_guards(at_bar: Array) -> void:
+	if level0 == null:
+		return
+	if extra_guards.is_empty():
+		var spots := [[Vector3(D.CROSS_X + 4.3, 0, 1.3), 0.6], [Vector3(WH_X - 2.6, 0, 0.5), 0.15], [Vector3(WH_X + 2.6, 0, 0.5), -0.15]]
+		for s in spots:
+			var gd = PERSON.new()
+			level0.add_child(gd)
+			gd.setup(self, "garde", Color(0.035, 0.035, 0.045), Color(0.02, 0.02, 0.02), "fedora")
+			gd.state = "idle"
+			gd.speed = 0.0
+			gd.position = s[0]
+			gd.rotation.y = float(s[1])
+			extra_guards.append(gd)
+	var n := at_bar.size()
+	for i in extra_guards.size():
+		var gd2 = extra_guards[i]
+		if not is_instance_valid(gd2):
+			continue
+		var on := n >= 4 if i == 0 else (n >= 6 and warehouse_owned)
+		gd2.visible = on
+		var w := ""
+		if on and i + 3 < n:
+			w = String(at_bar[i + 3].get("arme", ""))
+		gd2.set_weapon(w if ED.EQUIP.has(w) else "")
+
+
 func refresh_boss_figure() -> void:
 	# le boss en personne, devant sa voiture, quand il n'est ni blessé, ni en prison, ni en mission
 	if boss_figure != null and is_instance_valid(boss_figure):
@@ -6697,9 +6731,15 @@ func refresh_boss_figure() -> void:
 	if not arrival.is_empty() and arrival.get("walker") != null:
 		return                                         # il est en train d'arriver à pied
 	boss_figure = BC.make_person(self, empire.boss_profile())
-	level0.add_child(boss_figure)
-	boss_figure.position = Vector3(1.6, 0, 1.35)
-	boss_figure.rotation.y = 0.35
+	if etage and etage_node != null and is_instance_valid(etage_node):
+		# le patron reçoit dans son bureau de l'étage, debout derrière sa table de travail
+		etage_node.add_child(boss_figure)
+		boss_figure.position = Vector3(3.8, 0, -5.55)
+		boss_figure.rotation.y = 0.0
+	else:
+		level0.add_child(boss_figure)
+		boss_figure.position = Vector3(BOSS_PARK.x - 1.4, 0, 0.6)
+		boss_figure.rotation.y = 0.35
 
 
 # ================================================================== L'ARRIVÉE DU PARRAIN (chaque matin à 6 h 30)
@@ -6840,7 +6880,7 @@ func _start_arrival() -> void:
 	var wp := []
 	if parking:
 		# il passe devant Joe's, prend Maxwell Street, la ruelle, et entre au parking par derrière
-		wp = [Vector3(-18.2, 0, 6.3), Vector3(-18.2, 0, -26.6), Vector3(29.0, 0, -26.6), Vector3(29.0, 0, -20.6)]
+		wp = [Vector3(-18.2, 0, 6.3), Vector3(-18.2, 0, -26.6), Vector3(32.5, 0, -26.6), Vector3(32.5, 0, -20.6)]
 	else:
 		# pas de parking : il se gare le long du trottoir, devant le bar
 		wp = [Vector3(-9.5, 0, 3.0)]
@@ -6879,7 +6919,7 @@ func _park_and_walk() -> void:
 	if parking:
 		w.position = car.position + Vector3(-1.3, 0, 0.0)
 		# il sort par l'entrée du parking, longe la ruelle, entre au Salon Rouge et traverse le bar
-		for v in [Vector3(27.7, 0, -24.3), Vector3(0.6, 0, -24.3), Vector3(0.0, 0, -23.4), Vector3(0.0, 0, -19.0), Vector3(0.0, 0, -13.0), Vector3(-0.8, 0, -7.0), Vector3(0.0, 0, -2.0), Vector3(DOOR_X, 0, STREET_Z), Vector3(1.6, 0, 1.35)]:
+		for v in [Vector3(31.2, 0, -24.3), Vector3(0.6, 0, -24.3), Vector3(0.0, 0, -23.4), Vector3(0.0, 0, -19.0), Vector3(0.0, 0, -13.0), Vector3(-0.8, 0, -7.0), Vector3(0.0, 0, -2.0), Vector3(DOOR_X, 0, STREET_Z), Vector3(1.6, 0, 1.35)]:
 			path.append(v)
 	else:
 		w.position = car.position + Vector3(0, 0, -1.3)
@@ -6928,7 +6968,7 @@ func car_50s(m: String, parent: Node3D, pos: Vector3, rot: float, col: Color, co
 func build_boss_car() -> void:
 	if cadillac != null and is_instance_valid(cadillac):
 		cadillac.queue_free()
-	cadillac = make_car(String(empire.boss_car), level0, Vector3(-2.6, 0, 2.6), PI)
+	cadillac = make_car(String(empire.boss_car), level0, BOSS_PARK, BOSS_PARK_ROT)
 
 
 func make_car(id: String, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
@@ -7208,7 +7248,7 @@ func save_game() -> void:
 	var data := {
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
-		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
+		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
 		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
@@ -7410,11 +7450,13 @@ func load_game() -> bool:
 	for a in d.get("ads", []):
 		if D.ADS.has(a):
 			ads_active.append(String(a))
+	var shift_x: int = WH_SHIFT - int(d.get("wh_shift", 0))     # l'entrepôt a été déplacé : on décale les appareils des anciennes parties
 	for od in d.get("objects", []):
 		var type: String = od.get("type", "")
 		if not D.PLACEABLES.has(type):
 			continue
-		var o := place_object(type, od.get("loc", "bar"), Vector2i(int(od.get("cx", 0)), int(od.get("cy", 0))), int(od.get("rot", 0)), false)
+		var ocx := int(od.get("cx", 0)) + (shift_x if String(od.get("loc", "bar")) == "entrepot" else 0)
+		var o := place_object(type, od.get("loc", "bar"), Vector2i(ocx, int(od.get("cy", 0))), int(od.get("rot", 0)), false)
 		var st = od.get("still", null)
 		if o["still"] != null and typeof(st) == TYPE_DICTIONARY:
 			o["still"]["recipe"] = st.get("recipe", "gin")

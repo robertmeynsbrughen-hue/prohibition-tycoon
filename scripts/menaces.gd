@@ -453,6 +453,10 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(r)
 	insider_panel(c)
 	c.add_child(main._lbl("Les familles", 16, GOLD))
+	for rx in emp.rivals:
+		var rdx: Dictionary = emp.rivals[rx]
+		if rdx.has("exil"):
+			c.add_child(main._wrap("🧳 %s, chassée de %s, se reconstruit à %s : retour possible à partir du jour %d, avec bien plus d'hommes." % [E.RIVALS[rx]["nom"], E.CITIES[emp.rival_city(rx)]["nom"], E.CITIES[String(rdx["exil"])]["nom"], int(rdx["exil_back"])], 12, RED))
 	if not coalition.is_empty():
 		var names: Array = []
 		for r2 in coalition["rivals"]:

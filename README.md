@@ -497,3 +497,14 @@ Des enfants naissent et grandissent avec le calendrier. Un héritier majeur repr
 - Ajouter de l'argent en caisse ou sur le compte du Parrain.
 - Remettre la pression et les preuves à 0, gagner un niveau de boss.
 - Donner une arme au boss, à un homme ou à tous les hommes, et remplir l'armurerie.
+
+## Les commerces de State Street (Bureau → onglet Commerces, ou clic sur la devanture)
+
+Six bâtiments au bord de la rue de départ. Fermés, ils ont les vitrines condamnées et un panneau « À vendre ». Achetés, leur enseigne s'allume.
+
+- **Façades de blanchiment :** Blanchisserie Wong, Garage Hudson & Fils, Cinéma Le Paradis. Ce sont les mêmes façades que dans la fenêtre Famille : chaque jour, elles blanchissent l'argent sale.
+- **Usines de transformation :** on achète de la matière brute bon marché, et l'usine produit chaque jour pour l'entrepôt (ou la cave). Une livraison automatique de matière brute peut passer chaque matin.
+  - Raffinerie de sucre Kessler : 2 ballots de canne → 1 sac de sucre + ½ tonneau de mélasse. Elle devient très rentable avec le rationnement du sucre en 1942.
+  - Malterie Kowalski : 2 sacs d'orge brute → 1 sac d'orge maltée.
+  - Verrerie Lindqvist : 3 tombereaux de sable → 1 caisse de bouteilles.
+- Ce que l'entrepôt ne peut plus stocker est vendu en gros à 60 % du prix, en argent propre.

@@ -844,8 +844,11 @@ func buy_front(id: String) -> void:
 		return
 	main.money -= cost
 	fronts.append(id)
+	main.book("achats", -cost)
 	add_xp("investissement")
-	main.show_banner("%s est à toi : l'argent sale y ressort tout propre." % E.FRONTS[id]["nom"])
+	main.show_banner("%s est à toi : l'argent sale y ressort tout propre. Sa devanture s'allume sur State Street." % E.FRONTS[id]["nom"])
+	if main.com != null:
+		main.com.rebuild()
 	refresh()
 
 

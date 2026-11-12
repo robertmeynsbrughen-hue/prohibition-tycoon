@@ -638,22 +638,26 @@ static func annex_shell(n: Node3D) -> void:
 	label(n, "LOCAL À AMÉNAGER\nclique ici : Salon Rouge (1 500 $)", Vector3(0, 4.4, -2), 40, Color(0.9, 0.8, 0.55))
 
 
-static func salon(n: Node3D) -> Label3D:
-	# « Le Salon Rouge » : deux étages, fenêtres rosées, lanternes rouges
+static func salon(n: Node3D, aile := false) -> Label3D:
+	# « Le Salon Rouge » : deux étages (trois avec la nouvelle aile), fenêtres rosées, lanternes rouges
 	var brick := tmat(Color(0.58, 0.2, 0.18), "brique")
-	box(n, Vector3(11.6, 6.6, 5), Vector3(0, 3.3, -2), brick)
-	box(n, Vector3(11.9, 0.35, 5.3), Vector3(0, 6.7, -2), mat(Color(0.2, 0.08, 0.08)))
+	var top := 6.6 + (2.9 if aile else 0.0)
+	box(n, Vector3(11.6, top, 5), Vector3(0, top / 2.0, -2), brick)
+	box(n, Vector3(11.9, 0.35, 5.3), Vector3(0, top + 0.1, -2), mat(Color(0.2, 0.08, 0.08)))
+	if aile:
+		# bandeau entre le 2e étage et la nouvelle aile
+		box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 6.6, -2), mat(Color(0.25, 0.09, 0.09)))
 	box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 3.4, -2), mat(Color(0.25, 0.09, 0.09)))
 	var glow := emissive(Color(1.0, 0.35, 0.45), 1.3)
 	var curtain := mat(Color(0.55, 0.05, 0.12))
 	for zf in [-4.53, 0.53]:
 		var off := 0.03 if zf > 0.0 else -0.03
-		for f in 2:
+		for f in (3 if aile else 2):
 			for c in 5:
 				var wx := -4.6 + c * 2.3
 				if f == 0 and absf(wx) < 1.0:
 					continue
-				var wy := 1.8 + f * 3.0
+				var wy := 1.8 + f * 3.0 - (0.1 if f == 2 else 0.0)
 				box(n, Vector3(1.0, 1.3, 0.06), Vector3(wx, wy, zf), glow)
 				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx - 0.4, wy, zf + off), curtain)
 				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx + 0.4, wy, zf + off), curtain)
@@ -674,13 +678,13 @@ static func salon(n: Node3D) -> Label3D:
 	sphere(n, 0.14, Vector3(2.0, 2.4, 0.75), emissive(Color(1, 0.1, 0.1), 2.5))
 	light(n, Vector3(0, 4.5, 2.0), 8.0, Color(1, 0.3, 0.4), 1.0)
 	# enseigne néon sur le toit
-	box(n, Vector3(5.6, 1.2, 0.12), Vector3(0, 7.6, -2), mat(Color(0.05, 0.02, 0.03)))
+	box(n, Vector3(5.6, 1.2, 0.12), Vector3(0, top + 1.0, -2), mat(Color(0.05, 0.02, 0.03)))
 	var sgn := Label3D.new()
 	sgn.text = "LE SALON ROUGE"
 	sgn.font_size = 110
 	sgn.pixel_size = 0.006
 	sgn.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sgn.position = Vector3(0, 7.6, -2)
+	sgn.position = Vector3(0, top + 1.0, -2)
 	sgn.modulate = Color(2.4, 0.4, 0.8)
 	sgn.no_depth_test = true
 	sgn.render_priority = 10

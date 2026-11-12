@@ -34,6 +34,7 @@ const BC := preload("res://scripts/boss_creator.gd")
 const C3D := preload("res://scripts/cities3d.gd")
 const TRAF := preload("res://scripts/trafics.gd")
 const FIF := preload("res://scripts/fifties.gd")
+const COM := preload("res://scripts/commerces.gd")
 const GUNS := preload("res://scripts/guns.gd")
 const DYN := preload("res://scripts/dynasty.gd")
 
@@ -141,6 +142,7 @@ var bc                               # création / modification du boss (boss_cr
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var traf                             # trafics des années 30-40 (trafics.gd)
 var fif                              # affaires et événements des années 50 (fifties.gd)
+var com                              # commerces légaux de State Street (commerces.gd)
 var dyn                              # famille du boss, Commission, respectabilité (dynasty.gd)
 var boss_figure: Node3D
 var act := ""                       # numéro programmé au cabaret
@@ -305,6 +307,10 @@ func _ready() -> void:
 	fif = FIF.new()
 	add_child(fif)
 	fif.setup(self, empire)
+	com = COM.new()
+	add_child(com)
+	com.setup(self, empire)
+	com.rebuild()
 	dyn = DYN.new()
 	add_child(dyn)
 	dyn.setup(self, empire)
@@ -465,7 +471,7 @@ func _build_street() -> void:
 		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(cx - 2.7 + i * 0.9, 0.012, 0.4), zebra)
 	# bâtiments de State Street (côté bar)
 	var cols := [Color(0.42, 0.2, 0.15), Color(0.35, 0.28, 0.22), Color(0.3, 0.3, 0.32), Color(0.5, 0.42, 0.33), Color(0.25, 0.2, 0.18)]
-	var main_excl := [[-12.4, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0]]       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
+	var main_excl := [[-12.4, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [19.5, 33.6]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
 	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0]]):
@@ -1906,6 +1912,9 @@ func _advance_time(gdt: float) -> void:
 		var pol_txt: String = pol.on_day()
 		var traf_txt: String = traf.on_day()
 		var fif_txt: String = fif.on_day()
+		var com_txt: String = com.on_day()
+		if com_txt != "":
+			fif_txt = (fif_txt + ", " + com_txt) if fif_txt != "" else com_txt
 		if fif_txt != "":
 			traf_txt = (traf_txt + ", " + fif_txt) if traf_txt != "" else fif_txt
 		var dyn_txt: String = dyn.on_day()
@@ -2489,7 +2498,6 @@ func _auto_restock_wh(force := false) -> void:
 	for k2 in order:
 		tot += item_price(k2) * int(order[k2])
 	money -= tot
-	book("matieres", -tot)
 	book("matieres", -tot)
 	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
@@ -3226,12 +3234,8 @@ func _build_annex() -> void:
 		P.annex_shell(annex_node)
 		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("catalogue"))
 	else:
-		salon_sign = P.salon(annex_node)
+		salon_sign = P.salon(annex_node, salon_up.has("aile"))
 		_click_area(annex_node, Vector3(0, 3.3, -2), Vector3(11.6, 6.6, 5), func(): open_office("personnel"))
-		if salon_up.has("aile"):
-			P.box(annex_node, Vector3(11.0, 2.4, 4.6), Vector3(0, 9.6, -2.2), P.tmat(Color(0.45, 0.16, 0.16), "brique"))
-			for wx in [-3.6, -1.2, 1.2, 3.6]:
-				P.box(annex_node, Vector3(1.0, 1.2, 0.06), Vector3(wx, 9.7, 0.12), P.emissive(Color(1.0, 0.35, 0.45), 1.4))
 		var extras := []
 		if salon_up.has("champagne"):
 			extras.append("CHAMPAGNE")
@@ -5988,7 +5992,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "commerces": com.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6129,6 +6133,11 @@ func load_game() -> bool:
 	var f_d = d.get("annees50", {})
 	if typeof(f_d) == TYPE_DICTIONARY:
 		fif.load_data(f_d)
+	var co_d = d.get("commerces", {})
+	if typeof(co_d) == TYPE_DICTIONARY:
+		com.load_data(co_d)
+	else:
+		com.rebuild()
 	var st_d = d.get("campagne", {})
 	if typeof(st_d) == TYPE_DICTIONARY:
 		story.load_data(st_d)
@@ -6554,7 +6563,7 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["cabaret", "Cabaret"], ["decor", "Décoration"]]:
+	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["commerces", "Commerces"], ["cabaret", "Cabaret"], ["decor", "Décoration"]]:
 		var tid: String = tab[0]
 		var tb := _btn(tab[1], func(): open_office(tid), 16)
 		tb.toggle_mode = true
@@ -6852,8 +6861,9 @@ func open_office(tab: String) -> void:
 		toggle_build()
 	office_tab = tab
 	ui["office"].visible = true
-	for t in ["catalogue", "production", "personnel", "pub", "stocks"]:
-		ui["tab_" + t].button_pressed = t == tab
+	for t in ["catalogue", "production", "personnel", "pub", "stocks", "finances", "commerces", "cabaret", "decor"]:
+		if ui.has("tab_" + t):
+			ui["tab_" + t].button_pressed = t == tab
 	_refresh_office()
 
 
@@ -6905,6 +6915,8 @@ func _refresh_office() -> void:
 			_office_decor(box)
 		"pub":
 			_office_ads(box)
+		"commerces":
+			com.tab(box)
 
 
 func _office_catalogue(box: VBoxContainer) -> void:
@@ -7126,7 +7138,7 @@ const LEDGER_NAMES := {
 	"racket": "Racket des quartiers", "speakeasies": "Speakeasies", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
-	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
+	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "commerces": "Commerces légaux (surplus d'usine)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
 	"personnel": "Personnel du bar", "hommes": "Hommes de main", "lieutenants": "Lieutenants", "loyers": "Loyers et charges", "publicite": "Publicité",
 	"corruption": "Pots-de-vin et contacts", "blanchiment": "Frais de blanchiment", "matieres": "Matières premières", "parrain": "Compte du Parrain (virements)",
 	"achats": "Achats et divers (mobilier, armes, immobilier…)",

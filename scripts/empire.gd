@@ -4385,6 +4385,8 @@ func _tab_finances(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Le dossier fédéral", 20, GOLD))
 	_trial_panel(c)
 	_press_panel(c)
+	if main.menace != null:
+		main.menace.insider_panel(c)
 	if not fed_active:
 		c.add_child(main._wrap("Pour l'instant, Washington ne s'intéresse pas à toi. Ça changera en 1931… ou plus tôt si l'argent sale s'accumule.", 13, MUTED))
 	else:

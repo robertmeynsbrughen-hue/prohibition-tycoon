@@ -28,6 +28,12 @@ var audits := 0
 var moles_found := 0
 var coal_won := 0
 var probe_cd := 0
+# notre homme dans l'équipe de Kane
+const INSIDER := "l'agent spécial Leo Marchetti"
+var ins_state := ""             # "" : pas approché · "actif" · "grille" (démasqué, perdu)
+var ins_susp := 0.0             # soupçons de Kane envers lui (0-100)
+var ins_cd := 0                 # prochaine tentative d'approche / prochain grand ménage
+var ins_wiped := 0.0            # preuves effacées au total
 
 
 func setup(m, e) -> void:
@@ -70,6 +76,7 @@ func on_day() -> String:
 			emp.evidence = minf(100.0, float(emp.evidence) + 0.4 + 0.1 * t)
 			if main.pol.has_lt("securite") and randf() < 0.03:
 				_mole_found(int(id))
+	_insider_day()
 	if main.ui["dialog"].visible:
 		return ""
 	# coalition annoncée : le jour venu, elle frappe
@@ -226,6 +233,123 @@ func _mole_answer(id: int, ch: int) -> void:
 	emp.refresh()
 
 
+# ------------------------------------------------------------------ l'agent corrompu dans l'équipe de Kane
+
+func ins_pay() -> float:
+	return 40.0 * float(main.wage_mult())
+
+
+func ins_chance() -> float:
+	var c := 0.55
+	if main.pol.has_lt("consigliere"):
+		c += 0.15
+	if main.pol.has_contact("fbi"):
+		c += 0.1
+	return minf(0.9, c)
+
+
+func ins_approach() -> void:
+	if ins_state != "" or _day() < ins_cd or not bool(emp.fed_active) or main.dirty_cash() < 3000.0:
+		return
+	main.pay_dirty(3000.0)
+	main.book("corruption", -3000.0)
+	if randf() < ins_chance():
+		ins_state = "actif"
+		ins_susp = 0.0
+		ins_cd = _day() + 3
+		main._event_dialog("Un ami chez les fédéraux", "Leo Marchetti doit 11 000 $ à un bookmaker de Cicero, et sa femme vient d'avoir des jumeaux. Il prend l'enveloppe sans compter.\n\n« De temps en temps, une pièce du dossier pourra s'égarer. Pas trop souvent. Kane n'est pas idiot. »\n\nIl coûte %s par jour. Plus tu lui en demandes, plus Kane le soupçonne." % main._usd(ins_pay()), [["Bienvenue dans la famille", func(): pass]])
+	else:
+		ins_cd = _day() + 30
+		emp.evidence = minf(100.0, float(emp.evidence) + 8.0)
+		main.show_banner("Marchetti a refusé l'enveloppe… et l'a rapportée à Kane. Preuves +8. Pas de nouvelle tentative avant 30 jours.")
+	emp.refresh()
+
+
+func ins_clean() -> void:
+	# le grand ménage : on lui demande de faire disparaître un carton entier
+	if ins_state != "actif" or _day() < ins_cd or main.dirty_cash() < 1500.0:
+		return
+	main.pay_dirty(1500.0)
+	main.book("corruption", -1500.0)
+	var v := randf_range(12.0, 20.0)
+	emp.evidence = maxf(0.0, float(emp.evidence) - v)
+	ins_wiped += v
+	ins_susp = minf(100.0, ins_susp + 18.0)
+	ins_cd = _day() + 7
+	main.show_banner("Un carton d'archives du FBI a « brûlé dans la chaudière ». Preuves −%d. Kane fulmine." % int(v))
+	emp.refresh()
+
+
+func _insider_day() -> void:
+	if ins_state != "actif":
+		return
+	main.pay_dirty_first(ins_pay())
+	main.book("corruption", -ins_pay())
+	ins_susp = maxf(0.0, ins_susp - 1.0)
+	# de temps en temps, il égare une pièce de lui-même
+	if float(emp.evidence) > 5.0 and randf() < 0.1:
+		var v := randf_range(3.0, 8.0)
+		emp.evidence = maxf(0.0, float(emp.evidence) - v)
+		ins_wiped += v
+		ins_susp = minf(100.0, ins_susp + 6.0)
+		main.show_banner("Marchetti a fait disparaître une pièce du dossier de Kane. Preuves −%d." % int(v))
+	if ins_susp > 40.0 and randf() < (ins_susp - 40.0) / 250.0 and not main.ui["dialog"].visible:
+		_insider_caught()
+
+
+func _insider_caught() -> void:
+	main._event_dialog("Kane a trouvé la fuite", "Kane a piégé son équipe avec un faux mémo : seul Marchetti l'a vu, et il s'est retrouvé chez toi. Il est convoqué demain par l'inspection interne du Bureau.\n\nS'il parle, ton dossier va exploser.", [
+		["L'exfiltrer à La Havane (5 000 $ sale)", func(): _caught_answer(0)],
+		["Le faire taire pour de bon (pression +15)", func(): _caught_answer(1)],
+		["Le laisser tomber", func(): _caught_answer(2)]])
+
+
+func _caught_answer(ch: int) -> void:
+	ins_state = "grille"
+	match ch:
+		0:
+			if main.dirty_cash() >= 5000.0:
+				main.pay_dirty(5000.0)
+				main.book("corruption", -5000.0)
+				main.show_banner("Marchetti prend le premier avion pour La Havane. Kane n'a plus de témoin… ni de taupe chez lui.")
+			else:
+				_caught_answer(2)
+				return
+		1:
+			main.heat = minf(100.0, float(main.heat) + 15.0)
+			emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
+			main.headline("UN AGENT FÉDÉRAL RETROUVÉ MORT", "Leo Marchetti, de l'équipe de l'agent Kane, a été abattu devant chez lui. Le Bureau promet que « les coupables paieront ».")
+		_:
+			var add := 15.0 + (10.0 if randf() < 0.4 else 0.0)
+			emp.evidence = minf(100.0, float(emp.evidence) + add)
+			main.headline("UN AGENT DU FBI ARRÊTÉ POUR CORRUPTION", "Leo Marchetti aurait fait disparaître des pièces du dossier visant la famille de Joe's. Il coopère avec l'enquête. Preuves +%d." % int(add))
+	emp.refresh()
+
+
+func insider_panel(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("🕵 Un homme dans l'équipe de Kane", 16, GOLD))
+	match ins_state:
+		"":
+			if not bool(emp.fed_active):
+				c.add_child(main._wrap("Tant que le FBI ne s'intéresse pas à toi, il n'y a personne à corrompre.", 12, MUTED))
+				return
+			c.add_child(main._wrap("Leo Marchetti, l'un des agents de Kane, croule sous les dettes de jeu. Une enveloppe de 3 000 $ (argent sale) pourrait en faire ton homme : de temps en temps, il égarera une pièce du dossier, et tu pourras lui demander un grand ménage. S'il refuse, il prévient Kane (preuves +8). Chances : %d %%." % int(ins_chance() * 100), 12, MUTED))
+			var b = main._btn("Approcher Marchetti · 3 000 $", func(): ins_approach(), 13)
+			b.disabled = main.dirty_cash() < 3000.0 or _day() < ins_cd
+			if _day() < ins_cd:
+				b.text = "Approcher Marchetti (possible le jour %d)" % ins_cd
+			c.add_child(b)
+		"actif":
+			c.add_child(main._wrap("Marchetti travaille pour toi (%s/jour). Il a déjà fait disparaître %d points de preuves. Soupçons de Kane : %d %%. Au-delà de 40 %%, il risque d'être démasqué ; les soupçons retombent doucement si on le laisse tranquille." % [main._usd(ins_pay()), int(ins_wiped), int(ins_susp)], 12, RED if ins_susp > 40.0 else CREAM))
+			var b2 = main._btn("Grand ménage dans le dossier (1 500 $, preuves −12 à −20, soupçons +18)", func(): ins_clean(), 13)
+			b2.disabled = main.dirty_cash() < 1500.0 or _day() < ins_cd
+			if _day() < ins_cd:
+				b2.text = "Grand ménage possible le jour %d" % ins_cd
+			c.add_child(b2)
+		_:
+			c.add_child(main._wrap("Marchetti est grillé. Kane ne se fera pas avoir deux fois.", 12, MUTED))
+
+
 # ------------------------------------------------------------------ les coalitions de familles
 
 func _coalition_warn(t: int) -> void:
@@ -327,6 +451,7 @@ func tab(c: VBoxContainer) -> void:
 	b.tooltip_text = "Filatures et faux renseignements. Si rien n'est trouvé, tes hommes se sentent soupçonnés (loyauté −2)."
 	r.add_child(b)
 	c.add_child(r)
+	insider_panel(c)
 	c.add_child(main._lbl("Les familles", 16, GOLD))
 	if not coalition.is_empty():
 		var names: Array = []
@@ -344,7 +469,7 @@ func save_data() -> Dictionary:
 	var tu: Array = []
 	for id2 in turned:
 		tu.append(int(id2))
-	return {"audit_cd": audit_cd, "coal_cd": coal_cd, "moles": mo, "turned": tu, "coalition": coalition, "audits": audits, "moles_found": moles_found, "coal_won": coal_won, "probe_cd": probe_cd}
+	return {"audit_cd": audit_cd, "coal_cd": coal_cd, "moles": mo, "turned": tu, "coalition": coalition, "audits": audits, "moles_found": moles_found, "coal_won": coal_won, "probe_cd": probe_cd, "ins_state": ins_state, "ins_susp": ins_susp, "ins_cd": ins_cd, "ins_wiped": ins_wiped}
 
 
 func load_data(d: Dictionary) -> void:
@@ -370,3 +495,7 @@ func load_data(d: Dictionary) -> void:
 	moles_found = int(d.get("moles_found", 0))
 	coal_won = int(d.get("coal_won", 0))
 	probe_cd = int(d.get("probe_cd", 0))
+	ins_state = String(d.get("ins_state", ""))
+	ins_susp = float(d.get("ins_susp", 0.0))
+	ins_cd = int(d.get("ins_cd", 0))
+	ins_wiped = float(d.get("ins_wiped", 0.0))

@@ -109,6 +109,26 @@ func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D
 	return _part(mesh, pos, c, parent)
 
 
+func _police_marks() -> void:
+	# on doit reconnaître un policier au premier coup d'œil : étoile dorée, brassard blanc et « POLICE » dans le dos
+	var gold := Color(0.95, 0.78, 0.25)
+	for r in [0.0, PI / 4.0]:
+		_part(_shape("box", 0.05, 0.05, 0.012), Vector3(-0.075, 1.03, 0.112), gold, _body, Vector3.ONE, Vector3(0, 0, r))
+	_part(_shape("sph", 0.012), Vector3(-0.075, 1.03, 0.12), gold.lightened(0.3), _body)
+	if _arm2 != null:
+		_part(_shape("cyl", 0.05, 0.05, 0.06), Vector3(0, -0.1, 0), Color(0.95, 0.95, 0.92), _arm2)
+	var l := Label3D.new()
+	l.text = "POLICE"
+	l.font_size = 40
+	l.pixel_size = 0.0028
+	l.outline_size = 6
+	l.modulate = Color(1.0, 0.95, 0.75)
+	l.position = Vector3(0, 0.98, -0.112)
+	l.rotation.y = PI
+	l.double_sided = false
+	_body.add_child(l)
+
+
 func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 	_body = Node3D.new()
 	add_child(_body)
@@ -188,6 +208,8 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		else:
 			_arm2 = sh
 			_fore2 = elbow
+	if kind == "flic":
+		_police_marks()
 	# ---- cou et tête : visage ovale, nez, yeux, oreilles
 	_part(_shape("cyl", 0.045, 0.05, 0.09), Vector3(0, 1.16, 0), skin, _body)
 	_part(_shape("sph", 0.105), Vector3(0, 1.3, 0), skin, _body, Vector3(0.9, 1.12, 0.98))

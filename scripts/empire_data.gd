@@ -200,6 +200,10 @@ const FRONTS := {
 	"blanchisserie": {"nom": "Blanchisserie Wong",      "prix": 800.0,  "par_jour": 150.0, "info": "Le linge sale… et l'argent sale."},
 	"garage":        {"nom": "Garage Hudson & Fils",    "prix": 1600.0, "par_jour": 320.0, "info": "Réparations fictives, factures bien réelles."},
 	"cinema":        {"nom": "Cinéma Le Paradis",       "prix": 3000.0, "par_jour": 650.0, "info": "Des salles pleines de spectateurs fantômes."},
+	"coiffeur":      {"nom": "Salon de coiffure Marchetti", "prix": 900.0, "par_jour": 170.0, "info": "Rasage, coupe et cinquante clients par jour… sur le papier."},
+	"boulangerie":   {"nom": "Boulangerie Bauer",       "prix": 1200.0, "par_jour": 230.0, "info": "Le pain se vend comptant : personne ne compte les miches."},
+	"restaurant":    {"nom": "Restaurant Da Mario",     "prix": 2200.0, "par_jour": 460.0, "info": "Des banquets de mariage tous les soirs, même quand la salle est vide."},
+	"pompes":        {"nom": "Pompes funèbres Delaney", "prix": 2800.0, "par_jour": 580.0, "info": "Cercueils en chêne massif, factures en or massif. Et personne ne vient vérifier."},
 }
 const LAUNDER_FEE := 0.10
 

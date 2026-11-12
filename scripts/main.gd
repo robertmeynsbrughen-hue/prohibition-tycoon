@@ -522,7 +522,7 @@ func _build_street() -> void:
 	var main_excl := [[-12.4, 19.5], [33.6, 44.6], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [19.5, 33.6]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
-	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [-43.6, -36.4], [36.4, 43.6]]):   # + lots sud des commerces
+	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [-43.6, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6]]):   # + lots sud des commerces
 		var x: float = s[0]
 		while float(s[1]) - x > 1.0:
 			var w2 := minf(randf_range(7.0, 11.0), float(s[1]) - x)

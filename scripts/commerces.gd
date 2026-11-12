@@ -23,6 +23,10 @@ const LOTS := {
 	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
 	"tonnellerie": [-40.0, 7.0, 3.6, "sud"],
 	"moulin": [40.0, 7.0, 3.6, "sud"],
+	"coiffeur": [-32.0, 6.6, 3.6, "sud"],
+	"boulangerie": [-25.0, 5.8, 3.6, "sud"],
+	"restaurant": [24.0, 6.6, 3.8, "sud"],
+	"pompes": [32.0, 6.6, 3.8, "sud"],
 }
 const LOOK := {
 	"blanchisserie": {"col": Color(0.42, 0.2, 0.15), "neon": Color(0.5, 1.8, 2.4), "enseigne": "BLANCHISSERIE WONG"},
@@ -33,6 +37,10 @@ const LOOK := {
 	"cinema": {"col": Color(0.45, 0.16, 0.14), "neon": Color(2.4, 2.0, 0.6), "enseigne": "CINÉMA LE PARADIS"},
 	"tonnellerie": {"col": Color(0.4, 0.3, 0.2), "neon": Color(2.2, 1.4, 0.5), "enseigne": "TONNELLERIE DUBOIS"},
 	"moulin": {"col": Color(0.55, 0.47, 0.36), "neon": Color(2.4, 2.1, 0.8), "enseigne": "MOULIN HENDERSON"},
+	"coiffeur": {"col": Color(0.3, 0.32, 0.4), "neon": Color(2.4, 0.6, 0.6), "enseigne": "BARBIER MARCHETTI"},
+	"boulangerie": {"col": Color(0.6, 0.48, 0.32), "neon": Color(2.4, 1.9, 0.9), "enseigne": "BOULANGERIE BAUER"},
+	"restaurant": {"col": Color(0.4, 0.15, 0.12), "neon": Color(0.6, 2.4, 0.8), "enseigne": "DA MARIO · RISTORANTE"},
+	"pompes": {"col": Color(0.2, 0.2, 0.22), "neon": Color(1.6, 1.6, 2.2), "enseigne": "POMPES FUNÈBRES DELANEY"},
 }
 # usines : n unités brutes -> sorties ; « cap » = fournées par jour ; « frais » = salaires et charbon par jour
 const FACTORIES := {
@@ -81,6 +89,8 @@ const TARGET_MARGIN := 1.1      # les usines livrent au plus la quantité voulue
 const SELL_HOUR := 10.0         # le surplus des usines est vendu chaque jour à 10 h
 var surplus := {}               # usine -> {matière: unités en attente de vente}
 var sold_day := -1
+var fl_amount := {}             # usine -> somme à blanchir chaque jour (choisie par le joueur)
+var fl_today := 0.0
 var last_sale := ""
 
 
@@ -346,9 +356,42 @@ func dest() -> String:
 
 # ------------------------------------------------------------------ la journée
 
+func factory_launder_cap(id: String) -> float:
+	# une usine peut gonfler ses ventes : plus elle est grande, plus elle « vend »
+	return snappedf(250.0 * float(main.era_price_mult()) * float(LVL_MULT[clampi(int(lvl.get(id, 1)), 1, 3) - 1]), 10.0)
+
+
+func set_launder(id: String, v: float) -> void:
+	fl_amount[id] = clampf(v, 0.0, factory_launder_cap(id))
+
+
+func _factory_launder() -> String:
+	# 12 % de frais (fausses factures, transporteurs payés pour rien) ; trop gonfler les ventes attire le fisc
+	fl_today = 0.0
+	var fee_total := 0.0
+	for id in owned:
+		var want := minf(float(fl_amount.get(id, 0.0)), factory_launder_cap(id))
+		var amt := minf(want, float(emp.dirty))
+		if amt <= 0.0:
+			continue
+		var fee := amt * 0.12
+		emp.dirty = float(emp.dirty) - amt
+		main.money += amt - fee
+		main.book("blanchiment", -fee)
+		declare(amt)
+		fl_today += amt
+		fee_total += fee
+		if amt >= factory_launder_cap(id) * 0.9:
+			emp.evidence = minf(100.0, float(emp.evidence) + 0.4)
+	if fl_today <= 0.0:
+		return ""
+	return "usines : %s blanchis (frais %s)" % [main._usd(fl_today), main._usd(fee_total)]
+
+
 func on_day() -> String:
 	var made := 0
 	var sold := 0.0
+	var fl_txt := _factory_launder()
 	for id in owned:
 		var f: Dictionary = FACTORIES[id]
 		var ratio := int(f["ratio"])
@@ -398,6 +441,8 @@ func on_day() -> String:
 				made += whole
 		report[id] = rep
 	var tax_txt := _taxes_day()
+	if fl_txt != "":
+		tax_txt = (tax_txt + ", " + fl_txt) if tax_txt != "" else fl_txt
 	if made <= 0 and sold <= 0.0:
 		return tax_txt
 	return ("%s, " % tax_txt if tax_txt != "" else "") + "usines : %d unités%s" % [made, (" (surplus vendu %s)" % main._usd(sold)) if sold > 0.0 else ""]
@@ -443,6 +488,25 @@ func tab(box: VBoxContainer) -> void:
 		box.add_child(main._wrap("      " + (String(E.FRONTS[id]["info"]) if is_front(id) else String(FACTORIES[id]["info"])), 12, MUTED))
 		if has(id) and not is_front(id):
 			_factory_rows(box, id)
+			_launder_row(box, id)
+
+
+func _launder_row(box: VBoxContainer, id: String) -> void:
+	# blanchir une somme choisie à travers les ventes de l'usine
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 8)
+	box.add_child(r)
+	r.add_child(main._lbl("      💵 Blanchir chaque jour via l'usine :", 13, GOLD))
+	var sb := SpinBox.new()
+	sb.min_value = 0.0
+	sb.max_value = factory_launder_cap(id)
+	sb.step = 10.0
+	sb.value = float(fl_amount.get(id, 0.0))
+	sb.prefix = "$"
+	sb.custom_minimum_size = Vector2(130, 0)
+	sb.value_changed.connect(set_launder.bind(id))
+	r.add_child(sb)
+	r.add_child(main._lbl("(max %s · frais 12 %% · au maximum, un peu de preuves pour Kane)" % main._usd(factory_launder_cap(id)), 12, MUTED))
 
 
 func _recipe(id: String) -> String:
@@ -584,6 +648,26 @@ func _awning(parent: Node3D, p: Vector3, w: float, col: Color) -> void:
 func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) -> void:
 	var sack := P.mat(Color(0.75, 0.68, 0.52), 0.95)
 	match id:
+		"coiffeur":
+			# enseigne de barbier tournante
+			P.cyl(n, 0.12, 1.1, Vector3(x - w * 0.45, 1.8, fz + 0.25), P.mat(Color(0.95, 0.95, 0.95), 0.4))
+			for st in 4:
+				var band := P.cyl(n, 0.125, 0.12, Vector3(x - w * 0.45, 1.4 + st * 0.26, fz + 0.25), P.mat(Color(0.8, 0.1, 0.1) if st % 2 == 0 else Color(0.15, 0.25, 0.7), 0.5))
+				band.rotation.z = 0.3
+			P.sphere(n, 0.13, Vector3(x - w * 0.45, 2.4, fz + 0.25), P.metal(Color(0.85, 0.75, 0.4), 0.2))
+		"boulangerie":
+			P.box(n, Vector3(0.9, 0.5, 0.5), Vector3(x - w * 0.15, 0.25, fz + 0.5), P.tmat(Color(0.55, 0.4, 0.25), "planche", 1.0))
+			for b in 5:
+				var br := P.sphere(n, 0.1, Vector3(x - w * 0.15 - 0.3 + b * 0.15, 0.55, fz + 0.5), P.mat(Color(0.75, 0.5, 0.22), 0.8))
+				br.scale = Vector3(1.6, 0.8, 0.8)
+		"restaurant":
+			for tx in [-0.9, 0.9]:
+				P.cyl(n, 0.35, 0.05, Vector3(x + tx - 0.6, 0.75, fz + 0.9), P.mat(Color(0.95, 0.95, 0.92), 0.6))
+				P.cyl(n, 0.04, 0.72, Vector3(x + tx - 0.6, 0.37, fz + 0.9), P.metal(Color(0.2, 0.2, 0.2), 0.4))
+				P.box(n, Vector3(0.05, 0.25, 0.05), Vector3(x + tx - 0.6, 0.9, fz + 0.9), P.emissive(Color(1.0, 0.8, 0.4), 1.5))
+		"pompes":
+			P.box(n, Vector3(0.5, 0.35, 1.6), Vector3(x - w * 0.12, 0.35, fz + 0.5), P.mat(Color(0.3, 0.16, 0.08), 0.3))
+			P.box(n, Vector3(0.55, 0.06, 1.65), Vector3(x - w * 0.12, 0.55, fz + 0.5), P.metal(Color(0.8, 0.65, 0.3), 0.3))
 		"raffinerie", "malterie", "verrerie", "tonnellerie", "moulin":
 			# cheminée d'usine qui fume, sacs ou caisses devant la porte
 			var chx := x - w * 0.3
@@ -628,7 +712,7 @@ func save_data() -> Dictionary:
 	for t in main.trucks:
 		if t.has("factory") and t["state"] != "out":
 			pend.append({"id": t["factory"], "cargo": t["cargo"].duplicate()})
-	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend, "surplus": surplus, "sold_day": sold_day}
+	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend, "surplus": surplus, "sold_day": sold_day, "fl": fl_amount}
 
 
 func load_data(d: Dictionary) -> void:
@@ -657,6 +741,11 @@ func load_data(d: Dictionary) -> void:
 	for k5 in dw:
 		workers[String(k5)] = int(dw[k5])
 	compta = String(d.get("compta", "honnete"))
+	fl_amount = {}
+	var dfl = d.get("fl", {})
+	if typeof(dfl) == TYPE_DICTIONARY:
+		for kf in dfl:
+			fl_amount[String(kf)] = float(dfl[kf])
 	week_income = float(d.get("week", 0.0))
 	audits = int(d.get("audits", 0))
 	surplus = {}

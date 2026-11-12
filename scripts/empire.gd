@@ -192,10 +192,10 @@ func recruit(idx: int) -> void:
 		return
 	var m: Dictionary = recruits[idx]
 	var cost := signing(m)
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		main.show_banner("Pas assez d'argent pour la prime d'embauche.")
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	recruits.remove_at(idx)
 	men.append(m)
 	add_xp("recrue")
@@ -232,9 +232,9 @@ func cycle_post(id: int) -> void:
 
 func bonus_all() -> void:
 	var cost := 5.0 * men.size()
-	if men.is_empty() or main.money < cost:
+	if men.is_empty() or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	for m in men:
 		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 10.0)
 	main.show_banner("Une enveloppe pour chacun : la loyauté remonte.")
@@ -515,7 +515,7 @@ func open_city(c: String) -> void:
 	if city_open(c) or city_lock_reason(c) != "":
 		return
 	var cd: Dictionary = E.CITIES[c]
-	main.money -= float(cd["prix"]) * float(main.era_price_mult())
+	main.pay_dirty(float(cd["prix"]) * float(main.era_price_mult()))
 	cities_open.append(c)
 	var hk: String = cd["home"]
 	districts[hk] = {"owner": "joueur", "defense": 0, "speakeasy": false}
@@ -860,9 +860,9 @@ func legalize_bar(k: String) -> void:
 
 func act_speakeasy(k: String) -> void:
 	var cost: float = E.SPEAKEASY_PRICE
-	if districts[k]["owner"] != "joueur" or districts[k]["speakeasy"] or main.money < cost:
+	if districts[k]["owner"] != "joueur" or districts[k]["speakeasy"] or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	districts[k]["speakeasy"] = true
 	add_xp("speakeasy")
 	main.refresh_speakeasy_sites()
@@ -874,7 +874,10 @@ func act_speakeasy(k: String) -> void:
 # ================================================================== ARGENT SALE, BLANCHIMENT, FÉDÉRAUX
 
 func dirty_income(a: float) -> void:
-	dirty += maxf(0.0, a)
+	# l'argent sale a son propre compte : l'appelant l'a ajouté à la caisse, on l'en retire pour le mettre de côté
+	a = maxf(0.0, a)
+	dirty += a
+	main.money -= a
 
 
 func launder_capacity() -> float:
@@ -904,9 +907,9 @@ func buy_front(id: String) -> void:
 func destroy_evidence() -> void:
 	var idle_men := men_at("libre")
 	var cost: float = 250.0 * main.era_price_mult()
-	if idle_men.is_empty() or main.money < cost or not fed_active:
+	if idle_men.is_empty() or main.dirty_cash() < cost or not fed_active:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	evidence = maxf(0.0, evidence - 25.0)
 	add_xp("preuves")
 	var m: Dictionary = idle_men[randi() % idle_men.size()]
@@ -1061,9 +1064,9 @@ func bribe_juror() -> void:
 	if trial.is_empty() or int(trial["jures"]) >= 6:
 		return
 	var cost := juror_cost()
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	if randf() < 0.15:
 		trial["fuite"] = float(trial["fuite"]) + 0.08
 		main.heat = minf(100.0, float(main.heat) + 5.0)
@@ -1082,9 +1085,9 @@ func witness_action(i: int, how: String) -> void:
 		return
 	var idle_men := men_at("libre")
 	var cost := (80.0 if how == "intimider" else 200.0) * float(main.era_price_mult())
-	if idle_men.is_empty() or main.money < cost:
+	if idle_men.is_empty() or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	var m: Dictionary = idle_men[randi() % idle_men.size()]
 	if how == "intimider":
 		if randf() < 0.65:
@@ -1155,9 +1158,9 @@ func release_cost() -> float:
 
 func buy_release() -> void:
 	var cost := release_cost()
-	if not boss_in_prison() or main.money < cost:
+	if not boss_in_prison() or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	boss["prison"] = 0
 	evidence = minf(100.0, evidence + 10.0)
 	pol.on_boss_release()
@@ -1241,11 +1244,11 @@ func press_ready() -> bool:
 func press_campaign(id: String) -> void:
 	var pd: Dictionary = PRESS[id]
 	var cost := float(pd["prix"]) * float(main.era_price_mult())
-	if not press_ready() or main.money < cost or not fed_active:
+	if not press_ready() or main.dirty_cash() < cost or not fed_active:
 		return
 	if id == "kompromat" and main.annex_level < 2:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	press_cd = int(main.day) + 7
 	match id:
 		"scandale":
@@ -1289,7 +1292,7 @@ func _press_panel(c: VBoxContainer) -> void:
 		var pd: Dictionary = PRESS[id]
 		var cost := float(pd["prix"]) * float(main.era_price_mult())
 		var b = main._btn("%s · %s" % [pd["nom"], main._usd(cost)], func(): press_campaign(pid), 14)
-		b.disabled = not press_ready() or main.money < cost or (id == "kompromat" and main.annex_level < 2)
+		b.disabled = not press_ready() or main.dirty_cash() < cost or (id == "kompromat" and main.annex_level < 2)
 		c.add_child(b)
 		c.add_child(main._wrap(pd["info"], 12, MUTED))
 
@@ -1572,10 +1575,10 @@ func contract_cost() -> float:
 
 func act_contract(r: String) -> void:
 	var team := men_at("libre")
-	if team.size() < 3 or main.money < contract_cost() or not rivals[r]["alive"]:
+	if team.size() < 3 or main.dirty_cash() < contract_cost() or not rivals[r]["alive"]:
 		main.show_banner("Il faut au moins 3 hommes libres et %s pour monter un contrat." % main._usd(contract_cost()))
 		return
-	main.money -= contract_cost()
+	main.pay_dirty(contract_cost())
 	main.dyn.attack_check(r)
 	var ch := contract_chance(r)
 	var rn: String = E.RIVALS[r]["nom"]
@@ -1657,6 +1660,7 @@ func on_day() -> String:
 	if cap > 0.0 and dirty > 0.0:
 		var amt := minf(dirty, cap)
 		var fee := amt * E.LAUNDER_FEE * (0.5 if rank("comptable") > 0 else 1.0)
+		main.money += amt                             # l'argent sale blanchi passe sur le compte propre
 		main.money -= fee
 		main.book("blanchiment", -fee)
 		dirty -= amt
@@ -1672,7 +1676,7 @@ func on_day() -> String:
 	if lb > 0.0:
 		for m in men:
 			m["loyaute"] = minf(100.0, float(m["loyaute"]) + lb)
-	dirty = clampf(dirty, 0.0, maxf(main.money, 0.0))
+	dirty = maxf(dirty, 0.0)
 	_fed_daily()
 	_rivals_day()
 	_vendettas_day()
@@ -1785,9 +1789,9 @@ func speak_up(k: String, kind: String) -> void:
 	if lv >= 2 or not has_bar(k):
 		return
 	var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	districts[k][kind] = lv + 1
 	add_xp("investissement")
 	main.play_sfx("cash")
@@ -1839,7 +1843,7 @@ func _speak_up_panel(side: VBoxContainer, k: String) -> void:
 			continue
 		var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
 		var b = main._btn("%s (%d/2) · %s" % [nm, lv, main._usd(cost)], func(): speak_up(kk, kd), 12)
-		b.disabled = main.money < cost
+		b.disabled = main.dirty_cash() < cost
 		b.tooltip_text = SPEAK_UP[kind]["info"][lv]
 		side.add_child(b)
 
@@ -2019,7 +2023,7 @@ func on_hour() -> void:
 
 func _salon_smash(r: String) -> void:
 	var loss: float = randf_range(60.0, 150.0) * main.era_price_mult() * (0.6 if rank("gardes") > 0 else 1.0)
-	main.money -= loss
+	main.pay_dirty_first(loss)
 	main.salon_slots.clear()
 	main.heat = minf(100.0, main.heat + 5.0)
 	add_xp("attaque_subie")
@@ -2941,10 +2945,10 @@ func buy_equip(id: String) -> void:
 	if not era_ok(E.EQUIP[id]):
 		return
 	var cost := float(E.EQUIP[id]["prix"]) * float(main.era_price_mult()) * nfa_mult(E.EQUIP[id])
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		main.show_banner("Pas assez d'argent pour ça.")
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	armory[id] = int(armory.get(id, 0)) + 1
 	main.play_sfx("cash", -8.0)
 	main.show_banner("Sal le Borgne glisse un paquet sous le comptoir : %s." % E.EQUIP[id]["nom"])
@@ -3078,7 +3082,7 @@ func _tab_market(c: VBoxContainer) -> void:
 			r.add_child(main._lbl("🔒 arrive en %s" % era_text(ed), 13, MUTED))
 		else:
 			var b = main._btn("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
-			b.disabled = main.money < price
+			b.disabled = main.dirty_cash() < price
 			r.add_child(b)
 		r.add_child(main._lbl(ed["info"], 12, MUTED))
 		c.add_child(r)
@@ -3158,9 +3162,13 @@ func car_has(md: String) -> bool:
 func buy_car_mod(car: String, md: String) -> void:
 	var cost := float(E.CAR_MODS[md]["prix"]) * float(main.era_price_mult())
 	var lst: Array = car_mods.get(car, [])
-	if not owned_cars.has(car) or lst.has(md) or main.money < cost:
+	var shady := md == "plaques" or md == "double_fond"      # fausses plaques et double fond : chez un carrossier qui ne pose pas de questions
+	if not owned_cars.has(car) or lst.has(md) or (main.dirty_cash() if shady else main.money) < cost:
 		return
-	main.money -= cost
+	if shady:
+		main.pay_dirty(cost)
+	else:
+		main.money -= cost
 	main.book("achats", -cost)
 	lst.append(md)
 	car_mods[car] = lst
@@ -3672,7 +3680,7 @@ func _district_panel(side: VBoxContainer) -> void:
 				_speak_stock_panel(side, k)
 			else:
 				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
-				b4.disabled = main.money < E.SPEAKEASY_PRICE
+				b4.disabled = main.dirty_cash() < E.SPEAKEASY_PRICE
 				side.add_child(b4)
 			side.add_child(main._wrap("Une garnison protège le quartier quand une famille rivale attaque, et chaque homme posté augmente le racket de 10 % (3 au maximum).", 12, MUTED, 260))
 		_:
@@ -3695,7 +3703,7 @@ func _district_panel(side: VBoxContainer) -> void:
 				var ro: String = o
 				side.add_child(HSeparator.new())
 				var cb7 = main._btn("Contrat sur %s · %s (%d %%)" % [E.RIVALS[o]["boss"], main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
-				cb7.disabled = idle_men.size() < 3 or main.money < contract_cost()
+				cb7.disabled = idle_men.size() < 3 or main.dirty_cash() < contract_cost()
 				side.add_child(cb7)
 				side.add_child(main._wrap("Éliminer le chef : sa famille se disperse et TOUS ses quartiers passent sous ton contrôle. Il faut 3 hommes libres ; en cas d'échec, il jure de se venger. Rancune actuelle : %d %%." % int(rivals[o].get("rancune", 0.0)), 12, MUTED, 260))
 	if idle_men.is_empty():
@@ -3784,7 +3792,7 @@ func _tab_men(c: VBoxContainer) -> void:
 		r2.add_child(_fixed(main._lbl("Combat %d" % int(m2["combat"]), 14), 90))
 		r2.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m2)), 14), 110))
 		var rb = main._btn("Recruter · prime %s" % main._usd(signing(m2)), func(): recruit(idx), 14)
-		rb.disabled = main.money < signing(m2)
+		rb.disabled = main.dirty_cash() < signing(m2)
 		r2.add_child(rb)
 		c.add_child(r2)
 

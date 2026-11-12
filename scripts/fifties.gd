@@ -62,9 +62,13 @@ func daily(id: String) -> float:
 
 
 func buy(id: String) -> void:
-	if owned.has(id) or not available(id) or main.money < price(id):
+	var legal := bool(F.ACTIVITIES[id].get("legal", false))
+	if owned.has(id) or not available(id) or (main.money if legal else main.dirty_cash()) < price(id):
 		return
-	main.money -= price(id)
+	if legal:
+		main.money -= price(id)
+	else:
+		main.pay_dirty(price(id))
 	owned[id] = true
 	main.xp_gain("investissement")
 	main.play_sfx("cash", -6.0)
@@ -196,8 +200,9 @@ func tab(c: VBoxContainer) -> void:
 				why = "🔒 dès %d" % int(d["annee"][0])
 			r.add_child(main._lbl(why, 12, MUTED))
 		else:
-			var b = main._btn("Investir · %s" % main._usd(price(id)), func(): buy(aid), 12)
-			b.disabled = main.money < price(id)
+			var lg := bool(d.get("legal", false))
+			var b = main._btn("Investir · %s %s" % [main._usd(price(id)), "(propre)" if lg else "(sale)"], func(): buy(aid), 12)
+			b.disabled = (main.money if lg else main.dirty_cash()) < price(id)
 			r.add_child(b)
 		c.add_child(r)
 		c.add_child(main._wrap("      " + String(d["info"]), 11, MUTED))

@@ -112,8 +112,8 @@ func on_day() -> String:
 	# enveloppe du maire corrompu
 	if relation == "corrompu" and int(main.day) >= envelope_due:
 		var cost := 150.0 * era()
-		if main.money >= cost:
-			main.money -= cost
+		if main.dirty_cash() >= cost:
+			main.pay_dirty(cost)
 			main.book("mairie", -cost)
 			envelope_due = int(main.day) + 7
 			out.append("enveloppe du maire %s" % main._usd(cost))
@@ -128,11 +128,11 @@ func on_day() -> String:
 	# filature
 	if filature:
 		var cost2 := 40.0 * era()
-		if emp.men_at("libre").is_empty() or main.money < cost2:
+		if emp.men_at("libre").is_empty() or main.dirty_cash() < cost2:
 			filature = false
 			main.show_banner("La filature du maire s'arrête : il faut un homme libre et de l'argent.")
 		else:
-			main.money -= cost2
+			main.pay_dirty(cost2)
 			main.book("mairie", -cost2)
 			dossier = minf(100.0, dossier + randf_range(12.0, 22.0))
 			if randf() < 0.05:
@@ -184,9 +184,9 @@ func donate(side: String, amount: float) -> void:
 
 func stuff_ballots(side: String) -> void:
 	var cost := 500.0 * era()
-	if campaign.is_empty() or String(campaign["urnes"]) != "" or main.money < cost or emp.men_at("libre").size() < 2:
+	if campaign.is_empty() or String(campaign["urnes"]) != "" or main.dirty_cash() < cost or emp.men_at("libre").size() < 2:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	main.book("mairie", -cost)
 	campaign["urnes"] = side
 	emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
@@ -243,9 +243,9 @@ func bribe_cost() -> float:
 
 
 func bribe() -> void:
-	if relation in ["allie", "corrompu", "tenu"] or main.money < bribe_cost():
+	if relation in ["allie", "corrompu", "tenu"] or main.dirty_cash() < bribe_cost():
 		return
-	main.money -= bribe_cost()
+	main.pay_dirty(bribe_cost())
 	main.book("mairie", -bribe_cost())
 	var ok := randf() < (0.85 if mayor_type == "machine" else 0.25) * (0.5 if relation == "ennemi" else 1.0)
 	if ok:
@@ -289,9 +289,9 @@ func hit_cost() -> float:
 
 func hit() -> void:
 	var free: Array = emp.men_at("libre")
-	if free.size() < 2 or main.money < hit_cost():
+	if free.size() < 2 or main.dirty_cash() < hit_cost():
 		return
-	main.money -= hit_cost()
+	main.pay_dirty(hit_cost())
 	main.book("mairie", -hit_cost())
 	var chance := clampf(0.45 + float(emp.power(free)) / 400.0, 0.3, 0.8)
 	if randf() < chance:
@@ -428,7 +428,7 @@ func tab(c: VBoxContainer) -> void:
 				b.disabled = main.money < a * era()
 				r.add_child(b)
 			var ub = main._btn("Bourrer les urnes · %s (2 hommes)" % main._usd(500.0 * era()), func(): stuff_ballots(sd), 12)
-			ub.disabled = String(campaign["urnes"]) != "" or main.money < 500.0 * era() or emp.men_at("libre").size() < 2
+			ub.disabled = String(campaign["urnes"]) != "" or main.dirty_cash() < 500.0 * era() or emp.men_at("libre").size() < 2
 			r.add_child(ub)
 			c.add_child(r)
 	# le maire en place
@@ -436,7 +436,7 @@ func tab(c: VBoxContainer) -> void:
 	var r2 := HBoxContainer.new()
 	r2.add_theme_constant_override("separation", 6)
 	var bb = main._btn("Corrompre · %s (%s)" % [main._usd(bribe_cost()), "il acceptera sûrement" if mayor_type == "machine" else "un réformateur refusera sans doute"], bribe, 12)
-	bb.disabled = relation in ["allie", "corrompu", "tenu"] or main.money < bribe_cost()
+	bb.disabled = relation in ["allie", "corrompu", "tenu"] or main.dirty_cash() < bribe_cost()
 	r2.add_child(bb)
 	c.add_child(r2)
 	var r3 := HBoxContainer.new()

@@ -85,9 +85,9 @@ func marry_local() -> void:
 
 func marry_alliance(r: String) -> void:
 	var cost := 1500.0 * _era()
-	if married() or main.money < cost or not emp.rivals.has(r) or not emp.rivals[r]["alive"] or main.pol.at_war(r):
+	if married() or main.dirty_cash() < cost or not emp.rivals.has(r) or not emp.rivals[r]["alive"] or main.pol.at_war(r):
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	main.book("divers", -cost)
 	var surname: String = String(E.RIVALS[r]["boss"]).split(" ")[String(E.RIVALS[r]["boss"]).split(" ").size() - 1]
 	wife = "%s %s" % [["Gina", "Bridget", "Maria", "Sophie", "Irena"][randi() % 5], surname]
@@ -114,9 +114,9 @@ func betrayal_check(r: String) -> void:
 
 func buy_family_guard() -> void:
 	var cost := 400.0 * _era()
-	if family_guard or main.money < cost:
+	if family_guard or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	family_guard = true
 	main.show_banner("Deux gardes du corps veillent désormais sur ta famille, jour et nuit (20 $ par jour).")
 	emp.refresh()
@@ -142,7 +142,7 @@ func _rescue_chance() -> float:
 func _kidnap_answer(r: String, ch: int, ransom: float) -> void:
 	kidnapped = false
 	if ch == 0:
-		main.money -= ransom
+		main.pay_dirty_first(ransom)
 		main.book("divers", -ransom)
 		main.show_banner("%s est rentrée saine et sauve. La rançon a disparu dans les poches de %s." % [wife, E.RIVALS[r]["nom"]])
 		return
@@ -151,7 +151,7 @@ func _kidnap_answer(r: String, ch: int, ransom: float) -> void:
 		emp.man_xp(emp.men_at("libre"), 5)
 		main.headline("UNE ÉPOUSE ENLEVÉE LIBÉRÉE EN PLEINE NUIT", "Fusillade dans un entrepôt de %s : des hommes « non identifiés » ont libéré %s. Trois ravisseurs n'ont pas survécu." % [E.CITIES[emp.rival_city(r)]["nom"], wife])
 	else:
-		main.money -= ransom
+		main.pay_dirty_first(ransom)
 		main.book("divers", -ransom)
 		main.show_banner("L'assaut a échoué : il a fallu payer quand même. %s est rentrée, mais elle ne te le pardonnera pas de sitôt." % wife)
 		for m in emp.men_at("libre"):
@@ -220,7 +220,7 @@ func _commission_day() -> void:
 		return
 	if int(main.day) >= next_meeting and not main.ui["dialog"].visible:
 		next_meeting = int(main.day) + 30
-		main.money -= 300.0 * _era()
+		main.pay_dirty(300.0 * _era())
 		main.book("corruption", -300.0 * _era())
 		_meeting()
 	if int(main.day) < commission_bonus_until:
@@ -232,11 +232,11 @@ func _commission_day() -> void:
 
 func join_commission() -> void:
 	var cost := 2000.0 * _era()
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		commission = "refus"
 		main.show_banner("Pas assez d'argent pour le droit d'entrée : la Commission se fera sans toi.")
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	main.book("corruption", -cost)
 	commission = "membre"
 	next_meeting = int(main.day) + 30
@@ -269,7 +269,7 @@ func _vote(pid: int, yes: bool) -> void:
 		return
 	match pid:
 		0:
-			main.money -= 500.0 * _era()
+			main.pay_dirty(500.0 * _era())
 			main.book("corruption", -500.0 * _era())
 			jury_bonus = 0.1
 		1:
@@ -369,7 +369,7 @@ func tab(c: VBoxContainer) -> void:
 				continue
 			var rr: String = r
 			var b2 = main._btn("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [E.RIVALS[r]["boss"], E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
-			b2.disabled = main.money < 1500.0 * _era()
+			b2.disabled = main.dirty_cash() < 1500.0 * _era()
 			c.add_child(b2)
 	else:
 		c.add_child(main._lbl("Épouse : %s%s" % [wife, (" (fille de %s : alliance avec %s)" % [E.RIVALS[wife_from]["boss"], E.RIVALS[wife_from]["nom"]]) if wife_from != "" else ""], 15, CREAM))

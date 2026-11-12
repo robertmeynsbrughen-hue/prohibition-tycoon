@@ -160,9 +160,9 @@ func _opa_raid() -> void:
 
 func buy_press() -> void:
 	var cost := press_cost()
-	if press >= 3 or main.money < cost or not rationing():
+	if press >= 3 or main.dirty_cash() < cost or not rationing():
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	press += 1
 	main.xp_gain("investissement")
 	main.show_banner("Une presse de plus tourne la nuit dans une imprimerie de Cicero : faux tickets d'essence, de sucre et de viande.")
@@ -175,9 +175,9 @@ func press_cost() -> float:
 
 func buy_resale() -> void:
 	var cost := 900.0 * _era()
-	if resale or main.money < cost or not rationing():
+	if resale or main.dirty_cash() < cost or not rationing():
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	resale = true
 	main.show_banner("Ton réseau revend bas nylon, cigarettes, café et viande à prix d'or dans tous tes quartiers.")
 	emp.refresh()
@@ -235,9 +235,9 @@ func runner_cost(k: String) -> float:
 
 
 func hire_runners(k: String) -> void:
-	if runners.has(k) or emp.districts[k]["owner"] != "joueur" or main.money < runner_cost(k):
+	if runners.has(k) or emp.districts[k]["owner"] != "joueur" or main.dirty_cash() < runner_cost(k):
 		return
-	main.money -= runner_cost(k)
+	main.pay_dirty(runner_cost(k))
 	runners[k] = true
 	main.show_banner("Des « runners » ramassent les paris à %s : un nickel, un dime, et l'espoir de toucher 600 fois la mise." % E.DISTRICTS[k]["nom"])
 	emp.refresh()
@@ -257,9 +257,9 @@ func lend(i: int) -> void:
 	if i >= borrowers.size():
 		return
 	var b: Dictionary = borrowers[i]
-	if main.money < float(b["montant"]):
+	if main.dirty_cash() < float(b["montant"]):
 		return
-	main.money -= float(b["montant"])
+	main.pay_dirty(float(b["montant"]))
 	main.book("prets", -float(b["montant"]))
 	loans.append({"nom": b["nom"], "capital": float(b["montant"]), "du": float(b["montant"]) * 1.6, "jour": int(main.day) + 14, "risque": float(b["risque"]), "etat": "en cours"})
 	borrowers.remove_at(i)
@@ -307,9 +307,9 @@ func collect(i: int) -> void:
 func buy_union(id: String) -> void:
 	var u: Dictionary = UNIONS[id]
 	var cost := float(u["prix"]) * _era()
-	if unions.has(id) or main.money < cost or emp.owned().size() < int(u["quartiers"]) or not _d(u["annee"]):
+	if unions.has(id) or main.dirty_cash() < cost or emp.owned().size() < int(u["quartiers"]) or not _d(u["annee"]):
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	unions.append(id)
 	main.xp_gain("investissement")
 	main.headline("NOUVELLE DIRECTION AU %s" % String(u["nom"]).to_upper(), "Le congrès extraordinaire a élu, à main levée et sous le regard de « délégués » en pardessus, un bureau entièrement renouvelé.")
@@ -318,9 +318,9 @@ func buy_union(id: String) -> void:
 
 func sign_army() -> void:
 	var cost := 1000.0 * _era()
-	if army or not at_war() or main.money < cost or not main.warehouse_owned or int(main.own_trucks) <= 0:
+	if army or not at_war() or main.dirty_cash() < cost or not main.warehouse_owned or int(main.own_trucks) <= 0:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	army = true
 	main.show_banner("Ton entreprise de transport livre désormais l'intendance de Fort Sheridan : +%s propres par jour." % main._usd(150.0 * _era()))
 	emp.refresh()
@@ -362,7 +362,7 @@ func tab(c: VBoxContainer) -> void:
 			rg.add_child(main._lbl("✓ %s" % E.DISTRICTS[k]["nom"], 13, GREEN))
 		else:
 			var b = main._btn("Runners à %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(runner_cost(k))], func(): hire_runners(kk), 12)
-			b.disabled = main.money < runner_cost(k)
+			b.disabled = main.dirty_cash() < runner_cost(k)
 			rg.add_child(b)
 	c.add_child(rg)
 	# prêts
@@ -373,7 +373,7 @@ func tab(c: VBoxContainer) -> void:
 		var bi: int = i
 		var bd: Dictionary = borrowers[i]
 		var b2 = main._btn("Prêter %s à %s (risque %d %%)" % [main._usd(float(bd["montant"])), bd["nom"], int(float(bd["risque"]) * 100)], func(): lend(bi), 13)
-		b2.disabled = main.money < float(bd["montant"])
+		b2.disabled = main.dirty_cash() < float(bd["montant"])
 		c.add_child(b2)
 	for j in loans.size():
 		var lj: int = j
@@ -394,7 +394,7 @@ func tab(c: VBoxContainer) -> void:
 			c.add_child(main._lbl("✓ %s : +%s par jour" % [u["nom"], main._usd(float(u["jour"]) * _era() * (1.5 if id == "batiment" and at_war() else 1.0))], 14, GREEN))
 			continue
 		var ub = main._btn("Prendre le %s · %s (%d quartiers)" % [u["nom"], main._usd(float(u["prix"]) * _era()), int(u["quartiers"])], func(): buy_union(uid), 13)
-		ub.disabled = main.money < float(u["prix"]) * _era() or emp.owned().size() < int(u["quartiers"]) or not _d(u["annee"])
+		ub.disabled = main.dirty_cash() < float(u["prix"]) * _era() or emp.owned().size() < int(u["quartiers"]) or not _d(u["annee"])
 		c.add_child(ub)
 		c.add_child(main._wrap(String(u["info"]) + ("" if _d(u["annee"]) else " (à partir de %d)" % int(u["annee"][0])), 12, MUTED))
 	# marché noir
@@ -516,11 +516,17 @@ func buy_surplus(i: int) -> void:
 	if i >= surplus_offers.size():
 		return
 	var o: Dictionary = surplus_offers[i]
-	if main.money < float(o["prix"]):
+	# lot en règle : argent propre ; lot douteux : payé en liquide (argent sale)
+	var sure := bool(o["sur"])
+	if (main.money if sure else main.dirty_cash()) < float(o["prix"]):
+		main.show_banner("Pas assez d'argent %s pour ce lot." % ("propre" if sure else "sale"))
 		return
 	if o["lieu"] == "entrepot" and not main.warehouse_owned:
 		return
-	main.money -= float(o["prix"])
+	if sure:
+		main.money -= float(o["prix"])
+	else:
+		main.pay_dirty(float(o["prix"]))
 	main.book("surplus", -float(o["prix"]))
 	surplus_offers.remove_at(i)
 	surplus_stock.append({"nom": o["nom"], "revente": o["revente"], "jour": int(main.day) + randi_range(2, 4), "sur": o["sur"], "risque": o["risque"]})

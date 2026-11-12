@@ -118,7 +118,7 @@ func goal_value(id: String) -> int:
 		"argent":
 			return int(main.money)
 		"fortune":
-			return int(main.money)
+			return int(main.total_cash())
 		"verres":
 			return int(main.obj_stat("verres"))
 		"hommes":

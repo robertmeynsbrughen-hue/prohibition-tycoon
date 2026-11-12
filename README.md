@@ -574,3 +574,20 @@ Chaque voiture garde ses propres réglages :
   - hors de Chicago, les livraisons par train sont détournées dans 20 % des cas ;
   - la famille rivale peut toujours l'incendier lors d'une vendetta.
 - **Avec une famille en paix avec toi :** aucune de ces pénalités.
+
+## Deux comptes : argent propre et argent sale
+
+- **Affichage :** en haut de l'écran, « X propre · Y sale ».
+- **Revenus illégaux** (bar avant la licence, salon, tripot, casino, racket, speakeasies clandestins, braquages, trafics…) : ils vont sur le compte sale.
+- **Blanchiment :** chaque jour, il fait passer l'argent sale vers le compte propre, moins les frais.
+- **Payé en argent sale :** recrutement et primes des hommes, armes, speakeasies clandestins (ouverture et améliorations), pots-de-vin (contacts, jurés, témoins, policiers, lois, libération), contrats, Commission, mariage d'alliance, gardes de la famille, maire (enveloppes, filature, urnes, attentat), trafics (paris, usure, syndicats, faux papiers, lots douteux), tripot et casino, whisky canadien de contrebande, fausses plaques et double fond, et les salaires quotidiens des hommes et des lieutenants.
+- **Payé en argent propre :** tout le reste.
+- **Pertes** (vols, rançons, détournements) : elles sont prises d'abord sur le compte sale.
+- **Anciennes sauvegardes :** elles sont converties automatiquement.
+
+## Cortège funèbre
+
+State Street est fermée pendant le passage :
+- barrières « RUE FERMÉE · OBSÈQUES » gardées par des policiers, plus de circulation ;
+- une voiture ouvreuse précède le corbillard ;
+- le Parrain ferme la marche dans sa voiture (de collection s'il en a une).

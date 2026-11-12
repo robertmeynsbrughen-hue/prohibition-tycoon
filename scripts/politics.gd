@@ -142,9 +142,9 @@ func try_block_raid() -> bool:
 
 func hire_contact(id: String) -> void:
 	var cost := float(E.CONTACTS[id]["semaine"]) * 2.0 * _era()
-	if has_contact(id) or main.money < cost:
+	if has_contact(id) or main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	contacts[id] = {"next": _day() + 7}
 	main.xp_gain("pot_de_vin", 2.0)
 	main.show_banner("%s est désormais sur ta liste de paie." % E.CONTACTS[id]["nom"])
@@ -169,8 +169,8 @@ func _contacts_day() -> void:
 		if _day() < int(contacts[id]["next"]):
 			continue
 		var cost := float(E.CONTACTS[id]["semaine"]) * _era()
-		if main.money >= cost:
-			main.money -= cost
+		if main.dirty_cash() >= cost:
+			main.pay_dirty(cost)
 			main.book("corruption", -cost)
 			contacts[id]["next"] = _day() + 7
 			if id == "fbi" and not emp.trial.is_empty():
@@ -223,9 +223,9 @@ func propose_law(id: String) -> void:
 	if not has_contact("senateur") or law(id) or not law_vote.is_empty() or _day() < law_cd:
 		return
 	var cost := law_cost(id)
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	law_vote = {"id": id, "jour": _day() + 7}
 	main.show_banner("Le sénateur Caldwell dépose « %s ». Vote au Sénat dans 7 jours." % E.LAWS[id]["nom"])
 	emp.refresh()
@@ -277,7 +277,7 @@ func _laws_panel(c: VBoxContainer) -> void:
 			r.add_child(main._lbl("✓ en vigueur", 13, GREEN))
 		else:
 			var b = main._btn("Faire voter · %s (%d %%)" % [main._usd(law_cost(id)), int(law_chance() * 100)], func(): propose_law(lid), 13)
-			b.disabled = main.money < law_cost(id) or not law_vote.is_empty() or _day() < law_cd
+			b.disabled = main.dirty_cash() < law_cost(id) or not law_vote.is_empty() or _day() < law_cd
 			r.add_child(b)
 		c.add_child(r)
 
@@ -301,7 +301,7 @@ func launch_run() -> void:
 	var r: Dictionary = E.ROUTES[sel_route]
 	var qty := mini(sel_qty, int(r["capacite"]))
 	var cost := run_cost(sel_route, qty)
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		main.show_banner("Pas assez d'argent pour cette expédition.")
 		return
 	var idle: Array = emp.men_at("libre")
@@ -310,7 +310,7 @@ func launch_run() -> void:
 	for i in esc:
 		idle[i]["poste"] = "mission"
 		ids.append(int(idle[i]["id"]))
-	main.money -= cost
+	main.pay_dirty(cost)
 	var dur := float(r["heures"]) * 60.0 * mult("mission_time")
 	runs.append({"route": sel_route, "qty": qty, "start": float(main.game_min), "end": float(main.game_min) + dur, "ids": ids})
 	main.show_banner("Expédition lancée : %d bouteilles de canadien par « %s ». Arrivée dans %d h." % [qty, r["nom"], int(dur / 60.0)])
@@ -392,10 +392,10 @@ func hire_lt(role: String) -> void:
 	if has_lt(role) or not lt_cands.has(role):
 		return
 	var cost := lt_signing(role)
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		main.show_banner("Pas assez d'argent pour convaincre ce lieutenant.")
 		return
-	main.money -= cost
+	main.pay_dirty(cost)
 	lts[role] = lt_cands[role].duplicate()
 	main.xp_gain("investissement")
 	main.show_banner("%s devient ton %s." % [lts[role]["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower()])
@@ -437,7 +437,7 @@ func _prison_lts_day() -> void:
 		var greed := float(l["ambition"]) - float(l["loyaute"])
 		if greed > 10.0 and main.money > 0.0:
 			var skim := maxf(0.0, main.money) * clampf(greed / 1000.0, 0.01, 0.06)
-			main.money -= skim
+			main.pay_dirty_first(skim)
 			l["magot"] = float(l.get("magot", 0.0)) + skim
 		if greed > worst_v:
 			worst_v = greed
@@ -489,7 +489,7 @@ func _coup_answer(role: String, ch: int) -> void:
 				_coup_success(role)
 		1:
 			var cut := maxf(0.0, main.money) * 0.25
-			main.money -= cut
+			main.pay_dirty_first(cut)
 			l["ambition"] = maxf(0.0, float(l["ambition"]) - 50.0)
 			l["loyaute"] = minf(100.0, float(l["loyaute"]) + 30.0)
 			main.show_banner("%s accepte ta proposition (%s). Il attendra ta sortie… en principe." % [nm, main._usd(cut)])
@@ -518,7 +518,7 @@ func _coup_success(role: String) -> void:
 			emp.districts[k]["speakeasy"] = false
 		lost.append(String(E.DISTRICTS[k]["nom"]))
 	var stolen := maxf(0.0, main.money) * 0.3
-	main.money -= stolen
+	main.pay_dirty_first(stolen)
 	emp.update_guards()
 	main.refresh_speakeasy_sites()
 	main.headline("SCISSION DANS LA FAMILLE DE JOE'S", "Profitant de l'incarcération du patron, %s a fait sécession en emportant %s, %d homme(s) et %s." % [nm, main._usd(stolen), gone.size(), ("les quartiers de " + ", ".join(lost)) if not lost.is_empty() else "ses contacts"])
@@ -629,7 +629,7 @@ func _lt_answer(role: String, ch: int) -> void:
 func _lt_betray(role: String) -> void:
 	var l: Dictionary = lts[role]
 	var stolen := maxf(0.0, float(main.money) * 0.2)
-	main.money -= stolen
+	main.pay_dirty_first(stolen)
 	lts.erase(role)
 	var alive: Array = emp._alive_rivals()
 	var to := ""
@@ -682,10 +682,10 @@ func _dip_price(r: String, base: float) -> float:
 
 
 func _pay(cost: float) -> bool:
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		main.show_banner("Pas assez d'argent.")
 		return false
-	main.money -= cost
+	main.pay_dirty(cost)
 	return true
 
 
@@ -1003,7 +1003,7 @@ func tab_network(c: VBoxContainer) -> void:
 			r.add_child(main._btn("Ne plus payer", func(): drop_contact(cid), 13))
 		else:
 			var b = main._btn("Acheter · %s puis %s / semaine" % [main._usd(week * 2.0), main._usd(week)], func(): hire_contact(cid), 13)
-			b.disabled = main.money < week * 2.0
+			b.disabled = main.dirty_cash() < week * 2.0
 			r.add_child(b)
 		c.add_child(r)
 	_laws_panel(c)
@@ -1199,7 +1199,7 @@ func tab_lieutenants(c: VBoxContainer) -> void:
 			r.add_child(_fixed(main._lbl("   Candidat : " + String(cd["nom"]), 14, MUTED), 360))
 			r.add_child(_fixed(main._lbl("loyauté %d %% · ambition %d %% · %s / jour" % [int(cd["loyaute"]), int(cd["ambition"]), main._usd(float(cd["salaire"]))], 13, MUTED), 330))
 			var hb = main._btn("Engager · %s" % main._usd(lt_signing(role)), func(): hire_lt(ro), 13)
-			hb.disabled = main.money < lt_signing(role)
+			hb.disabled = main.dirty_cash() < lt_signing(role)
 			r.add_child(hb)
 		c.add_child(r)
 

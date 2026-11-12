@@ -198,6 +198,8 @@ var pianist_node = null
 var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
 var cars: Array = []
+var street_closed := false                # State Street fermée (cortège funèbre)
+var street_block: Node3D
 var spawn_acc := 0.0
 var car_acc := 0.0
 var note_acc := 0.0
@@ -1533,6 +1535,43 @@ func hire(kind: String, d: int) -> void:
 	_refresh_office()
 
 
+# ================================================================== DEUX COMPTES : ARGENT PROPRE (money) ET ARGENT SALE (empire.dirty)
+
+func dirty_cash() -> float:
+	return float(empire.dirty) if empire != null else 0.0
+
+
+func pay_dirty(a: float) -> void:
+	# achat illégal : payé en argent sale (le bouton est désactivé s'il n'y en a pas assez)
+	if empire != null:
+		empire.dirty = maxf(0.0, float(empire.dirty) - maxf(0.0, a))
+
+
+func pay_dirty_first(a: float) -> void:
+	# perte ou dépense forcée (vol, rançon, salaires) : d'abord l'argent sale, le reste en propre
+	var d := minf(maxf(0.0, a), dirty_cash())
+	if empire != null:
+		empire.dirty = float(empire.dirty) - d
+	money -= a - d
+
+
+func total_cash() -> float:
+	return money + dirty_cash()
+
+
+func _daily_dirty_costs() -> float:
+	# salaires des hommes de main et des lieutenants, enveloppes : payés en liquide (argent sale)
+	var c := 0.0
+	if empire != null:
+		c += empire.daily_costs()
+	if pol != null:
+		c += pol.daily_costs()
+		c *= float(pol.mult("frais"))
+	if sk("comptable") > 0:
+		c *= 0.9
+	return c
+
+
 func _daily_costs() -> float:
 	var c := D.RENT + (D.WAREHOUSE_RENT if warehouse_owned else 0.0)
 	if annex_level >= 1:
@@ -1916,7 +1955,9 @@ func _advance_time(gdt: float) -> void:
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()
 		_book_daily_costs()
-		money -= cost
+		var dcost := minf(_daily_dirty_costs(), cost)
+		pay_dirty_first(dcost)
+		money -= cost - dcost
 		var salon_txt := ""
 		if annex_level >= 2 or tripot:
 			salon_txt = ", arrière-cour : %d visites (%s)" % [int(today["visites"]), _usd(today["salon"])]
@@ -2330,6 +2371,8 @@ func _remove(p) -> void:
 # ================================================================== VÉHICULES, LIVRAISONS, NAVETTE
 
 func _spawn_car() -> void:
+	if street_closed and randf() < 0.75:
+		return                                        # rue fermée : presque plus personne ne passe
 	var dir := 1.0 if randf() < 0.5 else -1.0
 	var cols := [Color(0.06, 0.06, 0.06), Color(0.06, 0.06, 0.06), Color(0.3, 0.08, 0.06), Color(0.1, 0.2, 0.12), Color(0.1, 0.12, 0.25), Color(0.4, 0.35, 0.25)]
 	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
@@ -2337,6 +2380,8 @@ func _spawn_car() -> void:
 	var axis := "x"
 	var pos := Vector3(-55.0 * dir, 0, 7.0 if dir > 0.0 else 4.6)
 	var rot := 0.0 if dir > 0.0 else PI
+	if street_closed:
+		r = 0.9                                       # seulement la ruelle
 	if r > 0.85:
 		pos = Vector3(-55.0 * dir, 0, D.BACK_Z + (1.5 if dir > 0.0 else -1.5))
 	elif r > 0.6:
@@ -2450,13 +2495,19 @@ func place_order() -> void:
 	var tot := cart_total()
 	if cart.is_empty():
 		return
-	if money < tot:
-		show_banner("Pas assez d'argent pour cette commande.")
+	# le whisky canadien est de la contrebande : il se paie en argent sale, le reste en argent propre
+	var contra := item_price("whisky_ca") * int(cart.get("whisky_ca", 0)) if cart.has("whisky_ca") else 0.0
+	if money < tot - contra:
+		show_banner("Pas assez d'argent propre pour cette commande.")
+		return
+	if dirty_cash() < contra:
+		show_banner("Le whisky canadien se paie en liquide : pas assez d'argent sale (%s)." % _usd(dirty_cash()))
 		return
 	if _stored(cart_dest) + _cart_raw_units() > _capacity(cart_dest):
 		show_banner("Pas assez de place dans la réserve (%s). Ajoute des étagères en mode construction." % D.LOC_NAME[cart_dest])
 		return
-	money -= tot
+	money -= tot - contra
+	pay_dirty(contra)
 	book("matieres", -tot)
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
 	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
@@ -2637,9 +2688,9 @@ func police_prot() -> bool:
 
 
 func buy_police_prot() -> void:
-	if police_prot() or money < 200.0:
+	if police_prot() or dirty_cash() < 200.0:
 		return
-	money -= 200.0
+	pay_dirty(200.0)
 	book("corruption", -200.0)
 	police_prot_until = int(day) + 7
 	heat = 0.0
@@ -2649,10 +2700,16 @@ func buy_police_prot() -> void:
 
 
 func funeral_cortege(names: Array) -> void:
-	# un corbillard couvert de fleurs remonte lentement State Street, suivi des hommes de la famille
+	# State Street est fermée ; une voiture ouvreuse précède le corbillard couvert de fleurs,
+	# les hommes de la famille suivent à pied, puis le Parrain dans sa voiture ferme le cortège
 	var g := Node3D.new()
 	level0.add_child(g)
 	g.position = Vector3(-60, 0, 6.8)
+	_close_street(true)
+	# voiture ouvreuse
+	var lead := P.sedan(g, Vector3(7.5, 0, 0), Color(0.03, 0.03, 0.035), 0.0)
+	var flag := P.label(lead, "✝", Vector3(0.0, 2.25, 0), 50, Color(0.95, 0.95, 0.9))
+	flag.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	P.cadillac(g, Vector3.ZERO, 0.0, Color(0.02, 0.02, 0.02))
 	for i in 8:
 		P.sphere(g, 0.18, Vector3(-1.5 + i * 0.4, 2.2, randf_range(-0.4, 0.4)), P.mat([Color(0.9, 0.1, 0.15), Color(1, 1, 1), Color(0.95, 0.85, 0.2)][i % 3]))
@@ -2663,10 +2720,73 @@ func funeral_cortege(names: Array) -> void:
 		p.state = "idle"
 		p.position = Vector3(-4.0 - int(j / 2) * 1.3, 0, -0.5 + (j % 2) * 1.0)
 		p.rotation.y = PI / 2.0
+	# le Parrain ferme la marche dans sa voiture (de collection s'il en a une)
+	var rows := int((mini(8, 3 + names.size() * 2) + 1) / 2)
+	var bx := -4.0 - rows * 1.3 - 3.2
+	var mine := []
+	for k in COLL_CARS:
+		if empire.collection.has(k):
+			mine.append(k)
+	if mine.is_empty():
+		make_car(String(empire.boss_car), g, Vector3(bx, 0, 0), 0.0)
+	else:
+		var cd: Array = COLL_CARS[mine[randi() % mine.size()]]
+		match String(cd[0]):
+			"rolls_phantom":
+				P.rolls_phantom(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
+			"hispano_j12":
+				P.hispano_j12(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
+			_:
+				P.bugatti_atlantic(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
+	if boss_figure != null and is_instance_valid(boss_figure):
+		boss_figure.visible = false                   # il est dans sa voiture
 	var tw := g.create_tween()
-	tw.tween_property(g, "position:x", 60.0, 70.0)
-	tw.tween_callback(g.queue_free)
-	show_banner("Le cortège funèbre remonte State Street. Les commerçants baissent leur rideau sur son passage.")
+	tw.tween_property(g, "position:x", 75.0, 85.0)
+	tw.tween_callback(_cortege_end.bind(g))
+	show_banner("State Street est fermée : le cortège funèbre de la famille remonte la rue, le Parrain ferme la marche. Les commerçants baissent leur rideau.")
+
+
+func _cortege_end(g: Node3D) -> void:
+	if is_instance_valid(g):
+		g.queue_free()
+	_close_street(false)
+	refresh_boss_figure()
+
+
+func _close_street(on: bool) -> void:
+	# barrières de police aux deux bouts de State Street et au carrefour de Maxwell Street ; plus de circulation
+	street_closed = on
+	if street_block != null and is_instance_valid(street_block):
+		street_block.queue_free()
+	street_block = null
+	if not on:
+		return
+	# les voitures qui roulaient sur State Street disparaissent
+	for c in cars.duplicate():
+		if c["axis"] == "x" and absf(c["node"].position.z - 5.8) < 2.5:
+			c["node"].queue_free()
+			cars.erase(c)
+	street_block = Node3D.new()
+	level0.add_child(street_block)
+	var wood := P.mat(Color(0.9, 0.88, 0.82), 0.6)
+	var red := P.mat(Color(0.75, 0.1, 0.08), 0.6)
+	for spot in [[Vector3(-52.0, 0, 4.4), 0.0], [Vector3(52.0, 0, 6.8), 0.0], [Vector3(D.CROSS_X, 0, 1.2), PI / 2.0], [Vector3(D.CROSS_X, 0, 9.6), PI / 2.0]]:
+		var b := Node3D.new()
+		street_block.add_child(b)
+		b.position = spot[0]
+		b.rotation.y = spot[1]
+		for i in 3:
+			P.box(b, Vector3(0.1, 0.16, 2.2), Vector3(0, 0.55 + i * 0.22, 0), wood if i % 2 == 0 else red)
+		for z in [-1.0, 1.0]:
+			var leg := P.box(b, Vector3(0.6, 0.06, 0.06), Vector3(0, 0.45, z), wood)
+			leg.rotation.z = 0.6
+		var l := P.label(b, "RUE FERMÉE\nOBSÈQUES", Vector3(0, 1.6, 0), 30, Color(0.95, 0.9, 0.8))
+		l.pixel_size = 0.007
+		var cop = PERSON.new()
+		street_block.add_child(cop)
+		cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
+		cop.state = "idle"
+		cop.position = spot[0] + Vector3(-1.2 if spot[1] == 0.0 else 1.4, 0, 1.6 if spot[1] == 0.0 else 0.0)
 
 
 func refresh_police_guards() -> void:
@@ -2730,9 +2850,9 @@ func _police_raid() -> void:
 
 
 func bribe() -> void:
-	if money < 15.0:
+	if dirty_cash() < 15.0:
 		return
-	money -= 15.0
+	pay_dirty(15.0)
 	book("corruption", -15.0)
 	heat = maxf(0.0, heat - 35.0)
 	show_banner("L'inspecteur O'Malley regardera ailleurs… (-35 de pression)")
@@ -3560,8 +3680,8 @@ func _patrol_answer(choice: String, amount: float) -> void:
 			xp_gain("pot_de_vin")
 			show_banner("L'agent ajuste sa cravate et file par la ruelle vers le Salon Rouge… Il oubliera tout ce qu'il a vu. (pression à 0)")
 		"pay":
-			if money >= amount:
-				money -= amount
+			if dirty_cash() >= amount:
+				pay_dirty(amount)
 				heat = maxf(0.0, heat - 15.0)
 				show_banner("L'agent empoche l'enveloppe et touche son chapeau. (-%s, pression -15)" % _usd(amount))
 			else:
@@ -3569,8 +3689,8 @@ func _patrol_answer(choice: String, amount: float) -> void:
 				choice = "refuse"
 		"haggle":
 			var half := snappedf(amount / 2.0, 1.0)
-			if randf() < 0.5 and money >= half:
-				money -= half
+			if randf() < 0.5 and dirty_cash() >= half:
+				pay_dirty(half)
 				heat = maxf(0.0, heat - 8.0)
 				show_banner("« Bon, ça ira pour cette fois. » L'agent accepte %s. (pression -8)" % _usd(half))
 			else:
@@ -4868,9 +4988,9 @@ func casino_hourly_gain() -> float:
 
 
 func buy_casino() -> void:
-	if casino or not warehouse_owned or money < D.CASINO_PRICE:
+	if casino or not warehouse_owned or dirty_cash() < D.CASINO_PRICE:
 		return
-	money -= D.CASINO_PRICE
+	pay_dirty(D.CASINO_PRICE)
 	# on démonte l'atelier : les appareils du sous-sol sont revendus à moitié prix
 	var refund := 0.0
 	for o in placed.duplicate():
@@ -4911,9 +5031,9 @@ func buy_casino_table(k: String) -> void:
 	var t: Dictionary = D.CASINO_TABLES[k]
 	if bool(t.get("cave_ext", false)) and not cave_ext:
 		return
-	if money < float(t["prix"]):
+	if dirty_cash() < float(t["prix"]):
 		return
-	money -= float(t["prix"])
+	pay_dirty(float(t["prix"]))
 	casino_tables.append(k)
 	xp_gain("investissement")
 	_build_casino()
@@ -6073,9 +6193,9 @@ func sell_bottles(sp: String, loc: String, n: int) -> void:
 # ------------------------------------------------------------------ tripot clandestin (arrière-cour)
 
 func buy_tripot() -> void:
-	if tripot or annex_level < 1 or money < D.TRIPOT_PRICE:
+	if tripot or annex_level < 1 or dirty_cash() < D.TRIPOT_PRICE:
 		return
-	money -= D.TRIPOT_PRICE
+	pay_dirty(D.TRIPOT_PRICE)
 	tripot = true
 	_build_annex()
 	xp_gain("investissement")
@@ -6144,7 +6264,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "comptes": 2, "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6165,6 +6285,7 @@ func load_game() -> bool:
 		return false
 	var d: Dictionary = parsed
 	money = float(d.get("money", money))
+	var old_accounts := not d.has("comptes")
 	game_min = float(d.get("game_min", game_min))
 	day = int(d.get("day", day))
 	for sp in D.SPIRITS:
@@ -6291,6 +6412,9 @@ func load_game() -> bool:
 	var cv_d = d.get("mairie", {})
 	if typeof(cv_d) == TYPE_DICTIONARY:
 		civ.load_data(cv_d)
+	if old_accounts and empire != null:
+		empire.dirty = minf(float(empire.dirty), maxf(money, 0.0))
+		money -= float(empire.dirty)
 	var co_d = d.get("commerces", {})
 	if typeof(co_d) == TYPE_DICTIONARY:
 		com.load_data(co_d)
@@ -6381,6 +6505,8 @@ func _build_ui() -> void:
 	th.add_theme_constant_override("separation", 14)
 	tv.add_child(th)
 	ui["money"] = _lbl("", 24, GOLD)
+	ui["money"].tooltip_text = "Argent propre (achats légaux)  ·  argent sale (achats illégaux). Le blanchiment fait passer le sale en propre."
+	ui["money"].mouse_filter = Control.MOUSE_FILTER_PASS
 	th.add_child(ui["money"])
 	var speeds := HBoxContainer.new()
 	speeds.add_theme_constant_override("separation", 2)
@@ -6933,7 +7059,7 @@ func _toggle_menu() -> void:
 func _office_casino(box: VBoxContainer) -> void:
 	if not casino:
 		var cb := _btn("Transformer le sous-sol en casino clandestin · %s" % _usd(D.CASINO_PRICE), buy_casino, 16)
-		cb.disabled = money < D.CASINO_PRICE
+		cb.disabled = dirty_cash() < D.CASINO_PRICE
 		box.add_child(cb)
 		box.add_child(_wrap("Maintenant que tu distilles à l'entrepôt, l'atelier du sous-sol peut devenir une salle de jeu : roulette, moquette rouge et lustres. Les appareils du sous-sol sont revendus à moitié prix, le stock et les distillateurs partent à l'entrepôt. Ouvert de 20 h à 4 h, rapporte gros (environ 25 $ de l'heure avec la seule roulette) mais attire la police. Croupiers %s / jour." % _usd(D.CASINO_RENT), 12, MUTED))
 		return
@@ -6945,7 +7071,7 @@ func _office_casino(box: VBoxContainer) -> void:
 			continue
 		var tb := _btn("Ajouter : %s · %s" % [t["nom"], _usd(float(t["prix"]))], func(): buy_casino_table(key), 15)
 		var need_ext := bool(t.get("cave_ext", false)) and not cave_ext
-		tb.disabled = money < float(t["prix"]) or need_ext
+		tb.disabled = dirty_cash() < float(t["prix"]) or need_ext
 		box.add_child(tb)
 		box.add_child(_wrap(String(t["info"]) + (" (il faut d'abord creuser la cave voûtée)" if need_ext else ""), 12, MUTED))
 	box.add_child(_wrap("Au sous-sol, clique sur une table pour y jouer toi-même.", 12, MUTED))
@@ -7159,7 +7285,7 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			box.add_child(_lbl("Tripot clandestin : %s (21 h – 3 h, environ %s de l'heure)." % ["ouvert" if tripot_open() else "fermé", _usd(4.0 * D.TRIPOT_RAKE * era_price_mult())], 15))
 		else:
 			var tpb := _btn("Installer un tripot clandestin dans la cour · %s" % _usd(D.TRIPOT_PRICE), buy_tripot, 16)
-			tpb.disabled = money < D.TRIPOT_PRICE
+			tpb.disabled = dirty_cash() < D.TRIPOT_PRICE
 			box.add_child(tpb)
 			box.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))
 		var games := HBoxContainer.new()
@@ -7598,7 +7724,7 @@ func _update_ui(delta: float) -> void:
 		ui["juke_btn"].tooltip_text = "Sur la platine : " + audio.track_name() + "\nClique pour changer de disque."
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
-	ui["money"].text = _usd(money)
+	ui["money"].text = "%s propre  ·  %s sale" % [_usd(money), _usd(dirty_cash())]
 	var need: int = empire.xp_need()
 	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", (("  · en prison encore %s" if empire.boss_in_prison() else "  · au lit encore %s") % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need

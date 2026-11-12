@@ -1005,6 +1005,8 @@ func tab_network(c: VBoxContainer) -> void:
 			r.add_child(b)
 		c.add_child(r)
 	_laws_panel(c)
+	if main.civ != null:
+		main.civ.tab(c)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("La mairie", 20, GOLD))
 	var mtxt := "Pas de maire « ami » pour l'instant."

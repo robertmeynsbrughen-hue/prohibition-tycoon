@@ -42,6 +42,7 @@ var boss := {"arme": "", "protection": "", "blesse": 0}
 var offer_boss := false
 var owned_cars: Array = ["cadillac"]
 var boss_car := "cadillac"
+var car_mods := {}               # voiture -> réglages du garage (blindage, moteur…)
 var trial := {}                 # procès fédéral en préparation
 var convictions := 0            # condamnations du boss (3 = fin de partie)
 var speak_rev_today := 0.0
@@ -889,6 +890,8 @@ func _fed_daily() -> void:
 		gain -= 0.4
 	if kane_discredit > int(main.day) and gain > 0.0:
 		gain *= 0.5
+	if car_has("plaques") and gain > 0.0:
+		gain *= 0.9
 	if gain > 0.0:
 		gain *= maxf(0.5, 1.0 - coll_bonus("preuves")) * float(main.traf.evidence_mult())
 	evidence = clampf(evidence + gain, 0.0, 100.0)
@@ -1613,6 +1616,8 @@ func on_day() -> String:
 		main.book("parrain", -to_acc)
 		parrain += to_acc
 		parts.append("%s blanchis%s" % [main._usd(amt), (" (%s versés au compte du Parrain)" % main._usd(to_acc)) if to_acc > 0.0 else ""])
+		if main.com != null:
+			main.com.declare(amt)
 	var lb := coll_bonus("loyaute")
 	if lb > 0.0:
 		for m in men:
@@ -1968,6 +1973,12 @@ func maybe_ambush(t: Dictionary, xmin := -32.0, xmax := -14.0) -> void:
 	var chance := 0.1 * (1.0 + owned().size() * 0.1)
 	if not men_at("escorte").is_empty():
 		chance *= 0.6
+	if car_has("double_fond"):
+		chance *= 0.7
+	if car_has("plaques"):
+		chance *= 0.85
+	if main.civ != null:
+		chance *= float(main.civ.ambush_mult())
 	if randf() < chance:
 		t["ambush_x"] = randf_range(xmin, xmax)
 		t["ambush_rival"] = alive[randi() % alive.size()]
@@ -3067,7 +3078,30 @@ func _park_cadillac() -> void:
 # ================================================================== GARAGE : LES VOITURES DU BOSS
 
 func car_bonus(key: String) -> float:
-	return float(E.VEHICLES[boss_car].get(key, 0)) / 100.0
+	var b := float(E.VEHICLES[boss_car].get(key, 0))
+	for md in car_mods.get(boss_car, []):
+		b += float(E.CAR_MODS[md].get(key, 0))
+	return b / 100.0
+
+
+func car_has(md: String) -> bool:
+	return Array(car_mods.get(boss_car, [])).has(md)
+
+
+func buy_car_mod(car: String, md: String) -> void:
+	var cost := float(E.CAR_MODS[md]["prix"]) * float(main.era_price_mult())
+	var lst: Array = car_mods.get(car, [])
+	if not owned_cars.has(car) or lst.has(md) or main.money < cost:
+		return
+	main.money -= cost
+	main.book("achats", -cost)
+	lst.append(md)
+	car_mods[car] = lst
+	main.play_sfx("cash", -6.0)
+	main.show_banner("Malone a fini : %s sur %s." % [String(E.CAR_MODS[md]["nom"]).to_lower(), E.VEHICLES[car]["nom"]])
+	if car == boss_car:
+		main.build_boss_car()
+	refresh()
 
 
 func car_name() -> String:
@@ -3188,6 +3222,23 @@ func _car_preview(c: VBoxContainer, id: String) -> void:
 	if vd.has("annee"):
 		info.add_child(main._lbl("Sortie : %s" % era_text(vd), 13, MUTED))
 	info.add_child(main._wrap(String(vd["info"]), 13, CREAM, 520))
+	if owned_cars.has(id):
+		info.add_child(main._lbl("Préparation chez Malone", 15, GOLD))
+		var have: Array = car_mods.get(id, [])
+		for md in E.CAR_MODS:
+			var mid: String = md
+			var cd: Dictionary = E.CAR_MODS[md]
+			var mr := HBoxContainer.new()
+			mr.add_theme_constant_override("separation", 8)
+			if have.has(md):
+				mr.add_child(main._lbl("✓ " + String(cd["nom"]), 13, GREEN))
+			else:
+				var cost := float(cd["prix"]) * float(main.era_price_mult())
+				var b = main._btn("%s · %s" % [cd["nom"], main._usd(cost)], func(): buy_car_mod(id, mid), 12)
+				b.disabled = main.money < cost
+				b.tooltip_text = String(cd["info"])
+				mr.add_child(b)
+			info.add_child(mr)
 
 
 # ================================================================== FENÊTRE « LA FAMILLE »
@@ -3740,7 +3791,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -3841,6 +3892,15 @@ func load_data(d: Dictionary) -> void:
 		if E.VEHICLES.has(cid) and not owned_cars.has(cid):
 			owned_cars.append(String(cid))
 	boss_car = String(d.get("boss_car", "cadillac"))
+	car_mods = {}
+	var cmd = d.get("car_mods", {})
+	if typeof(cmd) == TYPE_DICTIONARY:
+		for ck in cmd:
+			var cl := []
+			for cm in cmd[ck]:
+				if E.CAR_MODS.has(String(cm)):
+					cl.append(String(cm))
+			car_mods[String(ck)] = cl
 	if not owned_cars.has(boss_car):
 		boss_car = "cadillac"
 	missions = []

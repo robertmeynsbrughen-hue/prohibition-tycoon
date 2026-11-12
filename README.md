@@ -508,3 +508,50 @@ Six bâtiments au bord de la rue de départ. Fermés, ils ont les vitrines conda
   - Malterie Kowalski : 2 sacs d'orge brute → 1 sac d'orge maltée.
   - Verrerie Lindqvist : 3 tombereaux de sable → 1 caisse de bouteilles.
 - Ce que l'entrepôt ne peut plus stocker est vendu en gros à 60 % du prix, en argent propre.
+
+## Marque d'alcool légale (Bureau → onglet Marque, après décembre 1933)
+
+- **Licence fédérale de distillateur :** 2 500 $.
+- **Nom de la marque :** libre, ou une proposition. Il s'affiche en grand sur le mur de l'entrepôt.
+- **Présentation :** 4 niveaux d'étiquettes et de bouteilles. Chacun augmente le prix payé et ajoute un contrat simultané.
+- **Contrats :**
+  - Les clients sont des épiceries, des restaurants, des hôtels et des clubs. Les plus prestigieux exigent de la réputation.
+  - Chaque jour, des bouteilles partent de l'entrepôt puis de la cave.
+  - Une livraison manquée coûte une pénalité et de la réputation. Au bout de 3 ratés, le contrat est rompu.
+
+## Impôts des commerces (onglet Commerces)
+
+- Chaque semaine, les revenus légaux sont déclarés : argent blanchi, surplus d'usine, ventes de la marque, marchés publics.
+- **Comptabilité honnête :** 20 % d'impôt.
+- **Double comptabilité :** 5 % d'impôt, mais des preuves pour Kane chaque semaine et un risque de contrôle fiscal (amende de 3 fois l'impôt évité, preuves +10). Un inspecteur du fisc corrompu réduit ce risque.
+
+## Usines : niveaux et ouvriers, tonnellerie et moulin
+
+- **Niveaux :** 3 niveaux par usine (production ×1 / ×1,5 / ×2,2), avec jusqu'à 2, 4 puis 6 ouvriers (5 $/jour, +25 % de production chacun).
+- **2 nouvelles usines en face, côté sud :**
+  - Tonnellerie Dubois : douelles de chêne → fûts.
+  - Moulin Henderson : épis → sacs de maïs.
+
+## Préparation des voitures (Famille → Garage, sous l'aperçu)
+
+Chaque voiture garde ses propres réglages :
+- **Blindage :** +10 % de protection.
+- **Moteur gonflé :** +6 % d'attaque.
+- **Double fond :** embuscades −30 %.
+- **Fausses plaques :** preuves −10 %, embuscades −15 %.
+
+## Mairie et élections (Famille → Politique)
+
+- **Élections municipales** (avril 1931, 1935… 1959) :
+  - Tu peux financer la machine du parti ou le réformateur, et faire bourrer les urnes (2 hommes).
+  - Si ton candidat gagne : pression ×0,8 et marchés publics (argent propre).
+  - S'il perd : le nouveau maire te déclare la guerre.
+- **Le maire en place :**
+  - Le corrompre : enveloppe chaque semaine. Un réformateur refuse souvent.
+  - Le faire suivre, puis le faire chanter.
+  - Le faire disparaître : énorme pression, FBI, élection anticipée. En cas d'échec, un homme est arrêté.
+
+## Fêtes de l'année
+
+- Saint-Patrick, 4 juillet, Noël, réveillon : clients +40 %, prix mieux acceptés, pression +50 %.
+- Guirlande sur la façade de Joe's, sapin à Noël.

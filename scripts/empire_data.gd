@@ -111,6 +111,14 @@ const FRONTS := {
 	"cinema":        {"nom": "Cinéma Le Paradis",       "prix": 3000.0, "par_jour": 650.0, "info": "Des salles pleines de spectateurs fantômes."},
 }
 const LAUNDER_FEE := 0.10
+
+# ------------------------------------------------------------------ préparation des voitures au garage (chaque voiture a ses propres réglages)
+const CAR_MODS := {
+	"blindage":   {"nom": "Blindage et vitres pare-balles", "prix": 600.0, "protection": 10, "info": "Plaques d'acier dans les portières, vitres de 3 cm : +10 % de protection pour le boss."},
+	"moteur":     {"nom": "Moteur gonflé", "prix": 450.0, "attaque": 6, "info": "Carburateurs doubles et compresseur : +6 % d'attaque, on arrive le premier et on repart le premier."},
+	"double_fond": {"nom": "Double fond pour la contrebande", "prix": 300.0, "info": "Une cache sous la banquette : les camions sont 30 % moins souvent pris en embuscade."},
+	"plaques":    {"nom": "Jeux de fausses plaques", "prix": 150.0, "info": "On change de plaques à chaque sortie : preuves fédérales −10 % et embuscades −15 %."},
+}
 const FED_START := [1931, 1, 1]
 const FED_AGENT := "agent spécial Walter Kane"
 

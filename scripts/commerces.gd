@@ -20,6 +20,9 @@ const LOTS := {
 	"verrerie": [-25.0, 5.7, 5.5],
 	"garage": [23.0, 6.8, 4.2],
 	"cinema": [30.1, 6.8, 4.4],
+	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
+	"tonnellerie": [-40.0, 7.0, 3.6, "sud"],
+	"moulin": [40.0, 7.0, 3.6, "sud"],
 }
 const LOOK := {
 	"blanchisserie": {"col": Color(0.42, 0.2, 0.15), "neon": Color(0.5, 1.8, 2.4), "enseigne": "BLANCHISSERIE WONG"},
@@ -28,6 +31,8 @@ const LOOK := {
 	"verrerie": {"col": Color(0.3, 0.3, 0.32), "neon": Color(0.6, 2.2, 2.0), "enseigne": "VERRERIE LINDQVIST"},
 	"garage": {"col": Color(0.5, 0.42, 0.33), "neon": Color(2.4, 1.0, 0.3), "enseigne": "GARAGE HUDSON & FILS"},
 	"cinema": {"col": Color(0.45, 0.16, 0.14), "neon": Color(2.4, 2.0, 0.6), "enseigne": "CINÉMA LE PARADIS"},
+	"tonnellerie": {"col": Color(0.4, 0.3, 0.2), "neon": Color(2.2, 1.4, 0.5), "enseigne": "TONNELLERIE DUBOIS"},
+	"moulin": {"col": Color(0.55, 0.47, 0.36), "neon": Color(2.4, 2.1, 0.8), "enseigne": "MOULIN HENDERSON"},
 }
 # usines : n unités brutes -> sorties ; « cap » = fournées par jour ; « frais » = salaires et charbon par jour
 const FACTORIES := {
@@ -40,7 +45,17 @@ const FACTORIES := {
 	"verrerie": {"nom": "Verrerie Lindqvist", "prix": 1500.0, "frais": 14.0, "cap": 40,
 		"entree": "Tombereau de sable et calcin", "entree_prix": 0.15, "ratio": 3, "sorties": {"bouteilles": 1.0},
 		"info": "Le four tourne jour et nuit : des caisses de bouteilles neuves, sans étiquette et sans questions."},
+	"tonnellerie": {"nom": "Tonnellerie Dubois", "prix": 1100.0, "frais": 10.0, "cap": 12,
+		"entree": "Lot de douelles de chêne", "entree_prix": 1.0, "ratio": 2, "sorties": {"fut": 1.0},
+		"info": "Un vieux tonnelier cajun cintre les douelles au feu : des fûts de chêne neufs pour vieillir le bourbon."},
+	"moulin": {"nom": "Moulin Henderson", "prix": 900.0, "frais": 8.0, "cap": 30,
+		"entree": "Charrette d'épis de maïs", "entree_prix": 0.35, "ratio": 2, "sorties": {"mais": 1.0},
+		"info": "Les épis de l'Illinois sont égrenés et concassés ici : des sacs de maïs pour le whisky. En 1942, le maïs aussi devient cher."},
 }
+const LVL_MULT := [1.0, 1.5, 2.2]       # production selon le niveau de l'usine
+const WORKER_WAGE := 5.0                # salaire d'un ouvrier par jour
+const TAX_HONEST := 0.20                # impôt sur les revenus déclarés
+const TAX_DOUBLE := 0.05                # avec la double comptabilité
 const SELL_RATE := 0.6          # le surplus que l'entrepôt ne peut pas stocker est vendu en gros (argent propre)
 
 var main
@@ -53,6 +68,12 @@ var report := {}                # usine -> {"fait": n, "vendu": $, "produits": {
 var nodes := {}                 # id -> Node3D du bâtiment
 var built := {}                 # id -> état (possédé ou non) du bâtiment construit
 var smoked := {}
+var lvl := {}                   # usine -> niveau (1 à 3)
+var workers := {}               # usine -> ouvriers embauchés
+var compta := "honnete"         # « honnete » ou « double » (double comptabilité)
+var week_income := 0.0          # revenus légaux déclarables depuis la dernière déclaration
+var last_tax := ""
+var audits := 0
 
 
 func setup(m, e) -> void:
@@ -115,6 +136,82 @@ func toggle_auto(id: String) -> void:
 	main._refresh_office()
 
 
+func cap_of(id: String) -> int:
+	var f: Dictionary = FACTORIES[id]
+	return int(float(f["cap"]) * LVL_MULT[clampi(int(lvl.get(id, 1)), 1, 3) - 1] * (1.0 + 0.25 * int(workers.get(id, 0))))
+
+
+func max_workers(id: String) -> int:
+	return 2 * clampi(int(lvl.get(id, 1)), 1, 3)
+
+
+func upgrade_cost(id: String) -> float:
+	return float(FACTORIES[id]["prix"]) * 0.8 * int(lvl.get(id, 1))
+
+
+func upgrade(id: String) -> void:
+	var l := int(lvl.get(id, 1))
+	if l >= 3 or main.money < upgrade_cost(id):
+		return
+	main.money -= upgrade_cost(id)
+	main.book("achats", -upgrade_cost(id))
+	lvl[id] = l + 1
+	main.play_sfx("cash", -6.0)
+	main.show_banner("%s passe au niveau %d : production ×%s, jusqu'à %d ouvriers." % [shop_name(id), l + 1, str(LVL_MULT[l]), max_workers(id)])
+	main._refresh_office()
+
+
+func hire(id: String, d: int) -> void:
+	workers[id] = clampi(int(workers.get(id, 0)) + d, 0, max_workers(id))
+	main._refresh_office()
+
+
+# ------------------------------------------------------------------ impôts : déclaration honnête ou double comptabilité
+
+func declare(amount: float) -> void:
+	week_income += maxf(0.0, amount)
+
+
+func set_compta(c: String) -> void:
+	compta = c
+	main.show_banner("Comptabilité : %s." % ("honnête, impôt de 20 %" if c == "honnete" else "double comptabilité, impôt de 5 %… et des preuves pour Kane"))
+	main._refresh_office()
+
+
+func _taxes_day() -> String:
+	if int(main.day) % 7 != 0 or week_income < 50.0:
+		return ""
+	var due := week_income * TAX_HONEST
+	var txt := ""
+	if compta == "honnete":
+		main.money -= due
+		main.book("impots", -due)
+		last_tax = "Impôts payés : %s sur %s de revenus déclarés." % [main._usd(due), main._usd(week_income)]
+		txt = "impôts %s" % main._usd(due)
+	else:
+		var paid := week_income * TAX_DOUBLE
+		var hidden := due - paid
+		main.money -= paid
+		main.book("impots", -paid)
+		# les livres truqués laissent des traces : c'est ce qui a fait tomber Capone
+		emp.evidence = minf(100.0, float(emp.evidence) + 2.0 + minf(6.0, hidden / 300.0))
+		var chance := 0.12 * (0.4 if main.pol != null and main.pol.has_contact("fisc") else 1.0)
+		if randf() < chance:
+			audits += 1
+			var fine := hidden * 3.0 + 200.0
+			main.money -= fine
+			main.book("impots", -fine)
+			emp.evidence = minf(100.0, float(emp.evidence) + 10.0)
+			main.headline("CONTRÔLE FISCAL CHEZ JOE'S", "Des inspecteurs du Trésor ont saisi les registres des commerces de State Street. Amende : %s. L'agent Kane se frotte les mains." % main._usd(fine))
+			last_tax = "Contrôle fiscal ! Amende de %s, preuves +10." % main._usd(fine)
+			txt = "contrôle fiscal −%s" % main._usd(fine)
+		else:
+			last_tax = "Impôts payés : %s au lieu de %s (double comptabilité). Preuves en hausse." % [main._usd(paid), main._usd(due)]
+			txt = "impôts %s" % main._usd(paid)
+	week_income = 0.0
+	return txt
+
+
 func dest() -> String:
 	return "entrepot" if main.warehouse_owned else "cave"
 
@@ -127,7 +224,7 @@ func on_day() -> String:
 	for id in owned:
 		var f: Dictionary = FACTORIES[id]
 		var ratio := int(f["ratio"])
-		var cap := int(f["cap"])
+		var cap := cap_of(id)
 		# le fournisseur passe chaque matin compléter la matière brute pour deux jours de production
 		if bool(auto.get(id, false)):
 			var want: int = cap * ratio * 2 - int(inputs.get(id, 0))
@@ -139,8 +236,9 @@ func on_day() -> String:
 					main.book("matieres", -n * unit)
 					inputs[id] = int(inputs.get(id, 0)) + n
 		var batches := mini(cap, int(inputs.get(id, 0)) / ratio)
-		main.money -= float(f["frais"])
-		main.book("loyers", -float(f["frais"]))
+		var charges: float = float(f["frais"]) + WORKER_WAGE * int(workers.get(id, 0))
+		main.money -= charges
+		main.book("loyers", -charges)
 		var rep := {"fait": batches, "vendu": 0.0, "produits": {}}
 		if batches > 0:
 			inputs[id] = int(inputs[id]) - batches * ratio
@@ -161,13 +259,15 @@ func on_day() -> String:
 					var gain: float = extra * float(main.item_price(k)) * SELL_RATE
 					main.money += gain
 					main.book("commerces", gain)
+					declare(gain)
 					rep["vendu"] = float(rep["vendu"]) + gain
 					sold += gain
 				made += whole
 		report[id] = rep
+	var tax_txt := _taxes_day()
 	if made <= 0 and sold <= 0.0:
-		return ""
-	return "usines : %d unités%s" % [made, (" (surplus vendu %s)" % main._usd(sold)) if sold > 0.0 else ""]
+		return tax_txt
+	return ("%s, " % tax_txt if tax_txt != "" else "") + "usines : %d unités%s" % [made, (" (surplus vendu %s)" % main._usd(sold)) if sold > 0.0 else ""]
 
 
 # ------------------------------------------------------------------ l'onglet du Bureau
@@ -176,6 +276,21 @@ func tab(box: VBoxContainer) -> void:
 	box.add_child(main._lbl("Les commerces de State Street", 20, GOLD))
 	box.add_child(main._wrap("Des affaires parfaitement légales, juste à côté de Joe's. Les façades de blanchiment transforment chaque jour ton argent sale en argent propre. Les usines fabriquent tes matières premières à partir de matière brute bon marché et livrent %s ; ce qui ne rentre pas est vendu en gros (argent propre). Clique sur un bâtiment dans la rue pour revenir ici." % ("l'entrepôt" if main.warehouse_owned else "la cave (achète l'entrepôt pour stocker davantage)"), 13, MUTED))
 	box.add_child(main._lbl("Capacité de blanchiment totale : %s par jour · argent sale en attente : %s" % [main._usd(emp.launder_capacity()), main._usd(emp.dirty)], 14, GREEN))
+	box.add_child(HSeparator.new())
+	box.add_child(main._lbl("Impôts (déclaration chaque semaine)", 16, GOLD))
+	box.add_child(main._wrap("L'argent blanchi par les façades, les ventes des usines et de ta marque sont des revenus déclarés. Honnête : 20 % d'impôt. Double comptabilité : 5 % seulement, mais chaque semaine les livres truqués donnent des preuves à Kane, et un contrôle fiscal (12 %, moins avec un inspecteur du fisc dans ta poche) coûte trois fois l'impôt évité.", 12, MUTED))
+	var tr := HBoxContainer.new()
+	tr.add_theme_constant_override("separation", 8)
+	for cm in [["honnete", "Comptabilité honnête"], ["double", "Double comptabilité"]]:
+		var cid: String = cm[0]
+		var cb = main._btn(String(cm[1]), func(): set_compta(cid), 13)
+		cb.toggle_mode = true
+		cb.button_pressed = compta == cid
+		tr.add_child(cb)
+	tr.add_child(main._lbl("  À déclarer cette semaine : %s%s" % [main._usd(week_income), ("  ·  contrôles subis : %d" % audits) if audits > 0 else ""], 13, CREAM))
+	box.add_child(tr)
+	if last_tax != "":
+		box.add_child(main._lbl(last_tax, 12, MUTED))
 	for id in LOTS:
 		var sid: String = id
 		box.add_child(HSeparator.new())
@@ -202,7 +317,7 @@ func _recipe(id: String) -> String:
 	for k in f["sorties"]:
 		var q: float = f["sorties"][k]
 		outs.append(("%d %s" % [int(q), D.ITEMS[k]["nom"]]) if q >= 1.0 else ("½ %s" % D.ITEMS[k]["nom"]))
-	return "%d × %s (%s) → %s · jusqu'à %d fournées/jour" % [int(f["ratio"]), f["entree"], main._usd(float(f["entree_prix"])), " + ".join(outs), int(f["cap"])]
+	return "%d × %s (%s) → %s" % [int(f["ratio"]), f["entree"], main._usd(float(f["entree_prix"])), " + ".join(outs)]
 
 
 func _factory_rows(box: VBoxContainer, id: String) -> void:
@@ -221,8 +336,23 @@ func _factory_rows(box: VBoxContainer, id: String) -> void:
 	ab.button_pressed = bool(auto.get(id, false))
 	r.add_child(ab)
 	box.add_child(r)
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 8)
+	var l := int(lvl.get(id, 1))
+	r2.add_child(main._lbl("      Niveau %d · %d fournées/jour · ouvriers %d/%d" % [l, cap_of(id), int(workers.get(id, 0)), max_workers(id)], 14, CREAM))
+	var hm = main._btn("−", func(): hire(sid, -1), 12)
+	hm.disabled = int(workers.get(id, 0)) <= 0
+	r2.add_child(hm)
+	var hp = main._btn("+ ouvrier (%s/j)" % main._usd(WORKER_WAGE), func(): hire(sid, 1), 12)
+	hp.disabled = int(workers.get(id, 0)) >= max_workers(id)
+	r2.add_child(hp)
+	if l < 3:
+		var ub = main._btn("Agrandir (niveau %d) · %s" % [l + 1, main._usd(upgrade_cost(id))], func(): upgrade(sid), 12)
+		ub.disabled = main.money < upgrade_cost(id)
+		r2.add_child(ub)
+	box.add_child(r2)
 	var rep: Dictionary = report.get(id, {})
-	var txt := "      Frais : %s/jour." % main._usd(float(f["frais"]))
+	var txt := "      Frais : %s/jour." % main._usd(float(f["frais"]) + WORKER_WAGE * int(workers.get(id, 0)))
 	if not rep.is_empty():
 		var parts := []
 		for k in rep["produits"]:
@@ -254,13 +384,18 @@ func rebuild() -> void:
 func _build_lot(id: String, mine: bool) -> Node3D:
 	var lot: Array = LOTS[id]
 	var lk: Dictionary = LOOK[id]
-	var x: float = lot[0]
 	var w: float = lot[1]
 	var h: float = lot[2]
-	var fz := -1.2
-	var depth := 9.0
+	var south := lot.size() > 3 and String(lot[3]) == "sud"
+	var depth := 6.0 if south else 9.0
 	var n := Node3D.new()
 	main.level0.add_child(n)
+	# tout est construit en coordonnées locales : façade en z = 0, tournée vers la rue
+	n.position = Vector3(float(lot[0]), 0, 12.3 if south else -1.2)
+	if south:
+		n.rotation.y = PI
+	var x := 0.0
+	var fz := 0.0
 	var col: Color = lk["col"]
 	P.box(n, Vector3(w, h, depth), Vector3(x, h / 2.0, fz - depth / 2.0), P.tmat(col.lightened(0.15), "brique"))
 	P.box(n, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(x, h + 0.15, fz - depth / 2.0), P.mat(col.darkened(0.35)))
@@ -315,16 +450,16 @@ func _awning(parent: Node3D, p: Vector3, w: float, col: Color) -> void:
 func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) -> void:
 	var sack := P.mat(Color(0.75, 0.68, 0.52), 0.95)
 	match id:
-		"raffinerie", "malterie", "verrerie":
+		"raffinerie", "malterie", "verrerie", "tonnellerie", "moulin":
 			# cheminée d'usine qui fume, sacs ou caisses devant la porte
 			var chx := x - w * 0.3
-			P.box(n, Vector3(0.8, 4.0, 0.8), Vector3(chx, h + 2.0, fz - 6.0), P.tmat(Color(0.35, 0.2, 0.16), "brique"))
+			P.box(n, Vector3(0.8, 4.0, 0.8), Vector3(chx, h + 2.0, fz - 3.0), P.tmat(Color(0.35, 0.2, 0.16), "brique"))
 			if not smoked.has(id):
 				smoked[id] = true
-				main._smoke(Vector3(chx, h + 4.2, fz - 6.0))
+				main._smoke(n.to_global(Vector3(chx, h + 4.2, fz - 3.0)))
 			for i in 4:
 				var m := sack
-				if id == "verrerie":
+				if id == "verrerie" or id == "tonnellerie":
 					m = P.tmat(Color(0.5, 0.36, 0.22), "planche", 1.0)
 				P.box(n, Vector3(0.55, 0.35, 0.4), Vector3(x + w * 0.1 + (i % 2) * 0.6, 0.38 + 0.36 * int(i / 2), fz + 0.6), m)
 		"blanchisserie":
@@ -354,7 +489,7 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 # ------------------------------------------------------------------ sauvegarde
 
 func save_data() -> Dictionary:
-	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac}
+	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits}
 
 
 func load_data(d: Dictionary) -> void:
@@ -374,4 +509,15 @@ func load_data(d: Dictionary) -> void:
 	var df: Dictionary = d.get("frac", {})
 	for k3 in df:
 		frac[String(k3)] = float(df[k3])
+	lvl = {}
+	var dl: Dictionary = d.get("lvl", {})
+	for k4 in dl:
+		lvl[String(k4)] = int(dl[k4])
+	workers = {}
+	var dw: Dictionary = d.get("workers", {})
+	for k5 in dw:
+		workers[String(k5)] = int(dw[k5])
+	compta = String(d.get("compta", "honnete"))
+	week_income = float(d.get("week", 0.0))
+	audits = int(d.get("audits", 0))
 	rebuild()

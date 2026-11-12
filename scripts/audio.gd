@@ -427,6 +427,15 @@ func next_track() -> void:
 		music.play()
 
 
+func play_track(id: String) -> void:
+	if not TRACKS.has(id) or not tracks.has(id):
+		return
+	current = id
+	music.stream = tracks[current]
+	if music_on:
+		music.play()
+
+
 func track_name() -> String:
 	return String(TRACKS[current]["nom"]) if TRACKS.has(current) else ""
 

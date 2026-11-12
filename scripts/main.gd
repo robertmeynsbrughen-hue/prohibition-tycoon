@@ -1284,7 +1284,9 @@ func _build_model(o: Dictionary) -> void:
 		"lampe": P.lampe(n)
 		"paravent": P.paravent(n)
 		"tapis": P.tapis(n)
-		"jukebox": P.jukebox(n)
+		"jukebox":
+			P.jukebox(n)
+			_click_area(n, Vector3(0, 0.8, 0), Vector3(1.0, 1.6, 1.0), _jukebox_menu)
 		"alambic": o["fire"] = P.alambic(n)
 		"colonne": o["fire"] = P.colonne(n)
 		"cuve": P.cuve(n)
@@ -7284,13 +7286,10 @@ func _build_ui() -> void:
 	hb.add_child(_btn("Entrepôt", focus_warehouse, 15))
 	ui["speak_btn"] = _btn("Speakeasies ▸", cycle_speakeasy, 15)
 	ui["speak_btn"].visible = false
-	hb.add_child(ui["speak_btn"])
 	ui["juke_btn"] = _btn("♪ Juke-box", func(): _jukebox_next(), 15)
 	ui["juke_btn"].visible = false
-	hb.add_child(ui["juke_btn"])
 	ui["city_btn"] = _btn("Villes ▸", func(): c3d.cycle(), 15)
 	ui["city_btn"].visible = false
-	hb.add_child(ui["city_btn"])
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Bureau", func(): open_office(office_tab), 15))
 	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)
@@ -8727,6 +8726,24 @@ func _update_ui(delta: float) -> void:
 	if _office_refresh_t <= 0.0 and ui["office"].visible and office_tab == "production":
 		_office_refresh_t = 1.0
 		_refresh_office()
+
+
+func _jukebox_menu() -> void:
+	# clic sur le juke-box : on choisit le disque parmi ceux de l'époque
+	var opts := []
+	for id in AUDIO.TRACKS:
+		if audio._in_era(id):
+			var tid: String = id
+			opts.append([("▶ " if audio.current == id else "") + String(AUDIO.TRACKS[id]["nom"]), func(): _jukebox_play(tid)])
+	opts.append(["Au hasard", func(): _jukebox_next()])
+	opts.append(["Fermer", func(): pass])
+	_event_dialog("♪ Le juke-box", "Sur la platine : %s\n\nQuel disque veux-tu passer ?" % audio.track_name(), opts)
+
+
+func _jukebox_play(id: String) -> void:
+	audio.play_track(id)
+	satisfaction = minf(1.0, satisfaction + 0.01)
+	show_banner("♪ Le juke-box joue " + audio.track_name())
 
 
 func _jukebox_next() -> void:

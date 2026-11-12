@@ -628,7 +628,7 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.0, 46.0]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 46.0]]))
 	# réverbères
 	for lx in range(-42, 46, 12):
 		if absf(lx - cx) > 5.0:

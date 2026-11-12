@@ -7,6 +7,7 @@ var main                  # script principal (main.gd)
 var kind := "passant"     # passant, barman, serveuse, pianiste, ouvrier, flic, hotesse, garde
 var ctype := "ouvrier"    # type de client : ouvrier, gangster, chic
 var speed := 1.3          # mètres par seconde (à vitesse x1)
+var climb := false        # suit aussi la hauteur des points (escalier de l'étage)
 var path: Array[Vector3] = []
 var state := "walk"       # walk, to_seat, wait_order, drinking, leaving, idle, work, deliver, return
 var seat = ""             # clé de la place occupée (vide = aucune)
@@ -319,6 +320,11 @@ func _walk(dt: float) -> void:
 	to.y = 0.0
 	var dist := to.length()
 	var step := speed * dt
+	if climb:
+		if dist <= step or dist < 0.001:
+			position.y = target_pos.y
+		else:
+			position.y += (target_pos.y - position.y) * step / dist
 	if dist <= step:
 		position = Vector3(target_pos.x, position.y, target_pos.z)
 		path.remove_at(0)

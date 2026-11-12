@@ -112,6 +112,14 @@ var save_path := "user://sauvegarde_1.json"
 var in_title := false
 var options := {}
 var bar_ext := false                 # salle agrandie (ancienne mercerie)
+var etage := false                   # le premier étage de Joe's (salle en plus, escalier extérieur)
+var etage_view := false
+var etage_node: Node3D
+var etage_stairs: Node3D
+var _etage_vis_t := 0.0
+const ETAGE_Y := 4.2
+const ETAGE_STAIR_X := 6.75
+const ETAGE_TABLES := [Vector2(-4.0, -1.6), Vector2(-0.6, -1.6), Vector2(2.8, -1.6), Vector2(-4.0, 2.2), Vector2(-0.6, 2.2), Vector2(2.8, 2.2)]
 var cave_ext := false                # cave voûtée sous la mercerie
 var bar_left_wall: MeshInstance3D
 var cave_left_wall: MeshInstance3D
@@ -355,6 +363,7 @@ func _ready() -> void:
 	_build_backlots()
 	_build_annex()
 	_build_extensions()
+	_build_etage()
 	_build_casino()
 	_build_stage()
 	_apply_decor()
@@ -1338,11 +1347,18 @@ func _rebuild_seats() -> void:
 			var wp := center + off.rotated(Vector3.UP, o["rot"] * PI / 2.0)
 			var key := "t%d_%d" % [o["id"], i]
 			new_seats[key] = {"pos": Vector3(wp.x, 0, wp.z), "taken": keep.get(key, null)}
+	if etage:
+		for ti in ETAGE_TABLES.size():
+			var tp: Vector2 = ETAGE_TABLES[ti]
+			var offs := [Vector2(-0.75, 0), Vector2(0.75, 0), Vector2(0, -0.75), Vector2(0, 0.75)]
+			for oi in 4:
+				var key2 := "u%d_%d" % [ti, oi]
+				new_seats[key2] = {"pos": Vector3(tp.x + offs[oi].x, ETAGE_Y, -7.0 + tp.y + offs[oi].y), "taken": keep.get(key2, null)}
 	seats = new_seats
 
 
 func _update_prestige() -> void:
-	prestige = (2 if bar_ext else 0) + decor_prestige() - mini(3, glass_broken_count())
+	prestige = (2 if bar_ext else 0) + (2 if etage else 0) + decor_prestige() - mini(3, glass_broken_count())
 	for o in placed:
 		prestige += int(D.PLACEABLES[o["type"]].get("prestige", 0))
 
@@ -1755,6 +1771,9 @@ func _build_camera() -> void:
 
 func set_level(l: int) -> void:
 	view_level = l
+	etage_view = false
+	if etage_node != null and is_instance_valid(etage_node):
+		etage_node.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
 		cam_bounds = Rect2(-45.0, -42.0, 90.0, 60.0)
 		if absf(cam_pivot.position.x) > 60.0:
@@ -2055,6 +2074,10 @@ func _process(delta: float) -> void:
 	_cabaret_anim(delta * speed_mult)
 	_arrival_process(delta * speed_mult)
 	_update_prod_alerts(delta)
+	_etage_vis_t += delta
+	if _etage_vis_t > 0.25:
+		_etage_vis_t = 0.0
+		_etage_visibility()
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -2381,7 +2404,11 @@ func on_person_arrived(p) -> void:
 					seats[s]["taken"] = p
 					p.seat = s
 					p.state = "to_seat"
-					p.go([door_front, door_in, seats[s]["pos"]])
+					p.climb = true
+					if s.begins_with("u"):
+						p.go(_etage_up_path() + [seats[s]["pos"]])
+					else:
+						p.go([door_front, door_in, seats[s]["pos"]])
 					today["clients"] += 1
 					return
 				p.go([p.exit_point])
@@ -2428,7 +2455,7 @@ func _serve(gdt: float) -> void:
 			var c = s["client"]
 			if not (is_instance_valid(c) and c.state == "wait_order"):
 				continue
-			var at_table: bool = not String(c.seat).begins_with("c")
+			var at_table: bool = not String(c.seat).begins_with("c") and not String(c.seat).begins_with("u")
 			var w = _idle_waitress() if at_table else null
 			if w != null:
 				w.state = "deliver"
@@ -2524,7 +2551,10 @@ func _client_leaves(c) -> void:
 	c.seat = ""
 	c.sit(false)
 	c.state = "leaving"
-	c.go([door_in, door_front, c.exit_point])
+	if c.position.y > 2.0:
+		c.go(_etage_down_path() + [c.exit_point])
+	else:
+		c.go([door_in, door_front, c.exit_point])
 
 
 func _remove(p) -> void:
@@ -3661,7 +3691,7 @@ func _send_bar_client_to_salon(c) -> void:
 	c.state = "to_salon"
 	salon_pending += 1
 	var z := D.ANNEX_Z
-	c.go([Vector3(2.8, 0, -12.3), Vector3(2.8, 0, -13.8), Vector3(2.0, 0, z + 1.4), Vector3(2.0, 0, z + 0.4)])
+	c.go((_etage_down_path() if c.position.y > 2.0 else []) + [Vector3(2.8, 0, -12.3), Vector3(2.8, 0, -13.8), Vector3(2.0, 0, z + 1.4), Vector3(2.0, 0, z + 0.4)])
 
 
 func _salon_enter(p) -> void:
@@ -5754,6 +5784,137 @@ func _build_extensions() -> void:
 			P.cyl(c, 0.4, 0.9, Vector3(-11.4, y + 0.45, -12.2 + i * 0.95), P.tmat(Color(0.42, 0.3, 0.2), "planche", 1.0))
 
 
+# ------------------------------------------------------------------ le premier étage
+
+func etage_price() -> float:
+	return snappedf(900.0 * era_price_mult(), 10.0)
+
+
+func buy_etage() -> void:
+	if etage or money < etage_price():
+		return
+	money -= etage_price()
+	book("achats", -etage_price())
+	etage = true
+	xp_gain("investissement")
+	_build_etage()
+	_rebuild_seats()
+	_update_prestige()
+	if ui.has("lvl_up"):
+		ui["lvl_up"].visible = true
+	show_etage()
+	show_banner("Joe's a maintenant un étage : 24 places de plus, et un comptoir rien que pour lui. On y monte par l'escalier extérieur.")
+	_refresh_office()
+
+
+func show_etage() -> void:
+	if not etage:
+		return
+	set_level(0)
+	etage_view = true
+	if etage_node != null:
+		etage_node.visible = true
+	cam_target_y = ETAGE_Y
+	cam_pivot.position.x = 0.0
+	cam_pivot.position.z = -6.0
+	if ui.has("lvl0"):
+		ui["lvl0"].button_pressed = false
+	show_banner("Premier étage de Joe's")
+
+
+func _etage_up_path() -> Array:
+	return [Vector3(ETAGE_STAIR_X, 0, 0.3), Vector3(ETAGE_STAIR_X, ETAGE_Y, -5.6), Vector3(5.2, ETAGE_Y, -5.6)]
+
+
+func _etage_down_path() -> Array:
+	return [Vector3(5.2, ETAGE_Y, -5.6), Vector3(ETAGE_STAIR_X, ETAGE_Y, -5.6), Vector3(ETAGE_STAIR_X, 0, 0.3)]
+
+
+func _etage_visibility() -> void:
+	# les clients de l'étage ne se voient que quand on regarde l'étage (sinon ils flotteraient au-dessus du bar)
+	if not etage:
+		return
+	for p in people:
+		if is_instance_valid(p):
+			var up: bool = p.position.y > 2.6
+			p.visible = etage_view if up else true
+	if not etage_view and cam_target_y > 0.0 and view_level == 0:
+		cam_target_y = 0.0
+
+
+func _build_etage() -> void:
+	for n in [etage_node, etage_stairs]:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	etage_node = null
+	etage_stairs = null
+	if not etage:
+		return
+	var brick := P.tmat(Color(0.62, 0.33, 0.25), "brique")
+	var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
+	var wood := P.mat(Color(0.3, 0.17, 0.08), 0.5)
+	var iron := P.metal(Color(0.12, 0.12, 0.13), 0.5)
+	# l'escalier extérieur en fer, le long du mur de droite (toujours visible)
+	etage_stairs = Node3D.new()
+	level0.add_child(etage_stairs)
+	var steps := 14
+	for i in steps:
+		var z := 0.0 - i * (5.6 / steps)
+		var y := (i + 1) * (ETAGE_Y / steps)
+		P.box(etage_stairs, Vector3(1.0, 0.06, 0.38), Vector3(ETAGE_STAIR_X, y - 0.03, z - 0.2), iron)
+		P.box(etage_stairs, Vector3(0.04, 0.9, 0.04), Vector3(ETAGE_STAIR_X + 0.5, y + 0.45, z - 0.2), iron)
+	var rail := P.box(etage_stairs, Vector3(0.05, 0.05, 7.1), Vector3(ETAGE_STAIR_X + 0.5, ETAGE_Y / 2.0 + 0.9, -2.8), iron)
+	rail.rotation.x = atan2(ETAGE_Y, 5.6)
+	for sz in [0.0, -2.8, -5.6]:
+		P.box(etage_stairs, Vector3(0.1, ETAGE_Y * (1.0 - sz / -5.6) + 0.1 if sz > -5.5 else ETAGE_Y, 0.1), Vector3(ETAGE_STAIR_X - 0.45, (ETAGE_Y * (-sz / 5.6)) / 2.0, sz), iron)
+	P.box(etage_stairs, Vector3(1.3, 0.08, 1.2), Vector3(ETAGE_STAIR_X, ETAGE_Y - 0.04, -6.1), iron)
+	P.box(etage_stairs, Vector3(0.1, ETAGE_Y, 0.1), Vector3(ETAGE_STAIR_X + 0.6, ETAGE_Y / 2.0, -6.6), iron)
+	# la salle du premier (visible seulement quand on y monte)
+	var e := Node3D.new()
+	e.position = Vector3(0, ETAGE_Y, -7.0)
+	e.visible = etage_view
+	level0.add_child(e)
+	etage_node = e
+	P.box(e, Vector3(12.2, 0.25, 12.2), Vector3(0, -0.12, 0), P.mat(Color(0.2, 0.12, 0.07)))
+	P.box(e, Vector3(12, 0.06, 12), Vector3(0, 0.03, 0), P.tmat(Color(0.48, 0.3, 0.16), "planche", 1.6, 0.55))
+	P.box(e, Vector3(12, 3.4, 0.3), Vector3(0, 1.7, -6.0), brick)
+	P.box(e, Vector3(0.3, 3.4, 12), Vector3(-6.0, 1.7, 0), brick)
+	P.box(e, Vector3(0.3, 0.6, 9.8), Vector3(6.0, 0.3, 1.1), low)
+	P.box(e, Vector3(0.3, 0.6, 1.0), Vector3(6.0, 0.3, -5.5), low)
+	P.box(e, Vector3(12, 0.6, 0.3), Vector3(0, 0.3, 6.0), low)
+	for wx in [-4.0, -1.0, 2.0, 5.0]:
+		P.box(e, Vector3(1.2, 1.5, 0.06), Vector3(wx, 1.9, -5.83), P.emissive(Color(0.95, 0.8, 0.5), 0.6))
+	# comptoir du premier, étagères, un barman
+	P.box(e, Vector3(4.0, 1.1, 0.8), Vector3(-3.4, 0.55, -4.4), wood)
+	P.box(e, Vector3(4.1, 0.08, 0.9), Vector3(-3.4, 1.12, -4.4), P.mat(Color(0.15, 0.1, 0.05), 0.3))
+	for s in 2:
+		P.box(e, Vector3(4.0, 0.05, 0.35), Vector3(-3.4, 1.7 + s * 0.6, -5.75), wood)
+		for b in 10:
+			P.cyl(e, 0.06, 0.3, Vector3(-5.2 + b * 0.4, 1.88 + s * 0.6, -5.75), P.emissive([Color(0.6, 0.35, 0.1), Color(0.2, 0.45, 0.2), Color(0.75, 0.75, 0.7)][b % 3], 0.35))
+	var bm = PERSON.new()
+	e.add_child(bm)
+	bm.setup(self, "barman", Color(0.92, 0.9, 0.85), Color(0.1, 0.1, 0.1), "none")
+	bm.state = "idle"
+	bm.position = Vector3(-3.4, 0.06, -5.1)
+	# tables rondes et chaises
+	for tp in ETAGE_TABLES:
+		P.cyl(e, 0.55, 0.06, Vector3(tp.x, 0.78, tp.y), wood)
+		P.cyl(e, 0.07, 0.76, Vector3(tp.x, 0.38, tp.y), wood)
+		P.box(e, Vector3(0.12, 0.14, 0.12), Vector3(tp.x, 0.88, tp.y), P.emissive(Color(1.0, 0.8, 0.45), 1.5))
+		for off in [Vector2(-0.75, 0), Vector2(0.75, 0), Vector2(0, -0.75), Vector2(0, 0.75)]:
+			P.box(e, Vector3(0.4, 0.06, 0.4), Vector3(tp.x + off.x, 0.45, tp.y + off.y), P.mat(Color(0.5, 0.1, 0.08), 0.6))
+			P.cyl(e, 0.03, 0.45, Vector3(tp.x + off.x, 0.22, tp.y + off.y), wood)
+	# lumières et plantes
+	for lp in [Vector3(-2.5, 2.9, -1.0), Vector3(2.5, 2.9, 2.0)]:
+		P.light(e, lp, 7.0, Color(1.0, 0.7, 0.4), 1.4)
+		P.cyl(e, 0.25, 0.15, lp + Vector3(0, 0.2, 0), P.emissive(Color(1, 0.75, 0.4), 2.0))
+	for pp in [Vector3(-5.4, 0, 5.3), Vector3(5.3, 0, 5.3)]:
+		P.cyl(e, 0.2, 0.4, pp + Vector3(0, 0.2, 0), P.mat(Color(0.7, 0.65, 0.58)))
+		P.sphere(e, 0.38, pp + Vector3(0, 0.7, 0), P.mat(Color(0.15, 0.35, 0.15), 0.9))
+	var sg := P.label(e, "AU PREMIER", Vector3(0, 3.0, -5.8), 60, Color(1.0, 0.8, 0.45))
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+
+
 func buy_bar_ext() -> void:
 	if bar_ext or money < D.BAR_EXT_PRICE:
 		return
@@ -6482,7 +6643,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6564,6 +6725,7 @@ func load_game() -> bool:
 	daily_news_on = bool(d.get("news_on", true))
 	advisor_on = bool(d.get("advisor_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
+	etage = bool(d.get("etage", false))
 	cave_ext = bool(d.get("cave_ext", false)) and bar_ext
 	var dec_d = d.get("decor", {})
 	if typeof(dec_d) == TYPE_DICTIONARY:
@@ -6878,9 +7040,12 @@ func _build_ui() -> void:
 	tools.add_child(hb)
 	ui["lvl0"] = _btn("Bar", func(): set_level(0), 15)
 	ui["lvl1"] = _btn("Sous-sol (Tab)", func(): set_level(1), 15)
+	ui["lvl_up"] = _btn("Étage", show_etage, 15)
+	ui["lvl_up"].visible = etage
 	for k in ["lvl0", "lvl1"]:
 		ui[k].toggle_mode = true
 		hb.add_child(ui[k])
+	hb.add_child(ui["lvl_up"])
 	hb.add_child(_btn("Entrepôt", focus_warehouse, 15))
 	ui["speak_btn"] = _btn("Speakeasies ▸", cycle_speakeasy, 15)
 	ui["speak_btn"].visible = false
@@ -7675,6 +7840,13 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			box.add_child(_wrap("Agrandit le sous-sol de six mètres : de la place pour d'autres alambics et cuves, et +%d places de réserve." % D.CAVE_EXT_CAPACITY, 12, MUTED))
 		else:
 			box.add_child(_lbl("Cave voûtée : creusée (+%d places de réserve)." % D.CAVE_EXT_CAPACITY, 15))
+	if not etage:
+		var eb := _btn("Ajouter un étage à Joe's · %s" % _usd(etage_price()), buy_etage, 16)
+		eb.disabled = money < etage_price()
+		box.add_child(eb)
+		box.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus, un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
+	else:
+		box.add_child(_lbl("Premier étage : 24 places en plus (bouton « Étage » pour le voir).", 15))
 	if annex_level == 0:
 		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
 		ab.disabled = money < D.ANNEX_PRICE

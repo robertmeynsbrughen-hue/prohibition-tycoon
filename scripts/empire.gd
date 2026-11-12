@@ -3680,7 +3680,7 @@ func _visible() -> bool:
 
 const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
-	["hommes", "Hommes de main", [["hommes", "Hommes"], ["lieutenants", "Lieutenants"], ["marche", "Armurerie (marché noir)"]]],
+	["hommes", "Hommes de main", [["hommes", "Hommes"], ["coups", "Coups & activités"], ["lieutenants", "Lieutenants"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
@@ -3774,6 +3774,8 @@ func refresh() -> void:
 			main.traf.tab(c)
 		"annees40":
 			main.f40.tab(c)
+		"coups":
+			main.coups.tab(c)
 		"dynastie":
 			main.dyn.tab(c)
 		"garage":

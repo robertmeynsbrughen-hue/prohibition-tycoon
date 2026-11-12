@@ -688,3 +688,11 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 - **Collection du Parrain (1936-1961)** : Delahaye 135, Talbot-Lago « Goutte d'eau », Jaguar XK120, Cadillac Eldorado 1953, Mercedes 300 SL, Rolls-Royce Silver Cloud, Ferrari 250 GT, Cadillac Biarritz 1959, Lincoln Continental 1961 — toutes utilisables pour l'arrivée du matin.
 - **Armes** : Colt Python, S&W Model 29, High Standard .22 à silencieux, Ithaca 37, M14, AR-15/M16 (automatique), gilet pare-balles en nylon.
 - **Juke-box** : « West Side Twist » à partir de 1960. **Villes** : tours de verre et d'acier dès 1960, mises à jour à chaque nouvelle décennie.
+
+### Coups & activités (Famille → Hommes de main → Coups & activités)
+- **Voitures volées sur commande** : des clients commandent un modèle de l'époque (★ à ★★★ selon la rareté) ; un homme libre la vole en un jour. Livrer au client, démonter (mieux avec le Garage Hudson) ou la garder pour la famille.
+- **Courses clandestines** sur Lake Shore Drive : une voiture du garage (récente et gonflée = plus rapide), trois mises possibles, course truquée en option. Risque d'accident.
+- **Braquages préparés** : bijouterie, fourgon blindé, banque, coffre de l'hippodrome (1940). Repérage, perceur, plans, voiture de fuite : une étape par jour, puis on frappe.
+- **Juke-box et flippers** (dès 1934, flippers en 1947) dans les 60 bars indépendants de Chicago, contre un concurrent qui te prend des bars.
+- **Contrebande de cigarettes** (dès 1935) : trois routes du Sud vers le Nord, escorte pour réduire le risque.
+- **Club de boxe** : trois jeunes boxeurs à faire monter ; au rang 5, le grand match (gagner pour la gloire, ou se coucher pour un gros pari).

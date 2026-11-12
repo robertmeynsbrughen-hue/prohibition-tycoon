@@ -68,7 +68,7 @@ func setup(parent: Control, e, m, c: String) -> void:
 	dist.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(dist)
 	dist.draw.connect(_draw_dist)
-	dist.gui_input.connect(_input)
+	dist.gui_input.connect(_on_map_input)
 	dist.mouse_exited.connect(_unhover)
 	var tm := Timer.new()
 	tm.wait_time = 0.05
@@ -210,7 +210,7 @@ func _hit(p: Vector2) -> String:
 	return ""
 
 
-func _input(ev: InputEvent) -> void:
+func _on_map_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion:
 		var h := _hit((ev as InputEventMouseMotion).position)
 		if h != hover:
@@ -226,7 +226,7 @@ func _input(ev: InputEvent) -> void:
 
 func _unhover() -> void:
 	hover = ""
-	if dist != null:
+	if dist != null and is_instance_valid(dist):
 		dist.queue_redraw()
 
 

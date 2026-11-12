@@ -1931,6 +1931,9 @@ func _speakeasies_day() -> float:
 			main.heat = minf(100.0, main.heat + 1.2 * main.heat_mult() * (1.0 + 0.2 * speak_lvl(k, "places")))
 			if speak_lvl(k, "prestige") >= 2:
 				main.reputation = minf(1.5, float(main.reputation) + 0.004)
+		districts[k]["rev"] = rev * (1.0 - D.LICENSE_TAX) if legal else rev     # bilan du jour, pour le Bureau
+		districts[k]["vendu"] = sold
+		districts[k]["demande"] = demand
 		if sold < demand:
 			_log("Rupture au %s de %s : %d / %d bouteilles vendues." % [bar_word(k), E.DISTRICTS[k]["nom"], sold, demand])
 		# 2) réapprovisionnement jusqu'aux quantités voulues (le capo de la ville peut s'en charger)

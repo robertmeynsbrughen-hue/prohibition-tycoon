@@ -7002,6 +7002,76 @@ func wholesale_price(sp: String) -> float:
 	return snappedf(base * era_price_mult() * wholesale_rate * tolerance() * mod("grossiste") / mod("tolerance") * float(quality[sp]), 0.05)
 
 
+func _office_bars(box: VBoxContainer) -> void:
+	# synthèse de tous les speakeasys et bars légaux : revenus de la veille, ventes, stock et commandes
+	box.add_child(_lbl("Tous tes bars et speakeasys", 20, GOLD))
+	var list: Array = empire.bars()
+	if list.is_empty():
+		box.add_child(_wrap("Tu n'as encore aucun speakeasy : prends un quartier sur la carte (Famille) et ouvres-y un bar.", 13, MUTED))
+		return
+	list.sort_custom(func(a, b): return String(empire.city_of(a)) + String(a) < String(empire.city_of(b)) + String(b))
+	var tot_rev := 0.0
+	var tot_sold := 0
+	var tot_dem := 0
+	var tot_stock := 0
+	var ruptures := 0
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 8)
+	for hc in [["Quartier", 230], ["Ville", 120], ["Type", 120], ["Revenu (veille)", 120], ["Ventes / demande", 130], ["Stock", 260], ["Gestion", 110]]:
+		head.add_child(_fixed(_lbl(String(hc[0]), 13, GOLD), float(hc[1])))
+	box.add_child(head)
+	box.add_child(HSeparator.new())
+	for k in list:
+		var dk: Dictionary = empire.districts[k]
+		var legal: bool = empire.is_legal_bar(k)
+		var rev := float(dk.get("rev", 0.0))
+		var sold := int(dk.get("vendu", 0))
+		var dem := int(dk.get("demande", 0))
+		var stock: Dictionary = empire.speak_stock(k)
+		var cible: Dictionary = empire.speak_target(k)
+		var parts := []
+		var st_n := 0
+		for sp in D.SPIRITS:
+			var n := int(stock.get(sp, 0))
+			st_n += n
+			if n > 0 or int(cible.get(sp, 0)) > 0:
+				parts.append("%s %d/%d" % [String(D.SPIRIT_NAME[sp]).substr(0, 3).to_lower(), n, int(cible.get(sp, 0))])
+		tot_rev += rev
+		tot_sold += sold
+		tot_dem += dem
+		tot_stock += st_n
+		if dem > 0 and sold < dem:
+			ruptures += 1
+		var ups := "★".repeat(int(empire.speak_lvl(k, "prestige"))) + "+".repeat(int(empire.speak_lvl(k, "places")))
+		var who := "toi"
+		if org != null and org.manages(k):
+			who = "capo"
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		var kk: String = k
+		var nb := _btn("%s %s" % [String(ED.DISTRICTS[k]["nom"]), ups], func(): _goto_bar(kk), 12)
+		nb.custom_minimum_size.x = 230
+		nb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		r.add_child(nb)
+		r.add_child(_fixed(_lbl(String(ED.CITIES[empire.city_of(k)]["nom"]), 12, CREAM), 120))
+		r.add_child(_fixed(_lbl("bar légal" if legal else "speakeasy", 12, Color(0.55, 0.9, 0.5) if legal else Color(1.0, 0.7, 0.4)), 120))
+		r.add_child(_fixed(_lbl(_usd(rev), 13, Color(0.55, 0.9, 0.5) if legal else Color(1.0, 0.7, 0.4)), 120))
+		r.add_child(_fixed(_lbl("%d / %d" % [sold, dem], 13, Color(1, 0.5, 0.4) if dem > 0 and sold < dem else CREAM), 130))
+		r.add_child(_fixed(_lbl(", ".join(parts) if not parts.is_empty() else "vide", 11, MUTED if st_n > 0 else Color(1, 0.5, 0.4)), 260))
+		r.add_child(_fixed(_lbl(who, 12, GOLD if who == "capo" else MUTED), 110))
+		box.add_child(r)
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("Total : %d bars · %s hier · %d / %d bouteilles vendues · %d bouteilles en stock · %d en rupture" % [list.size(), _usd(tot_rev), tot_sold, tot_dem, tot_stock, ruptures], 15, GOLD))
+	box.add_child(_wrap("Stock : bouteilles en stock / quantité visée. Vert : bar légal (argent propre). Orange : speakeasy (argent sale). « capo » : le caporegime de la ville gère les commandes. Clique sur un nom pour l'ouvrir sur la carte.", 11, MUTED))
+
+
+func _goto_bar(k: String) -> void:
+	close_office()
+	empire.city = empire.city_of(k)
+	empire.sel = k
+	empire.open("carte")
+
+
 func _wh_overflow() -> void:
 	# au-delà du stock maximum, le grossiste Kaminski emporte le surplus de production
 	if not warehouse_owned or wh_max.is_empty():
@@ -8210,7 +8280,7 @@ const OFFICE_CATS := [
 	["production", "Production", [["production", "Alambics"]]],
 	["equipe", "Équipe & scène", [["personnel", "Personnel"], ["cabaret", "Cabaret"]]],
 	["salle", "La salle", [["decor", "Décoration"], ["pub", "Publicité"]]],
-	["argent", "Argent & affaires", [["finances", "Finances"], ["marque", "Marque"]]],
+	["argent", "Argent & affaires", [["finances", "Finances"], ["bars", "Bars & speakeasys"], ["marque", "Marque"]]],
 	["ameliorations", "Améliorations", [["batiments", "Bâtiments"], ["commerces", "Commerces & usines"], ["quartier", "Quartier & charité"]]],
 ]
 var office_last := {}
@@ -8313,6 +8383,8 @@ func _refresh_office() -> void:
 			com.tab(box)
 		"marque":
 			brand.tab(box)
+		"bars":
+			_office_bars(box)
 	_decorate(box)
 
 

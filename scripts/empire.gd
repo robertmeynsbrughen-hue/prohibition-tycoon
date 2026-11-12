@@ -3366,24 +3366,17 @@ func _build_ui() -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
-	for t in [["carte", "Carte (M)"], ["hommes", "Hommes de main"], ["boss", "Le Boss (K)"], ["marche", "Marché noir"], ["finances", "Argent sale & fédéraux"]]:
-		var tid: String = t[0]
-		var b = main._btn(t[1], func(): open(tid), 15)
-		b.toggle_mode = true
-		ui["tab_" + tid] = b
-		h.add_child(b)
 	h.add_child(main._btn("✕", close, 15))
 	v.add_child(h)
+	# 5 catégories (onglets principaux) et leurs sous-onglets
+	var h1 := HBoxContainer.new()
+	h1.add_theme_constant_override("separation", 2)
+	v.add_child(h1)
+	ui["fam_main"] = h1
 	var h2 := HBoxContainer.new()
-	h2.add_theme_constant_override("separation", 8)
-	h2.alignment = BoxContainer.ALIGNMENT_END
-	for t2 in [["reseau", "Corruption & élections"], ["contrebande", "Contrebande"], ["lieutenants", "Lieutenants"], ["diplomatie", "Diplomatie"], ["affaires", "Affaires (après 1933)"], ["garage", "Garage"], ["trafics", "Trafics"], ["dynastie", "Famille et Commission"], ["parrain", "Compte du Parrain"]]:
-		var tid2: String = t2[0]
-		var b2 = main._btn(t2[1], func(): open(tid2), 15)
-		b2.toggle_mode = true
-		ui["tab_" + tid2] = b2
-		h2.add_child(b2)
+	h2.add_theme_constant_override("separation", 6)
 	v.add_child(h2)
+	ui["fam_sub"] = h2
 	v.add_child(HSeparator.new())
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3431,6 +3424,47 @@ func _visible() -> bool:
 	return ui.has("win") and ui["win"].visible
 
 
+const FAM_CATS := [
+	["carte", "Carte (M)", [["carte", "Carte"]]],
+	["hommes", "Hommes de main", [["hommes", "Hommes"], ["lieutenants", "Lieutenants"], ["marche", "Armurerie (marché noir)"]]],
+	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"]]],
+	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["affaires", "Affaires (après 1933)"]]],
+	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"]]],
+]
+var fam_last := {}
+
+
+func _fam_cat(t: String) -> Array:
+	for c in FAM_CATS:
+		for st in c[2]:
+			if st[0] == t:
+				return c
+	return FAM_CATS[0]
+
+
+func _fam_main(cid: String) -> void:
+	for c in FAM_CATS:
+		if c[0] == cid:
+			open(String(fam_last.get(cid, c[2][0][0])))
+
+
+func _fam_tabs() -> void:
+	var cat := _fam_cat(tab)
+	fam_last[cat[0]] = tab
+	var mrow: HBoxContainer = ui["fam_main"]
+	for ch in mrow.get_children():
+		ch.queue_free()
+	var mains := []
+	for c in FAM_CATS:
+		mains.append([c[0], c[1]])
+	main._tab_strip(mrow, mains, String(cat[0]), _fam_main, "MainTab", 17)
+	var srow: HBoxContainer = ui["fam_sub"]
+	for ch2 in srow.get_children():
+		ch2.queue_free()
+	srow.visible = (cat[2] as Array).size() > 1
+	main._tab_strip(srow, cat[2], tab, open, "SubTab", 14)
+
+
 func open(t: String) -> void:
 	tab = t
 	ui["win"].visible = true
@@ -3454,8 +3488,7 @@ func refresh() -> void:
 	sync_guard_guns()
 	if not _visible():
 		return
-	for k in ["carte", "hommes", "boss", "marche", "finances", "reseau", "contrebande", "lieutenants", "diplomatie", "affaires", "garage"]:
-		ui["tab_" + k].button_pressed = tab == k
+	_fam_tabs()
 	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
 	var c: VBoxContainer = ui["content"]
 	for ch in c.get_children():
@@ -3489,6 +3522,7 @@ func refresh() -> void:
 			_tab_garage(c)
 		"finances":
 			_tab_finances(c)
+	main._decorate(c)
 
 
 func _sb(bg: Color, border: Color, bw := 2) -> StyleBoxFlat:

@@ -6529,7 +6529,100 @@ func _panel(parent: Node) -> PanelContainer:
 	return p
 
 
+func _sbox(bg: Color, border: Color, bw := 1, radius := 5, mx := 10.0, my := 5.0) -> StyleBoxFlat:
+	var x := StyleBoxFlat.new()
+	x.bg_color = bg
+	x.border_color = border
+	x.set_border_width_all(bw)
+	x.set_corner_radius_all(radius)
+	x.content_margin_left = mx
+	x.content_margin_right = mx
+	x.content_margin_top = my
+	x.content_margin_bottom = my
+	return x
+
+
+func _ui_theme() -> Theme:
+	# thème commun à tous les menus : boutons sombres à liseré doré, onglet actif doré, barres fines
+	var t := Theme.new()
+	var cream := Color(0.93, 0.89, 0.78)
+	var dark := Color(0.12, 0.08, 0.04)
+	var gold := Color(0.85, 0.68, 0.32)
+	for ty in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", ty, _sbox(Color(0.17, 0.12, 0.08, 0.96), Color(0.5, 0.39, 0.19)))
+		t.set_stylebox("hover", ty, _sbox(Color(0.27, 0.2, 0.11, 0.98), gold))
+		t.set_stylebox("pressed", ty, _sbox(gold, Color(1.0, 0.86, 0.5)))
+		t.set_stylebox("hover_pressed", ty, _sbox(gold.lightened(0.1), Color(1.0, 0.9, 0.6)))
+		t.set_stylebox("disabled", ty, _sbox(Color(0.12, 0.1, 0.08, 0.7), Color(0.28, 0.23, 0.15)))
+		t.set_stylebox("focus", ty, StyleBoxEmpty.new())
+		t.set_color("font_color", ty, cream)
+		t.set_color("font_hover_color", ty, Color(1.0, 0.95, 0.82))
+		t.set_color("font_pressed_color", ty, dark)
+		t.set_color("font_hover_pressed_color", ty, dark)
+		t.set_color("font_disabled_color", ty, Color(0.48, 0.42, 0.34))
+	# onglets principaux : un peu plus grands
+	t.set_type_variation("MainTab", "Button")
+	t.set_stylebox("normal", "MainTab", _sbox(Color(0.14, 0.1, 0.06, 0.0), Color(0, 0, 0, 0), 0, 6, 14.0, 7.0))
+	t.set_stylebox("hover", "MainTab", _sbox(Color(0.25, 0.18, 0.1, 0.9), Color(0, 0, 0, 0), 0, 6, 14.0, 7.0))
+	var tab_on: StyleBoxFlat = _sbox(Color(0.23, 0.16, 0.08, 1.0), gold, 0, 6, 14.0, 7.0)
+	tab_on.border_width_bottom = 3
+	t.set_stylebox("pressed", "MainTab", tab_on)
+	t.set_stylebox("hover_pressed", "MainTab", tab_on)
+	t.set_color("font_color", "MainTab", Color(0.75, 0.68, 0.55))
+	t.set_color("font_pressed_color", "MainTab", Color(1.0, 0.86, 0.5))
+	t.set_color("font_hover_pressed_color", "MainTab", Color(1.0, 0.86, 0.5))
+	# sous-onglets : pastilles
+	t.set_type_variation("SubTab", "Button")
+	t.set_stylebox("normal", "SubTab", _sbox(Color(0.15, 0.11, 0.07, 0.9), Color(0.38, 0.3, 0.16), 1, 12, 12.0, 3.0))
+	t.set_stylebox("hover", "SubTab", _sbox(Color(0.26, 0.19, 0.1, 0.95), gold, 1, 12, 12.0, 3.0))
+	t.set_stylebox("pressed", "SubTab", _sbox(Color(0.55, 0.42, 0.18, 1.0), Color(1.0, 0.86, 0.5), 1, 12, 12.0, 3.0))
+	t.set_stylebox("hover_pressed", "SubTab", _sbox(Color(0.6, 0.47, 0.2, 1.0), Color(1.0, 0.9, 0.6), 1, 12, 12.0, 3.0))
+	t.set_color("font_pressed_color", "SubTab", Color(1.0, 0.95, 0.85))
+	t.set_color("font_hover_pressed_color", "SubTab", Color(1.0, 0.95, 0.85))
+	# séparateurs, barres de défilement, champs de saisie, infobulles
+	var line := StyleBoxLine.new()
+	line.color = Color(0.85, 0.68, 0.32, 0.35)
+	line.thickness = 1
+	t.set_stylebox("separator", "HSeparator", line)
+	t.set_constant("separation", "HSeparator", 10)
+	t.set_stylebox("scroll", "VScrollBar", _sbox(Color(0.1, 0.07, 0.05, 0.6), Color(0, 0, 0, 0), 0, 4, 3.0, 3.0))
+	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		t.set_stylebox(st, "VScrollBar", _sbox(gold if st != "grabber" else Color(0.6, 0.48, 0.22), Color(0, 0, 0, 0), 0, 4, 3.0, 3.0))
+	t.set_stylebox("normal", "LineEdit", _sbox(Color(0.1, 0.07, 0.05, 0.95), Color(0.5, 0.39, 0.19)))
+	t.set_stylebox("focus", "LineEdit", _sbox(Color(0.1, 0.07, 0.05, 0.95), gold))
+	t.set_color("font_color", "LineEdit", cream)
+	t.set_stylebox("panel", "TooltipPanel", _sbox(Color(0.1, 0.07, 0.05, 0.97), gold, 1, 5, 10.0, 6.0))
+	t.set_color("font_color", "TooltipLabel", cream)
+	t.set_color("font_color", "Label", cream)
+	return t
+
+
+func _decorate(box: Container) -> void:
+	# titres de section des menus : soulignés d'un filet doré
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0, 0, 0, 0)
+	st.border_color = Color(0.85, 0.68, 0.32, 0.45)
+	st.border_width_bottom = 1
+	st.content_margin_bottom = 3
+	st.content_margin_top = 6
+	for ch in box.get_children():
+		if ch is Label and ch.get_theme_font_size("font_size") >= 18:
+			ch.add_theme_stylebox_override("normal", st)
+
+
+func _tab_strip(parent: Control, items: Array, current: String, cb: Callable, variation := "SubTab", size := 14) -> void:
+	# rangée d'onglets : items = [[id, libellé]] ; le bouton de l'onglet courant est enfoncé
+	for it in items:
+		var iid: String = it[0]
+		var b := _btn(String(it[1]), func(): cb.call(iid), size)
+		b.toggle_mode = true
+		b.button_pressed = iid == current
+		b.theme_type_variation = variation
+		parent.add_child(b)
+
+
 func _build_ui() -> void:
+	get_tree().root.theme = _ui_theme()
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
@@ -6893,14 +6986,16 @@ func _build_ui() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	oh.add_child(spacer)
-	for tab in [["catalogue", "Catalogue"], ["production", "Production"], ["personnel", "Personnel"], ["pub", "Publicité"], ["stocks", "Stocks"], ["finances", "Finances"], ["commerces", "Commerces"], ["marque", "Marque"], ["cabaret", "Cabaret"], ["decor", "Décoration"]]:
-		var tid: String = tab[0]
-		var tb := _btn(tab[1], func(): open_office(tid), 16)
-		tb.toggle_mode = true
-		ui["tab_" + tid] = tb
-		oh.add_child(tb)
+	var omain := HBoxContainer.new()
+	omain.add_theme_constant_override("separation", 2)
+	oh.add_child(omain)
+	ui["office_main"] = omain
 	oh.add_child(_btn("✕", close_office, 16))
 	ov.add_child(oh)
+	var osub := HBoxContainer.new()
+	osub.add_theme_constant_override("separation", 6)
+	ov.add_child(osub)
+	ui["office_sub"] = osub
 	ov.add_child(HSeparator.new())
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -7188,15 +7283,56 @@ func _refresh_build_panel() -> void:
 		box.add_child(b)
 
 
+# le bureau : 5 catégories, chacune avec ses sous-onglets
+const OFFICE_CATS := [
+	["appro", "Approvisionnement", [["catalogue", "Catalogue"], ["stocks", "Stocks"]]],
+	["production", "Production", [["production", "Alambics"]]],
+	["equipe", "Équipe & scène", [["personnel", "Personnel"], ["cabaret", "Cabaret"]]],
+	["salle", "La salle", [["decor", "Décoration"], ["pub", "Publicité"]]],
+	["argent", "Argent & affaires", [["finances", "Finances"], ["commerces", "Commerces"], ["marque", "Marque"]]],
+]
+var office_last := {}
+
+
+func _office_cat(tab: String) -> Array:
+	for c in OFFICE_CATS:
+		for st in c[2]:
+			if st[0] == tab:
+				return c
+	return OFFICE_CATS[0]
+
+
 func open_office(tab: String) -> void:
 	if build_on:
 		toggle_build()
+	var cat := _office_cat(tab)
 	office_tab = tab
+	office_last[cat[0]] = tab
 	ui["office"].visible = true
-	for t in ["catalogue", "production", "personnel", "pub", "stocks", "finances", "commerces", "marque", "cabaret", "decor"]:
-		if ui.has("tab_" + t):
-			ui["tab_" + t].button_pressed = t == tab
+	_office_tabs()
 	_refresh_office()
+
+
+func _office_main(cid: String) -> void:
+	for c2 in OFFICE_CATS:
+		if c2[0] == cid:
+			open_office(String(office_last.get(cid, c2[2][0][0])))
+
+
+func _office_tabs() -> void:
+	var cat := _office_cat(office_tab)
+	var mrow: HBoxContainer = ui["office_main"]
+	for ch in mrow.get_children():
+		ch.queue_free()
+	var mains := []
+	for c in OFFICE_CATS:
+		mains.append([c[0], c[1]])
+	_tab_strip(mrow, mains, String(cat[0]), _office_main, "MainTab", 16)
+	var srow: HBoxContainer = ui["office_sub"]
+	for ch2 in srow.get_children():
+		ch2.queue_free()
+	srow.visible = (cat[2] as Array).size() > 1
+	_tab_strip(srow, cat[2], office_tab, open_office)
 
 
 func close_office() -> void:
@@ -7251,6 +7387,7 @@ func _refresh_office() -> void:
 			com.tab(box)
 		"marque":
 			brand.tab(box)
+	_decorate(box)
 
 
 func _office_catalogue(box: VBoxContainer) -> void:

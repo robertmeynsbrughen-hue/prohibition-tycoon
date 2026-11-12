@@ -613,3 +613,20 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
   - Le réappro automatique compte la marchandise encore en route.
 - **Voiture du matin** (onglet Compte du Parrain) : au hasard, la voiture du garage, ou la Rolls-Royce, l'Hispano-Suiza ou la Bugatti si elles sont dans la collection. Le choix vaut aussi pour les cortèges funèbres.
 - **Plafond des usines :** une usine ne livre pas plus que la quantité voulue du réappro automatique de l'entrepôt, plus 10 % (stock et marchandise en route compris). Le surplus reste à l'usine et le grossiste le rachète chaque jour à 10 h (60 % du prix, argent propre, déclaré aux impôts).
+
+## Menus regroupés et thème
+
+- **Thème commun** : boutons sombres à liseré doré, bouton actif doré, survol plus clair, infobulles, champs de saisie, barres de défilement fines et séparateurs dorés. Les titres de section sont soulignés d'un filet doré.
+- **Fenêtre Famille** : 5 catégories avec sous-onglets.
+  - Carte.
+  - Hommes de main : Hommes, Lieutenants, Armurerie (marché noir).
+  - Le Boss : Profil & compétences, Compte du Parrain & collection, Garage, Famille & Commission.
+  - Finances : Argent sale & fédéraux, Contrebande, Trafics, Affaires (après 1933).
+  - Politique : Corruption & élections, Diplomatie.
+- **Bureau de Joe** : 5 catégories.
+  - Approvisionnement : Catalogue, Stocks.
+  - Production.
+  - Équipe & scène : Personnel, Cabaret.
+  - La salle : Décoration, Publicité.
+  - Argent & affaires : Finances, Commerces, Marque.
+- Chaque catégorie se souvient du dernier sous-onglet ouvert.

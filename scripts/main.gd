@@ -2199,6 +2199,7 @@ func _process(delta: float) -> void:
 	_animate_decorations(delta * maxf(speed_mult, 0.5))
 	_cabaret_anim(delta * speed_mult)
 	_arrival_process(delta * speed_mult)
+	_star_process(delta * speed_mult)
 	_update_prod_alerts(delta)
 	_etage_vis_t += delta
 	if _etage_vis_t > 0.25:
@@ -3966,6 +3967,10 @@ func _hourly() -> void:
 		return
 	if int(hour()) == 15:
 		_auto_restock_wh_low()
+	if int(hour()) == 19 and cabaret and bar_ext and jrn != null and jrn.has_star() and bar_open():
+		_star_arrives()
+	if int(hour()) == 3:
+		_star_limo_leaves()
 	_wh_overflow()
 	for gd in guards:
 		gd.rotation.y = randf_range(-0.7, 0.7)
@@ -6426,6 +6431,7 @@ func buy_bar_ext() -> void:
 		return
 	money -= D.BAR_EXT_PRICE
 	bar_ext = true
+	build_backstage()
 	xp_gain("investissement")
 	_build_extensions()
 	_build_stage()
@@ -6625,6 +6631,7 @@ func buy_cabaret() -> void:
 		return
 	money -= ED.CABARET_PRICE
 	cabaret = true
+	build_backstage()
 	xp_gain("investissement")
 	_build_stage()
 	show_banner("Une scène de cabaret est montée dans la nouvelle salle ! Programme un numéro dans Bureau → Cabaret.")
@@ -6701,6 +6708,93 @@ func _cabaret_hour() -> void:
 		today["salon"] += bets
 		empire.dirty_income(bets)
 		_float_text(Vector3(-9.6, 2.6, -11.6), "Paris +%s" % _usd(bets), Color(0.6, 1, 0.5))
+
+
+# ------------------------------------------------------------------ la vedette arrive en limousine par la ruelle
+
+const STAR_PARK := Vector3(-9.5, 0, -26.3)       # la place réservée dans la ruelle O'Leary, derrière la cour
+var star_arrival := {}                         # {car, walker, phase}
+var backstage_node: Node3D                     # place de parking peinte et garde de la porte de service
+
+
+func build_backstage() -> void:
+	if backstage_node != null and is_instance_valid(backstage_node):
+		backstage_node.queue_free()
+	backstage_node = null
+	if level0 == null or not (cabaret and bar_ext):
+		return
+	var g := Node3D.new()
+	level0.add_child(g)
+	backstage_node = g
+	var paint := P.mat(Color(0.9, 0.85, 0.6), 0.5)
+	P.box(g, Vector3(6.4, 0.02, 0.12), STAR_PARK + Vector3(0, 0.02, 1.2), paint)
+	P.box(g, Vector3(6.4, 0.02, 0.12), STAR_PARK + Vector3(0, 0.02, -1.2), paint)
+	P.box(g, Vector3(0.12, 0.02, 2.5), STAR_PARK + Vector3(-3.2, 0.02, 0), paint)
+	P.box(g, Vector3(0.12, 0.02, 2.5), STAR_PARK + Vector3(3.2, 0.02, 0), paint)
+	var l := P.label(g, "RÉSERVÉ · ARTISTES", STAR_PARK + Vector3(0, 0.05, 0), 40, Color(0.95, 0.85, 0.5))
+	l.rotation_degrees = Vector3(-90, 0, 0)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.pixel_size = 0.006
+	# le garde de la porte de service, en permanence
+	var gd = PERSON.new()
+	g.add_child(gd)
+	gd.setup(self, "garde", Color(0.035, 0.035, 0.045), Color(0.02, 0.02, 0.02), "fedora")
+	gd.state = "idle"
+	gd.speed = 0.0
+	gd.position = Vector3(1.6, 0, -14.3)
+	gd.rotation.y = PI
+	gd.set_weapon("thompson")
+
+
+func _star_arrives() -> void:
+	if not star_arrival.is_empty() or level0 == null:
+		return
+	var car: Node3D = P.cadillac(level0, Vector3(-62.0, 0, STAR_PARK.z), 0.0, Color(0.95, 0.94, 0.9))
+	star_arrival = {"car": car, "walker": null, "phase": "drive"}
+	show_banner("Une limousine blanche remonte la ruelle : %s arrive pour le spectacle de ce soir." % jrn.star_name())
+
+
+func _star_process(dt: float) -> void:
+	if star_arrival.is_empty():
+		return
+	var car = star_arrival.get("car")
+	if car == null or not is_instance_valid(car):
+		star_arrival = {}
+		return
+	match String(star_arrival["phase"]):
+		"drive":
+			car.position.x = move_toward(car.position.x, STAR_PARK.x, maxf(2.0, (STAR_PARK.x - car.position.x) * 0.8) * dt * 6.0)
+			if absf(car.position.x - STAR_PARK.x) < 0.05:
+				play_sfx("brake", -8.0)
+				var w = PERSON.new()
+				level0.add_child(w)
+				w.setup(self, "hotesse", Color(0.92, 0.82, 0.45), Color(0, 0, 0), "bun")
+				w.state = "vedette"
+				w.speed = 1.1
+				w.position = STAR_PARK + Vector3(0.5, 0, 1.6)
+				for v in [Vector3(-6.9, 0, -24.4), Vector3(-6.9, 0, -15.8), Vector3(-5.2, 0, -15.8), Vector3(2.8, 0, -14.2), Vector3(2.8, 0, -13.3)]:
+					w.path.append(v)
+				star_arrival["walker"] = w
+				star_arrival["phase"] = "walk"
+		"walk":
+			var w2 = star_arrival.get("walker")
+			if w2 == null or not is_instance_valid(w2) or w2.path.is_empty():
+				if w2 != null and is_instance_valid(w2):
+					w2.queue_free()
+				star_arrival["walker"] = null
+				star_arrival["phase"] = "parked"
+
+
+func _star_limo_leaves() -> void:
+	if star_arrival.is_empty():
+		return
+	var car = star_arrival.get("car")
+	if car != null and is_instance_valid(car):
+		car.queue_free()
+	var w = star_arrival.get("walker")
+	if w != null and is_instance_valid(w):
+		w.queue_free()
+	star_arrival = {}
 
 
 func _end_show() -> void:
@@ -7593,6 +7687,7 @@ func load_game() -> bool:
 			o["still"]["running"] = bool(st.get("running", false))
 			o["still"]["t"] = float(st.get("t", 0.0))
 			o["still"]["auto"] = bool(st.get("auto", true))
+	build_backstage()
 	move_cave_stock()
 	return true
 

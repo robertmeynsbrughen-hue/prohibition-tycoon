@@ -675,9 +675,15 @@ static func courtyard(n: Node3D) -> void:
 	mesh.roughness = 0.4
 	mesh.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for x in [-6.0, 6.0]:
-		box(n, Vector3(0.03, 1.5, 9), Vector3(x, 0.8, 0), mesh)
-		box(n, Vector3(0.05, 0.05, 9), Vector3(x, 1.55, 0), post)
-		box(n, Vector3(0.05, 0.05, 9), Vector3(x, 0.1, 0), post)
+		# côté gauche : un portillon ouvert (z 1,9 à 3,5) par où passent les artistes venus de la ruelle
+		var segs: Array = [[-4.5, 1.9], [3.5, 4.5]] if x < 0.0 else [[-4.5, 4.5]]
+		for sg in segs:
+			var z0: float = sg[0]
+			var z1: float = sg[1]
+			var zc := (z0 + z1) / 2.0
+			box(n, Vector3(0.03, 1.5, z1 - z0), Vector3(x, 0.8, zc), mesh)
+			box(n, Vector3(0.05, 0.05, z1 - z0), Vector3(x, 1.55, zc), post)
+			box(n, Vector3(0.05, 0.05, z1 - z0), Vector3(x, 0.1, zc), post)
 		for i in 7:
 			box(n, Vector3(0.07, 1.6, 0.07), Vector3(x, 0.8, -4.5 + i * 1.5), post)
 	var door := mat(Color(0.22, 0.12, 0.06), 0.6)

@@ -8,6 +8,7 @@ const ORIGIN := {"detroit": -1200.0, "kansas": -2600.0, "newyork": -1900.0, "nol
 
 var main
 var nodes := {}
+var _cur_city := ""
 
 
 func setup(m) -> void:
@@ -58,6 +59,7 @@ func _build(c: String) -> void:
 	main.level0.add_child(g)
 	nodes[c] = g
 	var x0: float = ORIGIN[c]
+	_cur_city = c
 	# sol, chaussée, trottoirs, marquages
 	P.box(g, Vector3(120, 0.1, 72), Vector3(x0, -0.06, -24), main.road_mat)
 	P.box(g, Vector3(110, 0.2, 3.0), Vector3(x0, 0.05, 0.4), main.walk_mat)
@@ -87,17 +89,22 @@ func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, 
 	# la base de la famille : un immeuble dont le dernier étage est une suite de luxe vue en coupe (la planque)
 	var brick := P.tmat(col, "brique")
 	var hb := h - 3.4                                   # hauteur sous la suite
-	P.box(g, Vector3(14, hb, 10), Vector3(x, hb / 2.0, -6.2), brick)
+	var bro: bool = main.empire.brothels.has(_cur_city)
+	var hm := hb - 3.3 if bro else hb                   # avec une maison close, l'étage sous la planque est vu en coupe
+	P.box(g, Vector3(14, hm, 10), Vector3(x, hm / 2.0, -6.2), brick)
 	P.box(g, Vector3(14.4, 0.3, 10.4), Vector3(x, hb + 0.15, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+	if bro:
+		P.box(g, Vector3(14.4, 0.2, 10.4), Vector3(x, hm + 0.1, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+		_brothel_floor(g, x, hm + 0.2, brick)
 	var win := P.emissive(Color(1.0, 0.82, 0.5), 0.9)
 	var fl := 0
-	while 3.6 + fl * 3.2 + 0.85 < hb - 0.2:              # seulement les étages qui tiennent sous la corniche
+	while 3.6 + fl * 3.2 + 0.85 < hm - 0.2:              # seulement les étages qui tiennent sous la corniche
 		for wx in 5:
 			P.box(g, Vector3(1.1, 1.5, 0.06), Vector3(x - 5.0 + wx * 2.5, 3.6 + fl * 3.2, -1.17), win if randf() < 0.7 else main.window_dark_mat)
 		fl += 1
 	P.box(g, Vector3(3.0, 2.6, 0.08), Vector3(x, 1.3, -1.15), P.mat(Color(0.2, 0.1, 0.05), 0.6))
 	P.box(g, Vector3(6.0, 0.15, 1.6), Vector3(x, 2.9, -0.4), P.mat(Color(0.45, 0.06, 0.06), 0.8))
-	var l := P.label(g, name, Vector3(x, hb - 0.75, -1.0), 64, neon)
+	var l := P.label(g, name, Vector3(x, hm - 0.75, -1.0), 64, neon)
 	l.modulate = Color(neon.r * 2.0, neon.g * 2.0, neon.b * 2.0)
 	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	l.no_depth_test = false
@@ -110,6 +117,89 @@ func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, 
 		p.state = "idle"
 		p.position = Vector3(x + gx, 0, 0.2)
 	_penthouse(g, x, hb + 0.3, brick)
+
+
+func rebuild(c: String) -> void:
+	if nodes.has(c):
+		var old: Node3D = nodes[c]
+		nodes.erase(c)
+		if is_instance_valid(old):
+			old.queue_free()
+	if main.empire.city_open(c):
+		_build(c)
+
+
+func _brothel_floor(g: Node3D, x: float, y: float, brick: Material) -> void:
+	# la maison close, à l'étage juste sous la planque : vue en coupe comme un hôtel de poupée
+	var wall := P.tmat(Color(0.62, 0.3, 0.3), "papier", 1.2)
+	var dark_wood := P.tmat(Color(0.32, 0.15, 0.08), "planche", 0.8, 0.35)
+	var velvet := P.mat(Color(0.55, 0.05, 0.12), 0.85)
+	var gold := P.metal(Color(0.85, 0.68, 0.3), 0.25)
+	var sheet := P.mat(Color(0.92, 0.85, 0.85), 0.8)
+	var s := Node3D.new()
+	s.position = Vector3(x, y, -6.2)
+	g.add_child(s)
+	# plancher, plafond (le sol de la planque passe au-dessus), murs
+	P.box(s, Vector3(13.6, 0.08, 9.6), Vector3(0, 0.04, 0), P.tmat(Color(0.4, 0.22, 0.12), "planche", 1.6, 0.5))
+	P.box(s, Vector3(14, 3.2, 0.3), Vector3(0, 1.6, -4.85), brick)
+	P.box(s, Vector3(13.4, 3.0, 0.04), Vector3(0, 1.6, -4.68), wall)
+	P.box(s, Vector3(0.3, 3.2, 10), Vector3(-6.85, 1.6, 0), brick)
+	P.box(s, Vector3(0.04, 3.0, 9.4), Vector3(-6.68, 1.6, 0), wall)
+	P.box(s, Vector3(0.3, 3.2, 10), Vector3(6.85, 1.6, 0), brick)
+	P.box(s, Vector3(0.04, 3.0, 9.4), Vector3(6.68, 1.6, 0), wall)
+	# façade coupée : allège basse avec rambarde dorée, et deux piliers
+	P.box(s, Vector3(14, 0.8, 0.3), Vector3(0, 0.4, 4.85), brick)
+	P.box(s, Vector3(14, 0.05, 0.08), Vector3(0, 1.1, 4.85), gold)
+	for bx in range(-6, 7, 1):
+		P.cyl(s, 0.03, 0.3, Vector3(bx, 0.95, 4.85), gold)
+	for px in [-6.85, 6.85]:
+		P.box(s, Vector3(0.3, 3.2, 0.3), Vector3(px, 1.6, 4.85), brick)
+	# trois chambres au fond, séparées par des cloisons, porte vers le couloir
+	for rx in [-4.4, 0.0, 4.4]:
+		if rx > -4.0:
+			P.box(s, Vector3(0.12, 3.0, 4.0), Vector3(rx - 2.2, 1.5, -2.7), wall)
+		P.box(s, Vector3(1.6, 0.45, 2.1), Vector3(rx - 0.5, 0.3, -3.5), sheet)
+		P.box(s, Vector3(1.7, 0.3, 2.2), Vector3(rx - 0.5, 0.15, -3.5), dark_wood)
+		P.box(s, Vector3(1.7, 0.9, 0.12), Vector3(rx - 0.5, 0.75, -4.55), dark_wood)
+		P.box(s, Vector3(1.6, 0.1, 1.2), Vector3(rx - 0.5, 0.56, -3.0), velvet)
+		P.box(s, Vector3(0.45, 0.12, 0.3), Vector3(rx - 0.5, 0.6, -4.25), sheet)
+		P.box(s, Vector3(0.45, 0.5, 0.45), Vector3(rx + 0.8, 0.25, -4.3), dark_wood)
+		P.cyl(s, 0.15, 0.25, Vector3(rx + 0.8, 0.75, -4.3), P.emissive(Color(1.0, 0.45, 0.5), 1.6))
+		P.box(s, Vector3(1.0, 1.0, 0.04), Vector3(rx + 0.6, 1.9, -4.64), P.emissive(Color(1.0, 0.75, 0.5), 0.7))
+		P.box(s, Vector3(0.3, 1.2, 0.05), Vector3(rx + 0.15, 1.9, -4.6), velvet)
+		P.box(s, Vector3(0.3, 1.2, 0.05), Vector3(rx + 1.05, 1.9, -4.6), velvet)
+		P.box(s, Vector3(0.9, 2.1, 0.06), Vector3(rx + 1.2, 1.05, -0.72), P.mat(Color(0.35, 0.08, 0.08), 0.5))
+	# cloison des chambres côté couloir
+	P.box(s, Vector3(13.4, 3.0, 0.12), Vector3(-0.0, 1.5, -0.7), wall)
+	P.box(s, Vector3(13.4, 0.1, 0.14), Vector3(0, 2.6, -0.62), gold)
+	# le salon d'accueil : banquettes rouges, petit bar, piano droit, lanternes
+	P.box(s, Vector3(3.6, 0.45, 0.9), Vector3(-3.6, 0.3, 0.0), velvet)
+	P.box(s, Vector3(3.6, 0.7, 0.2), Vector3(-3.6, 0.6, -0.4), velvet)
+	P.box(s, Vector3(0.9, 0.45, 2.4), Vector3(-6.0, 0.3, 1.8), velvet)
+	P.cyl(s, 0.45, 0.06, Vector3(-3.6, 0.6, 1.3), P.mat(Color(0.15, 0.08, 0.05), 0.2))
+	P.cyl(s, 0.06, 0.6, Vector3(-3.6, 0.3, 1.3), gold)
+	P.box(s, Vector3(2.6, 1.1, 0.7), Vector3(3.6, 0.55, 2.6), dark_wood)
+	P.box(s, Vector3(2.7, 0.06, 0.8), Vector3(3.6, 1.12, 2.6), P.mat(Color(0.12, 0.06, 0.04), 0.3))
+	for i in 6:
+		P.cyl(s, 0.05, 0.28, Vector3(2.6 + i * 0.4, 1.3, 2.6), P.emissive([Color(0.7, 0.35, 0.1), Color(0.9, 0.85, 0.6), Color(0.6, 0.1, 0.2)][i % 3], 0.5))
+	P.box(s, Vector3(1.4, 1.2, 0.5), Vector3(5.9, 0.6, 0.0), P.mat(Color(0.06, 0.04, 0.03), 0.2))
+	for lp in [Vector3(-1.5, 2.5, 1.5), Vector3(2.0, 2.5, 1.5)]:
+		P.cyl(s, 0.01, 0.5, lp + Vector3(0, 0.25, 0), gold)
+		P.sphere(s, 0.18, lp, P.emissive(Color(1.0, 0.15, 0.2), 2.5))
+	P.light(s, Vector3(0, 2.4, 1.5), 9.0, Color(1.0, 0.3, 0.4), 1.6)
+	P.light(s, Vector3(0, 2.2, -2.8), 8.0, Color(1.0, 0.45, 0.5), 1.0)
+	# les cinq filles : trois au salon, deux dans les chambres
+	var dresses := [Color(0.65, 0.05, 0.15), Color(0.35, 0.05, 0.4), Color(0.1, 0.1, 0.12), Color(0.85, 0.75, 0.6), Color(0.2, 0.3, 0.55)]
+	var spots := [[Vector3(-4.4, 0.08, 0.6), 0.2], [Vector3(-2.6, 0.08, 1.0), -0.3], [Vector3(2.4, 0.08, 1.9), 0.0], [Vector3(-3.2, 0.08, -2.0), 0.4], [Vector3(1.6, 0.08, -2.2), -0.4]]
+	for i2 in 5:
+		var h = PERSON.new()
+		s.add_child(h)
+		h.setup(main, "hotesse", dresses[i2], Color(0, 0, 0), "bun")
+		h.state = "idle"
+		h.position = spots[i2][0]
+		h.rotation.y = spots[i2][1]
+	# lanterne rouge en façade
+	P.sphere(s, 0.25, Vector3(6.4, 2.6, 5.2), P.emissive(Color(1.0, 0.08, 0.1), 3.5))
 
 
 func _penthouse(g: Node3D, x: float, y: float, brick: Material) -> void:

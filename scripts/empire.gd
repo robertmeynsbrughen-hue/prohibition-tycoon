@@ -52,7 +52,10 @@ var parrain_share := 1.0        # part de l'argent blanchi versée au compte
 var garage_view := ""           # voiture affichée dans l'aperçu du garage
 var collection: Array = []      # objets de collection achetés
 var first_bottle := {}          # la première bouteille de Joe's : {"sp", "annee", "expo"}
-var first_brew := ""            # spiritueux de la toute première fournée produite par le joueur
+var first_brew := ""
+var brothels: Array = []        # villes où la famille tient une maison close (sous la planque de l'hôtel)
+const BROTHEL_GIRLS := 5
+const BROTHEL_HEAT := 2.5       # pression ajoutée chaque jour par maison close            # spiritueux de la toute première fournée produite par le joueur
 var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
@@ -521,6 +524,10 @@ func city_lock_reason(c: String) -> String:
 func lose_city(c: String) -> void:
 	# la ville est perdue (révolution) : quartiers rendus, hommes rappelés, bars fermés
 	cities_open.erase(c)
+	if brothels.has(c):
+		brothels.erase(c)
+		if main.c3d != null:
+			main.c3d.rebuild(c)
 	for k in districts:
 		if city_of(k) == c:
 			districts[k]["owner"] = "neutre"
@@ -1774,6 +1781,9 @@ func on_day() -> String:
 		main.book("racket", rk)
 		dirty_income(rk)
 		parts.append("racket +%s" % main._usd(rk))
+	var bt := _brothels_day()
+	if bt != "":
+		parts.append(bt)
 	var cb := _city_bonus_day()
 	if cb != "":
 		parts.append(cb)
@@ -3816,6 +3826,79 @@ func _tab_map(c: VBoxContainer) -> void:
 			t2 += "anéanti"
 		var rcol: Color = rd["col"]
 		rv.add_child(main._lbl(t2, 13, rcol.lightened(0.25)))
+	_brothel_ui(c)
+
+
+# ------------------------------------------------------------------ maisons closes (une par ville entièrement tenue, sous la planque)
+
+func city_full(c: String) -> bool:
+	if not city_open(c):
+		return false
+	for k in E.DISTRICTS:
+		if city_of(k) == c and String(districts[k]["owner"]) != "joueur":
+			return false
+	return true
+
+
+func brothel_cost() -> float:
+	return snappedf(4000.0 * float(main.era_price_mult()), 10.0)
+
+
+func brothel_gain() -> float:
+	return 35.0 * float(main.era_price_mult())
+
+
+func build_brothel(c: String) -> void:
+	if c == "chicago" or brothels.has(c) or not city_full(c) or main.dirty_cash() < brothel_cost():
+		return
+	main.pay_dirty(brothel_cost())
+	main.book("salon", -brothel_cost())
+	brothels.append(c)
+	if main.c3d != null:
+		main.c3d.rebuild(c)
+	main.headline("DES DAMES À L'ÉTAGE DU %s ?" % String(E.CITIES[c]["nom"]).to_upper(), "Les voisins de l'hôtel de la famille se plaignent d'un va-et-vient nocturne inhabituel. La brigade des mœurs « surveille la situation ».")
+	main.show_banner("Maison close ouverte à %s, à l'étage sous la planque : %d filles, environ %s par jour. La pression policière montera chaque jour." % [E.CITIES[c]["nom"], BROTHEL_GIRLS, main._usd(brothel_gain() * BROTHEL_GIRLS)])
+	refresh()
+
+
+func close_brothel(c: String) -> void:
+	if not brothels.has(c):
+		return
+	brothels.erase(c)
+	if main.c3d != null:
+		main.c3d.rebuild(c)
+	main.show_banner("La maison close de %s ferme ses portes. Les filles prennent le train du soir." % E.CITIES[c]["nom"])
+	refresh()
+
+
+func _brothels_day() -> String:
+	if brothels.is_empty():
+		return ""
+	var g := 0.0
+	for c in brothels:
+		g += BROTHEL_GIRLS * brothel_gain() * randf_range(0.75, 1.25) * main.mod("salon")
+	main.heat = minf(100.0, float(main.heat) + BROTHEL_HEAT * brothels.size() * main.heat_mult())
+	main.money += g
+	main.book("salon", g)
+	dirty_income(g)
+	return "maisons closes +%s" % main._usd(g)
+
+
+func _brothel_ui(c: VBoxContainer) -> void:
+	if city == "chicago" or not city_open(city):
+		return
+	c.add_child(HSeparator.new())
+	var nm: String = E.CITIES[city]["nom"]
+	if brothels.has(city):
+		c.add_child(main._lbl("💋 Maison close de %s : %d filles, à l'étage sous la planque" % [nm, BROTHEL_GIRLS], 15, Color(1.0, 0.55, 0.7)))
+		c.add_child(main._wrap("Environ %s par jour (argent sale). Chaque maison close fait monter la pression policière de %s par jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)], 12, MUTED))
+		c.add_child(main._btn("Fermer la maison close", func(): close_brothel(city), 12))
+		return
+	var full := city_full(city)
+	var b = main._btn("Ouvrir une maison close sous la planque (%d filles) · %s" % [BROTHEL_GIRLS, main._usd(brothel_cost())], func(): build_brothel(city), 13)
+	b.disabled = not full or main.dirty_cash() < brothel_cost()
+	c.add_child(b)
+	c.add_child(main._wrap(("Une seule par ville. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED))
 
 
 func _visit_city(c: String) -> void:
@@ -4098,7 +4181,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -4139,6 +4222,10 @@ func load_data(d: Dictionary) -> void:
 	var fb_d = d.get("first_bottle", {})
 	first_bottle = fb_d if typeof(fb_d) == TYPE_DICTIONARY else {}
 	first_brew = String(d.get("first_brew", ""))
+	brothels = []
+	for bc in d.get("brothels", []):
+		if E.CITIES.has(String(bc)) and String(bc) != "chicago":
+			brothels.append(String(bc))
 	for ci in d.get("collection", []):
 		if E.COLLECTION.has(String(ci)):
 			collection.append(String(ci))

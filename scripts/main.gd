@@ -3329,6 +3329,9 @@ func _check_events() -> void:
 			events_seen.append(i)
 			if i == 1:
 				heat = minf(100.0, heat + 25.0)
+			# effets temporaires des grands événements (années 40 à 60)
+			if e.has("effets") and int(e.get("duree", 0)) > 0 and cal_days - days_from_date(dd[0], dd[1], dd[2]) < 60:
+				mods.append({"titre": String(e["titre"]).to_upper(), "until": day + int(e["duree"]), "effets": e["effets"]})
 			_newspaper(e)
 			break                                     # un seul journal à la fois
 
@@ -4127,13 +4130,16 @@ func _daily_news() -> void:
 	var bad_at := 0.9 if pol.has_contact("journaliste") else 0.8
 	var want := "bon" if roll < 0.55 else ("neutre" if roll < bad_at else "mauvais")
 	var pool := []
+	var yr := int(cal_date()[0])
 	for i in D.DAILY_NEWS.size():
-		if D.DAILY_NEWS[i]["ton"] == want and not news_recent.has(i):
+		if D.DAILY_NEWS[i]["ton"] == want and not news_recent.has(i) and _news_in_era(D.DAILY_NEWS[i], yr):
 			pool.append(i)
 	if pool.is_empty():
 		for i2 in D.DAILY_NEWS.size():
-			if D.DAILY_NEWS[i2]["ton"] == want:
+			if D.DAILY_NEWS[i2]["ton"] == want and _news_in_era(D.DAILY_NEWS[i2], yr):
 				pool.append(i2)
+	if pool.is_empty():
+		return
 	var idx: int = pool[randi() % pool.size()]
 	news_recent.append(idx)
 	while news_recent.size() > 10:
@@ -4188,6 +4194,11 @@ func _daily_news() -> void:
 	else:
 		_newspaper(paper)
 	audio.radio("Ici Radio Chicago, les nouvelles du matin. " + String(e["titre"]).capitalize() + ". " + String(e["texte"]))
+
+
+func _news_in_era(e: Dictionary, yr: int) -> bool:
+	# chaque nouvelle a sa période (« de » / « a ») : plus de ligues de tempérance en 1955
+	return yr >= int(e.get("de", 1900)) and yr <= int(e.get("a", 2100))
 
 
 func mods_text() -> String:

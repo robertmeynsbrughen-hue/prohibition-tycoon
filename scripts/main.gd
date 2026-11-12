@@ -276,6 +276,7 @@ var neon_signs: Array = []
 var lamps: Array = []
 var sun: DirectionalLight3D
 var moon: DirectionalLight3D
+var fill_light: DirectionalLight3D     # lumière d'appoint froide, à l'opposé du soleil (relief des formes low poly)
 var env: Environment
 
 # ------------------------------------------------------------------ caméra
@@ -518,13 +519,49 @@ func _build_environment() -> void:
 	env.adjustment_saturation = 0.88
 	env.adjustment_contrast = 1.06
 	env.adjustment_brightness = 1.0
+	# virage des couleurs : ombres bleu nuit, hautes lumières crème (look « carte postale » des jeux low poly)
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0.03, 0.05, 0.09))
+	grad.set_color(1, Color(1.0, 0.97, 0.9))
+	grad.add_point(0.45, Color(0.47, 0.45, 0.43))
+	var gt := GradientTexture1D.new()
+	gt.gradient = grad
+	gt.width = 256
+	env.adjustment_color_correction = gt
+	# un halo plus large et plus doux autour des néons et des réverbères
+	env.set_glow_level(1, 0.6)
+	env.set_glow_level(2, 1.0)
+	env.set_glow_level(3, 0.8)
+	env.set_glow_level(4, 0.5)
+	env.set_glow_level(5, 0.3)
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	# lumière indirecte : les couleurs des murs et des néons rebondissent un peu sur les sols
+	env.ssil_enabled = true
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.7
+	# reflets des pavés mouillés (activés seulement sous la pluie)
+	env.ssr_enabled = false
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.2
+	env.ssr_fade_out = 2.0
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.shadow_blur = 1.5
+	sun.shadow_blur = 2.0
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 1.2
+	sun.light_angular_distance = 0.6          # ombres un peu plus douces
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 220.0
 	add_child(sun)
+	fill_light = DirectionalLight3D.new()
+	fill_light.shadow_enabled = false
+	fill_light.light_color = Color(0.62, 0.72, 1.0)
+	fill_light.light_energy = 0.2
+	fill_light.light_specular = 0.0
+	add_child(fill_light)
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.55, 0.65, 1.0)
 	moon.light_energy = 0.0
@@ -2328,6 +2365,18 @@ func _day_night() -> void:
 	sun.light_energy = clampf(elev * 1.3, 0.0, 1.2) if view_level == 0 else 0.0
 	sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.55, 0.3), clampf(1.0 - elev * 2.0, 0.0, 1.0))
 	moon.light_energy = n * 0.25 if view_level == 0 else 0.0
+	# contre-jour froid à l'opposé du soleil : les faces à l'ombre gardent du relief
+	fill_light.rotation = Vector3(-0.5, sun.rotation.y + PI, 0)
+	fill_light.light_energy = (lerpf(0.22, 0.1, n) if view_level == 0 else 0.0)
+	# la pluie mouille les pavés : ils brillent et reflètent les néons
+	var wet := weather == "pluie" and view_level == 0
+	env.ssr_enabled = wet and String(options.get("qualite", "haute")) == "haute"
+	if road_mat != null:
+		road_mat.roughness = 0.32 if wet else 0.9
+	if walk_mat != null:
+		walk_mat.roughness = 0.45 if wet else 0.9
+	# les néons rayonnent davantage la nuit
+	env.glow_intensity = lerpf(0.6, 1.05, n)
 	if view_level == 1:
 		env.background_color = Color(0.02, 0.02, 0.025)
 		env.ambient_light_color = Color(0.45, 0.42, 0.4)
@@ -4829,6 +4878,7 @@ func _apply_options() -> void:
 		ui["film"].visible = bool(options["filtre"])
 	var q := String(options["qualite"])
 	env.ssao_enabled = q == "haute"
+	env.ssil_enabled = q == "haute"
 	env.glow_enabled = q != "basse"
 	sun.shadow_enabled = q != "basse"
 	get_viewport().msaa_3d = Viewport.MSAA_2X if q == "haute" else Viewport.MSAA_DISABLED

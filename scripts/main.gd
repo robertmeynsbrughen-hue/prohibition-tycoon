@@ -149,6 +149,9 @@ var brand                            # marque d'alcool légale après 1933 (bran
 var civ                              # mairie, élections et fêtes (civic.gd)
 var dyn                              # famille du boss, Commission, respectabilité (dynasty.gd)
 var boss_figure: Node3D
+var arrival := {}                     # arrivée du Parrain le matin : {car, wp, i, walker, day}
+var arrival_day := -1
+var parked_parrain: Node3D            # la voiture du Parrain garée pour la journée
 var act := ""                       # numéro programmé au cabaret
 var show_on := false
 var performers: Array = []
@@ -1867,6 +1870,7 @@ func _process(delta: float) -> void:
 	_weather_follow()
 	_animate_decorations(delta * maxf(speed_mult, 0.5))
 	_cabaret_anim(delta * speed_mult)
+	_arrival_process(delta * speed_mult)
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -2159,6 +2163,9 @@ func _free_seat() -> String:
 
 
 func on_person_arrived(p) -> void:
+	if not arrival.is_empty() and p == arrival.get("walker"):
+		_arrival_walked()
+		return
 	match p.state:
 		"walk":
 			if not p.checked_door:
@@ -5283,7 +5290,7 @@ func _build_backlots() -> void:
 		var white := P.mat(Color(0.85, 0.85, 0.8), 0.4)
 		for i in 6:
 			P.box(g, Vector3(0.1, 0.02, 4.0), Vector3(px - 5.0 + i * 2.0, 0.035, pz - 2.4), white)
-		P.box(g, Vector3(11.0, 0.6, 0.25), Vector3(px, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))
+		P.box(g, Vector3(8.1, 0.6, 0.25), Vector3(px - 1.45, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))   # entrée côté ruelle à droite
 		var cols := [Color(0.05, 0.05, 0.06), Color(0.25, 0.08, 0.06), Color(0.1, 0.18, 0.12), Color(0.15, 0.15, 0.25)]
 		for i2 in 4:
 			if randf() < 0.75:
@@ -5808,10 +5815,134 @@ func refresh_boss_figure() -> void:
 	boss_figure = null
 	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false) or empire.boss_on_mission():
 		return
+	if not arrival.is_empty() and arrival.get("walker") != null:
+		return                                         # il est en train d'arriver à pied
 	boss_figure = BC.make_person(self, empire.boss_profile())
 	level0.add_child(boss_figure)
 	boss_figure.position = Vector3(1.6, 0, 1.35)
 	boss_figure.rotation.y = 0.35
+
+
+# ================================================================== L'ARRIVÉE DU PARRAIN (chaque matin à 6 h 30)
+
+const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.35, 0.05, 0.08)],
+	"hispano": ["hispano_j12", Color(0.85, 0.8, 0.68), Color(0.42, 0.06, 0.08)],
+	"bugatti": ["bugatti_atlantic", Color(0.12, 0.2, 0.42), Color(0.12, 0.2, 0.42)]}
+
+
+func _arrival_process(dt: float) -> void:
+	if in_title or level0 == null or empire == null:
+		return
+	var h := hour()
+	# le soir, le Parrain repart : la voiture quitte le parking
+	if arrival.is_empty() and h >= 23.0 and parked_parrain != null and is_instance_valid(parked_parrain):
+		parked_parrain.queue_free()
+		parked_parrain = null
+	if arrival.is_empty() and arrival_day != day and h >= 6.5 and h < 9.0:
+		arrival_day = day
+		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission()):
+			_start_arrival()
+	if arrival.is_empty() or dt <= 0.0:
+		return
+	var car: Node3D = arrival["car"]
+	if car == null or not is_instance_valid(car):
+		_end_arrival()
+		return
+	var wp: Array = arrival["wp"]
+	var i := int(arrival["i"])
+	if i >= wp.size():
+		return                                         # la voiture est garée, le Parrain marche
+	var tgt: Vector3 = wp[i]
+	var to := tgt - car.position
+	to.y = 0.0
+	var dist := to.length()
+	var step := 8.0 * dt * (0.45 if i == wp.size() - 1 else 1.0)
+	if dist <= step:
+		car.position = tgt
+		arrival["i"] = i + 1
+		if i + 1 >= wp.size():
+			_park_and_walk()
+		return
+	var dir := to / dist
+	car.position += dir * step
+	car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
+
+
+func _start_arrival() -> void:
+	if parked_parrain != null and is_instance_valid(parked_parrain):
+		parked_parrain.queue_free()
+	parked_parrain = null
+	# une voiture de la collection si le Parrain en possède, sinon sa voiture du garage
+	var choices := []
+	for k in COLL_CARS:
+		if empire.collection.has(k):
+			choices.append(k)
+	var car: Node3D
+	var start := Vector3(62.0, 0, 6.3)
+	if choices.is_empty():
+		car = make_car(String(empire.boss_car), level0, start, PI)
+	else:
+		var cd: Array = COLL_CARS[choices[randi() % choices.size()]]
+		match String(cd[0]):
+			"rolls_phantom":
+				car = P.rolls_phantom(level0, start, PI, cd[1], cd[2])
+			"hispano_j12":
+				car = P.hispano_j12(level0, start, PI, cd[1], cd[2])
+			_:
+				car = P.bugatti_atlantic(level0, start, PI, cd[1], cd[2])
+	var wp := []
+	if parking:
+		# il passe devant Joe's, prend Maxwell Street, la ruelle, et entre au parking par derrière
+		wp = [Vector3(-18.2, 0, 6.3), Vector3(-18.2, 0, -26.6), Vector3(29.0, 0, -26.6), Vector3(29.0, 0, -20.6)]
+	else:
+		# pas de parking : il se gare le long du trottoir, devant le bar
+		wp = [Vector3(-9.5, 0, 3.0)]
+	arrival = {"car": car, "wp": wp, "i": 0, "walker": null}
+	if boss_figure != null and is_instance_valid(boss_figure):
+		boss_figure.queue_free()
+	boss_figure = null
+	show_banner("6 h 30 : le Parrain arrive%s." % (" en %s" % _coll_name(choices) if not choices.is_empty() else ""))
+
+
+func _coll_name(choices: Array) -> String:
+	return "voiture de collection" if choices.size() > 1 else String(ED.COLLECTION[choices[0]]["nom"])
+
+
+func _park_and_walk() -> void:
+	var car: Node3D = arrival["car"]
+	var w = BC.make_person(self, empire.boss_profile())
+	level0.add_child(w)
+	w.state = "parrain"
+	w.speed = 1.6
+	var path: Array[Vector3] = []
+	if parking:
+		w.position = car.position + Vector3(-1.3, 0, 0.0)
+		# il sort par l'entrée du parking, longe la ruelle, entre au Salon Rouge et traverse le bar
+		for v in [Vector3(27.7, 0, -24.3), Vector3(0.6, 0, -24.3), Vector3(0.0, 0, -23.4), Vector3(0.0, 0, -19.0), Vector3(0.0, 0, -13.0), Vector3(-0.8, 0, -7.0), Vector3(0.0, 0, -2.0), Vector3(DOOR_X, 0, STREET_Z), Vector3(1.6, 0, 1.35)]:
+			path.append(v)
+	else:
+		w.position = car.position + Vector3(0, 0, -1.3)
+		for v2 in [Vector3(DOOR_X, 0, STREET_Z), Vector3(0.0, 0, -6.0), Vector3(-1.0, 0, -12.0), Vector3(0.0, 0, -6.0), Vector3(DOOR_X, 0, STREET_Z), Vector3(1.6, 0, 1.35)]:
+			path.append(v2)
+	w.path = path
+	arrival["walker"] = w
+
+
+func _arrival_walked() -> void:
+	var w = arrival.get("walker")
+	parked_parrain = arrival.get("car")
+	arrival = {}
+	if w != null and is_instance_valid(w):
+		w.queue_free()
+	refresh_boss_figure()
+
+
+func _end_arrival() -> void:
+	var w = arrival.get("walker")
+	if w != null and is_instance_valid(w):
+		w.queue_free()
+	arrival = {}
+	refresh_boss_figure()
 
 
 func car_50s(m: String, parent: Node3D, pos: Vector3, rot: float, col: Color, col2: Color) -> Node3D:

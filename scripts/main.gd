@@ -1433,32 +1433,44 @@ const SPIRIT_COL := {"gin": Color(0.72, 0.86, 0.95), "whisky": Color(0.86, 0.5, 
 var _alert_t := 0.0
 
 
+const SHORT_RAW := {"sucre": "sucre", "mais": "maïs", "levure": "levure", "genievre": "genièvre", "charbon": "charbon", "bouteilles": "bouteilles", "melasse": "mélasse", "orge": "orge", "houblon": "houblon", "fut": "fûts"}
+
+
 func _update_prod_alerts(delta: float) -> void:
-	# messages discrets en bas à droite quand un alambic ne peut pas produire
+	# messages discrets en bas à droite, regroupés par lieu (une ligne par lieu)
 	_alert_t -= delta
 	if _alert_t > 0.0 or not ui.has("prod_alerts"):
 		return
 	_alert_t = 0.5
 	var lines := []
-	for o in _stills():
-		var st: Dictionary = o["still"]
-		var where: String = D.LOC_NAME[o["loc"]]
-		var what: String = String(D.RECIPES[st["recipe"]]["nom"])
-		if st["running"] and not bool(st.get("heating", true)):
-			lines.append("• %s (%s) : aucun distillateur disponible" % [what, where])
-		elif not st["running"] and bool(st.get("auto", true)):
-			var miss := []
-			var need: Dictionary = D.RECIPES[st["recipe"]]["besoin"]
-			for k in need:
-				if int(raw[o["loc"]][k]) < int(need[k]) * _batch_mult(o):
-					miss.append(String(D.ITEMS[k]["nom"]).split(" (")[0].to_lower())
-			if not miss.is_empty():
-				lines.append("• %s (%s) : il manque %s" % [what, where, ", ".join(miss)])
-	var shown := lines.slice(0, 4)
-	if lines.size() > 4:
-		shown.append("… et %d autre(s)" % (lines.size() - 4))
+	for loc in ["cave", "entrepot"]:
+		var stopped := 0
+		var paused := 0
+		var miss := []
+		for o in _stills():
+			if o["loc"] != loc:
+				continue
+			var st: Dictionary = o["still"]
+			if st["running"] and not bool(st.get("heating", true)):
+				paused += 1
+			elif not st["running"] and bool(st.get("auto", true)):
+				var need: Dictionary = D.RECIPES[st["recipe"]]["besoin"]
+				var any := false
+				for k in need:
+					if int(raw[loc][k]) < int(need[k]) * _batch_mult(o):
+						any = true
+						var sn: String = SHORT_RAW.get(k, k)
+						if not miss.has(sn):
+							miss.append(sn)
+				if any:
+					stopped += 1
+		if stopped > 0:
+			miss.sort()
+			lines.append("%s : %d à l'arrêt, il manque %s" % [D.LOC_NAME[loc], stopped, ", ".join(miss)])
+		if paused > 0:
+			lines.append("%s : %d en pause, pas assez de distillateurs" % [D.LOC_NAME[loc], paused])
 	ui["prod_alerts"].visible = not lines.is_empty() and not in_title
-	ui["prod_alerts_txt"].text = "\n".join(shown)
+	ui["prod_alerts_txt"].text = "\n".join(lines)
 
 
 func _still_bottle(parent: Node3D, y: float) -> Dictionary:
@@ -6937,13 +6949,15 @@ func _build_ui() -> void:
 	pav.add_theme_constant_override("separation", 3)
 	pa.add_child(pav)
 	var pah := HBoxContainer.new()
-	pah.add_child(_lbl("Production", 15, Color(1.0, 0.55, 0.4)))
+	pah.add_child(_lbl("⚠ Production", 13, Color(1.0, 0.55, 0.4)))
 	var pspace := Control.new()
 	pspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pah.add_child(pspace)
-	pah.add_child(_btn("Voir", func(): open_office("production"), 12))
+	pah.add_child(_btn("Voir", func(): open_office("production"), 11))
 	pav.add_child(pah)
-	ui["prod_alerts_txt"] = _lbl("", 13, CREAM)
+	ui["prod_alerts_txt"] = _lbl("", 12, CREAM)
+	ui["prod_alerts_txt"].autowrap_mode = TextServer.AUTOWRAP_WORD
+	ui["prod_alerts_txt"].custom_minimum_size = Vector2(300, 0)
 	pav.add_child(ui["prod_alerts_txt"])
 	_build_dev_menu()
 

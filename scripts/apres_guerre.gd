@@ -351,7 +351,7 @@ func loan_back(usd: float) -> void:
 	var e = _eur()
 	if e == null or _y() < 1955.0:
 		return
-	var need: float = usd * float(e.rate()) * 1.03
+	var need: float = usd * float(e.rate()) * (1.0 if main.zur != null and main.zur.fee_free() else 1.03)
 	if float(e.chf) < need:
 		return
 	e.chf = float(e.chf) - need

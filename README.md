@@ -748,3 +748,15 @@ Actif quand le boss préside la Commission. La présidence apporte :
 ## Carte des villes et menus art déco
 - Chaque ville a son fond de carte dessiné en vectoriel, inspiré de la géographie de 1930 : rues et pâtés de maisons, parcs arborés, eau animée, bateaux et trains qui circulent, repères d'époque. Les quartiers ont des contours irréguliers mais partagent leurs frontières. Le survol les éclaire, le clic les sélectionne.
 - Les menus passent au style art déco : laque noire, filets dorés, onglet actif plein d'or, polices Poiret One (texte) et Limelight (titres). Les deux polices sont sous licence OFL, rangées dans assets/fonts.
+
+## Fortune suisse (Famille → Investissements → Fortune suisse)
+Tout se paie en francs suisses, depuis le compte numéroté.
+- **Avocats de Zurich** : +15 % d'acquittement pendant 30 jours.
+- **Corruption invisible**, chaque achat pour 30 jours :
+  - un sénateur : la pression policière retombe 30 % plus vite ;
+  - un juge fédéral : +10 % d'acquittement ;
+  - un directeur adjoint du FBI : preuves −25 %, et −0,5 point par jour.
+- **Banque Lombard & Cie** (900 000 CHF) : blanchiment sans frais au niveau choisi (jusqu'à tout l'argent sale), plus de commissions suisses, +1 % par mois et +20 de prestige.
+- **Casinos européens** (Campione dès 1946, Monte-Carlo dès 1950) et **hôtels de la Riviera** : revenus quotidiens en CHF et prestige.
+- **Le Rosey** : l'héritier gagne 5 points de formation et +5 de respectabilité.
+- **Retraite dorée** : fin de partie « suisse », avec la villa, 2 millions de CHF et aucun procès en cours.

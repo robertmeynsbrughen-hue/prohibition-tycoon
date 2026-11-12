@@ -956,6 +956,8 @@ func launder_capacity() -> float:
 			c += E.WALLSTREET_LAUNDER
 	if main.apg != null:
 		c += float(main.apg.launder_bonus())
+	if main.zur != null:
+		c += float(main.zur.bank_cap())
 	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0) * (1.0 + 0.05 * spec_count("comptable"))
 
 
@@ -1113,6 +1115,8 @@ func trial_chance() -> float:
 				ch -= 0.05
 	ch += press_jury + coll_bonus("acquit") + float(main.dyn.jury_bonus)
 	ch += float(main.dyn.judge_mod())
+	if main.zur != null:
+		ch += float(main.zur.trial_bonus())
 	ch -= float(trial["fuite"]) + 0.05 * convictions
 	return clampf(ch, 0.05, 0.95)
 
@@ -1462,6 +1466,8 @@ func parrain_score() -> int:
 		s += int(main.eur.prestige())
 	if main.apg != null:
 		s += int(main.apg.prestige())
+	if main.zur != null:
+		s += int(main.zur.prestige())
 	return s
 
 
@@ -1848,7 +1854,7 @@ func on_day() -> String:
 	var cap := launder_capacity()
 	if cap > 0.0 and dirty > 0.0:
 		var amt := minf(dirty, cap)
-		var fee := amt * E.LAUNDER_FEE * (0.5 if rank("comptable") > 0 else 1.0)
+		var fee := amt * E.LAUNDER_FEE * (0.5 if rank("comptable") > 0 else 1.0) * (0.0 if main.zur != null and main.zur.fee_free() else 1.0)
 		main.money += amt                             # l'argent sale blanchi passe sur le compte propre
 		main.money -= fee
 		main.book("blanchiment", -fee)
@@ -3781,7 +3787,7 @@ const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
-	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["suisse", "Suisse : compte, or & manoir"], ["menaces", "Fisc, FBI & rivaux"]]],
+	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["suisse", "Suisse : compte, or & manoir"], ["zurich", "Fortune suisse"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
@@ -3889,6 +3895,8 @@ func refresh() -> void:
 			main.eur.tab_suisse(c)
 		"apres":
 			main.apg.tab(c)
+		"zurich":
+			main.zur.tab(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)
 		"presse":

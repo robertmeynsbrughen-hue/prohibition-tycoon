@@ -533,9 +533,14 @@ func deposit(usd: float) -> void:
 		return
 	main.pay_dirty(usd)
 	main.book("europe", -usd)
-	chf += usd * 0.94 * rate()
-	main.show_banner("Une valise part pour Zurich par un « diplomate » : %s CHF crédités (commission du passeur 6 %%)." % _chf(usd * 0.94 * rate()))
+	chf += usd * _fee(0.94) * rate()
+	main.show_banner("Une valise part pour Zurich par un « diplomate » : %s CHF crédités." % _chf(usd * _fee(0.94) * rate()))
 	emp.refresh()
+
+
+func _fee(f: float) -> float:
+	# avec la banque Lombard & Cie, plus aucune commission
+	return 1.0 if main.zur != null and main.zur.fee_free() else f
 
 
 func from_parrain(usd: float) -> void:
@@ -544,13 +549,13 @@ func from_parrain(usd: float) -> void:
 	if not account or usd <= 0.0:
 		return
 	emp.parrain = float(emp.parrain) - usd
-	chf += usd * 0.97 * rate()
-	main.show_banner("Virement de la First National vers la Banque Lombard & Cie : %s CHF crédités (frais 3 %%)." % _chf(usd * 0.97 * rate()))
+	chf += usd * _fee(0.97) * rate()
+	main.show_banner("Virement de la First National vers la Banque Lombard & Cie : %s CHF crédités." % _chf(usd * _fee(0.97) * rate()))
 	emp.refresh()
 
 
 func withdraw(usd: float) -> void:
-	var need := usd * rate() / 0.94
+	var need := usd * rate() / _fee(0.94)
 	if chf < need:
 		return
 	chf -= need
@@ -782,7 +787,7 @@ func tab_suisse(c: VBoxContainer) -> void:
 	for v2 in [1000.0, 5000.0, 20000.0]:
 		var vv2: float = v2
 		var bw = main._btn(main._usd(v2), func(): withdraw(vv2), 12)
-		bw.disabled = chf < v2 * rate() / 0.94
+		bw.disabled = chf < v2 * rate() / _fee(0.94)
 		r2.add_child(bw)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🥇 L'or", 17, GOLD))

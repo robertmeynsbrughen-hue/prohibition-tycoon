@@ -324,6 +324,11 @@ func retire_ending() -> void:
 	main.headline("UN GÉNÉREUX MÉCÈNE INAUGURE UNE AILE DE L'HÔPITAL", "Ancien patron d'un modeste bar de Maxwell Street, le philanthrope a remis un chèque record au maire, sous les applaudissements.")
 
 
+func swiss_ending(text: String) -> void:
+	act = LAST + 1
+	_show_end("LA RETRAITE DORÉE", text, GOLD, [["Continuer quand même (partie sans fin)", func(): _continue_sandbox()], ["Écran titre", func(): main.back_to_title()]])
+
+
 func _continue_sandbox() -> void:
 	sandbox = true
 	_hide_end()

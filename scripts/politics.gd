@@ -69,6 +69,8 @@ func mult(key: String) -> float:
 		"heat_decay":
 			if has_contact("sergent"):
 				v *= 1.5
+			if main.zur != null:
+				v *= float(main.zur.heat_decay_mult())
 			if law("police"):
 				v *= 1.3
 		"evidence":
@@ -82,6 +84,8 @@ func mult(key: String) -> float:
 				v *= 0.8
 			if main.civ != null and main.civ.hostile():
 				v *= 1.25
+			if main.zur != null:
+				v *= float(main.zur.evidence_mult())
 		"douane":
 			if has_contact("capitaine"):
 				v *= 0.5

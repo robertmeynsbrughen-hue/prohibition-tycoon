@@ -697,53 +697,200 @@ static func annex_shell(n: Node3D) -> void:
 	label(n, "LOCAL À AMÉNAGER\nclique ici : Salon Rouge (1 500 $)", Vector3(0, 4.4, -2), 40, Color(0.9, 0.8, 0.55))
 
 
-static func salon(n: Node3D, aile := false) -> Label3D:
-	# « Le Salon Rouge » : deux étages (trois avec la nouvelle aile), fenêtres rosées, lanternes rouges
+static func salon(n: Node3D, aile := false, up: Array = []) -> Label3D:
+	# « Le Salon Rouge » vu en coupe, comme une maison de poupée : le côté cour est ouvert.
+	# Rez-de-chaussée : réception, escalier, bar et banquettes. 1er étage : galerie et trois chambres.
+	# 2e étage (la nouvelle aile) : quatre suites, desservies par un second escalier.
 	var brick := tmat(Color(0.58, 0.2, 0.18), "brique")
-	var top := 6.6 + (2.9 if aile else 0.0)
-	box(n, Vector3(11.6, top, 5), Vector3(0, top / 2.0, -2), brick)
-	box(n, Vector3(11.9, 0.35, 5.3), Vector3(0, top + 0.1, -2), mat(Color(0.2, 0.08, 0.08)))
-	if aile:
-		# bandeau entre le 2e étage et la nouvelle aile
-		box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 6.6, -2), mat(Color(0.25, 0.09, 0.09)))
-	box(n, Vector3(11.7, 0.15, 5.1), Vector3(0, 3.4, -2), mat(Color(0.25, 0.09, 0.09)))
-	var glow := emissive(Color(1.0, 0.35, 0.45), 1.3)
+	var wallp := tmat(Color(0.78, 0.55, 0.42), "papier", 1.2)
+	var wainscot := tmat(Color(0.36, 0.17, 0.09), "planche", 0.8, 0.4)
+	var floor_m := tmat(Color(0.45, 0.24, 0.12), "planche", 1.6, 0.5)
+	var wood := mat(Color(0.38, 0.18, 0.08), 0.45)
+	var carpet := mat(Color(0.55, 0.08, 0.1), 0.9)
+	var velvet := mat(Color(0.6, 0.07, 0.1), 0.8)
+	var sheet := mat(Color(0.93, 0.9, 0.84), 0.8)
+	var green := mat(Color(0.3, 0.42, 0.33), 0.85)
+	var brass := metal(Color(0.85, 0.68, 0.3), 0.25)
+	var lamp := emissive(Color(1.0, 0.8, 0.5), 1.8)
+	var glow := emissive(Color(1.0, 0.55, 0.35), 1.1)
 	var curtain := mat(Color(0.55, 0.05, 0.12))
-	for zf in [-4.53, 0.53]:
-		var off := 0.03 if zf > 0.0 else -0.03
-		for f in (3 if aile else 2):
-			for c in 5:
-				var wx := -4.6 + c * 2.3
-				if f == 0 and absf(wx) < 1.0:
-					continue
-				var wy := 1.8 + f * 3.0 - (0.1 if f == 2 else 0.0)
-				box(n, Vector3(1.0, 1.3, 0.06), Vector3(wx, wy, zf), glow)
-				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx - 0.4, wy, zf + off), curtain)
-				box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx + 0.4, wy, zf + off), curtain)
-	# porte d'entrée côté ruelle, marquise et lanternes
+	var floors := 3 if aile else 2
+	var top := 3.3 * floors
+	# ---- l'enveloppe : mur du fond (ruelle), murs de côté, sol
+	box(n, Vector3(11.6, top, 0.3), Vector3(0, top / 2.0, -4.35), brick)
+	for sx in [-5.65, 5.65]:
+		box(n, Vector3(0.3, top, 4.9), Vector3(sx, top / 2.0, -2.05), brick)
+		box(n, Vector3(0.4, top + 0.3, 0.4), Vector3(sx, (top + 0.3) / 2.0, 0.35), tmat(Color(0.82, 0.68, 0.55), "pierre", 1.5))
+	box(n, Vector3(11.0, 0.1, 4.6), Vector3(0, 0.05, -2.05), floor_m)
+	box(n, Vector3(11.9, 0.3, 0.5), Vector3(0, top + 0.15, -4.35), mat(Color(0.25, 0.09, 0.09)))
+	for sx2 in [-5.65, 5.65]:
+		box(n, Vector3(0.5, 0.3, 5.2), Vector3(sx2, top + 0.15, -2.05), mat(Color(0.25, 0.09, 0.09)))
+	# papier peint, lambris et appliques à chaque niveau
+	for f in floors:
+		var y0 := f * 3.3
+		box(n, Vector3(11.0, 3.1, 0.04), Vector3(0, y0 + 1.65, -4.18), wallp)
+		box(n, Vector3(11.0, 0.9, 0.05), Vector3(0, y0 + 0.55, -4.16), wainscot)
+		for sx3 in [-5.48, 5.48]:
+			box(n, Vector3(0.04, 3.1, 4.5), Vector3(sx3, y0 + 1.65, -2.05), wallp)
+			box(n, Vector3(0.05, 0.9, 4.5), Vector3(sx3 * 0.995, y0 + 0.55, -2.05), wainscot)
+		light(n, Vector3(1.5, y0 + 2.7, -1.5), 7.0, Color(1.0, 0.65, 0.45), 1.3)
+	# ---- façade côté ruelle (fenêtres, porte, marquise, lanternes, balcon)
+	for f2 in floors:
+		for c in 5:
+			var wx := -4.6 + c * 2.3
+			if f2 == 0 and absf(wx) < 1.0:
+				continue
+			var wy := 1.8 + f2 * 3.3
+			box(n, Vector3(1.0, 1.3, 0.06), Vector3(wx, wy, -4.53), glow)
+			box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx - 0.4, wy, -4.56), curtain)
+			box(n, Vector3(0.3, 1.4, 0.07), Vector3(wx + 0.4, wy, -4.56), curtain)
+			if f2 > 0:
+				# vues de l'intérieur : fenêtre éclairée et rideaux rouges
+				box(n, Vector3(0.9, 1.2, 0.04), Vector3(wx, wy, -4.13), glow)
+				box(n, Vector3(0.28, 1.4, 0.05), Vector3(wx - 0.55, wy, -4.11), curtain)
+				box(n, Vector3(0.28, 1.4, 0.05), Vector3(wx + 0.55, wy, -4.11), curtain)
 	box(n, Vector3(1.3, 2.3, 0.08), Vector3(0, 1.15, -4.56), mat(Color(0.3, 0.04, 0.06), 0.4))
+	box(n, Vector3(1.2, 2.2, 0.06), Vector3(0, 1.1, -4.15), mat(Color(0.3, 0.04, 0.06), 0.4))
 	box(n, Vector3(2.4, 0.1, 1.1), Vector3(0, 2.6, -5.0), mat(Color(0.45, 0.04, 0.08)))
 	for lx in [-1.0, 1.0]:
 		cyl(n, 0.02, 0.4, Vector3(lx, 2.35, -5.3), metal(Color(0.2, 0.2, 0.2)))
 		sphere(n, 0.17, Vector3(lx, 2.05, -5.3), emissive(Color(1, 0.1, 0.1), 3.0))
 	light(n, Vector3(0, 2.4, -5.6), 7.0, Color(1, 0.2, 0.25), 1.6)
-	# balcon du premier étage
 	box(n, Vector3(4.4, 0.12, 0.9), Vector3(0, 3.5, -4.95), mat(Color(0.15, 0.15, 0.15)))
 	for i in 12:
 		box(n, Vector3(0.04, 0.6, 0.04), Vector3(-2.1 + i * 0.38, 3.85, -5.35), metal(Color(0.15, 0.15, 0.15)))
 	box(n, Vector3(4.4, 0.05, 0.05), Vector3(0, 4.15, -5.35), metal(Color(0.15, 0.15, 0.15)))
-	# porte de derrière, côté cour
-	box(n, Vector3(1.0, 2.1, 0.08), Vector3(2.0, 1.05, 0.56), mat(Color(0.3, 0.04, 0.06), 0.4))
-	sphere(n, 0.14, Vector3(2.0, 2.4, 0.75), emissive(Color(1, 0.1, 0.1), 2.5))
-	light(n, Vector3(0, 4.5, 2.0), 8.0, Color(1, 0.3, 0.4), 1.0)
-	# enseigne néon sur le toit
-	box(n, Vector3(5.6, 1.2, 0.12), Vector3(0, top + 1.0, -2), mat(Color(0.05, 0.02, 0.03)))
+	# ---- côté cour : soubassement bas et porte de service (on voit dedans)
+	box(n, Vector3(4.2, 0.7, 0.3), Vector3(-3.4, 0.35, 0.35), brick)
+	box(n, Vector3(2.6, 0.7, 0.3), Vector3(4.15, 0.35, 0.35), brick)
+	for dx in [1.45, 2.55]:
+		box(n, Vector3(0.12, 2.4, 0.3), Vector3(dx, 1.2, 0.35), wood)
+	box(n, Vector3(1.2, 0.15, 0.3), Vector3(2.0, 2.45, 0.35), wood)
+	sphere(n, 0.14, Vector3(2.0, 2.75, 0.6), emissive(Color(1, 0.1, 0.1), 2.5))
+	light(n, Vector3(0, 4.5, 2.0), 8.0, Color(1, 0.3, 0.4), 0.8)
+	# ================= REZ-DE-CHAUSSÉE
+	box(n, Vector3(3.0, 0.02, 1.6), Vector3(-1.6, 0.11, -1.1), carpet)
+	# réception : comptoir, lampe verte, sonnette, registre, casier à clés
+	box(n, Vector3(1.8, 1.0, 0.6), Vector3(-4.4, 0.5, -1.5), wood)
+	box(n, Vector3(1.9, 0.06, 0.7), Vector3(-4.4, 1.03, -1.5), mat(Color(0.2, 0.09, 0.04), 0.3))
+	cyl(n, 0.03, 0.3, Vector3(-4.9, 1.2, -1.55), brass)
+	box(n, Vector3(0.3, 0.1, 0.2), Vector3(-4.9, 1.38, -1.55), emissive(Color(0.4, 0.9, 0.4), 1.2))
+	sphere(n, 0.07, Vector3(-3.8, 1.1, -1.4), brass, true)
+	box(n, Vector3(0.5, 0.04, 0.35), Vector3(-4.3, 1.08, -1.45), sheet)
+	box(n, Vector3(1.4, 1.2, 0.3), Vector3(-4.6, 1.9, -3.95), wood)
+	for ky in 3:
+		for kx in 4:
+			box(n, Vector3(0.22, 0.22, 0.05), Vector3(-5.1 + kx * 0.33, 1.5 + ky * 0.35, -3.78), mat(Color(0.15, 0.07, 0.03)))
+			box(n, Vector3(0.05, 0.12, 0.02), Vector3(-5.1 + kx * 0.33, 1.48 + ky * 0.35, -3.75), brass)
+	cyl(n, 0.22, 0.45, Vector3(-5.0, 0.22, -0.3), mat(Color(0.8, 0.72, 0.6)))
+	sphere(n, 0.42, Vector3(-5.0, 0.75, -0.3), mat(Color(0.18, 0.4, 0.18), 0.9))
+	# escalier vers le 1er étage, contre le mur du fond, rampe en bois et tapis rouge
+	var steps := 11
+	for s in steps:
+		var sx4 := -1.4 - s * 0.3
+		var sy := 0.15 + s * 0.3
+		box(n, Vector3(0.32, 0.3, 0.95), Vector3(sx4, sy, -3.68), wood)
+		box(n, Vector3(0.3, 0.02, 0.6), Vector3(sx4, sy + 0.16, -3.68), carpet)
+		cyl(n, 0.025, 0.9, Vector3(sx4, sy + 0.6, -3.24), wood)
+	var rail := box(n, Vector3(4.3, 0.08, 0.08), Vector3(-2.9, 1.95, -3.24), wood)
+	rail.rotation.z = -atan2(0.3, 0.3)
+	box(n, Vector3(0.12, 1.2, 0.12), Vector3(-1.3, 0.6, -3.24), wood)
+	# bar : comptoir, étagères de bouteilles, tabourets, seau à champagne
+	box(n, Vector3(3.4, 1.05, 0.6), Vector3(2.6, 0.52, -2.9), wood)
+	box(n, Vector3(3.5, 0.06, 0.7), Vector3(2.6, 1.08, -2.9), mat(Color(0.2, 0.09, 0.04), 0.3))
+	for sh in 2:
+		box(n, Vector3(3.0, 0.05, 0.25), Vector3(2.6, 1.6 + sh * 0.55, -4.05), wood)
+		for b in 8:
+			cyl(n, 0.05, 0.28, Vector3(1.3 + b * 0.37, 1.78 + sh * 0.55, -4.05), emissive([Color(0.6, 0.3, 0.1), Color(0.25, 0.5, 0.25), Color(0.85, 0.8, 0.6)][b % 3], 0.45))
+	for st in 4:
+		cyl(n, 0.2, 0.08, Vector3(1.3 + st * 0.85, 0.72, -2.25), velvet)
+		cyl(n, 0.04, 0.7, Vector3(1.3 + st * 0.85, 0.36, -2.25), brass)
+	if up.has("champagne"):
+		cyl(n, 0.14, 0.25, Vector3(3.9, 1.22, -2.9), metal(Color(0.8, 0.8, 0.82), 0.2))
+		cyl(n, 0.04, 0.35, Vector3(3.95, 1.4, -2.9), mat(Color(0.15, 0.3, 0.12), 0.2))
+	# banquettes et tables aux bougies, devant la cour
+	for bx in [-0.4, 4.4]:
+		box(n, Vector3(1.6, 0.45, 0.6), Vector3(bx, 0.3, -1.3), velvet)
+		box(n, Vector3(1.6, 0.6, 0.18), Vector3(bx, 0.7, -1.6), velvet)
+		box(n, Vector3(1.6, 0.45, 0.6), Vector3(bx, 0.3, 0.0), velvet)
+		box(n, Vector3(1.6, 0.6, 0.18), Vector3(bx, 0.7, 0.3), velvet)
+		box(n, Vector3(1.1, 0.06, 0.6), Vector3(bx, 0.75, -0.65), wood)
+		cyl(n, 0.05, 0.72, Vector3(bx, 0.36, -0.65), wood)
+		box(n, Vector3(0.1, 0.12, 0.1), Vector3(bx, 0.84, -0.65), emissive(Color(1.0, 0.85, 0.5), 2.0))
+	if up.has("musique"):
+		box(n, Vector3(1.3, 1.2, 0.5), Vector3(-2.4, 0.6, -0.2), mat(Color(0.05, 0.04, 0.03), 0.2))
+		box(n, Vector3(1.2, 0.05, 0.25), Vector3(-2.4, 0.78, 0.15), mat(Color(0.95, 0.95, 0.9), 0.3))
+	# ================= 1er ÉTAGE (et 2e avec l'aile)
+	for f3 in range(1, floors):
+		var y := f3 * 3.3
+		# plancher (ouvert au-dessus de l'escalier), poutre de rive avec bande rouge, balustrade
+		if f3 == 1:
+			box(n, Vector3(11.0, 0.2, 3.5), Vector3(0, y - 0.1, -1.4), floor_m)
+			box(n, Vector3(6.5, 0.2, 1.1), Vector3(2.25, y - 0.1, -3.7), floor_m)
+			box(n, Vector3(0.9, 0.2, 1.1), Vector3(-5.05, y - 0.1, -3.7), floor_m)
+		else:
+			# trémie du second escalier le long du mur de gauche
+			box(n, Vector3(10.0, 0.2, 4.6), Vector3(0.5, y - 0.1, -1.95), floor_m)
+		box(n, Vector3(11.0, 0.32, 0.12), Vector3(0, y - 0.25, 0.32), wood)
+		box(n, Vector3(11.0, 0.1, 0.13), Vector3(0, y - 0.25, 0.33), carpet)
+		box(n, Vector3(11.0, 0.07, 0.1), Vector3(0, y + 0.95, 0.3), wood)
+		for bi in 28:
+			box(n, Vector3(0.05, 0.9, 0.05), Vector3(-5.3 + bi * 0.39, y + 0.45, 0.3), wood)
+		# galerie : tapis rouge et appliques
+		box(n, Vector3(10.6, 0.02, 0.9), Vector3(0, y + 0.01, -0.3), carpet)
+		# chambres : cloisons basses côté galerie (on voit les lits), portes
+		var x_start := -1.0 if f3 == 1 else -4.2
+		var nrooms := 3 if f3 == 1 else 4
+		var rw := (5.5 - x_start) / nrooms
+		box(n, Vector3(5.5 - x_start, 1.1, 0.1), Vector3((5.5 + x_start) / 2.0, y + 0.55, -0.85), wallp)
+		box(n, Vector3(5.5 - x_start, 0.06, 0.14), Vector3((5.5 + x_start) / 2.0, y + 1.12, -0.85), wood)
+		for r in nrooms:
+			var rx := x_start + rw * (r + 0.5)
+			box(n, Vector3(0.1, 3.1, 3.3), Vector3(x_start + rw * r, y + 1.55, -2.55), wallp)
+			# lit (à baldaquin dans les suites)
+			box(n, Vector3(1.3, 0.35, 1.9), Vector3(rx - 0.2, 0.25 + y, -3.1), wood)
+			box(n, Vector3(1.25, 0.2, 1.85), Vector3(rx - 0.2, 0.52 + y, -3.1), sheet)
+			box(n, Vector3(1.27, 0.08, 1.2), Vector3(rx - 0.2, 0.64 + y, -2.75), green if (r + f3) % 2 == 0 else velvet)
+			box(n, Vector3(0.9, 0.12, 0.3), Vector3(rx - 0.2, 0.68 + y, -3.85), sheet)
+			box(n, Vector3(1.3, 0.8, 0.1), Vector3(rx - 0.2, 0.75 + y, -4.08), wood)
+			if f3 == 2 or up.has("suites"):
+				for cx in [-0.85, 0.45]:
+					cyl(n, 0.04, 1.9, Vector3(rx - 0.2 + cx, y + 0.95, -2.2), wood)
+				box(n, Vector3(1.4, 0.06, 1.95), Vector3(rx - 0.2, y + 1.9, -3.1), velvet)
+			# table de nuit et lampe
+			box(n, Vector3(0.35, 0.45, 0.35), Vector3(rx + 0.7, 0.22 + y, -3.8), wood)
+			cyl(n, 0.12, 0.2, Vector3(rx + 0.7, 0.6 + y, -3.8), lamp, 0.07)
+			# porte de la chambre et applique dans la galerie
+			box(n, Vector3(0.6, 2.0, 0.06), Vector3(rx + 0.6, y + 1.0, -0.84), mat(Color(0.35, 0.08, 0.06), 0.5))
+			box(n, Vector3(0.12, 0.18, 0.08), Vector3(rx, y + 1.9, -0.82), lamp)
+			# tableau
+			box(n, Vector3(0.6, 0.45, 0.04), Vector3(rx - 0.2, y + 2.1, -4.14), brass)
+		# palier gauche : fauteuil, plante, rambarde autour de la trémie de l'escalier
+		if f3 == 1:
+			box(n, Vector3(0.7, 0.45, 0.6), Vector3(-2.2, y + 0.25, -1.6), velvet)
+			cyl(n, 0.18, 0.4, Vector3(-1.4, y + 0.2, -0.4), mat(Color(0.8, 0.72, 0.6)))
+			sphere(n, 0.35, Vector3(-1.4, y + 0.65, -0.4), mat(Color(0.18, 0.4, 0.18), 0.9))
+			box(n, Vector3(3.3, 0.07, 0.07), Vector3(-2.95, y + 0.95, -3.1), wood)
+			for bj in 8:
+				box(n, Vector3(0.05, 0.9, 0.05), Vector3(-4.4 + bj * 0.42, y + 0.45, -3.1), wood)
+	# second escalier (aile) : du palier du 1er étage vers le 2e, le long du mur de gauche
+	if aile:
+		for s2 in steps:
+			var sz := -3.6 + s2 * 0.33
+			var sy2 := 3.3 + 0.15 + s2 * 0.3
+			box(n, Vector3(0.9, 0.3, 0.35), Vector3(-5.0, sy2, sz), wood)
+			box(n, Vector3(0.6, 0.02, 0.33), Vector3(-5.0, sy2 + 0.16, sz), carpet)
+			cyl(n, 0.025, 0.9, Vector3(-4.52, sy2 + 0.6, sz), wood)
+	# ---- enseigne néon sur le toit, sur deux poteaux
+	for px in [-2.4, 2.4]:
+		cyl(n, 0.05, 1.0, Vector3(px, top + 0.5, -4.2), metal(Color(0.2, 0.2, 0.2)))
+	box(n, Vector3(5.6, 1.2, 0.12), Vector3(0, top + 1.0, -4.2), mat(Color(0.05, 0.02, 0.03)))
 	var sgn := Label3D.new()
 	sgn.text = "LE SALON ROUGE"
 	sgn.font_size = 110
 	sgn.pixel_size = 0.006
 	sgn.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	sgn.position = Vector3(0, top + 1.0, -2)
+	sgn.position = Vector3(0, top + 1.0, -4.0)
 	sgn.modulate = Color(2.4, 0.4, 0.8)
 	sgn.no_depth_test = true
 	sgn.render_priority = 10

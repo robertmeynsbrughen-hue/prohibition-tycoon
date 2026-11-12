@@ -3555,8 +3555,10 @@ func _build_annex() -> void:
 		P.annex_shell(annex_node)
 		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("catalogue"))
 	else:
-		salon_sign = P.salon(annex_node, salon_up.has("aile"))
-		_click_area(annex_node, Vector3(0, 3.3, -2), Vector3(11.6, 6.6, 5), func(): open_office("personnel"))
+		salon_sign = P.salon(annex_node, salon_up.has("aile"), salon_up)
+		_salon_people()
+		var stop := 9.9 if salon_up.has("aile") else 6.6
+		_click_area(annex_node, Vector3(0, stop / 2.0, -2), Vector3(11.6, stop, 5), func(): open_office("personnel"))
 		var extras := []
 		if salon_up.has("champagne"):
 			extras.append("CHAMPAGNE")
@@ -3565,8 +3567,24 @@ func _build_annex() -> void:
 		if salon_up.has("musique"):
 			extras.append("♪ PIANO")
 		if not extras.is_empty():
-			var el := P.label(annex_node, " · ".join(extras), Vector3(0, 6.9, 0.5), 36, Color(1.0, 0.55, 0.7))
+			var el := P.label(annex_node, " · ".join(extras), Vector3(0, (9.9 if salon_up.has("aile") else 6.6) + 2.0, -4.0), 36, Color(1.0, 0.55, 0.7))
 			el.modulate = Color(2.2, 0.6, 1.0)
+
+
+func _salon_people() -> void:
+	# la tenancière à la réception et quelques filles visibles dans la coupe du Salon Rouge
+	var n := int(staff["hotesse"])
+	var spots := [[Vector3(-4.4, 0.08, -2.2), 0.0, Color(0.1, 0.1, 0.12)], [Vector3(0.9, 0.08, -1.0), 0.3, Color(0.65, 0.05, 0.15)], [Vector3(3.2, 0.08, -0.5), -0.3, Color(0.35, 0.05, 0.4)],
+		[Vector3(2.0, 3.38, -0.3), 0.3, Color(0.85, 0.75, 0.6)], [Vector3(-2.6, 0.08, -0.6), -0.4, Color(0.2, 0.3, 0.55)], [Vector3(3.6, 6.68, -0.3), 0.0, Color(0.6, 0.1, 0.2)]]
+	for i in mini(spots.size(), 1 + n):
+		if spots[i][0].y > 6.0 and not salon_up.has("aile"):
+			continue
+		var h = PERSON.new()
+		annex_node.add_child(h)
+		h.setup(self, "hotesse", spots[i][2], Color(0, 0, 0), "bun")
+		h.state = "idle"
+		h.position = spots[i][0]
+		h.rotation.y = spots[i][1]
 
 
 func buy_annex() -> void:

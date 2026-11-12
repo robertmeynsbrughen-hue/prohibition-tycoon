@@ -55,7 +55,10 @@ var juke_rival := 0
 const JUKE_TOTAL := 60          # bars indépendants de Chicago
 # cigarettes
 var route_cd := {}
-var runs: Array = []            # {route, cargaison, jour, escorte}
+var runs: Array = []            # {route, cargaison, jour, escorte, stock}
+var cig_stock := 0              # cartouches à l'entrepôt, vendues au bar de Joe's et au Salon Rouge
+var cig_value := 0.0            # prix de vente moyen d'une cartouche
+var cig_escort := false
 # boxe
 var gym := false
 var boxers: Array = []          # {nom, force, rang, jusqu}
@@ -415,7 +418,10 @@ func cig_on() -> bool:
 	return _year() >= 1935
 
 
-func run_route(r: String, escort: bool) -> void:
+func run_route(r: String, escort: bool, stock := false) -> void:
+	if stock and not main.warehouse_owned:
+		main.show_banner("Il faut l'entrepôt pour stocker les cigarettes.")
+		return
 	if not cig_on() or _day() < int(route_cd.get(r, 0)):
 		return
 	var rd: Array = ROUTES[r]
@@ -433,7 +439,7 @@ func run_route(r: String, escort: bool) -> void:
 		man = int(m["id"])
 	main.pay_dirty(cost)
 	route_cd[r] = _day() + 2
-	runs.append({"route": r, "cargaison": cost, "jour": _day() + 1, "escorte": man})
+	runs.append({"route": r, "cargaison": cost, "jour": _day() + 1, "escorte": man, "stock": stock})
 	main.show_banner("Un camion de cigarettes part sur la route %s. Arrivée demain." % rd[0])
 	emp.refresh()
 
@@ -448,10 +454,25 @@ func _runs_day(parts: Array) -> void:
 		if randf() < risk:
 			parts.append("la police d'État a saisi un camion de cigarettes")
 			emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+		elif bool(run.get("stock", false)) and main.warehouse_owned:
+			# 100 cartouches rangées à l'entrepôt : vendues au détail, plus cher mais plus lentement
+			var unit := float(run["cargaison"]) * (1.0 + float(rd[2])) * 1.4 / 100.0
+			cig_value = (cig_value * cig_stock + unit * 100.0) / float(cig_stock + 100)
+			cig_stock += 100
+			parts.append("100 cartouches de cigarettes rangées à l'entrepôt")
 		else:
 			var g := float(run["cargaison"]) * (1.0 + float(rd[2])) * randf_range(0.9, 1.1)
 			_dirty_gain(g, "contrebande")
 			parts.append("cigarettes livrées (%s) %s" % [rd[0], main._usd(g)])
+	# vente au détail : le bar de Joe's et les hôtesses du Salon Rouge
+	if cig_stock > 0:
+		var n_bar := mini(cig_stock, 8)
+		var n_salon := mini(cig_stock - n_bar, 6) if main.annex_level >= 2 else 0
+		cig_stock -= n_bar + n_salon
+		var g2 := cig_value * (n_bar + n_salon * 1.5)
+		if g2 > 0.0:
+			_dirty_gain(g2, "contrebande")
+			parts.append("cigarettes au détail (bar %d%s) %s" % [n_bar, (", Salon Rouge %d" % n_salon) if n_salon > 0 else "", main._usd(g2)])
 
 
 # ================================================================== 6. LE CLUB DE BOXE
@@ -666,7 +687,14 @@ func _tab_cig(c: VBoxContainer) -> void:
 		return
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🚬 Contrebande de cigarettes", 18, GOLD))
-	c.add_child(main._wrap("Les taxes sur le tabac changent d'un État à l'autre : un camion acheté dans le Sud se revend bien plus cher au Nord. Une escorte divise par deux le risque de saisie par la police d'État.", 12, MUTED))
+	c.add_child(main._wrap("Les taxes sur le tabac changent d'un État à l'autre : un camion acheté dans le Sud se revend bien plus cher au Nord. Une escorte divise par deux le risque de saisie. Revends la cargaison en gros dès l'arrivée, ou range-la à l'entrepôt : le bar de Joe's (8 cartouches/jour) et le Salon Rouge (6, 50 % plus cher) l'écoulent au détail, plus cher.", 12, MUTED))
+	var er := _row(c)
+	var cb := CheckBox.new()
+	cb.text = "Avec escorte (un homme libre)"
+	cb.button_pressed = cig_escort
+	cb.toggled.connect(func(v): cig_escort = v)
+	er.add_child(cb)
+	er.add_child(main._lbl("Stock à l'entrepôt : %d cartouches (~%s pièce)" % [cig_stock, main._usd(cig_value)], 13, CREAM))
 	for rk in ROUTES:
 		var rr: String = rk
 		var rd: Array = ROUTES[rk]
@@ -675,8 +703,10 @@ func _tab_cig(c: VBoxContainer) -> void:
 		if _day() < int(route_cd.get(rk, 0)):
 			r.add_child(main._lbl("de retour le jour %d" % int(route_cd[rk]), 12, MUTED))
 			continue
-		r.add_child(main._btn("Envoyer", func(): run_route(rr, false), 12))
-		r.add_child(main._btn("Avec escorte", func(): run_route(rr, true), 12))
+		r.add_child(main._btn("Revendre en gros", func(): run_route(rr, cig_escort, false), 12))
+		var sb = main._btn("Stocker à l'entrepôt", func(): run_route(rr, cig_escort, true), 12)
+		sb.disabled = not main.warehouse_owned
+		r.add_child(sb)
 
 
 func _tab_gym(c: VBoxContainer) -> void:
@@ -703,7 +733,7 @@ func _tab_gym(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"busy": busy, "orders": orders, "hunts": hunts, "stolen": stolen, "next_orders": next_orders, "next_race": next_race, "heist": heist, "heist_cd": heist_cd,
-		"juke": juke_bars, "juke_rival": juke_rival, "route_cd": route_cd, "runs": runs, "gym": gym, "boxers": boxers}
+		"juke": juke_bars, "juke_rival": juke_rival, "route_cd": route_cd, "runs": runs, "cig": cig_stock, "cig_v": cig_value, "gym": gym, "boxers": boxers}
 
 
 func load_data(d: Dictionary) -> void:
@@ -728,6 +758,8 @@ func load_data(d: Dictionary) -> void:
 		for k2 in rc:
 			route_cd[String(k2)] = int(rc[k2])
 	runs = _arr(d.get("runs", []))
+	cig_stock = int(d.get("cig", 0))
+	cig_value = float(d.get("cig_v", 0.0))
 	gym = bool(d.get("gym", false))
 	boxers = _arr(d.get("boxers", []))
 

@@ -696,3 +696,8 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 - **Juke-box et flippers** (dès 1934, flippers en 1947) dans les 60 bars indépendants de Chicago, contre un concurrent qui te prend des bars.
 - **Contrebande de cigarettes** (dès 1935) : trois routes du Sud vers le Nord, escorte pour réduire le risque.
 - **Club de boxe** : trois jeunes boxeurs à faire monter ; au rang 5, le grand match (gagner pour la gloire, ou se coucher pour un gros pari).
+
+## Quartier et charité (Bureau → Améliorations → Quartier & charité)
+Six petits commerces de trottoir à acheter (kiosque, cireur, hot-dogs, fleuriste, glacier, cabine téléphonique à partir de 1935). Ils sortent de terre devant le bar, rapportent un peu d'argent propre chaque jour, attirent des passants et donnent du respect. Les œuvres de charité (soupe populaire, funérailles, orphelinat, bourses, hôpital, fêtes de fin d'année) dépensent de l'argent propre ou sale contre de la réputation et du respect, et font baisser la pression.
+
+Cigarettes de contrebande : à l'arrivée, revends la cargaison en gros ou range-la à l'entrepôt (100 cartouches). Le bar de Joe's en écoule 8 par jour et le Salon Rouge 6 (50 % plus cher). Une fois l'entrepôt acheté, sucre, maïs et whisky des camions braqués y arrivent au lieu du sous-sol.

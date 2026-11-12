@@ -3100,9 +3100,10 @@ func _heist_result() -> void:
 					main.verres["whisky"] = int(main.verres["whisky"]) + amount * 10
 				got = "%d bouteilles de whisky" % amount
 			"sucre":
-				main.raw["cave"]["sucre"] = int(main.raw["cave"]["sucre"]) + amount
-				main.raw["cave"]["mais"] = int(main.raw["cave"]["mais"]) + int(amount / 2)
-				got = "%d sacs de sucre et %d de maïs (au sous-sol)" % [amount, int(amount / 2)]
+				var loc := "entrepot" if main.warehouse_owned else "cave"
+				main.raw[loc]["sucre"] = int(main.raw[loc].get("sucre", 0)) + amount
+				main.raw[loc]["mais"] = int(main.raw[loc].get("mais", 0)) + int(amount / 2)
+				got = "%d sacs de sucre et %d de maïs (%s)" % [amount, int(amount / 2), "à l'entrepôt" if main.warehouse_owned else "au sous-sol"]
 			_:
 				main.money += amount
 				main.book("braquages", float(amount))
@@ -3124,9 +3125,13 @@ func _heist_result() -> void:
 		if randf() < 0.5 and String(o["kind"]) != "argent":
 			var part := int(int(o["amount"]) / 3)
 			if String(o["kind"]) == "whisky":
-				main.verres["whisky"] = int(main.verres["whisky"]) + part * 10
+				if main.warehouse_owned:
+					main.wh_bottles["whisky"] = int(main.wh_bottles["whisky"]) + part
+				else:
+					main.verres["whisky"] = int(main.verres["whisky"]) + part * 10
 			else:
-				main.raw["cave"]["sucre"] = int(main.raw["cave"]["sucre"]) + part
+				var loc2 := "entrepot" if main.warehouse_owned else "cave"
+				main.raw[loc2]["sucre"] = int(main.raw[loc2].get("sucre", 0)) + part
 			main.storage_dirty = true
 			main.show_banner("Le braquage tourne mal, mais tes gars ont eu le temps d'arracher quelques caisses avant que le camion s'échappe (un tiers de la cargaison).%s" % dead_txt)
 		else:

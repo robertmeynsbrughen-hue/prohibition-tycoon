@@ -38,6 +38,7 @@ const F40 := preload("res://scripts/forties.gd")
 const JRN := preload("res://scripts/journal.gd")
 const S60 := preload("res://scripts/sixties.gd")
 const ACTS := preload("res://scripts/activites.gd")
+const QRT := preload("res://scripts/quartier.gd")
 const COM := preload("res://scripts/commerces.gd")
 const BRAND := preload("res://scripts/brand.gd")
 const CIV := preload("res://scripts/civic.gd")
@@ -159,6 +160,7 @@ var bc                               # création / modification du boss (boss_cr
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var traf                             # trafics des années 30-40 (trafics.gd)
 var fif                              # affaires et événements des années 50 (fifties.gd)
+var qrt                              # petits commerces du trottoir et œuvres de charité (quartier.gd)
 var coups                            # vols de voitures, courses, braquages, juke-box, cigarettes, boxe (activites.gd)
 var s60                              # affaires et événements des années 60 (sixties.gd)
 var jrn                              # le journal et les vedettes du cabaret (journal.gd)
@@ -355,6 +357,9 @@ func _ready() -> void:
 	coups = ACTS.new()
 	add_child(coups)
 	coups.setup(self, empire)
+	qrt = QRT.new()
+	add_child(qrt)
+	qrt.setup(self, empire)
 	com = COM.new()
 	add_child(com)
 	com.setup(self, empire)
@@ -2174,6 +2179,9 @@ func _advance_time(gdt: float) -> void:
 		var j_txt: String = jrn.on_day()
 		var s6_txt: String = s60.on_day()
 		var cp_txt: String = coups.on_day()
+		var q_txt: String = qrt.on_day()
+		if q_txt != "":
+			cp_txt = (cp_txt + ", " + q_txt) if cp_txt != "" else q_txt
 		if cp_txt != "":
 			s6_txt = (s6_txt + ", " + cp_txt) if s6_txt != "" else cp_txt
 		if s6_txt != "":
@@ -2323,6 +2331,8 @@ func _spawn(gdt: float) -> void:
 	if weather != "clair":
 		rate *= 0.75
 	rate *= (1.0 + (ad_mult("ouvrier") - 1.0) * 0.4) * mod("passants")
+	if qrt != null:
+		rate *= float(qrt.passants_bonus())
 	spawn_acc += gdt * rate
 	while spawn_acc >= 1.0:
 		spawn_acc -= 1.0
@@ -7030,7 +7040,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7170,6 +7180,9 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
+	var q_d = d.get("quartier", {})
+	if typeof(q_d) == TYPE_DICTIONARY:
+		qrt.load_data(q_d)
 	var cp_d = d.get("coups", {})
 	if typeof(cp_d) == TYPE_DICTIONARY:
 		coups.load_data(cp_d)
@@ -8074,7 +8087,7 @@ const OFFICE_CATS := [
 	["equipe", "Équipe & scène", [["personnel", "Personnel"], ["cabaret", "Cabaret"]]],
 	["salle", "La salle", [["decor", "Décoration"], ["pub", "Publicité"]]],
 	["argent", "Argent & affaires", [["finances", "Finances"], ["marque", "Marque"]]],
-	["ameliorations", "Améliorations", [["batiments", "Bâtiments"], ["commerces", "Commerces & usines"]]],
+	["ameliorations", "Améliorations", [["batiments", "Bâtiments"], ["commerces", "Commerces & usines"], ["quartier", "Quartier & charité"]]],
 ]
 var office_last := {}
 
@@ -8154,6 +8167,8 @@ func _refresh_office() -> void:
 	match office_tab:
 		"catalogue":
 			_office_catalogue(box)
+		"quartier":
+			qrt.tab(box)
 		"batiments":
 			_office_buildings(box)
 		"production":
@@ -8427,7 +8442,7 @@ const LEDGER_NAMES := {
 	"racket": "Racket des quartiers", "speakeasies": "Speakeasies et bars", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
-	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "annees60": "Affaires des années 60", "contrebande": "Contrebande de cigarettes", "boxe": "Club de boxe (bourses)", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
+	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "annees60": "Affaires des années 60", "contrebande": "Contrebande de cigarettes", "quartier": "Petits commerces du quartier", "charite": "Œuvres de charité", "boxe": "Club de boxe (bourses)", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
 	"personnel": "Personnel du bar", "hommes": "Hommes de main", "lieutenants": "Lieutenants", "loyers": "Loyers et charges", "publicite": "Publicité",
 	"corruption": "Pots-de-vin et contacts", "blanchiment": "Frais de blanchiment", "matieres": "Matières premières", "parrain": "Compte du Parrain (virements)",
 	"achats": "Achats et divers (mobilier, armes, immobilier…)",

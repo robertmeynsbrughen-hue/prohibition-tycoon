@@ -26,6 +26,11 @@ const GOODS := {
 }
 const BRIBES := [[0.0, "rien"], [0.05, "quelques billets (5 %)"], [0.12, "une liasse (12 %)"]]
 const BRIBE_CUT := [1.0, 0.5, 0.2]
+const P := preload("res://scripts/props.gd")
+const PERSON := preload("res://scripts/person.gd")
+const EXP_PRICE := 25000.0
+const EXP_CAP := 80                         # lots stockés au maximum
+const EXP_NAME := "EU EXPORT LIMITED INC."
 const GOLD_USD_KG := 1125.0                 # 35 $ l'once : le prix officiel
 const MANOR_CHF := 380000.0
 
@@ -44,6 +49,10 @@ var gold_us := 0                # kilos d'or arrivés aux États-Unis
 var ships: Array = []           # {kg, jour, bribe}
 var manor := false
 var account := false            # compte numéroté ouvert
+var exp_wh := false             # l'entrepôt « EU Export Limited Inc. », sur Maxwell Street
+var exp_stock := {}             # marchandise -> lots en stock
+var exp_node: Node3D
+var exp_patrol: Array = []      # gardes qui patrouillent dedans
 var vac_until := 0              # le Parrain est à Montreux jusqu'à ce jour
 var vac_ev := -1.0              # niveau du dossier à surveiller pendant ses vacances
 var vac_drop := 0.0
@@ -169,6 +178,9 @@ func _vacation_day() -> void:
 func on_day() -> String:
 	var out: Array = []
 	_vacation_day()
+	if exp_wh:
+		main.pay_dirty_first(exp_guard_cost())
+		main.book("salaires", -exp_guard_cost())
 	goodwill = maxf(0.0, goodwill - 0.05)
 	for p in parcels.duplicate():
 		if _day() >= int(p["jour"]):
@@ -202,6 +214,8 @@ func parcel_cost() -> float:
 	for g in sel_goods:
 		if GOODS.has(g):
 			var n := int(sel_goods[g])
+			var in_exp: int = mini(int(exp_stock.get(g, 0)), n)
+			n -= in_exp
 			if g == "cigarettes":
 				var from_stock: int = mini(int(main.coups.cig_stock) / 50, n)
 				c += float(GOODS[g]["achat"]) * (n - from_stock)
@@ -255,9 +269,16 @@ func send() -> void:
 	for g2 in sel_goods:
 		if GOODS.has(g2) and int(sel_goods[g2]) > 0:
 			goods[g2] = int(sel_goods[g2])
-	if goods.has("cigarettes"):
-		var take: int = mini(int(main.coups.cig_stock), int(goods["cigarettes"]) * 50)
+	var left := {}
+	for g4 in goods:
+		var from_exp: int = mini(int(exp_stock.get(g4, 0)), int(goods[g4]))
+		if from_exp > 0:
+			exp_stock[g4] = int(exp_stock[g4]) - from_exp
+		left[g4] = int(goods[g4]) - from_exp
+	if int(left.get("cigarettes", 0)) > 0:
+		var take: int = mini(int(main.coups.cig_stock), int(left["cigarettes"]) * 50)
 		main.coups.cig_stock = int(main.coups.cig_stock) - take
+	_fill_crates()
 	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + randi_range(3, 5), "valeur": parcel_value(), "mode": sel_mode})
 	sel_goods = {}
 	sent += 1
@@ -311,6 +332,154 @@ func camorra_deal() -> void:
 	camorra = true
 	main.show_banner("Don Ciccio, à Naples, prend l'argent et ta parole : tes colis passeront sans péage.")
 	emp.refresh()
+
+
+# ------------------------------------------------------------------ l'entrepôt « EU Export Limited Inc. »
+
+func exp_total() -> int:
+	var n := 0
+	for g in exp_stock:
+		n += int(exp_stock[g])
+	return n
+
+
+func buy_exp(dirty: bool) -> void:
+	if exp_wh:
+		return
+	if dirty:
+		if main.dirty_cash() < EXP_PRICE:
+			return
+		main.pay_dirty(EXP_PRICE)
+		emp.evidence = minf(100.0, float(emp.evidence) + 1.0)
+	else:
+		if main.money < EXP_PRICE:
+			return
+		main.money -= EXP_PRICE
+	main.book("europe", -EXP_PRICE)
+	exp_wh = true
+	build_exp(true)
+	main.show_banner("« %s » ouvre ses portes sur Maxwell Street : import-export transatlantique, six gardes armés, et des caisses qu'on n'ouvre pas." % EXP_NAME)
+	emp.refresh()
+
+
+func stock_price(g: String) -> float:
+	return float(GOODS[g]["achat"]) * 0.85 * float(main.era_price_mult())     # en gros, 15 % moins cher
+
+
+func stock_buy(g: String, n: int) -> void:
+	n = mini(n, EXP_CAP - exp_total())
+	var cost := stock_price(g) * n
+	if not exp_wh or n <= 0 or float(main.money) + float(main.dirty_cash()) < cost:
+		return
+	main.pay_dirty_first(cost)
+	main.book("europe", -cost)
+	exp_stock[g] = int(exp_stock.get(g, 0)) + n
+	_fill_crates()
+	emp.refresh()
+
+
+func exp_guard_cost() -> float:
+	return 6.0 * 3.0 * float(main.wage_mult())
+
+
+func build_exp(rise := false) -> void:
+	if exp_node != null and is_instance_valid(exp_node):
+		exp_node.queue_free()
+	exp_node = null
+	exp_patrol = []
+	if not exp_wh or main.level0 == null:
+		return
+	var cx := -17.0                   # D.CROSS_X : Maxwell Street
+	var g := Node3D.new()
+	g.position = Vector3(cx + 10.0, 0, 27.0)       # sur Maxwell Street, côté est, au sud de State Street
+	main.level0.add_child(g)
+	exp_node = g
+	var brick := P.mat(Color(0.38, 0.24, 0.18), 0.85)
+	var dark := P.mat(Color(0.12, 0.1, 0.09), 0.8)
+	# murs (le mur ouest, côté rue, a une grande porte roulante ouverte)
+	P.box(g, Vector3(9.0, 6.0, 0.4), Vector3(0, 3.0, -6.0), brick)
+	P.box(g, Vector3(9.0, 6.0, 0.4), Vector3(0, 3.0, 6.0), brick)
+	P.box(g, Vector3(0.4, 6.0, 12.4), Vector3(4.5, 3.0, 0), brick)
+	P.box(g, Vector3(0.4, 6.0, 4.0), Vector3(-4.5, 3.0, -4.2), brick)
+	P.box(g, Vector3(0.4, 6.0, 4.0), Vector3(-4.5, 3.0, 4.2), brick)
+	P.box(g, Vector3(0.4, 2.2, 4.4), Vector3(-4.5, 4.9, 0), brick)
+	P.box(g, Vector3(0.2, 0.6, 4.2), Vector3(-4.55, 3.6, 0), P.metal(Color(0.4, 0.42, 0.44), 0.4))   # rideau roulant relevé
+	P.box(g, Vector3(9.0, 0.1, 12.0), Vector3(0, 0.05, 0), P.mat(Color(0.4, 0.38, 0.35), 0.9))
+	# verrière : on voit les caisses et les gardes d'en haut
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.7, 0.8, 0.9, 0.15)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(g, Vector3(9.4, 0.1, 12.4), Vector3(0, 6.05, 0), glass)
+	for i in 4:
+		P.box(g, Vector3(9.4, 0.15, 0.15), Vector3(0, 6.1, -4.5 + i * 3.0), dark)
+	# enseigne
+	P.box(g, Vector3(0.15, 1.1, 8.0), Vector3(-4.75, 5.2, 0), P.mat(Color(0.08, 0.16, 0.3), 0.6))
+	var l := P.label(g, EXP_NAME, Vector3(-4.85, 5.25, 0), 44, Color(0.95, 0.85, 0.5))
+	l.rotation.y = -PI / 2.0
+	var l2 := P.label(g, "IMPORT · EXPORT · TRANSATLANTIQUE", Vector3(-4.85, 4.75, 0), 22, Color(0.8, 0.8, 0.75))
+	l2.rotation.y = -PI / 2.0
+	P.light(g, Vector3(-5.5, 5.5, 0), 6.0, Color(1.0, 0.85, 0.6), 1.0)
+	P.light(g, Vector3(0, 5.0, 0), 8.0, Color(1.0, 0.9, 0.7), 0.8)
+	var crates := Node3D.new()
+	crates.name = "Caisses"
+	g.add_child(crates)
+	_fill_crates()
+	# quatre gardes devant, deux qui patrouillent dedans
+	for z in [-4.5, -1.8, 1.8, 4.5]:
+		var gd = PERSON.new()
+		g.add_child(gd)
+		gd.setup(main, "gangster", Color(0.15, 0.15, 0.17), Color(0.1, 0.1, 0.1), "fedora")
+		gd.state = "idle"
+		gd.position = Vector3(-5.6, 0, z)
+		gd.rotation.y = -PI / 2.0
+		gd.set_weapon("thompson" if z in [-1.8, 1.8] else "pompe")
+	for pz in [[-3.5, 3.5], [3.5, -3.5]]:
+		var gi = PERSON.new()
+		g.add_child(gi)
+		gi.setup(main, "gangster", Color(0.2, 0.18, 0.15), Color(0.12, 0.1, 0.08), "fedora")
+		gi.state = "patrol"
+		gi.speed = 0.8
+		gi.position = Vector3(1.5 if pz[0] < 0.0 else -1.5, 0, float(pz[0]))
+		gi.set_weapon("revolver")
+		exp_patrol.append({"p": gi, "a": Vector3(gi.position.x, 0, float(pz[0])), "b": Vector3(gi.position.x, 0, float(pz[1]))})
+	main._click_area(g, Vector3(-4.6, 2.0, 0), Vector3(1.0, 4.0, 8.0), func(): emp.open("europe"))
+	if rise:
+		g.position.y = -7.0
+		var tw := g.create_tween()
+		tw.tween_property(g, "position:y", 0.0, 2.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+func _fill_crates() -> void:
+	if exp_node == null or not is_instance_valid(exp_node):
+		return
+	var cr: Node3D = exp_node.get_node_or_null("Caisses")
+	if cr == null:
+		return
+	for ch in cr.get_children():
+		ch.queue_free()
+	var cols := {"cigarettes": Color(0.6, 0.45, 0.25), "nylon": Color(0.75, 0.6, 0.6), "cafe": Color(0.35, 0.22, 0.12), "sucre": Color(0.85, 0.82, 0.75), "penicilline": Color(0.85, 0.85, 0.9)}
+	var i := 0
+	for g in exp_stock:
+		for k in mini(int(exp_stock[g]), 12):
+			if i >= 40:
+				break
+			var x := 2.6 - float(i % 4) * 1.1
+			var z := -4.8 + float(int(i / 4) % 5) * 1.0
+			var y := 0.45 + float(int(i / 20)) * 0.9
+			P.box(cr, Vector3(0.9, 0.8, 0.9), Vector3(x, y, z if i < 20 else z), P.mat(cols.get(g, Color(0.5, 0.4, 0.3)), 0.8))
+			i += 1
+
+
+func _process(_delta: float) -> void:
+	for pt in exp_patrol:
+		var p = pt["p"]
+		if not is_instance_valid(p):
+			continue
+		if p.path.is_empty():
+			var a: Vector3 = pt["a"]
+			var b: Vector3 = pt["b"]
+			var go := b if p.position.distance_to(a) < p.position.distance_to(b) else a
+			p.path.append(go)
 
 
 # ------------------------------------------------------------------ colis gratuits pour nos garçons
@@ -479,7 +648,36 @@ func _row(c: Control) -> HBoxContainer:
 	return r
 
 
+func _exp_panel(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("🏭 %s" % EXP_NAME, 18, GOLD))
+	if not exp_wh:
+		c.add_child(main._wrap("Un deuxième entrepôt, sur Maxwell Street, sous une façade d'import-export transatlantique : on y stocke la marchandise pour l'Europe (cigarettes, bas nylon, café, sucre, pénicilline), achetée en gros 15 %% moins cher quand l'argent est là. Les colis puisent d'abord dedans. Quatre gardes devant la porte, deux qui patrouillent à l'intérieur (%s par jour). Capacité : %d lots." % [main._usd(exp_guard_cost()), EXP_CAP], 12, MUTED))
+		var r := _row(c)
+		var b1 = main._btn("Acheter · %s propres" % main._usd(EXP_PRICE), func(): buy_exp(false), 13)
+		b1.disabled = main.money < EXP_PRICE
+		r.add_child(b1)
+		var b2 = main._btn("Acheter · %s sales" % main._usd(EXP_PRICE), func(): buy_exp(true), 13)
+		b2.disabled = main.dirty_cash() < EXP_PRICE
+		r.add_child(b2)
+		return
+	c.add_child(main._lbl("Stock : %d / %d lots · gardes %s/jour" % [exp_total(), EXP_CAP, main._usd(exp_guard_cost())], 14, CREAM))
+	for g in GOODS:
+		var gg: String = g
+		var r2 := _row(c)
+		r2.add_child(main._fixed(main._lbl(String(GOODS[g]["nom"]), 13, CREAM if good_open(g) else MUTED), 260))
+		r2.add_child(main._fixed(main._lbl("en stock : %d" % int(exp_stock.get(g, 0)), 13, GOLD if int(exp_stock.get(g, 0)) > 0 else MUTED), 110))
+		r2.add_child(main._fixed(main._lbl("en gros %s le lot" % main._usd(stock_price(g)), 12, MUTED), 150))
+		if good_open(g):
+			for n in [1, 5]:
+				var nn: int = n
+				var bb = main._btn("+%d" % n, func(): stock_buy(gg, nn), 12)
+				bb.disabled = exp_total() >= EXP_CAP or float(main.money) + float(main.dirty_cash()) < stock_price(g) * n
+				r2.add_child(bb)
+
+
 func tab_europe(c: VBoxContainer) -> void:
+	_exp_panel(c)
+	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("✈ Colis pour l'Europe, par l'US Army", 20, GOLD))
 	if not open_years():
 		c.add_child(main._wrap("L'Europe libérée meurt de faim et paie tout au marché noir… mais pas encore, ou plus : ce trafic existe de fin 1943 à 1949.", 13, MUTED))
@@ -647,7 +845,7 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock}
 
 
 func load_data(d: Dictionary) -> void:
@@ -679,3 +877,11 @@ func load_data(d: Dictionary) -> void:
 	earned = float(d.get("earned", 0.0))
 	sel_goods = {}
 	account = bool(d.get("compte", false)) or chf > 0.0 or manor
+	exp_wh = bool(d.get("exp_wh", false))
+	exp_stock = {}
+	var es = d.get("exp_stock", {})
+	if typeof(es) == TYPE_DICTIONARY:
+		for g in es:
+			if GOODS.has(String(g)):
+				exp_stock[String(g)] = int(es[g])
+	build_exp()

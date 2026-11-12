@@ -730,3 +730,9 @@ Chaque lieutenant a un caractère : fidèle, vorace, ambitieux, prudent ou sangu
 - **Les « zips » siciliens (dès 1955)** : trois recrues très loyales, par l'ami de Naples.
 - **Le prêt suisse (dès 1955)** : l'argent du compte suisse rentre propre (3 % de frais).
 - **L'art européen** : cinq tableaux payés en francs suisses (prestige du Parrain). Un sur quatre a une provenance douteuse.
+
+## EU Export Limited Inc. (Famille → Investissements → Colis pour l'Europe)
+Un deuxième entrepôt, sur Maxwell Street (côté est, au sud de State Street), acheté 25 000 $ en argent propre ou sale. Il stocke la marchandise pour l'Europe : cigarettes, bas nylon, café, sucre et pénicilline, achetés en gros 15 % moins cher, jusqu'à 80 lots. Les colis puisent d'abord dans ce stock. Quatre gardes armés se tiennent devant la porte et deux patrouillent à l'intérieur, visibles sous la verrière (18 $ par jour). Les caisses empilées montrent le stock.
+
+## Deuxième livraison de l'entrepôt de la 12e rue
+Si une matière tombe sous la moitié de la quantité voulue, les usines envoient une deuxième livraison à 14 h (une demi-journée de production en plus, avec la matière brute en réserve) et le grossiste repasse à 15 h.

@@ -6511,8 +6511,13 @@ func load_game() -> bool:
 	if typeof(br_d) == TYPE_DICTIONARY:
 		brand.load_data(br_d)
 	var cv_d = d.get("mairie", {})
-	if typeof(cv_d) == TYPE_DICTIONARY:
+	if typeof(cv_d) == TYPE_DICTIONARY and not cv_d.is_empty():
 		civ.load_data(cv_d)
+	elif String(pol.mayor) != "neutre" and String(pol.mayor_name) != "":
+		# très ancienne sauvegarde : on reprend le maire de l'ancien système d'élections
+		civ.mayor = String(pol.mayor_name)
+		civ.mayor_type = "reforme" if pol.mayor == "reforme" else "machine"
+		civ.relation = "allie" if pol.mayor == "ami" else "neutre"
 	if old_accounts and empire != null:
 		empire.dirty = minf(float(empire.dirty), maxf(money, 0.0))
 		money -= float(empire.dirty)

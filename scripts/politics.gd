@@ -64,10 +64,7 @@ func mult(key: String) -> float:
 	var v := 1.0
 	match key:
 		"heat":
-			if mayor == "ami":
-				v *= 0.75
-			elif mayor == "reforme":
-				v *= 1.3
+			pass                              # l'effet du maire est géré par la mairie (civic.gd)
 		"heat_decay":
 			if has_contact("sergent"):
 				v *= 1.5
@@ -82,7 +79,7 @@ func mult(key: String) -> float:
 				v *= 0.9
 			if has_lt("consigliere"):
 				v *= 0.8
-			if mayor == "reforme":
+			if main.civ != null and main.civ.hostile():
 				v *= 1.25
 		"douane":
 			if has_contact("capitaine"):
@@ -212,9 +209,9 @@ func law_cost(id: String) -> float:
 
 func law_chance() -> float:
 	var ch := 0.65
-	if mayor == "ami":
+	if main.civ != null and main.civ.friendly():
 		ch += 0.1
-	elif mayor == "reforme":
+	elif main.civ != null and main.civ.hostile():
 		ch -= 0.15
 	return clampf(ch + 0.02 * float(emp.parrain_score()) / 10.0, 0.3, 0.95)
 
@@ -896,8 +893,6 @@ func _biz_day() -> float:
 			g *= randf_range(0.0, 2.0)
 		total += g
 		main.heat = minf(100.0, float(main.heat) + float(b["heat"]) * float(main.heat_mult()))
-	if mayor == "ami":
-		total += 50.0 * _era()
 	main.money += total
 	main.book("affaires", total)
 	emp.dirty_income(total)
@@ -910,7 +905,6 @@ func on_day() -> String:
 	_contacts_day()
 	_lts_day()
 	_dip_day()
-	_elections_day()
 	if _day() % 7 == 0:
 		_refresh_cands()
 	var b := _biz_day()
@@ -1009,42 +1003,7 @@ func tab_network(c: VBoxContainer) -> void:
 	_laws_panel(c)
 	if main.civ != null:
 		main.civ.tab(c)
-	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("La mairie", 20, GOLD))
-	var mtxt := "Pas de maire « ami » pour l'instant."
-	if mayor == "ami":
-		mtxt = "Le maire %s est un ami : pression −25 %%, contrats publics +%s par jour." % [mayor_name, main._usd(50.0 * _era())]
-	elif mayor == "reforme":
-		mtxt = "Le maire réformateur %s te mène la vie dure : pression +30 %%, preuves fédérales +25 %%." % mayor_name
-	c.add_child(main._lbl(mtxt, 15, GREEN if mayor == "ami" else (RED if mayor == "reforme" else CREAM)))
-	var i := current_campaign()
-	if i < 0:
-		var next_i := -1
-		for j in E.ELECTIONS.size():
-			if not elec_done.has(j):
-				next_i = j
-				break
-		if next_i >= 0:
-			var dd: Array = E.ELECTIONS[next_i]["date"]
-			c.add_child(main._lbl("Prochaine élection municipale : %d %s %d (la campagne s'ouvre %d jours avant)." % [dd[2], D.MONTHS[dd[1] - 1], dd[0], E.CAMPAIGN_DAYS], 14, MUTED))
-		return
-	var el: Dictionary = E.ELECTIONS[i]
-	var left := _elec_days(i) - _cal_now()
-	c.add_child(main._lbl("CAMPAGNE EN COURS — scrutin dans %d jours" % left, 16, RED))
-	c.add_child(main._wrap("%s (« compréhensif ») affronte %s (réformateur). Finance ton candidat ou salis son adversaire. Chances actuelles de %s : %d %%." % [el["ami"], el["reforme"], el["ami"], int(elec_chance() * 100)], 14, CREAM))
-	if not elec.is_empty():
-		c.add_child(main._lbl("Déjà versé : %s · coups bas : %d" % [main._usd(float(elec["fonds"])), int(elec["smear"])], 13, MUTED))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	for amt in [100.0, 300.0, 1000.0]:
-		var a: float = amt
-		var b2 = main._btn("Donner %s" % main._usd(a * _era()), func(): donate(a), 14)
-		b2.disabled = main.money < a * _era()
-		h.add_child(b2)
-	var b3 = main._btn("Salir %s · %s (risqué)" % [el["reforme"], main._usd(150.0 * _era())], smear, 14)
-	b3.disabled = main.money < 150.0 * _era()
-	h.add_child(b3)
-	c.add_child(h)
+
 
 
 func tab_smuggle(c: VBoxContainer) -> void:

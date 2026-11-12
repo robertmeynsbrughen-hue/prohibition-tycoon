@@ -65,6 +65,15 @@ func _edays(i: int) -> int:
 	return int(main.days_from_date(int(e[0]), int(e[1]), int(e[2])))
 
 
+func friendly() -> bool:
+	return relation in ["allie", "corrompu", "tenu"]
+
+
+func hostile() -> bool:
+	# un maire ennemi, ou un réformateur que tu n'as pas mis dans ta poche
+	return relation == "ennemi" or (mayor_type == "reforme" and not friendly())
+
+
 func heat_factor() -> float:
 	var f := 1.0
 	match relation:
@@ -74,6 +83,9 @@ func heat_factor() -> float:
 			f = 0.85
 		"ennemi":
 			f = 1.25
+		_:
+			if mayor_type == "reforme":
+				f = 1.15                          # un réformateur fait du zèle même sans rancune
 	if main.day < war_until:
 		f *= 1.2
 	return f
@@ -164,6 +176,7 @@ func chance_machine() -> float:
 		return 0.5
 	var c := 0.5 + (0.08 if mayor == String(campaign["machine"]) else 0.0) - (0.08 if mayor == String(campaign["reforme"]) else 0.0)
 	c += (float(campaign["don_m"]) - float(campaign["don_r"])) / (4000.0 * era())
+	c += float(campaign.get("bonus", 0.0))
 	if String(campaign["urnes"]) == "machine":
 		c += 0.12
 	elif String(campaign["urnes"]) == "reforme":
@@ -195,6 +208,23 @@ func stuff_ballots(side: String) -> void:
 		main.headline("FRAUDE DANS LE 1ER ARRONDISSEMENT ?", "Des urnes pleines avant l'ouverture du bureau de vote… La presse crie au scandale (pression +15).")
 	else:
 		main.show_banner("Tes hommes « s'occupent » des bureaux de vote du quartier. Chances de %s : +12 %%." % campaign[side])
+	emp.refresh()
+
+
+func smear(side: String) -> void:
+	# faire publier des « révélations » sur un candidat (une fois par campagne) : risqué
+	var cost := 150.0 * era()
+	if campaign.is_empty() or bool(campaign.get("sali", false)) or main.dirty_cash() < cost:
+		return
+	main.pay_dirty(cost)
+	campaign["sali"] = true
+	var target: String = campaign[side]
+	if randf() < 0.25:
+		main.heat = minf(100.0, float(main.heat) + 5.0)
+		main.show_banner("Ton homme s'est fait prendre en train de coller des tracts diffamatoires sur %s. Ça va jaser…" % target)
+	else:
+		campaign["bonus"] = 0.1 if side == "reforme" else -0.1
+		main.headline("SCANDALE DANS LA CAMPAGNE", "Une « révélation » sur %s fait la une des journaux. Sa campagne vacille." % target)
 	emp.refresh()
 
 
@@ -407,7 +437,15 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("La mairie de Chicago", 18, GOLD))
 	var rel_txt := {"neutre": "neutre", "allie": "ton allié (élu grâce à toi)", "corrompu": "corrompu (enveloppe chaque semaine)", "tenu": "tenu par le chantage", "ennemi": "ton ennemi juré"}
-	c.add_child(main._lbl("Maire : %s (%s) · %s" % [mayor, "machine du parti" if mayor_type == "machine" else "réformateur", rel_txt.get(relation, relation)], 14, GREEN if relation in ["allie", "corrompu", "tenu"] else (RED if relation == "ennemi" else CREAM)))
+	c.add_child(main._lbl("Maire : %s (%s) · %s" % [mayor, "machine du parti" if mayor_type == "machine" else "réformateur", rel_txt.get(relation, relation)], 14, GREEN if friendly() else (RED if hostile() else CREAM)))
+	var fx := "Effets : "
+	if friendly():
+		fx += "pression ×%s, lois plus faciles à faire voter." % str(heat_factor())
+	elif hostile():
+		fx += "pression ×%s, preuves fédérales +25 %%, lois plus difficiles à faire voter. Corromps-le, fais-le chanter ou fais élire quelqu'un d'autre." % str(heat_factor())
+	else:
+		fx += "aucun. Un maire « machine » accepte souvent une enveloppe ; un réformateur, rarement."
+	c.add_child(main._wrap(fx, 12, MUTED, 1100))
 	if marches > 0.0 and relation in ["allie", "tenu"]:
 		c.add_child(main._lbl("Marchés publics : %s par jour (argent propre)." % main._usd(marches * era()), 13, GREEN))
 	if election_i < ELECTIONS.size():
@@ -427,6 +465,9 @@ func tab(c: VBoxContainer) -> void:
 				var b = main._btn("Don %s" % main._usd(a * era()), func(): donate(sd, a), 12)
 				b.disabled = main.money < a * era()
 				r.add_child(b)
+			var sb = main._btn("Le salir · %s" % main._usd(150.0 * era()), func(): smear(sd), 12)
+			sb.disabled = bool(campaign.get("sali", false)) or main.dirty_cash() < 150.0 * era()
+			r.add_child(sb)
 			var ub = main._btn("Bourrer les urnes · %s (2 hommes)" % main._usd(500.0 * era()), func(): stuff_ballots(sd), 12)
 			ub.disabled = String(campaign["urnes"]) != "" or main.dirty_cash() < 500.0 * era() or emp.men_at("libre").size() < 2
 			r.add_child(ub)

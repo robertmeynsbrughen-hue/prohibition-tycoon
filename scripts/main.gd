@@ -6504,10 +6504,18 @@ func _build_ui() -> void:
 	var th := HBoxContainer.new()
 	th.add_theme_constant_override("separation", 14)
 	tv.add_child(th)
-	ui["money"] = _lbl("", 24, GOLD)
-	ui["money"].tooltip_text = "Argent propre (achats légaux)  ·  argent sale (achats illégaux). Le blanchiment fait passer le sale en propre."
+	# deux comptes : argent propre en vert, argent sale en rouge
+	var mbox := HBoxContainer.new()
+	mbox.add_theme_constant_override("separation", 16)
+	th.add_child(mbox)
+	ui["money"] = _lbl("", 24, Color(0.45, 0.88, 0.45))
+	ui["money"].tooltip_text = "Argent propre : achats légaux (commerces, immobilier, voitures, avocats…)"
 	ui["money"].mouse_filter = Control.MOUSE_FILTER_PASS
-	th.add_child(ui["money"])
+	mbox.add_child(ui["money"])
+	ui["money_dirty"] = _lbl("", 24, Color(1.0, 0.38, 0.32))
+	ui["money_dirty"].tooltip_text = "Argent sale : achats illégaux (hommes, armes, pots-de-vin, contrebande…). Le blanchiment le transforme en argent propre."
+	ui["money_dirty"].mouse_filter = Control.MOUSE_FILTER_PASS
+	mbox.add_child(ui["money_dirty"])
 	var speeds := HBoxContainer.new()
 	speeds.add_theme_constant_override("separation", 2)
 	ui["speed_btns"] = {}
@@ -7725,7 +7733,8 @@ func _update_ui(delta: float) -> void:
 		ui["juke_btn"].tooltip_text = "Sur la platine : " + audio.track_name() + "\nClique pour changer de disque."
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
-	ui["money"].text = "%s propre  ·  %s sale" % [_usd(money), _usd(dirty_cash())]
+	ui["money"].text = _usd(money)
+	ui["money_dirty"].text = _usd(dirty_cash())
 	var need: int = empire.xp_need()
 	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", (("  · en prison encore %s" if empire.boss_in_prison() else "  · au lit encore %s") % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need

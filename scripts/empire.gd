@@ -10,6 +10,7 @@ const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
 const GUNS := preload("res://scripts/guns.gd")
 const PERSON := preload("res://scripts/person.gd")
+const CITYMAP := preload("res://scripts/citymap.gd")
 
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
@@ -3968,81 +3969,16 @@ func _tab_map(c: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	c.add_child(row)
+	var unlocked := city_open(city)
 	var map := Control.new()
 	map.custom_minimum_size = Vector2(880, 515)
+	map.clip_contents = true
 	row.add_child(map)
-	var bg := ColorRect.new()
-	bg.color = Color(0.16, 0.14, 0.11)
-	bg.size = Vector2(880, 515)
-	map.add_child(bg)
-	var water := Color(0.18, 0.3, 0.45)
-	if city == "chicago":
-		# rivière Chicago et lac Michigan (décor)
-		for ry in [122.0, 253.0]:
-			var river := ColorRect.new()
-			river.color = Color(0.2, 0.3, 0.42)
-			river.position = Vector2(0, ry)
-			river.size = Vector2(800, 9)
-			map.add_child(river)
-		var lake := ColorRect.new()
-		lake.color = water
-		lake.position = Vector2(800, 0)
-		lake.size = Vector2(80, 515)
-		map.add_child(lake)
-		var ll = main._lbl("L\nA\nC\n\nM\nI\nC\nH\nI\nG\nA\nN", 14, Color(0.6, 0.75, 0.9))
-		ll.position = Vector2(832, 90)
-		map.add_child(ll)
-	else:
-		var band := ColorRect.new()
-		band.color = E.CITIES[city].get("bande", water)
-		band.position = Vector2(0, 462)
-		band.size = Vector2(880, 53)
-		map.add_child(band)
-		var wl = main._lbl(String(E.CITIES[city]["eau"]), 14, Color(0.65, 0.8, 0.95))
-		wl.position = Vector2(16, 478)
-		map.add_child(wl)
-	var unlocked := city_open(city)
-	for k in E.DISTRICTS:
-		if city_of(k) != city:
-			continue
-		var dd: Dictionary = E.DISTRICTS[k]
-		var rc: Array = dd["rect"]
-		var o: String = districts[k]["owner"]
-		var col := owner_col(o)
-		var key: String = k
-		var txt: String = "%s\n%s\n%s · police %s" % [dd["nom"], owner_name(o) if o != "neutre" else "Indépendant", "$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))]
-		match String(dd.get("bonus", "")):
-			"whisky":
-				txt += "\n⚓ whisky canadien"
-			"rhum":
-				txt += "\n⚓ rhum des Caraïbes"
-			"blanchiment":
-				txt += "\n$ blanchiment"
-		if has_bar(k):
-			txt += "\n♣ ton bar légal" if is_legal_bar(k) else "\n♣ speakeasy"
-		if o != "joueur" and o != "neutre":
-			txt += "\n%d hommes en garnison" % int(districts[k]["defense"])
-		elif o == "joueur" and men_at(k).size() > 0:
-			txt += "\n%d de tes hommes" % men_at(k).size()
-		if k == E.HOME:
-			txt += "\n» JOE'S «"
-		elif is_home(k):
-			txt += "\n» TA BASE «"
-		var b := Button.new()
-		b.text = txt
-		b.focus_mode = Control.FOCUS_NONE
-		b.position = Vector2(float(rc[0]) + 4, float(rc[1]) + 4)
-		b.size = Vector2(float(rc[2]) - 8, float(rc[3]) - 8)
-		b.add_theme_font_size_override("font_size", 13)
-		b.add_theme_color_override("font_color", CREAM)
-		var border := GOLD if k == sel else col.lightened(0.2)
-		b.add_theme_stylebox_override("normal", _sb(col.darkened(0.55), border, 4 if k == sel else 2))
-		b.add_theme_stylebox_override("hover", _sb(col.darkened(0.4), GOLD, 3))
-		b.add_theme_stylebox_override("pressed", _sb(col.darkened(0.3), GOLD, 3))
-		b.pressed.connect(func(): _select(key))
-		if not unlocked:
-			b.modulate = Color(1, 1, 1, 0.55)
-		map.add_child(b)
+	var cm = CITYMAP.new()
+	map.add_child(cm)
+	cm.setup(map, self, main, city)
+	if not unlocked:
+		map.modulate = Color(1, 1, 1, 0.6)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(270, 0)
 	side.add_theme_constant_override("separation", 6)

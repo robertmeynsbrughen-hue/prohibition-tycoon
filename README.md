@@ -744,3 +744,7 @@ Actif quand le boss préside la Commission. La présidence apporte :
 - **les feux verts** : des familles paient pour attaquer une autre famille membre ;
 - **les contrats** : on fait voter l'élimination du patron d'une famille, et d'autres familles exécutent le contrat ;
 - **les règles du milieu**, mises au vote : pas de drogue, Las Vegas ville ouverte, casinos de La Havane jusqu'en 1959, pas de flics ni de journalistes tués.
+
+## Carte des villes et menus art déco
+- Chaque ville a son fond de carte dessiné en vectoriel, inspiré de la géographie de 1930 : rues et pâtés de maisons, parcs arborés, eau animée, bateaux et trains qui circulent, repères d'époque. Les quartiers ont des contours irréguliers mais partagent leurs frontières. Le survol les éclaire, le clic les sélectionne.
+- Les menus passent au style art déco : laque noire, filets dorés, onglet actif plein d'or, polices Poiret One (texte) et Limelight (titres). Les deux polices sont sous licence OFL, rangées dans assets/fonts.

@@ -666,9 +666,20 @@ static func annex_lot(n: Node3D, price: float) -> void:
 static func courtyard(n: Node3D) -> void:
 	# cour pavée, murets, porte de service percée dans le mur du fond du bar
 	box(n, Vector3(12, 0.06, 9), Vector3(0, 0.03, 0), tmat(Color(0.4, 0.39, 0.37), "pave", 1.0, 0.95))
-	var brick := tmat(Color(0.5, 0.28, 0.21), "brique")
+	# un simple grillage de chaque côté de la cour (plus de muret de briques qui cachait le Salon Rouge)
+	var post := metal(Color(0.3, 0.31, 0.33), 0.5)
+	var mesh := StandardMaterial3D.new()
+	mesh.albedo_color = Color(0.55, 0.57, 0.6, 0.28)
+	mesh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.metallic = 0.5
+	mesh.roughness = 0.4
+	mesh.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for x in [-6.0, 6.0]:
-		box(n, Vector3(0.3, 1.4, 9), Vector3(x, 0.7, 0), brick)
+		box(n, Vector3(0.03, 1.5, 9), Vector3(x, 0.8, 0), mesh)
+		box(n, Vector3(0.05, 0.05, 9), Vector3(x, 1.55, 0), post)
+		box(n, Vector3(0.05, 0.05, 9), Vector3(x, 0.1, 0), post)
+		for i in 7:
+			box(n, Vector3(0.07, 1.6, 0.07), Vector3(x, 0.8, -4.5 + i * 1.5), post)
 	var door := mat(Color(0.22, 0.12, 0.06), 0.6)
 	box(n, Vector3(1.0, 2.2, 0.06), Vector3(2.8, 1.1, 5.67), door)
 	box(n, Vector3(1.0, 2.2, 0.06), Vector3(2.8, 1.1, 5.33), door)

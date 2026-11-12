@@ -503,10 +503,10 @@ func _build_environment() -> void:
 	env.tonemap_exposure = 1.05
 	env.tonemap_white = 6.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.85
-	env.glow_strength = 1.1
-	env.glow_bloom = 0.12
-	env.glow_hdr_threshold = 0.85
+	env.glow_intensity = 0.7
+	env.glow_strength = 1.0
+	env.glow_bloom = 0.0                       # le « bloom » global voilait toute l'image d'une brume blanche
+	env.glow_hdr_threshold = 1.05
 	# ombres de contact (coins, pieds des murs) et un peu de brume
 	env.ssao_enabled = true
 	env.ssao_radius = 1.2
@@ -521,20 +521,20 @@ func _build_environment() -> void:
 	env.adjustment_brightness = 1.0
 	# virage des couleurs : ombres bleu nuit, hautes lumières crème (look « carte postale » des jeux low poly)
 	var grad := Gradient.new()
-	grad.set_color(0, Color(0.03, 0.05, 0.09))
+	grad.set_color(0, Color(0.0, 0.01, 0.03))
 	grad.set_color(1, Color(1.0, 0.97, 0.9))
-	grad.add_point(0.45, Color(0.47, 0.45, 0.43))
+	grad.add_point(0.45, Color(0.44, 0.43, 0.42))
 	var gt := GradientTexture1D.new()
 	gt.gradient = grad
 	gt.width = 256
 	env.adjustment_color_correction = gt
 	# un halo plus large et plus doux autour des néons et des réverbères
-	env.set_glow_level(1, 0.6)
-	env.set_glow_level(2, 1.0)
-	env.set_glow_level(3, 0.8)
-	env.set_glow_level(4, 0.5)
-	env.set_glow_level(5, 0.3)
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.set_glow_level(1, 0.0)
+	env.set_glow_level(2, 0.8)
+	env.set_glow_level(3, 0.6)
+	env.set_glow_level(4, 0.25)
+	env.set_glow_level(5, 0.0)
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	# lumière indirecte : les couleurs des murs et des néons rebondissent un peu sur les sols
 	env.ssil_enabled = true
 	env.ssil_radius = 4.0
@@ -2376,7 +2376,7 @@ func _day_night() -> void:
 	if walk_mat != null:
 		walk_mat.roughness = 0.45 if wet else 0.9
 	# les néons rayonnent davantage la nuit
-	env.glow_intensity = lerpf(0.6, 1.05, n)
+	env.glow_intensity = lerpf(0.25, 0.8, n)
 	if view_level == 1:
 		env.background_color = Color(0.02, 0.02, 0.025)
 		env.ambient_light_color = Color(0.45, 0.42, 0.4)
@@ -7631,12 +7631,16 @@ const MUTED := Color(0.66, 0.6, 0.48)
 
 
 func _style(bg: Color, border: Color) -> StyleBoxFlat:
+	# panneau art déco : laque noire, filet doré, coins vifs ; le second filet est dessiné juste à l'extérieur (ombre dorée sans flou)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
+	sb.bg_color = Color(0.06, 0.055, 0.045, maxf(0.9, bg.a))
+	sb.border_color = Color(0.79, 0.64, 0.29) if border.a > 0.0 else border
 	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
+	sb.set_corner_radius_all(0)
 	sb.set_content_margin_all(12)
+	sb.shadow_color = Color(0.79, 0.64, 0.29, 0.55)
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(4, 4)
 	return sb
 
 
@@ -7645,6 +7649,8 @@ func _lbl(text: String, size := 16, col := CREAM) -> Label:
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
+	if size >= 18 and title_font != null:
+		l.add_theme_font_override("font", title_font)       # les titres en Limelight
 	return l
 
 
@@ -7677,58 +7683,98 @@ func _sbox(bg: Color, border: Color, bw := 1, radius := 5, mx := 10.0, my := 5.0
 	return x
 
 
+var ui_font: Font                     # police des menus (Poiret One, un peu épaissie)
+var title_font: Font                  # police des titres (Limelight)
+
+
+func _load_fonts() -> void:
+	if ui_font != null:
+		return
+	var body = load("res://assets/fonts/PoiretOne-Regular.ttf")
+	if body is Font:
+		var fv := FontVariation.new()
+		fv.base_font = body
+		fv.variation_embolden = 0.55          # la Poiret One est très fine : on l'épaissit pour la lisibilité
+		ui_font = fv
+	var head = load("res://assets/fonts/Limelight-Regular.ttf")
+	if head is Font:
+		title_font = head
+
+
 func _ui_theme() -> Theme:
-	# thème commun à tous les menus : boutons sombres à liseré doré, onglet actif doré, barres fines
+	# thème art déco : laque noire, filets dorés, onglet actif plein d'or, polices Poiret One et Limelight
+	_load_fonts()
 	var t := Theme.new()
-	var cream := Color(0.93, 0.89, 0.78)
-	var dark := Color(0.12, 0.08, 0.04)
-	var gold := Color(0.85, 0.68, 0.32)
-	for ty in ["Button", "OptionButton"]:
-		t.set_stylebox("normal", ty, _sbox(Color(0.17, 0.12, 0.08, 0.96), Color(0.5, 0.39, 0.19)))
-		t.set_stylebox("hover", ty, _sbox(Color(0.27, 0.2, 0.11, 0.98), gold))
-		t.set_stylebox("pressed", ty, _sbox(gold, Color(1.0, 0.86, 0.5)))
-		t.set_stylebox("hover_pressed", ty, _sbox(gold.lightened(0.1), Color(1.0, 0.9, 0.6)))
-		t.set_stylebox("disabled", ty, _sbox(Color(0.12, 0.1, 0.08, 0.7), Color(0.28, 0.23, 0.15)))
+	if ui_font != null:
+		t.default_font = ui_font
+	t.default_font_size = 15
+	var cream := Color(0.94, 0.89, 0.76)
+	var ink := Color(0.06, 0.055, 0.045)
+	var gold := Color(0.79, 0.64, 0.29)
+	var gold_hi := Color(0.89, 0.74, 0.36)
+	var bronze := Color(0.23, 0.18, 0.09)
+	for ty in ["Button", "OptionButton", "MenuButton"]:
+		t.set_stylebox("normal", ty, _sbox(Color(ink.r, ink.g, ink.b, 0.95), gold, 1, 0))
+		t.set_stylebox("hover", ty, _sbox(bronze, gold_hi, 1, 0))
+		t.set_stylebox("pressed", ty, _sbox(gold, gold_hi, 1, 0))
+		t.set_stylebox("hover_pressed", ty, _sbox(gold_hi, Color(1.0, 0.9, 0.6), 1, 0))
+		t.set_stylebox("disabled", ty, _sbox(Color(0.07, 0.065, 0.055, 0.8), Color(0.29, 0.25, 0.16), 1, 0))
 		t.set_stylebox("focus", ty, StyleBoxEmpty.new())
 		t.set_color("font_color", ty, cream)
 		t.set_color("font_hover_color", ty, Color(1.0, 0.95, 0.82))
-		t.set_color("font_pressed_color", ty, dark)
-		t.set_color("font_hover_pressed_color", ty, dark)
-		t.set_color("font_disabled_color", ty, Color(0.48, 0.42, 0.34))
-	# onglets principaux : un peu plus grands
+		t.set_color("font_pressed_color", ty, ink)
+		t.set_color("font_hover_pressed_color", ty, ink)
+		t.set_color("font_disabled_color", ty, Color(0.43, 0.39, 0.31))
+	# onglets principaux : rectangle doré plein pour l'onglet actif
 	t.set_type_variation("MainTab", "Button")
-	t.set_stylebox("normal", "MainTab", _sbox(Color(0.14, 0.1, 0.06, 0.0), Color(0, 0, 0, 0), 0, 6, 14.0, 7.0))
-	t.set_stylebox("hover", "MainTab", _sbox(Color(0.25, 0.18, 0.1, 0.9), Color(0, 0, 0, 0), 0, 6, 14.0, 7.0))
-	var tab_on: StyleBoxFlat = _sbox(Color(0.23, 0.16, 0.08, 1.0), gold, 0, 6, 14.0, 7.0)
-	tab_on.border_width_bottom = 3
-	t.set_stylebox("pressed", "MainTab", tab_on)
-	t.set_stylebox("hover_pressed", "MainTab", tab_on)
-	t.set_color("font_color", "MainTab", Color(0.75, 0.68, 0.55))
-	t.set_color("font_pressed_color", "MainTab", Color(1.0, 0.86, 0.5))
-	t.set_color("font_hover_pressed_color", "MainTab", Color(1.0, 0.86, 0.5))
-	# sous-onglets : pastilles
+	t.set_stylebox("normal", "MainTab", _sbox(Color(ink.r, ink.g, ink.b, 0.9), Color(0.43, 0.35, 0.17), 1, 0, 14.0, 6.0))
+	t.set_stylebox("hover", "MainTab", _sbox(bronze, gold, 1, 0, 14.0, 6.0))
+	t.set_stylebox("pressed", "MainTab", _sbox(gold, gold_hi, 1, 0, 14.0, 6.0))
+	t.set_stylebox("hover_pressed", "MainTab", _sbox(gold_hi, gold_hi, 1, 0, 14.0, 6.0))
+	t.set_color("font_color", "MainTab", cream)
+	t.set_color("font_pressed_color", "MainTab", ink)
+	t.set_color("font_hover_pressed_color", "MainTab", ink)
+	if title_font != null:
+		t.set_font("font", "MainTab", title_font)
+	# sous-onglets : texte simple, l'actif souligné d'or
 	t.set_type_variation("SubTab", "Button")
-	t.set_stylebox("normal", "SubTab", _sbox(Color(0.15, 0.11, 0.07, 0.9), Color(0.38, 0.3, 0.16), 1, 12, 12.0, 3.0))
-	t.set_stylebox("hover", "SubTab", _sbox(Color(0.26, 0.19, 0.1, 0.95), gold, 1, 12, 12.0, 3.0))
-	t.set_stylebox("pressed", "SubTab", _sbox(Color(0.55, 0.42, 0.18, 1.0), Color(1.0, 0.86, 0.5), 1, 12, 12.0, 3.0))
-	t.set_stylebox("hover_pressed", "SubTab", _sbox(Color(0.6, 0.47, 0.2, 1.0), Color(1.0, 0.9, 0.6), 1, 12, 12.0, 3.0))
-	t.set_color("font_pressed_color", "SubTab", Color(1.0, 0.95, 0.85))
-	t.set_color("font_hover_pressed_color", "SubTab", Color(1.0, 0.95, 0.85))
+	t.set_stylebox("normal", "SubTab", _sbox(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 0, 10.0, 3.0))
+	t.set_stylebox("hover", "SubTab", _sbox(Color(bronze.r, bronze.g, bronze.b, 0.7), Color(0, 0, 0, 0), 0, 0, 10.0, 3.0))
+	var sub_on: StyleBoxFlat = _sbox(Color(0, 0, 0, 0), gold_hi, 0, 0, 10.0, 3.0)
+	sub_on.border_width_bottom = 2
+	t.set_stylebox("pressed", "SubTab", sub_on)
+	t.set_stylebox("hover_pressed", "SubTab", sub_on)
+	t.set_color("font_color", "SubTab", Color(0.73, 0.65, 0.48))
+	t.set_color("font_hover_color", "SubTab", cream)
+	t.set_color("font_pressed_color", "SubTab", gold_hi)
+	t.set_color("font_hover_pressed_color", "SubTab", gold_hi)
+	# cases à cocher, menus déroulants, listes
+	for cb in ["CheckBox", "CheckButton"]:
+		t.set_color("font_color", cb, cream)
+		t.set_color("font_hover_color", cb, Color(1.0, 0.95, 0.82))
+		t.set_color("font_pressed_color", cb, gold_hi)
+	t.set_stylebox("panel", "PopupMenu", _sbox(Color(ink.r, ink.g, ink.b, 0.98), gold, 1, 0, 8.0, 6.0))
+	t.set_stylebox("hover", "PopupMenu", _sbox(bronze, Color(0, 0, 0, 0), 0, 0))
+	t.set_color("font_color", "PopupMenu", cream)
+	t.set_color("font_hover_color", "PopupMenu", Color(1.0, 0.92, 0.7))
 	# séparateurs, barres de défilement, champs de saisie, infobulles
 	var line := StyleBoxLine.new()
-	line.color = Color(0.85, 0.68, 0.32, 0.35)
+	line.color = Color(0.43, 0.35, 0.17, 0.9)
 	line.thickness = 1
 	t.set_stylebox("separator", "HSeparator", line)
 	t.set_constant("separation", "HSeparator", 10)
-	t.set_stylebox("scroll", "VScrollBar", _sbox(Color(0.1, 0.07, 0.05, 0.6), Color(0, 0, 0, 0), 0, 4, 3.0, 3.0))
-	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		t.set_stylebox(st, "VScrollBar", _sbox(gold if st != "grabber" else Color(0.6, 0.48, 0.22), Color(0, 0, 0, 0), 0, 4, 3.0, 3.0))
-	t.set_stylebox("normal", "LineEdit", _sbox(Color(0.1, 0.07, 0.05, 0.95), Color(0.5, 0.39, 0.19)))
-	t.set_stylebox("focus", "LineEdit", _sbox(Color(0.1, 0.07, 0.05, 0.95), gold))
-	t.set_color("font_color", "LineEdit", cream)
-	t.set_stylebox("panel", "TooltipPanel", _sbox(Color(0.1, 0.07, 0.05, 0.97), gold, 1, 5, 10.0, 6.0))
+	for sb in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", sb, _sbox(Color(0.08, 0.07, 0.05, 0.6), Color(0, 0, 0, 0), 0, 0, 3.0, 3.0))
+		for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
+			t.set_stylebox(st, sb, _sbox(gold_hi if st != "grabber" else gold, Color(0, 0, 0, 0), 0, 0, 3.0, 3.0))
+	for le in ["LineEdit", "SpinBox"]:
+		t.set_stylebox("normal", le, _sbox(Color(ink.r, ink.g, ink.b, 0.95), Color(0.43, 0.35, 0.17), 1, 0))
+		t.set_stylebox("focus", le, _sbox(Color(ink.r, ink.g, ink.b, 0.95), gold_hi, 1, 0))
+		t.set_color("font_color", le, cream)
+	t.set_stylebox("panel", "TooltipPanel", _sbox(Color(ink.r, ink.g, ink.b, 0.97), gold, 1, 0, 10.0, 6.0))
 	t.set_color("font_color", "TooltipLabel", cream)
 	t.set_color("font_color", "Label", cream)
+	t.set_stylebox("panel", "PanelContainer", _style(Color(ink.r, ink.g, ink.b, 0.94), gold))
 	return t
 
 

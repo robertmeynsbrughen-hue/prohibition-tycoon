@@ -157,7 +157,10 @@ func on_day() -> String:
 		_new_offers()
 	var miss := 0
 	for c in contracts.duplicate():
-		var got := _take(String(c["sp"]), int(c["qte"]))
+		var spk := String(c["sp"])
+		var had_wh := int(main.wh_bottles[spk])
+		var had_cave := int(main.verres[spk]) / 10
+		var got := _take(spk, int(c["qte"]))
 		var gain := got * float(c["prix"])
 		today += gain
 		if got < int(c["qte"]):
@@ -167,6 +170,8 @@ func on_day() -> String:
 			var pen := (int(c["qte"]) - got) * float(c["prix"]) * 0.5
 			main.money -= pen
 			main.book("marque", -pen)
+			c["dernier_rate"] = {"jour": int(main.day), "livre": got, "qte": int(c["qte"]), "wh": had_wh, "cave": had_cave, "pen": pen}
+			main.show_banner("Livraison ratée pour %s : %s" % [c["client"], miss_reason(c)])
 			if int(c["rates"]) >= 3:
 				contracts.erase(c)
 				main.headline("%s ROMPT AVEC %s" % [String(c["client"]).to_upper(), brand_name.to_upper()], "Trop de livraisons manquées : le client se tourne vers la concurrence. La réputation de la marque en prend un coup.")
@@ -188,6 +193,19 @@ func on_day() -> String:
 	if today <= 0.0 and miss == 0:
 		return ""
 	return "marque %s %s%s" % [brand_name, main._usd(today), (" (%d livraison(s) manquée(s))" % miss) if miss > 0 else ""]
+
+
+func miss_reason(c: Dictionary) -> String:
+	var r = c.get("dernier_rate", {})
+	if typeof(r) != TYPE_DICTIONARY or r.is_empty():
+		return "pas assez de bouteilles en stock le jour de la livraison."
+	var sp: String = String(D.SPIRIT_NAME[c["sp"]]).to_lower()
+	var txt := "seulement %d bouteille(s) de %s livrée(s) sur %d. Il n'y avait que %d bouteille(s) à l'entrepôt et %d dans la cave du bar (10 verres = 1 bouteille)." % [int(r["livre"]), sp, int(r["qte"]), int(r["wh"]), int(r["cave"])]
+	if int(r["wh"]) == 0 and int(r["cave"]) == 0:
+		txt += " Ton stock de %s était à zéro : lance-le sur un alambic ou garde des bouteilles en réserve." % sp
+	else:
+		txt += " Produis plus de %s ou vends-en moins au comptoir." % sp
+	return txt + " Pénalité : %s." % main._usd(float(r["pen"]))
 
 
 # ------------------------------------------------------------------ l'onglet du Bureau
@@ -235,7 +253,11 @@ func tab(box: VBoxContainer) -> void:
 	if contracts.is_empty():
 		box.add_child(main._lbl("Aucun.", 13, MUTED))
 	for c in contracts:
-		box.add_child(main._lbl("• %s : %d × %s/jour à %s · encore %d jours%s" % [c["client"], int(c["qte"]), D.SPIRIT_NAME[c["sp"]], main._usd(float(c["prix"])), int(c["reste"]), ("  ⚠ %d ratés" % int(c["rates"])) if int(c["rates"]) > 0 else ""], 13, CREAM))
+		box.add_child(main._lbl("• %s : %d × %s/jour à %s · encore %d jours%s" % [c["client"], int(c["qte"]), D.SPIRIT_NAME[c["sp"]], main._usd(float(c["prix"])), int(c["reste"]), ("  ⚠ %d / 3 ratés" % int(c["rates"])) if int(c["rates"]) > 0 else ""], 13, CREAM))
+		if int(c["rates"]) > 0:
+			var r = c.get("dernier_rate", {})
+			var when := (" (jour %d)" % int(r["jour"])) if typeof(r) == TYPE_DICTIONARY and r.has("jour") else ""
+			box.add_child(main._wrap("    Dernier raté%s : %s À 3 ratés, le client rompt le contrat." % [when, miss_reason(c)], 12, Color(0.95, 0.55, 0.4)))
 	box.add_child(HSeparator.new())
 	box.add_child(main._lbl("Propositions (renouvelées tous les 5 jours ; les grands hôtels et les clubs veulent une marque réputée)", 16, GOLD))
 	for i in offers.size():

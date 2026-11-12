@@ -2641,7 +2641,7 @@ func _auto_restock_wh(force := false) -> void:
 	var order := {}
 	var short := []
 	for k in D.RAW_KEYS:
-		var need := int(wh_targets.get(k, 0)) - int(in_raw[k]) - (com.in_transit(k) if com != null else 0)   # la production des usines en route compte déjà
+		var need: int = int(wh_targets.get(k, 0)) - int(in_raw[k]) - (int(com.in_transit(k)) if com != null else 0)   # la production des usines en route compte déjà
 		if need <= 0:
 			continue
 		var unit := item_price(k)

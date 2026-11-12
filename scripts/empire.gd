@@ -908,6 +908,7 @@ func dirty_income(a: float) -> void:
 	# l'argent sale a son propre compte : l'appelant l'a ajouté à la caisse, on l'en retire pour le mettre de côté
 	a = maxf(0.0, a)
 	dirty += a
+	main.note_dirty(a)
 	main.money -= a
 
 

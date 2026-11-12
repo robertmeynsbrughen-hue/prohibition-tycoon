@@ -2151,8 +2151,9 @@ func _advance_time(gdt: float) -> void:
 		if absf(net - known) >= 0.01:
 			book("achats", net - known)
 		finance_hist.append({"j": day, "date": date_text(), "bar": bar_in, "salon": back_in, "famille": fam_in, "frais": cost,
-			"autres": net - (bar_in + back_in + fam_in - cost), "net": net, "detail": ledger.duplicate()})
+			"autres": net - (bar_in + back_in + fam_in - cost), "net": net, "detail": ledger.duplicate(), "sale": ledger_dirty.duplicate()})
 		ledger = {}
+		ledger_dirty = {}
 		while finance_hist.size() > 30:
 			finance_hist.pop_front()
 		money_start = money
@@ -7817,9 +7818,29 @@ const LEDGER_NAMES := {
 }
 
 
+var ledger_dirty := {}               # part de chaque recette du jour arrivée en argent sale
+var _last_cat := ""
+# recettes toujours illégales (argent sale), quel que soit le chemin du code
+const DIRTY_CATS := ["racket", "braquages", "loterie", "marche_noir", "docks", "syndicats", "prets", "surplus", "salon", "tripot", "casino", "cabaret", "jeux", "machines", "recel", "chantiers", "penicilline"]
+
+
+func note_dirty(a: float) -> void:
+	# appelé par empire.dirty_income : la recette qu'on vient d'inscrire est de l'argent sale
+	if a > 0.0 and _last_cat != "":
+		ledger_dirty[_last_cat] = float(ledger_dirty.get(_last_cat, 0.0)) + a
+
+
+func is_dirty_cat(cat: String, dirty: Dictionary, amount: float) -> bool:
+	if DIRTY_CATS.has(cat):
+		return true
+	return float(dirty.get(cat, 0.0)) >= amount * 0.5 and amount > 0.0
+
+
 func book(cat: String, amount: float) -> void:
 	if amount == 0.0:
 		return
+	if amount > 0.0:
+		_last_cat = cat
 	ledger[cat] = float(ledger.get(cat, 0.0)) + amount
 
 
@@ -7850,9 +7871,13 @@ func _fin_detail(r: Dictionary) -> Dictionary:
 	return {"bar": float(r.get("bar", 0.0)), "salon": float(r.get("salon", 0.0)), "racket": float(r.get("famille", 0.0)), "loyers": -float(r.get("frais", 0.0)), "achats": float(r.get("autres", 0.0))}
 
 
-func _fin_lines(box: VBoxContainer, title: String, items: Array, col: Color, total: float) -> void:
-	box.add_child(_lbl(title, 16, col))
+func _fin_lines(box: VBoxContainer, title: String, items: Array, col0: Color, total: float, sale = null) -> void:
+	box.add_child(_lbl(title, 16, col0))
 	for it in items:
+		# recettes : vert si l'argent arrive propre, orange s'il arrive sale
+		var col := col0
+		if typeof(sale) == TYPE_DICTIONARY and is_dirty_cat(String(it[0]), sale, float(it[1])):
+			col = Color(1.0, 0.6, 0.2)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 8)
 		row.add_child(_fixed(_lbl(String(LEDGER_NAMES.get(it[0], it[0])), 13), 300))
@@ -7958,7 +7983,22 @@ func _office_finances(box: VBoxContainer) -> void:
 	var lout := VBoxContainer.new()
 	cols.add_child(lin)
 	cols.add_child(lout)
-	_fin_lines(lin, "Ce qui rapporte · %s" % _usd(tin), ins, Color(0.45, 0.8, 0.4), tin)
+	var sale = last.get("sale", {})
+	if typeof(sale) != TYPE_DICTIONARY:
+		sale = {}
+	var t_clean := 0.0
+	var t_dirty := 0.0
+	for it in ins:
+		if is_dirty_cat(String(it[0]), sale, float(it[1])):
+			t_dirty += float(it[1])
+		else:
+			t_clean += float(it[1])
+	_fin_lines(lin, "Ce qui rapporte · %s" % _usd(tin), ins, Color(0.45, 0.8, 0.4), tin, sale)
+	var lg := HBoxContainer.new()
+	lg.add_theme_constant_override("separation", 14)
+	lg.add_child(_lbl("■ argent propre %s" % _usd(t_clean), 13, Color(0.45, 0.8, 0.4)))
+	lg.add_child(_lbl("■ argent sale %s" % _usd(t_dirty), 13, Color(1.0, 0.6, 0.2)))
+	lin.add_child(lg)
 	_fin_lines(lout, "Ce qui coûte · %s" % _usd(tout), outs, Color(0.9, 0.45, 0.35), tout)
 	box.add_child(HSeparator.new())
 	# graphique des 14 derniers jours

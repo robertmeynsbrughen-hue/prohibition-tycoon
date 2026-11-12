@@ -7144,6 +7144,7 @@ func _build_dev_menu() -> void:
 		h2.add_child(_btn(str(y), func(): dev_set_year(yy), 12))
 	v.add_child(h2)
 	v.add_child(_btn("Mettre la rue et le bar à la mode de l'année (sans travaux)", func(): reno.force_now(), 12))
+	v.add_child(_btn("Annuler l'exclusion de la Commission (redevenir membre)", _dev_unexclude, 12))
 	v.add_child(HSeparator.new())
 	# --- argent
 	v.add_child(_lbl("Argent", 14, GOLD))
@@ -7237,6 +7238,22 @@ func dev_set_year(y: int) -> void:
 	empire.refresh()
 	_dev_refresh()
 	show_banner("Dev : nous sommes le %s." % date_text())
+
+
+func _dev_unexclude() -> void:
+	if dyn == null:
+		return
+	if String(dyn.commission) != "exclu":
+		show_banner("[DEV] Tu n'es pas exclu de la Commission (statut : %s)." % (String(dyn.commission) if String(dyn.commission) != "" else "pas encore invité"))
+		return
+	dyn.commission = "membre"
+	dyn.strikes = 0
+	dyn.next_meeting = int(day) + 30
+	for r in dyn.members():
+		empire.rivals[r]["rancune"] = 20.0
+		pol.rel[r]["opinion"] = 0.0
+	show_banner("[DEV] Exclusion annulée : tu sièges de nouveau à la Commission, avertissements remis à zéro.")
+	empire.refresh()
 
 
 func _dev_cash(a: float) -> void:

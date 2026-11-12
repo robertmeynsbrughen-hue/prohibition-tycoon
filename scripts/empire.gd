@@ -191,7 +191,8 @@ func signing(m: Dictionary) -> float:
 func daily_costs() -> float:
 	var c := 0.0
 	for m in men:
-		c += salary(m)
+		if main.org == null or not main.org.in_crew(int(m["id"])):
+			c += salary(m)              # les hommes d'un caporegime sont payés sur son budget
 		if m["poste"] == "hopital":
 			c += 5.0 * float(main.era_price_mult())
 	c += upkeep()

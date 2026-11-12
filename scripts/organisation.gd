@@ -25,6 +25,11 @@ var emp
 var sotto := -1                 # id de l'homme de main nommé bras droit (sottocapo)
 var sotto_amb := 15.0
 var capos := {}                 # ville -> id de l'homme nommé caporegime
+var budgets := {}               # ville -> budget quotidien confié au capo (argent sale d'abord)
+var wallets := {}               # ville -> caisse du capo
+var crews := {}                 # ville -> ids des hommes recrutés et payés par le capo
+var capo_log := {}              # ville -> dernier compte rendu
+const BUDGET_STEPS := [0.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0]
 var rlts := {}                  # rival -> [{nom, role, loyaute, prix}] : les lieutenants des autres familles
 var rlts_day := {}              # rival -> jour du prochain renouvellement
 var doubles := {}               # rôle (ou "m<id>") -> rival : transfuges qui sont en réalité des taupes
@@ -151,6 +156,106 @@ func _clear_roles(id: int) -> void:
 			capos.erase(c)
 
 
+# ================================================================== LE BUDGET DES CAPOS
+
+func in_crew(id: int) -> bool:
+	for c in crews:
+		if (crews[c] as Array).has(id):
+			return true
+	return false
+
+
+func crew_cap(c: String) -> int:
+	var n := 0
+	for k in emp.owned(false):
+		if String(E.DISTRICTS[k].get("ville", "chicago")) == c:
+			n += 1
+	return mini(12, n * 2 + 1)
+
+
+func city_districts(c: String) -> Array:
+	var out: Array = []
+	for k in emp.owned(false):
+		if String(E.DISTRICTS[k].get("ville", "chicago")) == c and not emp.is_home(k):
+			out.append(k)
+	out.sort_custom(func(a, b): return int(E.DISTRICTS[a]["richesse"]) > int(E.DISTRICTS[b]["richesse"]))
+	return out
+
+
+func set_budget(c: String, step: int) -> void:
+	var i := BUDGET_STEPS.find(float(budgets.get(c, 0.0)))
+	i = clampi(i + step, 0, BUDGET_STEPS.size() - 1)
+	budgets[c] = BUDGET_STEPS[i]
+	emp.refresh()
+
+
+func _capo_day(c: String) -> String:
+	var capo := capo_of(c)
+	if capo.is_empty():
+		return ""
+	var budget := float(budgets.get(c, 0.0)) * float(main.wage_mult())
+	var crew: Array = crews.get(c, [])
+	# les morts et les partis sortent de l'équipe
+	for id in crew.duplicate():
+		if man(int(id)).is_empty():
+			crew.erase(id)
+	crews[c] = crew
+	if budget <= 0.0 and crew.is_empty():
+		return ""
+	var w := float(wallets.get(c, 0.0))
+	if budget > 0.0:
+		main.pay_dirty_first(budget)
+		main.book("capos", -budget)
+		w += budget
+	var notes: Array = []
+	# 1. la paye de son équipe
+	var pay := 0.0
+	for id2 in crew:
+		pay += float(emp.salary(man(int(id2))))
+	if w >= pay:
+		w -= pay
+	else:
+		w = 0.0
+		for id3 in crew.duplicate():
+			var m := man(int(id3))
+			m["loyaute"] = maxf(0.0, float(m["loyaute"]) - 8.0)
+			if float(m["loyaute"]) < 25.0:
+				crew.erase(id3)
+				emp.men.erase(m)
+				notes.append("%s part, pas payé" % m["nom"])
+	# 2. il embauche tant que la caisse le permet
+	var hired := 0
+	while crew.size() < crew_cap(c):
+		var r: Dictionary = emp._random_man()
+		var cost := float(emp.signing(r))
+		if w < cost + pay * 0.5:
+			break
+		w -= cost
+		r["loyaute"] = minf(100.0, float(r["loyaute"]) + 5.0)
+		emp.men.append(r)
+		crew.append(int(r["id"]))
+		hired += 1
+	if hired > 0:
+		notes.append("%d recrue(s)" % hired)
+	# 3. il répartit ses hommes dans les quartiers de la ville, les plus riches d'abord
+	var ks := city_districts(c)
+	if not ks.is_empty():
+		var free: Array = []
+		for id4 in crew:
+			var m2 := man(int(id4))
+			var p := String(m2["poste"])
+			if p == "libre" or ks.has(p) or (E.DISTRICTS.has(p) and not emp.owned(false).has(p)):
+				free.append(m2)
+		for i in free.size():
+			free[i]["poste"] = ks[i % ks.size()]
+	wallets[c] = minf(w, maxf(budget, 1.0) * 10.0)
+	capo_log[c] = "%s : %d hommes, caisse %s%s" % [capo["nom"], crew.size(), main._usd(float(wallets[c])), (" · " + ", ".join(notes)) if not notes.is_empty() else ""]
+	emp.update_guards()
+	if notes.is_empty():
+		return ""
+	return "capo de %s : %s" % [E.CITIES[c]["nom"], ", ".join(notes)]
+
+
 func _sotto_pick(idx: int, ids: Array) -> void:
 	if idx <= 0:
 		sotto = -1
@@ -177,6 +282,14 @@ func on_day() -> String:
 	if cost > 0.0:
 		main.pay_dirty_first(cost)
 		main.book("salaires", -cost)
+	for ct in capos.keys():
+		var rep := _capo_day(ct)
+		if rep != "":
+			out.append(rep)
+	for ct2 in crews.keys():
+		if not capos.has(ct2):
+			crews.erase(ct2)            # plus de capo : ses hommes rejoignent la famille (payés normalement)
+			wallets.erase(ct2)
 	_lts_life()
 	_sotto_day()
 	_doubles_day()
@@ -676,6 +789,20 @@ func tab(c: VBoxContainer) -> void:
 		ob2.item_selected.connect(_capo_pick.bind(ct3, ids))
 		r2.add_child(ob2)
 		c.add_child(r2)
+		if not capo_of(ct3).is_empty():
+			var cc: String = ct3
+			var r3 := HBoxContainer.new()
+			r3.add_theme_constant_override("separation", 8)
+			r3.add_child(main._fixed(main._lbl("      budget quotidien", 13, MUTED), 260))
+			r3.add_child(main._btn("−", func(): set_budget(cc, -1), 13))
+			r3.add_child(main._fixed(main._lbl(main._usd(float(budgets.get(ct3, 0.0)) * float(main.wage_mult())), 14, GOLD), 70))
+			r3.add_child(main._btn("+", func(): set_budget(cc, 1), 13))
+			var crew_n: int = (crews.get(ct3, []) as Array).size()
+			r3.add_child(main._lbl("équipe %d / %d · caisse %s" % [crew_n, crew_cap(ct3), main._usd(float(wallets.get(ct3, 0.0)))], 12, CREAM))
+			c.add_child(r3)
+			if capo_log.has(ct3):
+				c.add_child(main._lbl("      " + String(capo_log[ct3]), 11, MUTED))
+	c.add_child(main._wrap("Avec un budget, le capo gère seul sa ville : chaque jour il reçoit la somme (argent sale d'abord), paie ses hommes, en embauche de nouveaux (jusqu'à 2 par quartier tenu dans la ville, +1) et les répartit en garnison dans ses quartiers, les plus riches d'abord. Ses hommes sont payés sur sa caisse, pas sur la tienne. Sans argent, ils perdent leur loyauté et finissent par partir.", 11, MUTED))
 	c.add_child(main._wrap("Coût de l'état-major : %s / jour (en plus des lieutenants)." % main._usd(daily_costs()), 12, MUTED))
 
 
@@ -722,7 +849,7 @@ func tab_poach(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
+	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "budgets": budgets, "wallets": wallets, "crews": crews, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
 
 
 func load_data(d: Dictionary) -> void:
@@ -733,6 +860,21 @@ func load_data(d: Dictionary) -> void:
 	if typeof(cp) == TYPE_DICTIONARY:
 		for k in cp:
 			capos[String(k)] = int(cp[k])
+	budgets = {}
+	wallets = {}
+	crews = {}
+	for pair in [["budgets", budgets], ["wallets", wallets]]:
+		var bd = d.get(pair[0], {})
+		if typeof(bd) == TYPE_DICTIONARY:
+			for k3 in bd:
+				pair[1][String(k3)] = float(bd[k3])
+	var cr = d.get("crews", {})
+	if typeof(cr) == TYPE_DICTIONARY:
+		for k4 in cr:
+			var ids: Array = []
+			for id in cr[k4]:
+				ids.append(int(id))
+			crews[String(k4)] = ids
 	rlts = {}
 	var rl = d.get("rlts", {})
 	if typeof(rl) == TYPE_DICTIONARY:

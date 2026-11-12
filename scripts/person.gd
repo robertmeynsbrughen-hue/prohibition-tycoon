@@ -221,6 +221,15 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
 			_part(_shape("cyl", 0.135, 0.125, 0.07), Vector3(0, 1.425, -0.01), hat_color, _body)
 			_part(_shape("box", 0.15, 0.02, 0.12), Vector3(0, 1.4, 0.14), hat_color.darkened(0.3), _body)
+		"calot":
+			# calot de l'armée, posé de travers
+			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
+			_part(_shape("box", 0.11, 0.05, 0.26), Vector3(0.02, 1.43, 0), hat_color, _body, Vector3.ONE, Vector3(0, 0, 0.12))
+		"marin":
+			# bonnet blanc de la Navy
+			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
+			_part(_shape("cyl", 0.12, 0.1, 0.07), Vector3(0, 1.43, 0), hat_color, _body)
+			_part(_shape("cyl", 0.135, 0.135, 0.025), Vector3(0, 1.465, 0), hat_color, _body)
 		"bun":
 			var hc := hair if randf() < 0.7 else Color(0.85, 0.7, 0.35)
 			_part(_shape("sph", 0.115), Vector3(0, 1.345, -0.015), hc, _body, Vector3(1.0, 0.85, 1.0))

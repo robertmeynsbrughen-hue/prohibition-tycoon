@@ -358,6 +358,8 @@ func respect() -> int:
 		s += 10.0
 	if main.traf.army:
 		s += 8.0
+	if main.f40 != null:
+		s += float(main.f40.respect_bonus())
 	if married():
 		s += 5.0
 	if not heir().is_empty():

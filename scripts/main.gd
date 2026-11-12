@@ -34,6 +34,7 @@ const BC := preload("res://scripts/boss_creator.gd")
 const C3D := preload("res://scripts/cities3d.gd")
 const TRAF := preload("res://scripts/trafics.gd")
 const FIF := preload("res://scripts/fifties.gd")
+const F40 := preload("res://scripts/forties.gd")
 const COM := preload("res://scripts/commerces.gd")
 const BRAND := preload("res://scripts/brand.gd")
 const CIV := preload("res://scripts/civic.gd")
@@ -145,6 +146,7 @@ var bc                               # création / modification du boss (boss_cr
 var c3d                              # Detroit et New York en 3D (cities3d.gd)
 var traf                             # trafics des années 30-40 (trafics.gd)
 var fif                              # affaires et événements des années 50 (fifties.gd)
+var f40                              # machines à sous, recel, chantiers, conscription, bons, pénicilline, GI (forties.gd)
 var com                              # commerces légaux de State Street (commerces.gd)
 var brand                            # marque d'alcool légale après 1933 (brand.gd)
 var civ                              # mairie, élections et fêtes (civic.gd)
@@ -325,6 +327,9 @@ func _ready() -> void:
 	fif = FIF.new()
 	add_child(fif)
 	fif.setup(self, empire)
+	f40 = F40.new()
+	add_child(f40)
+	f40.setup(self, empire)
 	com = COM.new()
 	add_child(com)
 	com.setup(self, empire)
@@ -2065,6 +2070,9 @@ func _advance_time(gdt: float) -> void:
 		var pol_txt: String = pol.on_day()
 		var traf_txt: String = traf.on_day()
 		var fif_txt: String = fif.on_day()
+		var f40_txt: String = f40.on_day()
+		if f40_txt != "":
+			fif_txt = (f40_txt + ", " + fif_txt) if fif_txt != "" else f40_txt
 		var com_txt: String = com.on_day()
 		var br_txt: String = brand.on_day()
 		if br_txt != "":
@@ -2243,7 +2251,14 @@ func _spawn_passerby(anywhere: bool) -> void:
 	var p = PERSON.new()
 	level0.add_child(p)
 	var coats: Array = cd["coats"]
-	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
+	if f40 != null and f40.gi_on() and ct != "chic" and randf() < 0.35:
+		# soldats et marins en permission
+		if randf() < 0.4:
+			p.setup(self, "passant", Color(0.9, 0.9, 0.92), Color(0.95, 0.95, 0.95), "marin")
+		else:
+			p.setup(self, "passant", Color(0.36, 0.38, 0.24), Color(0.3, 0.32, 0.2), "calot")
+	else:
+		p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
 	p.ctype = ct
 	p.pref = _pick_pref(ct)
 	var left := randf() < 0.5
@@ -3616,7 +3631,14 @@ func _make_walker(ct: String):
 	var p = PERSON.new()
 	level0.add_child(p)
 	var coats: Array = cd["coats"]
-	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
+	if f40 != null and f40.gi_on() and ct != "chic" and randf() < 0.35:
+		# soldats et marins en permission
+		if randf() < 0.4:
+			p.setup(self, "passant", Color(0.9, 0.9, 0.92), Color(0.95, 0.95, 0.95), "marin")
+		else:
+			p.setup(self, "passant", Color(0.36, 0.38, 0.24), Color(0.3, 0.32, 0.2), "calot")
+	else:
+		p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"] if randf() < 0.9 else "none")
 	p.ctype = ct
 	p.pref = _pick_pref(ct)
 	people.append(p)
@@ -6391,7 +6413,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6530,6 +6552,9 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
+	var f4_d = d.get("annees40", {})
+	if typeof(f4_d) == TYPE_DICTIONARY:
+		f40.load_data(f4_d)
 	var f_d = d.get("annees50", {})
 	if typeof(f_d) == TYPE_DICTIONARY:
 		fif.load_data(f_d)
@@ -7725,7 +7750,7 @@ const LEDGER_NAMES := {
 	"racket": "Racket des quartiers", "speakeasies": "Speakeasies", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
-	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
+	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
 	"personnel": "Personnel du bar", "hommes": "Hommes de main", "lieutenants": "Lieutenants", "loyers": "Loyers et charges", "publicite": "Publicité",
 	"corruption": "Pots-de-vin et contacts", "blanchiment": "Frais de blanchiment", "matieres": "Matières premières", "parrain": "Compte du Parrain (virements)",
 	"achats": "Achats et divers (mobilier, armes, immobilier…)",

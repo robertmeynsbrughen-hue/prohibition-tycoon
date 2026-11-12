@@ -37,6 +37,7 @@ const FIF := preload("res://scripts/fifties.gd")
 const COM := preload("res://scripts/commerces.gd")
 const BRAND := preload("res://scripts/brand.gd")
 const CIV := preload("res://scripts/civic.gd")
+const RENO := preload("res://scripts/renovation.gd")
 const GUNS := preload("res://scripts/guns.gd")
 const DYN := preload("res://scripts/dynasty.gd")
 
@@ -198,6 +199,14 @@ var pianist_node = null
 var worker_nodes := {"cave": [], "entrepot": []}
 var trucks: Array = []
 var cars: Array = []
+# éléments de la rue et du bar que les travaux de chaque décennie remettent au goût du jour (renovation.gd)
+var street_signs: Array = []
+var street_awnings: Array = []
+var street_posters: Array = []
+var lamp_heads: Array = []
+var joe_board: MeshInstance3D
+var joe_neon: Label3D
+var reno
 var street_closed := false                # State Street fermée (cortège funèbre)
 var street_block: Node3D
 var spawn_acc := 0.0
@@ -326,6 +335,9 @@ func _ready() -> void:
 	civ = CIV.new()
 	add_child(civ)
 	civ.setup(self, empire)
+	reno = RENO.new()
+	add_child(reno)
+	reno.setup(self)
 	dyn = DYN.new()
 	add_child(dyn)
 	dyn.setup(self, empire)
@@ -667,6 +679,7 @@ func _awning(p: Vector3, w: float) -> void:
 	for i in n:
 		P.box(pivot, Vector3(w / n, 0.04, 1.0), Vector3(-w / 2.0 + (i + 0.5) * w / n, 0, 0), a if i % 2 == 0 else b)
 	P.box(pivot, Vector3(w, 0.22, 0.03), Vector3(0, -0.1, 0.5), a)
+	street_awnings.append({"node": pivot, "pos": p, "w": w})
 
 
 func _shop_sign(p: Vector3) -> void:
@@ -681,14 +694,16 @@ func _shop_sign(p: Vector3) -> void:
 	l.position = p
 	l.outline_size = 0
 	level0.add_child(l)
-	shop_neons.append({"label": l, "col": e[1], "flick": randf() < 0.2})
+	var sn := {"label": l, "col": e[1], "flick": randf() < 0.2}
+	shop_neons.append(sn)
+	street_signs.append(sn)
 
 
 func _poster(p: Vector3) -> void:
 	var ads := [["SODA KOLA\n5 ¢", Color(0.75, 0.15, 0.1)], ["CIGARES\nEL REY", Color(0.25, 0.2, 0.12)], ["VOTEZ\nMcGRATH", Color(0.15, 0.2, 0.45)],
 		["BOXE\nSAMEDI 20 H", Color(0.7, 0.6, 0.2)], ["LESSIVE\nBLANCHOR", Color(0.2, 0.45, 0.6)], ["ON RECRUTE\nAUX ABATTOIRS", Color(0.4, 0.35, 0.3)]]
 	var e: Array = ads[randi() % ads.size()]
-	P.box(level0, Vector3(0.9, 1.25, 0.02), p, P.mat(e[1], 0.95))
+	var pb := P.box(level0, Vector3(0.9, 1.25, 0.02), p, P.mat(e[1], 0.95))
 	var l := Label3D.new()
 	l.text = e[0]
 	l.font_size = 40
@@ -697,6 +712,7 @@ func _poster(p: Vector3) -> void:
 	l.outline_size = 4
 	l.position = p + Vector3(0, 0, 0.02)
 	level0.add_child(l)
+	street_posters.append({"board": pb, "label": l})
 
 
 func _fire_escape(x: float, front_z: float, floors: int) -> void:
@@ -870,7 +886,8 @@ func _steam(p: Vector3) -> void:
 
 func _lamp(p: Vector3) -> void:
 	P.cyl(level0, 0.07, 4.2, p + Vector3(0, 2.1, 0), P.mat(Color(0.08, 0.08, 0.08), 0.4))
-	P.cyl(level0, 0.22, 0.4, p + Vector3(0, 4.3, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+	var head := P.cyl(level0, 0.22, 0.4, p + Vector3(0, 4.3, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+	lamp_heads.append({"node": head, "pos": p})
 	var l := P.light(level0, p + Vector3(0, 4.0, 0), 8.0, Color(1.0, 0.8, 0.5), 0.0)
 	lamps.append(l)
 
@@ -940,7 +957,7 @@ func _build_bar() -> void:
 	P.label(g, "▼ Sous-sol", Vector3(4.9, 1.4, -5.3), 36, Color(0.9, 0.8, 0.5))
 	_click_area(g, Vector3(4.9, 0.6, -5.3), Vector3(1.6, 1.4, 2.8), func(): set_level(1))
 	# enseigne néon
-	P.box(g, Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), P.mat(Color(0.05, 0.03, 0.03)))
+	joe_board = P.box(g, Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), P.mat(Color(0.05, 0.03, 0.03)))
 	var neon := Label3D.new()
 	neon.text = "JOE'S"
 	neon.font_size = 140
@@ -949,6 +966,7 @@ func _build_bar() -> void:
 	neon.modulate = Color(2.4, 0.5, 0.4)
 	g.add_child(neon)
 	neon_signs.append(neon)
+	joe_neon = neon
 	_build_glass()
 	# la Cadillac du patron, garée devant la porte, et deux gardes du corps en costume noir
 	for gx in [-1.3, 1.3]:
@@ -1971,6 +1989,7 @@ func _advance_time(gdt: float) -> void:
 		var br_txt: String = brand.on_day()
 		if br_txt != "":
 			com_txt = (com_txt + ", " + br_txt) if com_txt != "" else br_txt
+		reno.on_day()
 		var civ_txt: String = civ.on_day()
 		if civ_txt != "":
 			com_txt = (com_txt + ", " + civ_txt) if com_txt != "" else civ_txt
@@ -5626,21 +5645,21 @@ func _decor_mats() -> Dictionary:
 		"velours":
 			mats["murs"] = P.tmat(Color(0.5, 0.06, 0.08), "terre", 2.0, 0.95)
 		_:
-			mats["murs"] = P.tmat(Color(0.62, 0.33, 0.25), "brique")
+			mats["murs"] = reno.base_mat("murs") if reno != null and reno.base_mat("murs") != null else P.tmat(Color(0.62, 0.33, 0.25), "brique")
 	match String(decor["sol"]):
 		"damier":
 			mats["sol"] = P.tmat(Color(1, 1, 1), "damier", 1.2, 0.3)
 		"tapis":
 			mats["sol"] = P.tmat(Color(0.5, 0.08, 0.1), "terre", 1.0, 0.95)
 		_:
-			mats["sol"] = P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55)
+			mats["sol"] = reno.base_mat("sol") if reno != null and reno.base_mat("sol") != null else P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55)
 	match String(decor["comptoir"]):
 		"acajou":
 			mats["comptoir"] = [P.tmat(Color(0.4, 0.14, 0.08), "planche", 0.8, 0.35), P.metal(Color(0.85, 0.68, 0.3), 0.2)]
 		"zinc":
 			mats["comptoir"] = [P.mat(Color(0.25, 0.18, 0.12), 0.6), P.metal(Color(0.7, 0.72, 0.74), 0.25)]
 		_:
-			mats["comptoir"] = [P.mat(Color(0.3, 0.17, 0.08), 0.5), P.mat(Color(0.15, 0.1, 0.05), 0.3)]
+			mats["comptoir"] = reno.base_mat("comptoir") if reno != null and reno.base_mat("comptoir") != null else [P.mat(Color(0.3, 0.17, 0.08), 0.5), P.mat(Color(0.15, 0.1, 0.05), 0.3)]
 	return mats
 
 
@@ -6264,7 +6283,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "comptes": 2, "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -6415,6 +6434,11 @@ func load_game() -> bool:
 	if old_accounts and empire != null:
 		empire.dirty = minf(float(empire.dirty), maxf(money, 0.0))
 		money -= float(empire.dirty)
+	var rn_d = d.get("renovation", {})
+	if typeof(rn_d) == TYPE_DICTIONARY and not rn_d.is_empty():
+		reno.load_data(rn_d)
+	else:
+		reno.apply(reno.decade())                     # ancienne sauvegarde : la rue est directement à la mode de son époque
 	var co_d = d.get("commerces", {})
 	if typeof(co_d) == TYPE_DICTIONARY:
 		com.load_data(co_d)
@@ -6918,6 +6942,7 @@ func _build_dev_menu() -> void:
 		var yy: int = y
 		h2.add_child(_btn(str(y), func(): dev_set_year(yy), 12))
 	v.add_child(h2)
+	v.add_child(_btn("Mettre la rue et le bar à la mode de l'année (sans travaux)", func(): reno.force_now(), 12))
 	v.add_child(HSeparator.new())
 	# --- argent
 	v.add_child(_lbl("Argent", 14, GOLD))

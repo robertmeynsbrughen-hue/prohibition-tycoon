@@ -591,3 +591,16 @@ State Street est fermée pendant le passage :
 - barrières « RUE FERMÉE · OBSÈQUES » gardées par des policiers, plus de circulation ;
 - une voiture ouvreuse précède le corbillard ;
 - le Parrain ferme la marche dans sa voiture (de collection s'il en a une).
+
+## Travaux de chaque décennie (renovation.gd)
+
+Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : échafaudages sur Joe's et quelques façades voisines, panneau « TRAVAUX · BAR OUVERT », bétonnière et ouvriers. Deux jours plus tard, le bar et toute la rue sont au goût du jour.
+
+| | Années 40 | Années 50 |
+|---|---|---|
+| Façade de Joe's | grande enseigne verticale au néon « JOE'S », « BAR & GRILL », drapeau | néon rose géant « Joe's », flèche lumineuse « COCKTAILS », bandeau de chrome |
+| Intérieur (décor par défaut) | murs crème, linoléum, radio de salon, affiches des bons de guerre | murs turquoise, damier, comptoir en formica rouge cerclé de chrome, télévision, horloge au néon |
+| Rue | enseignes et affiches d'époque (radio, drugstore, bons de guerre, rationnement), drapeaux étoilés | néons partout (motel, TV, drive-in, laverie…) encadrés de néon, auvents plats en aluminium, réverbères « tête de cobra », affiches rock'n'roll et télévision |
+
+- Les décorations achetées par le joueur restent prioritaires sur le style de l'époque.
+- Menu dev : un bouton applique tout de suite le style de l'année en cours.

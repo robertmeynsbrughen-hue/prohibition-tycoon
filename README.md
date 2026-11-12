@@ -764,3 +764,10 @@ Tout se paie en francs suisses, depuis le compte numéroté.
 ## Trafic d'armes (Famille → Finances → Trafic d'armes)
 - **Surplus de l'armée (mi-1945 à 1950)** : trois lots tous les 8 jours, à 25 à 45 % du prix, livrés dans l'armurerie. On s'en sert pour équiper ses hommes ou on les revend au marché noir à 75 % du prix. La police militaire (CID) enquête parfois.
 - **Armes pour Cuba (mi-1953 à 1958, depuis La Nouvelle-Orléans ou La Havane)** : livraisons aux rebelles (170 % de la valeur, une cargaison sur six saisie) ou au gouvernement Batista (125 %, peu de risque). En janvier 1959, avoir surtout armé les rebelles permet de garder La Havane et vaut 250 000 CHF. Avoir armé Batista, ou personne, fait tout perdre là-bas : quartiers, casino, maison close et hommes.
+
+## Le Boeing 314 Clipper (Investissements → Suisse, dès 1946)
+Un hydravion transatlantique à 650 000 CHF, avec 250 CHF d'entretien par jour.
+- Vacances du Parrain sans frais de voyage, et valises vers la Suisse sans passeur.
+- L'or revient en 2 jours, sans fret, avec 6 % de risque de saisie.
+- La contrebande part pour l'Europe dans sa soute : 2 jours, 300 $, 8 % de fouille, sans le sergent de l'armée et même après 1949.
+- On le voit survoler la carte de Chicago.

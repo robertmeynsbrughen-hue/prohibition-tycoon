@@ -53,6 +53,10 @@ var exp_wh := false             # l'entrepôt « EU Export Limited Inc. », sur 
 var exp_stock := {}             # marchandise -> lots en stock
 var exp_node: Node3D
 var exp_patrol: Array = []      # gardes qui patrouillent dedans
+var clipper := false           # le Boeing 314 Clipper de la famille (hydravion transatlantique)
+var sel_route := "armee"
+const CLIPPER_CHF := 650000.0
+const CLIPPER_UPKEEP := 250.0      # équipage, carburant et hangar à Montreux, en CHF par jour
 var vac_until := 0              # le Parrain est à Montreux jusqu'à ce jour
 var vac_ev := -1.0              # niveau du dossier à surveiller pendant ses vacances
 var vac_drop := 0.0
@@ -143,7 +147,8 @@ func on_vacation() -> bool:
 
 
 func vac_cost(days: int) -> float:
-	return 2000.0 * rate() + 400.0 * rate() * days        # voyage et train de vie, en francs
+	# le voyage est gratuit avec le Clipper ; reste le train de vie à Montreux
+	return (0.0 if clipper else 2000.0 * rate()) + 400.0 * rate() * days
 
 
 func go_vacation(days: int) -> void:
@@ -178,6 +183,12 @@ func _vacation_day() -> void:
 func on_day() -> String:
 	var out: Array = []
 	_vacation_day()
+	if clipper:
+		var up := CLIPPER_UPKEEP
+		if chf >= up:
+			chf -= up
+		else:
+			main.pay_dirty_first(up / rate())
 	if exp_wh:
 		main.pay_dirty_first(exp_guard_cost())
 		main.book("salaires", -exp_guard_cost())
@@ -236,8 +247,18 @@ func bribe_cost() -> float:
 	return snappedf(parcel_value() * float(BRIBES[sel_bribe][0]), 5.0)
 
 
+func _route() -> String:
+	if not clipper:
+		return "armee"
+	if not contact or not open_years():
+		return "clipper"
+	return sel_route
+
+
 func set_sel(what: String, v) -> void:
 	match what:
+		"route":
+			sel_route = String(v)
 		"dest":
 			sel_dest = String(v)
 		"bribe":
@@ -257,9 +278,10 @@ func send() -> void:
 	for g in sel_goods:
 		if GOODS.has(g):
 			lots += int(sel_goods[g])
-	if not contact or lots <= 0 or not dest_open(sel_dest):
+	var air := _route() == "clipper"
+	if lots <= 0 or not dest_open(sel_dest) or (not air and not contact):
 		return
-	var cost := parcel_cost() + bribe_cost() + 50.0 * lots     # la part du sergent
+	var cost := parcel_cost() + bribe_cost() + (300.0 if air else 50.0 * lots)     # le carburant du Clipper, ou la part du sergent
 	if main.dirty_cash() < cost:
 		main.show_banner("Il faut %s d'argent sale pour ce colis." % main._usd(cost))
 		return
@@ -279,11 +301,14 @@ func send() -> void:
 		var take: int = mini(int(main.coups.cig_stock), int(left["cigarettes"]) * 50)
 		main.coups.cig_stock = int(main.coups.cig_stock) - take
 	_fill_crates()
-	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + randi_range(3, 5), "valeur": parcel_value(), "mode": sel_mode})
+	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + (2 if air else randi_range(3, 5)), "valeur": parcel_value(), "mode": sel_mode, "air": air})
 	sel_goods = {}
 	sent += 1
 	_refresh_missions()
-	main.show_banner("Le colis embarque à Brooklyn dans un convoi pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
+	if air:
+		main.show_banner("Le Clipper décolle du lac Michigan, la soute pleine, vers %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
+	else:
+		main.show_banner("Le colis embarque à Brooklyn dans un convoi pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
 	emp.refresh()
 
 
@@ -291,17 +316,18 @@ func _arrive(p: Dictionary) -> String:
 	var d: Dictionary = DESTS[p["dest"]]
 	var town := String(d["nom"]).split(" (")[0]
 	var goods: Dictionary = p["goods"]
-	if _ydec() < 1944.5 and randf() < 0.06:
+	var by_air := bool(p.get("air", false))
+	if not by_air and _ydec() < 1944.5 and randf() < 0.06:
 		main.show_banner("Le convoi pour %s a été torpillé par un sous-marin allemand au large des Açores. Ton colis est par le fond." % town)
 		return ""
-	var risk := float(d["mp"])
+	var risk := 0.08 if by_air else float(d["mp"])         # en hydravion, seuls les douaniers du port d'arrivée regardent
 	if goods.has("penicilline"):
 		risk += float(GOODS["penicilline"]["risque"])
 	risk *= float(BRIBE_CUT[int(p["bribe"])])
 	if randf() < risk:
 		emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
-		var txt := "La police militaire a ouvert ton colis sur les quais de %s : tout est saisi." % town
-		if randf() < 0.2:
+		var txt := ("Les douaniers de %s ont fouillé la soute du Clipper : tout est saisi." % town) if by_air else ("La police militaire a ouvert ton colis sur les quais de %s : tout est saisi." % town)
+		if not by_air and randf() < 0.2:
 			contact = false
 			txt += " Le sergent Kowalski est arrêté par la CID : il faudra trouver un autre contact."
 		main.show_banner(txt)
@@ -539,8 +565,12 @@ func deposit(usd: float) -> void:
 
 
 func _fee(f: float) -> float:
-	# avec la banque Lombard & Cie, plus aucune commission
-	return 1.0 if main.zur != null and main.zur.fee_free() else f
+	# avec la banque Lombard & Cie, plus aucune commission ; avec le Clipper, plus de passeur pour les valises
+	if main.zur != null and main.zur.fee_free():
+		return 1.0
+	if clipper and f < 0.95:
+		return 1.0
+	return f
 
 
 func from_parrain(usd: float) -> void:
@@ -579,24 +609,28 @@ func buy_gold(kg: int) -> void:
 	emp.refresh()
 
 
-func ship_gold(kg: int, bribe: bool) -> void:
+func ship_gold(kg: int, bribe: bool, air := false) -> void:
 	kg = mini(kg, gold_ch)
-	if kg <= 0:
+	if kg <= 0 or (air and not clipper):
 		return
 	var b := 150.0 * kg if bribe else 0.0
-	if main.dirty_cash() < b + 200.0:
+	var freight := 0.0 if air else 200.0
+	if main.dirty_cash() < b + freight:
 		return
-	main.pay_dirty(b + 200.0)
-	main.book("europe", -(b + 200.0))
+	main.pay_dirty(b + freight)
+	main.book("europe", -(b + freight))
 	gold_ch -= kg
-	ships.append({"kg": kg, "jour": _day() + randi_range(4, 6), "bribe": bribe})
+	ships.append({"kg": kg, "jour": _day() + (2 if air else randi_range(4, 6)), "bribe": bribe, "air": air})
 	_refresh_missions()
-	main.show_banner("%d kg d'or quittent Gênes dans la double coque d'un cargo de bananes. Destination : les docks de New York." % kg)
+	if air:
+		main.show_banner("%d kg d'or chargés à bord du Clipper sur le lac Léman. Amerrissage prévu sur le lac Michigan." % kg)
+	else:
+		main.show_banner("%d kg d'or quittent Gênes dans la double coque d'un cargo de bananes. Destination : les docks de New York." % kg)
 	emp.refresh()
 
 
 func _ship_arrive(s: Dictionary) -> String:
-	var risk := 0.18
+	var risk := 0.06 if bool(s.get("air", false)) else 0.18
 	if bool(s["bribe"]):
 		risk *= 0.35
 	if main.traf != null and String(main.traf.underworld) == "oui":
@@ -630,6 +664,15 @@ func sell_gold(kg: int, to_parrain: bool) -> void:
 		if main.com != null:
 			main.com.declare(v)
 		main.show_banner("Vendu à des bijoutiers et des dentistes : %s, en argent propre, déclarés comme « négoce de métaux »." % main._usd(v))
+	emp.refresh()
+
+
+func buy_clipper() -> void:
+	if clipper or _ydec() < 1946.0 or chf < CLIPPER_CHF:
+		return
+	chf -= CLIPPER_CHF
+	clipper = true
+	main.headline("UN CLIPPER DE LA PAN AM VENDU À UN PARTICULIER", "Le géant des mers, quatre moteurs et une suite nuptiale à bord, a été racheté par un homme d'affaires de Chicago. Il a été rebaptisé « Stella di Chicago ».")
 	emp.refresh()
 
 
@@ -684,11 +727,18 @@ func tab_europe(c: VBoxContainer) -> void:
 	_exp_panel(c)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("✈ Colis pour l'Europe, par l'US Army", 20, GOLD))
-	if not open_years():
+	if not open_years() and not (clipper and _ydec() < 1965.0):
 		c.add_child(main._wrap("L'Europe libérée meurt de faim et paie tout au marché noir… mais pas encore, ou plus : ce trafic existe de fin 1943 à 1949.", 13, MUTED))
 	else:
 		c.add_child(main._wrap("Tes caisses voyagent dans les convois militaires, étiquetées « matériel médical ». À l'arrivée, cigarettes, bas nylon, café, sucre et pénicilline valent une fortune. La police militaire ouvre les caisses : glisse des billets dedans. À Naples, la Camorra prélève sa part. Après 1947, les marges fondent (aujourd'hui : ×%.2f)." % market_mult(), 12, MUTED))
-		if not contact:
+		if clipper:
+			var rr := _row(c)
+			rr.add_child(main._lbl("Transport :", 14, CREAM))
+			var ba = main._btn(("✓ " if _route() == "armee" else "") + "Convois de l'armée", func(): set_sel("route", "armee"), 12)
+			ba.disabled = not contact or not open_years()
+			rr.add_child(ba)
+			rr.add_child(main._btn(("✓ " if _route() == "clipper" else "") + "Le Clipper (2 jours, 300 $, 8 % de fouille)", func(): set_sel("route", "clipper"), 12))
+		if not contact and not clipper:
 			var b = main._btn("Acheter le sergent de l'intendance de Brooklyn · 2 500 $ sale", func(): recruit_contact(), 14)
 			b.disabled = main.dirty_cash() < 2500.0
 			c.add_child(b)
@@ -730,7 +780,7 @@ func tab_europe(c: VBoxContainer) -> void:
 			for g3 in sel_goods:
 				if GOODS.has(g3):
 					lots += int(sel_goods[g3])
-			var cost := parcel_cost() + bribe_cost() + 50.0 * lots
+			var cost := parcel_cost() + bribe_cost() + (300.0 if _route() == "clipper" else 50.0 * lots)
 			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), main._usd(parcel_value())], func(): send(), 14)
 			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open())
 			if sel_mode == "chf" and not swiss_open():
@@ -809,6 +859,10 @@ func tab_suisse(c: VBoxContainer) -> void:
 	r4.add_child(bs2)
 	var risk := 0.18 * (0.5 if main.traf != null and String(main.traf.underworld) == "oui" else 1.0)
 	r4.add_child(main._lbl("saisie ≈ %d %% (%d %% en payant)" % [int(risk * 100), int(risk * 35)], 12, MUTED))
+	if clipper:
+		var bcl = main._btn("Tout par le Clipper (2 jours, gratuit, 6 %% de saisie)", func(): ship_gold(gold_ch, false, true), 12)
+		bcl.disabled = gold_ch <= 0
+		r4.add_child(bcl)
 	var r5 := _row(c)
 	r5.add_child(main._lbl("Revendre aux États-Unis (≈ %s le kilo) :" % main._usd(gold_usd_price()), 13, CREAM))
 	var b5 = main._btn("en dollars propres", func(): sell_gold(gold_us, false), 12)
@@ -817,6 +871,17 @@ func tab_suisse(c: VBoxContainer) -> void:
 	var b6 = main._btn("sur le compte du Parrain", func(): sell_gold(gold_us, true), 12)
 	b6.disabled = gold_us <= 0
 	r5.add_child(b6)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("✈ Le Boeing 314 Clipper de la famille", 17, GOLD))
+	c.add_child(main._wrap("Un hydravion transatlantique de luxe, revendu par Pan Am après la guerre (à partir de 1946). Il amerrit sur le lac Michigan et sur le Léman : les allers-retours Chicago-Suisse ne coûtent plus rien (vacances du Parrain, valises sans passeur), l'or revient en 2 jours sans fret, et la contrebande part pour l'Europe dans sa soute, même après la fin des convois de l'armée. Entretien : %s CHF par jour." % _chf(CLIPPER_UPKEEP), 12, MUTED))
+	if clipper:
+		c.add_child(main._lbl("✓ Le Clipper « Stella di Chicago » est prêt à décoller.", 15, GREEN))
+	elif _ydec() < 1946.0:
+		c.add_child(main._lbl("🔒 Pan Am ne vend pas ses Clipper avant 1946.", 13, MUTED))
+	else:
+		var bcp = main._btn("Acheter le Clipper · %s CHF" % _chf(CLIPPER_CHF), func(): buy_clipper(), 14)
+		bcp.disabled = chf < CLIPPER_CHF
+		c.add_child(bcp)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🏰 La villa Belvédère, à Montreux", 17, GOLD))
 	c.add_child(main._wrap("Une demeure 1900 au bord du lac Léman, avec ponton, roseraie et vue sur les Dents du Midi. Le Parrain y passe l'été loin des fédéraux. Respectabilité +10, prestige du Parrain +25.", 12, MUTED))
@@ -850,7 +915,7 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route}
 
 
 func load_data(d: Dictionary) -> void:
@@ -864,14 +929,14 @@ func load_data(d: Dictionary) -> void:
 			if typeof(g0) == TYPE_DICTIONARY:
 				for g in g0:
 					gd[String(g)] = int(g0[g])
-			parcels.append({"dest": String(p["dest"]), "goods": gd, "bribe": int(p.get("bribe", 0)), "jour": int(p.get("jour", 0)), "valeur": float(p.get("valeur", 0.0)), "mode": String(p.get("mode", "usd"))})
+			parcels.append({"dest": String(p["dest"]), "goods": gd, "bribe": int(p.get("bribe", 0)), "jour": int(p.get("jour", 0)), "valeur": float(p.get("valeur", 0.0)), "mode": String(p.get("mode", "usd")), "air": bool(p.get("air", false))})
 	chf = float(d.get("chf", 0.0))
 	gold_ch = int(d.get("gold_ch", 0))
 	gold_us = int(d.get("gold_us", 0))
 	ships = []
 	for s in d.get("ships", []):
 		if typeof(s) == TYPE_DICTIONARY:
-			ships.append({"kg": int(s.get("kg", 0)), "jour": int(s.get("jour", 0)), "bribe": bool(s.get("bribe", false))})
+			ships.append({"kg": int(s.get("kg", 0)), "jour": int(s.get("jour", 0)), "bribe": bool(s.get("bribe", false)), "air": bool(s.get("air", false))})
 	manor = bool(d.get("manor", false))
 	vac_until = int(d.get("vac_until", 0))
 	vac_ev = float(d.get("vac_ev", -1.0))
@@ -883,6 +948,8 @@ func load_data(d: Dictionary) -> void:
 	sel_goods = {}
 	account = bool(d.get("compte", false)) or chf > 0.0 or manor
 	exp_wh = bool(d.get("exp_wh", false))
+	clipper = bool(d.get("clipper", false))
+	sel_route = String(d.get("route", "armee"))
 	exp_stock = {}
 	var es = d.get("exp_stock", {})
 	if typeof(es) == TYPE_DICTIONARY:

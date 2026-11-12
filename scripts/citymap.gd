@@ -50,6 +50,8 @@ func setup(parent: Control, e, m, c: String) -> void:
 	city = c
 	font = main.ui_font if main.ui_font != null else ThemeDB.fallback_font
 	geo = _geo(c)
+	if c == "chicago" and main.eur != null and bool(main.eur.clipper):
+		geo.append(["plane", "M880 120 L620 160 L300 120 L0 60", 16.0])
 	_make_polys()
 	base = Control.new()
 	base.custom_minimum_size = Vector2(MW, MH)
@@ -438,6 +440,15 @@ func _draw_anim() -> void:
 						anim.draw_rect(Rect2(7, -3, 10, 6), Color(0.42, 0.18, 0.13))
 					_:
 						anim.draw_rect(Rect2(-6, -3, 12, 6), op[3])
+				anim.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			"plane":
+				var pp := _pp(String(op[1]))
+				var a2 := _along(pp, fmod(now / float(op[2]), 1.0))
+				anim.draw_set_transform(a2[0], float(a2[1]), Vector2(1.6, 1.6))
+				var sil := Color(0.92, 0.9, 0.84, 0.95)
+				anim.draw_colored_polygon(PackedVector2Array([Vector2(-12, -2), Vector2(10, -2), Vector2(13, 0), Vector2(10, 2), Vector2(-12, 2)]), sil)
+				anim.draw_colored_polygon(PackedVector2Array([Vector2(-2, -14), Vector2(3, -14), Vector2(2, 14), Vector2(-3, 14)]), sil)
+				anim.draw_colored_polygon(PackedVector2Array([Vector2(-13, -5), Vector2(-10, -5), Vector2(-10, 5), Vector2(-13, 5)]), sil)
 				anim.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"blink":
 				var on := fmod(now, 2.0) < 1.0

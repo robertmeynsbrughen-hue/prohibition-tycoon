@@ -381,7 +381,8 @@ func after_load() -> void:
 		lose(game_over)
 	best_act = maxi(best_act, act)
 	# partie trop en avance sur l'Histoire (ancienne version) : on revient à l'acte de l'époque
-	if not sandbox and game_over == "" and act > era_act() and act <= LAST + 1:
+	if game_over == "" and act > era_act() and act <= LAST + 1:
+		sandbox = false
 		act = era_act()
 		done = []
 		waiting = false

@@ -36,6 +36,7 @@ var dirty := 0.0                # argent sale accumulé
 var fronts: Array = []          # façades de blanchiment possédées
 var evidence := 0.0             # preuves des fédéraux (0-100)
 var fed_active := false
+var resurgence_cd := 0
 var log_lines: Array = []
 var armory := {}                # équipement en stock : id -> nombre
 var boss := {"arme": "", "protection": "", "blesse": 0}
@@ -1858,6 +1859,12 @@ func on_day() -> String:
 	return ", ".join(parts)
 
 
+func speak_saturation() -> float:
+	# au-delà d'une quinzaine de bars, ils se font concurrence entre eux : chaque bar rapporte moins
+	var n := bars().size()
+	return 1.0 / (1.0 + maxf(0.0, n - 15.0) / 40.0)
+
+
 func _speakeasies_day() -> float:
 	# chaque matin : les speakeasies vendent ce qu'ils ont en stock, puis un camion part les réapprovisionner jusqu'aux quantités voulues
 	var trucks_out := 0
@@ -1888,7 +1895,7 @@ func _speakeasies_day() -> float:
 					rev += 10.0 * float(main.prices[sp]) * (0.7 + 0.25 * r) * float(main.quality[sp]) * (1.0 + [0.0, 0.2, 0.45][speak_lvl(k, "prestige")])
 			if not any:
 				break
-		rev *= clampf(main.reputation, 0.5, 1.5)
+		rev *= clampf(main.reputation, 0.5, 1.5) * speak_saturation()
 		if sold > 0 and legal:
 			# bar légal : taxe sur l'alcool comme chez Joe's, argent propre déclaré, aucune pression
 			var net := rev * (1.0 - D.LICENSE_TAX)
@@ -2054,7 +2061,55 @@ func _rival_districts(r: String) -> Array:
 	return out
 
 
+func _resurgence_day() -> void:
+	# une famille tombée ne reste pas morte : un neveu, un ancien lieutenant ou une bande montante relève le nom,
+	# recrute (plus fort à chaque époque) et soulève les quartiers que tu tiens mal
+	if int(main.day) < int(resurgence_cd):
+		return
+	var cands := []
+	for r in rivals:
+		var rd: Dictionary = rivals[r]
+		if rd["alive"] or not city_open(rival_city(r)):
+			continue
+		if int(main.day) - int(rd.get("dead_day", 0)) < 12:
+			continue
+		cands.append(r)
+	if cands.is_empty() or randf() > 0.12 + 0.02 * cands.size():
+		return
+	var r2: String = cands[randi() % cands.size()]
+	var rd2: Dictionary = rivals[r2]
+	var yr := int(main.cal_date()[0])
+	var gen := int(rd2.get("gen", 0)) + 1
+	rd2["gen"] = gen
+	rd2["alive"] = true
+	rd2["rancune"] = 60.0
+	rd2["men"] = float(E.RIVALS[r2]["men"]) * (1.0 + (yr - 1930) * 0.06 + gen * 0.25)
+	resurgence_cd = int(main.day) + 6
+	# elle soulève les quartiers les moins bien tenus de sa ville (ou s'installe sur un quartier neutre)
+	var city_k := []
+	for k in districts:
+		if city_of(k) == rival_city(r2) and not _any_home(k) and String(districts[k]["owner"]) in ["joueur", "neutre"] and k != String(E.CITIES[rival_city(r2)]["home"]):
+			city_k.append(k)
+	city_k.sort_custom(func(a, b): return int(districts[a]["defense"]) < int(districts[b]["defense"]))
+	var taken := []
+	for k2 in city_k:
+		if taken.size() >= 2 + mini(gen, 2):
+			break
+		if String(districts[k2]["owner"]) == "joueur" and int(districts[k2]["defense"]) >= 6:
+			continue
+		districts[k2]["owner"] = r2
+		districts[k2]["defense"] = 4 + gen
+		taken.append(String(E.DISTRICTS[k2]["nom"]))
+	if taken.is_empty():
+		rd2["alive"] = false
+		return
+	var who: String = ["Le neveu de %s", "Un ancien lieutenant de %s", "Le fils de %s, sorti de prison,", "La veuve de %s"][randi() % 4] % E.RIVALS[r2]["boss"]
+	main.headline("%s RENAÎT DE SES CENDRES" % String(E.RIVALS[r2]["nom"]).to_upper(), "%s relève la famille avec %d hommes, mieux armés que jamais. %s passent sous son contrôle en une nuit." % [who, int(rd2["men"]), ", ".join(taken)])
+	_log("%s reprend %s." % [E.RIVALS[r2]["nom"], ", ".join(taken)])
+
+
 func _rivals_day() -> void:
+	_resurgence_day()
 	for r in _alive_rivals():
 		var rd: Dictionary = rivals[r]
 		var base := float(E.RIVALS[r]["men"])
@@ -2062,6 +2117,7 @@ func _rivals_day() -> void:
 		if _rival_districts(r).is_empty() and city_open(rival_city(r)):
 			rd["alive"] = false
 			rd["men"] = 0.0
+			rd["dead_day"] = int(main.day)
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
 			main.headline("%s EST TOMBÉE" % String(E.RIVALS[r]["nom"]).to_upper(), "Sans un seul quartier à elle, la famille de %s s'est effondrée : ses derniers hommes ont quitté la ville ou demandé à travailler pour toi." % E.RIVALS[r]["boss"])
 			continue
@@ -4371,7 +4427,7 @@ func load_data(d: Dictionary) -> void:
 	var rs: Dictionary = d.get("rivals", {})
 	for r in rs:
 		if rivals.has(r):
-			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true)), "rancune": float(rs[r].get("rancune", 0.0))}
+			rivals[r] = {"men": float(rs[r].get("men", 0)), "alive": bool(rs[r].get("alive", true)), "rancune": float(rs[r].get("rancune", 0.0)), "dead_day": int(rs[r].get("dead_day", 0)), "gen": int(rs[r].get("gen", 0))}
 	men = []
 	for m in d.get("men", []):
 		var p := String(m.get("poste", "libre"))

@@ -44,6 +44,9 @@ var gold_us := 0                # kilos d'or arrivés aux États-Unis
 var ships: Array = []           # {kg, jour, bribe}
 var manor := false
 var account := false            # compte numéroté ouvert
+var vac_until := 0              # le Parrain est à Montreux jusqu'à ce jour
+var vac_ev := -1.0              # niveau du dossier à surveiller pendant ses vacances
+var vac_drop := 0.0
 var goodwill := 0.0             # gratitude des familles de soldats (respectabilité)
 var gw_cd := 0
 var sent := 0
@@ -107,8 +110,45 @@ func swiss_open() -> bool:
 
 # ------------------------------------------------------------------ la journée
 
+func on_vacation() -> bool:
+	return vac_until > _day()
+
+
+func vac_cost(days: int) -> float:
+	return 2000.0 * rate() + 400.0 * rate() * days        # voyage et train de vie, en francs
+
+
+func go_vacation(days: int) -> void:
+	if not manor or on_vacation() or emp.boss_in_prison() or emp.in_trial() or chf < vac_cost(days):
+		return
+	chf -= vac_cost(days)
+	vac_until = _day() + days
+	vac_ev = float(emp.evidence)
+	vac_drop = 0.0
+	main.headline("LE PATRON DE JOE'S A QUITTÉ LE PAYS", "Il aurait embarqué sur le Queen Mary pour l'Europe. L'agent Kane enrage : « Sans lui, mes témoins se taisent et mes dossiers prennent la poussière. »")
+	main.show_banner("Le Parrain part %d jours à la villa Belvédère. Pendant ce temps, le dossier ne peut plus grossir et Kane perd ses témoins. Mais le boss ne participe plus à aucun coup." % days)
+	emp.refresh()
+
+
+func _vacation_day() -> void:
+	if vac_ev < 0.0:
+		return
+	if not on_vacation():
+		main._event_dialog("Retour de Suisse", "Le Parrain rentre bronzé de Montreux. Pendant son absence, le dossier de Kane a fondu de %d points : les témoins ont oublié, les pistes ont refroidi.\n\nKane, lui, a repris des forces : il ne lâchera pas." % int(vac_drop), [["Content d'être rentré", func(): pass]])
+		vac_ev = -1.0
+		return
+	# sans le boss sur place, Kane n'a rien de neuf : le dossier ne monte plus, il descend doucement
+	var drop := 1.2
+	var ev := minf(float(emp.evidence), vac_ev) - drop
+	ev = maxf(0.0, ev)
+	vac_drop += maxf(0.0, vac_ev - ev)
+	emp.evidence = ev
+	vac_ev = ev
+
+
 func on_day() -> String:
 	var out: Array = []
+	_vacation_day()
 	goodwill = maxf(0.0, goodwill - 0.05)
 	for p in parcels.duplicate():
 		if _day() >= int(p["jour"]):
@@ -534,6 +574,19 @@ func tab_suisse(c: VBoxContainer) -> void:
 	c.add_child(main._wrap("Une demeure 1900 au bord du lac Léman, avec ponton, roseraie et vue sur les Dents du Midi. Le Parrain y passe l'été loin des fédéraux. Respectabilité +10, prestige du Parrain +25.", 12, MUTED))
 	if manor:
 		c.add_child(main._lbl("✓ La villa est à toi.", 15, GREEN))
+		c.add_child(main._lbl("✈ Envoyer le Parrain en vacances", 16, GOLD))
+		c.add_child(main._wrap("Loin des États-Unis, le boss est hors de portée : le dossier de Kane ne peut plus grossir (même si tes affaires continuent) et descend d'environ 1,2 point par jour. Aucun procès ne peut être lancé pendant son absence. Mais il ne participe à aucun coup, aucune attaque ni aucun racket avec ses hommes. Impossible de partir s'il attend un procès. Le voyage et le séjour se paient en francs suisses.", 12, MUTED))
+		if on_vacation():
+			c.add_child(main._lbl("Le Parrain est à Montreux jusqu'au jour %d. Dossier déjà allégé de %d points." % [vac_until, int(vac_drop)], 14, GREEN))
+		else:
+			var rv := _row(c)
+			for dd in [10, 20, 40]:
+				var dn: int = dd
+				var bv = main._btn("%d jours · %s CHF" % [dd, _chf(vac_cost(dd))], func(): go_vacation(dn), 13)
+				bv.disabled = chf < vac_cost(dd) or emp.in_trial() or emp.boss_in_prison()
+				rv.add_child(bv)
+			if emp.in_trial():
+				rv.add_child(main._lbl("Impossible : il attend son procès (le juge a confisqué son passeport).", 12, RED))
 	else:
 		var bm = main._btn("Acheter la villa · %s CHF" % _chf(MANOR_CHF), func(): buy_manor(), 14)
 		bm.disabled = chf < MANOR_CHF
@@ -549,7 +602,7 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account}
 
 
 func load_data(d: Dictionary) -> void:
@@ -572,6 +625,9 @@ func load_data(d: Dictionary) -> void:
 		if typeof(s) == TYPE_DICTIONARY:
 			ships.append({"kg": int(s.get("kg", 0)), "jour": int(s.get("jour", 0)), "bribe": bool(s.get("bribe", false))})
 	manor = bool(d.get("manor", false))
+	vac_until = int(d.get("vac_until", 0))
+	vac_ev = float(d.get("vac_ev", -1.0))
+	vac_drop = float(d.get("vac_drop", 0.0))
 	goodwill = float(d.get("goodwill", 0.0))
 	gw_cd = int(d.get("gw_cd", 0))
 	sent = int(d.get("sent", 0))

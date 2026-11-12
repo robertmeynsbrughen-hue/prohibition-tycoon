@@ -1009,6 +1009,8 @@ func _fed_daily() -> void:
 	if gain > 0.0:
 		gain *= maxf(0.5, 1.0 - coll_bonus("preuves")) * float(main.traf.evidence_mult())
 	evidence = clampf(evidence + gain, 0.0, 100.0)
+	if main.eur != null and main.eur.on_vacation():
+		evidence = minf(evidence, 99.0)        # le boss est en Suisse : impossible de l'inculper
 	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
 		_indict()
 
@@ -3195,7 +3197,7 @@ func boss_wounded() -> bool:
 
 func boss_unavailable() -> bool:
 	# blessé, en prison, ou inculpé : en liberté sous caution, il ne peut pas se montrer sur un coup avant son procès
-	return boss_wounded() or in_trial()
+	return boss_wounded() or in_trial() or (main.eur != null and main.eur.on_vacation())
 
 
 func boss_absent_reason() -> String:
@@ -3205,6 +3207,8 @@ func boss_absent_reason() -> String:
 		return "Le boss est blessé"
 	if in_trial():
 		return "Le boss attend son procès (jour %d)" % int(trial["jour"])
+	if main.eur != null and main.eur.on_vacation():
+		return "Le boss est en vacances en Suisse (retour le jour %d)" % int(main.eur.vac_until)
 	return ""
 
 

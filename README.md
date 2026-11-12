@@ -630,3 +630,9 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
   - La salle : Décoration, Publicité.
   - Argent & affaires : Finances, Commerces, Marque.
 - Chaque catégorie se souvient du dernier sous-onglet ouvert.
+
+## Alambics et alertes de production
+
+- Au-dessus de chaque alambic flotte une petite bouteille qui tourne doucement. Sa couleur indique l'alcool en cours (gin clair, whisky ambré, rhum brun, bière dorée, bourbon cuivré), et le liquide monte avec la progression de la fournée. À l'arrêt, la bouteille est vide et sombre.
+- En cas de problème, un encart « Production » apparaît en bas à droite de l'écran : ingrédients manquants (lesquels) ou aucun distillateur disponible. Le bouton « Voir » ouvre l'onglet de production.
+- Les prix du verre se règlent maintenant au Bureau, dans Argent & affaires → Finances, avec le prix conseillé pour chaque alcool. Le bouton « +20 $ » a été supprimé.

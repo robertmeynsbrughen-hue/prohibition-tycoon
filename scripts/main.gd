@@ -1197,8 +1197,7 @@ func place_object(type: String, loc: String, cell: Vector2i, rot: int, pay: bool
 		occupancy[loc][c] = o["id"]
 	if data.has("still"):
 		o["still"] = {"recipe": "gin", "running": false, "t": 0.0, "auto": true}
-		var lbl := P.label(node, "", Vector3(0, 3.3 if type == "colonne" else 2.9, 0), 40, Color(1, 0.9, 0.6))
-		o["label"] = lbl
+		o["bottle"] = _still_bottle(node, 3.1 if type == "colonne" else 2.7)
 		var oid: int = o["id"]
 		_click_area(node, Vector3(0, 1.0, 0), Vector3(2.0, 2.2, 2.0), func(): _select_from_click(oid))
 	placed.append(o)
@@ -1428,17 +1427,85 @@ func _production(gdt: float) -> void:
 		_update_still_label(o, heating)
 
 
+const SPIRIT_COL := {"gin": Color(0.72, 0.86, 0.95), "whisky": Color(0.86, 0.5, 0.14), "rhum": Color(0.48, 0.2, 0.07), "biere": Color(0.92, 0.72, 0.2), "bourbon": Color(0.72, 0.3, 0.07)}
+
+
+var _alert_t := 0.0
+
+
+func _update_prod_alerts(delta: float) -> void:
+	# messages discrets en bas à droite quand un alambic ne peut pas produire
+	_alert_t -= delta
+	if _alert_t > 0.0 or not ui.has("prod_alerts"):
+		return
+	_alert_t = 0.5
+	var lines := []
+	for o in _stills():
+		var st: Dictionary = o["still"]
+		var where: String = D.LOC_NAME[o["loc"]]
+		var what: String = String(D.RECIPES[st["recipe"]]["nom"])
+		if st["running"] and not bool(st.get("heating", true)):
+			lines.append("• %s (%s) : aucun distillateur disponible" % [what, where])
+		elif not st["running"] and bool(st.get("auto", true)):
+			var miss := []
+			var need: Dictionary = D.RECIPES[st["recipe"]]["besoin"]
+			for k in need:
+				if int(raw[o["loc"]][k]) < int(need[k]) * _batch_mult(o):
+					miss.append(String(D.ITEMS[k]["nom"]).split(" (")[0].to_lower())
+			if not miss.is_empty():
+				lines.append("• %s (%s) : il manque %s" % [what, where, ", ".join(miss)])
+	var shown := lines.slice(0, 4)
+	if lines.size() > 4:
+		shown.append("… et %d autre(s)" % (lines.size() - 4))
+	ui["prod_alerts"].visible = not lines.is_empty() and not in_title
+	ui["prod_alerts_txt"].text = "\n".join(shown)
+
+
+func _still_bottle(parent: Node3D, y: float) -> Dictionary:
+	# petite bouteille qui flotte au-dessus de l'alambic : sa couleur dit ce qui distille, son niveau la progression
+	var root := Node3D.new()
+	root.position = Vector3(0, y, 0)
+	parent.add_child(root)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.55, 0.62, 0.6, 0.35)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.3
+	glass.roughness = 0.1
+	var liquid := StandardMaterial3D.new()
+	liquid.emission_enabled = true
+	liquid.emission_energy_multiplier = 0.6
+	var cork := P.mat(Color(0.55, 0.38, 0.2), 0.8)
+	var fill := Node3D.new()                        # pivot du liquide, posé au fond de la bouteille
+	fill.position = Vector3(0, -0.22, 0)
+	root.add_child(fill)
+	P.cyl(fill, 0.115, 0.42, Vector3(0, 0.21, 0), liquid)
+	P.cyl(root, 0.14, 0.46, Vector3.ZERO, glass)
+	P.cyl(root, 0.11, 0.08, Vector3(0, 0.26, 0), glass)
+	P.cyl(root, 0.05, 0.16, Vector3(0, 0.36, 0), glass)
+	P.cyl(root, 0.055, 0.06, Vector3(0, 0.46, 0), cork)
+	P.box(root, Vector3(0.2, 0.14, 0.01), Vector3(0, -0.02, 0.142), P.mat(Color(0.92, 0.88, 0.75), 0.8))   # étiquette
+	return {"root": root, "fill": fill, "liquid": liquid, "glass": glass}
+
+
 func _update_still_label(o: Dictionary, heating: bool) -> void:
 	var st: Dictionary = o["still"]
-	var r: Dictionary = D.RECIPES[st["recipe"]]
-	var txt := ""
+	st["heating"] = heating
+	var b: Dictionary = o.get("bottle", {})
+	if b.is_empty() or not is_instance_valid(b["root"]):
+		return
+	var col: Color = SPIRIT_COL.get(st["recipe"], Color(0.8, 0.6, 0.3))
+	var lq: StandardMaterial3D = b["liquid"]
+	var p := 0.0
 	if st["running"]:
-		txt = "%s · %d %%" % [r["nom"], int(st["t"] / _still_duration(o) * 100.0)]
-		if not heating:
-			txt += "\n(il manque un distillateur)"
+		p = clampf(float(st["t"]) / _still_duration(o), 0.0, 1.0)
+		lq.albedo_color = col
+		lq.emission = col * (1.0 if heating else 0.4)
 	else:
-		txt = ("%s · à l'arrêt" % r["nom"]) if _missing_for(o).is_empty() else ("%s · ingrédients manquants" % r["nom"])
-	o["label"].text = txt
+		lq.albedo_color = col.darkened(0.6)
+		lq.emission = Color(0, 0, 0)
+	b["fill"].scale = Vector3(1, maxf(0.04, p), 1)
+	b["root"].rotation.y += 0.02 if heating else 0.004
+	b["root"].position.y += sin(Time.get_ticks_msec() * 0.003 + float(o["id"])) * 0.0008
 
 
 # ================================================================== PERSONNEL
@@ -1928,6 +1995,7 @@ func _process(delta: float) -> void:
 	_animate_decorations(delta * maxf(speed_mult, 0.5))
 	_cabaret_anim(delta * speed_mult)
 	_arrival_process(delta * speed_mult)
+	_update_prod_alerts(delta)
 	var gdt := delta * min_per_sec * speed_mult
 	if gdt > 0.0:
 		_advance_time(gdt)
@@ -6775,27 +6843,6 @@ func _build_ui() -> void:
 	ui["stock"].custom_minimum_size = Vector2(300, 0)
 	vb.add_child(ui["stock"])
 	vb.add_child(HSeparator.new())
-	vb.add_child(_lbl("Prix du verre", 14, GOLD))
-	var pgrid := GridContainer.new()
-	pgrid.columns = 2
-	pgrid.add_theme_constant_override("h_separation", 14)
-	vb.add_child(pgrid)
-	for sp in D.SPIRITS:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 2)
-		var spn: String = sp
-		var nl := _lbl(D.SPIRIT_NAME[sp], 13)
-		nl.custom_minimum_size = Vector2(54, 0)
-		row.add_child(nl)
-		row.add_child(_btn("−", func(): prices[spn] = maxf(0.1, snappedf(prices[spn] - 0.05, 0.05)), 12))
-		ui["price_" + sp] = _lbl("", 14, GOLD)
-		ui["price_" + sp].custom_minimum_size = Vector2(44, 0)
-		ui["price_" + sp].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		row.add_child(ui["price_" + sp])
-		row.add_child(_btn("+", func(): prices[spn] = minf(3.0, snappedf(prices[spn] + 0.05, 0.05)), 12))
-		ui["price_row_" + sp] = row
-		pgrid.add_child(row)
-	vb.add_child(HSeparator.new())
 	# la journée en chiffres
 	vb.add_child(_lbl("Aujourd'hui", 14, GOLD))
 	var tgrid := GridContainer.new()
@@ -6855,18 +6902,30 @@ func _build_ui() -> void:
 	ov2.add_child(ol)
 	ui["obj_list"] = ol
 
-	# ---------- petit bouton « +20 $ » en bas à droite (coup de pouce)
-	var cash_btn := _btn("+20 $", _cheat_cash, 14)
-	cash_btn.anchor_left = 1.0
-	cash_btn.anchor_right = 1.0
-	cash_btn.anchor_top = 1.0
-	cash_btn.anchor_bottom = 1.0
-	cash_btn.offset_left = -78
-	cash_btn.offset_right = -12
-	cash_btn.offset_top = -46
-	cash_btn.offset_bottom = -12
-	cash_btn.tooltip_text = "Ajoute 20 $ à chaque clic"
-	layer.add_child(cash_btn)
+	# ---------- alertes de production en bas à droite
+	var pa := _panel(layer)
+	pa.anchor_left = 1.0
+	pa.anchor_right = 1.0
+	pa.anchor_top = 1.0
+	pa.anchor_bottom = 1.0
+	pa.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	pa.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	pa.offset_right = -12
+	pa.offset_bottom = -12
+	pa.visible = false
+	ui["prod_alerts"] = pa
+	var pav := VBoxContainer.new()
+	pav.add_theme_constant_override("separation", 3)
+	pa.add_child(pav)
+	var pah := HBoxContainer.new()
+	pah.add_child(_lbl("Production", 15, Color(1.0, 0.55, 0.4)))
+	var pspace := Control.new()
+	pspace.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pah.add_child(pspace)
+	pah.add_child(_btn("Voir", func(): open_office("production"), 12))
+	pav.add_child(pah)
+	ui["prod_alerts_txt"] = _lbl("", 13, CREAM)
+	pav.add_child(ui["prod_alerts_txt"])
 	_build_dev_menu()
 
 	# ---------- panneau de construction (remplace celui du bar)
@@ -7672,7 +7731,43 @@ func _fin_lines(box: VBoxContainer, title: String, items: Array, col: Color, tot
 		box.add_child(row)
 
 
+func _set_price(sp: String, d: float) -> void:
+	prices[sp] = clampf(snappedf(prices[sp] + d, 0.05), 0.1, 3.0)
+	_refresh_office()
+
+
+func _office_prices(box: VBoxContainer) -> void:
+	# prix du verre au bar (déplacés depuis le panneau de droite)
+	box.add_child(_lbl("Prix du verre au bar", 18, GOLD))
+	box.add_child(_wrap("Trop cher, les clients boudent ; pas assez, tu travailles pour rien. Le prix conseillé suit l'époque et la qualité de ton alcool.", 12, MUTED))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 40)
+	g.add_theme_constant_override("v_separation", 4)
+	box.add_child(g)
+	for sp in D.SPIRITS:
+		if sp in D.NEW_SPIRITS and not warehouse_owned and int(verres[sp]) <= 0:
+			continue
+		var spn: String = sp
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var nl := _lbl(D.SPIRIT_NAME[sp], 15)
+		nl.custom_minimum_size = Vector2(80, 0)
+		row.add_child(nl)
+		row.add_child(_btn("−", func(): _set_price(spn, -0.05), 13))
+		var pl := _lbl(_usd(prices[sp]), 16, GOLD)
+		pl.custom_minimum_size = Vector2(64, 0)
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row.add_child(pl)
+		row.add_child(_btn("+", func(): _set_price(spn, 0.05), 13))
+		var ref: float = D.REF_PRICE[sp] * era_price_mult() * float(quality[sp])
+		row.add_child(_lbl("conseillé ≈ %s" % _usd(ref), 12, MUTED))
+		g.add_child(row)
+	box.add_child(HSeparator.new())
+
+
 func _office_finances(box: VBoxContainer) -> void:
+	_office_prices(box)
 	box.add_child(_wrap("Les comptes de chaque journée (de 6 h à 6 h), poste par poste. Les recettes « sales » partent ensuite au blanchiment, puis au compte du Parrain.", 13, MUTED))
 	# la journée en cours
 	var cur_in := 0.0
@@ -7932,8 +8027,6 @@ func _update_ui(delta: float) -> void:
 			var nb := int(verres[sps] / 10)
 			stock_parts.append("%s %s%d" % [D.SPIRIT_NAME[sps], "⚠" if nb < 3 else "", nb])
 	ui["stock"].text = "   ".join(stock_parts)
-	for spr in D.NEW_SPIRITS:
-		ui["price_row_" + spr].visible = warehouse_owned or int(verres[spr]) > 0
 	ui["g_sat"].value = satisfaction * 100.0
 	ui["g_rep"].value = clampf(reputation * 100.0 / 1.5, 0.0, 100.0)
 	ui["g_sat_lbl"].text = "Satisfaction %d %%" % int(satisfaction * 100)
@@ -7954,8 +8047,6 @@ func _update_ui(delta: float) -> void:
 	ui["g_dossier_lbl"].tooltip_text = "Preuves réunies par les fédéraux. À 100, le boss est inculpé."
 	for sv in ui["speed_btns"]:
 		ui["speed_btns"][sv].button_pressed = is_equal_approx(sv, speed_mult)
-	for sp in D.SPIRITS:
-		ui["price_" + sp].text = _usd(prices[sp])
 	var occ := 0
 	for k in seats:
 		if seats[k]["taken"] != null:

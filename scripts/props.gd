@@ -278,6 +278,9 @@ static func front_end(car: Node3D, x: float, chrome: Material) -> void:
 
 
 static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3D:
+	var glb := glb_car("sedan", parent, p, rot_y, col)
+	if glb != null:
+		return glb
 	# berline type Ford Model A (1928-1931)
 	var car := Node3D.new()
 	car.position = p
@@ -322,6 +325,12 @@ static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3
 
 
 static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_col := Color(0.16, 0.22, 0.16)) -> Node3D:
+	var glb := glb_car("truck", parent, p, rot_y, cab_col)
+	if glb != null:
+		var load_n := glb.find_child("Chargement", true, false)
+		if load_n != null:
+			load_n.visible = loaded
+		return glb
 	# camion plateau type Ford Model AA, ridelles en bois
 	var car := Node3D.new()
 	car.position = p
@@ -363,6 +372,52 @@ static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_co
 	cargo.visible = loaded
 	car.set_meta("wheels", wheels)
 	return car
+
+
+# ================================================================== VOITURES LOW-POLY (assets/models/cars/*.glb, générées par tools/carkit)
+const CAR_GLB := "res://assets/models/cars/%s.glb"
+const NO_COL2 := Color(0.25, 0.12, 0.08)      # valeur par défaut des anciennes fonctions = « garder la couleur du modèle »
+static var _car_scenes := {}
+
+
+static func glb_car(id: String, parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := NO_COL2) -> Node3D:
+	# voiture à facettes chargée depuis un .glb ; null si le fichier manque (on retombe sur l'ancien modèle)
+	var ps = _car_scenes.get(id)
+	if ps == null:
+		var path := CAR_GLB % id
+		if not ResourceLoader.exists(path):
+			return null
+		ps = load(path)
+		_car_scenes[id] = ps
+	if not (ps is PackedScene):
+		return null
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var inst: Node3D = ps.instantiate()
+	car.add_child(inst)
+	var wheels: Array = []
+	_dress_car(inst, col, col2, col2 != NO_COL2, wheels)
+	car.set_meta("wheels", wheels)
+	return car
+
+
+static func _dress_car(n: Node, col: Color, col2: Color, use2: bool, wheels: Array) -> void:
+	# repeint la carrosserie (matières « Carrosserie » et « Carrosserie2 ») et repère les roues
+	if n is MeshInstance3D and n.mesh != null:
+		for i in n.mesh.get_surface_count():
+			var m = n.mesh.surface_get_material(i)
+			if m is BaseMaterial3D:
+				var nm := String(m.resource_name)
+				if nm == "Carrosserie" or (nm == "Carrosserie2" and use2):
+					var dm: BaseMaterial3D = m.duplicate()
+					dm.albedo_color = col if nm == "Carrosserie" else col2
+					n.set_surface_override_material(i, dm)
+	if n is Node3D and String(n.name).begins_with("Roue"):
+		wheels.append(n)
+	for c in n.get_children():
+		_dress_car(c, col, col2, use2, wheels)
 
 
 static func spin_wheels(car: Node3D, dist: float) -> void:
@@ -566,19 +621,23 @@ static func warehouse(n: Node3D, ext := false) -> void:
 
 static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 	# berline noire de la police de Chicago : portières blanches, gyrophare rouge sur le toit
-	var car := sedan(parent, p, Color(0.04, 0.04, 0.05), rot_y)
+	var car := glb_car("police_car", parent, p, rot_y, Color(0.04, 0.04, 0.05))
+	var lowpoly := car != null
+	if not lowpoly:
+		car = sedan(parent, p, Color(0.04, 0.04, 0.05), rot_y)
 	var white := mat(Color(0.92, 0.92, 0.88), 0.4)
 	for z in [-0.675, 0.675]:
-		box(car, Vector3(1.55, 0.42, 0.03), Vector3(-0.4, 1.0, z), white)
+		if not lowpoly:
+			box(car, Vector3(1.55, 0.42, 0.03), Vector3(-0.4, 1.0, z), white)
 		var t := Label3D.new()
 		t.text = "POLICE"
 		t.font_size = 44
 		t.pixel_size = 0.006
 		t.modulate = Color(0.05, 0.05, 0.1)
-		t.position = Vector3(-0.4, 1.0, z + (0.03 if z > 0.0 else -0.03))
+		t.position = Vector3(-0.4, 0.88 if lowpoly else 1.0, z + (0.03 if z > 0.0 else -0.03))
 		t.rotation.y = 0.0 if z > 0.0 else PI
 		car.add_child(t)
-	var siren := box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 2.08, 0), emissive(Color(1, 0.1, 0.05), 0.0))
+	var siren := box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.94 if lowpoly else 2.08, 0), emissive(Color(1, 0.1, 0.05), 0.0))
 	car.set_meta("siren", siren)
 	var siren_light := light(car, Vector3(-0.3, 2.4, 0), 6.0, Color(1, 0.15, 0.1), 0.0)
 	car.set_meta("siren_light", siren_light)
@@ -693,6 +752,9 @@ static func salon(n: Node3D, aile := false) -> Label3D:
 
 
 static func cadillac(parent: Node3D, p: Vector3, rot_y: float, col := Color(0.02, 0.02, 0.025)) -> Node3D:
+	var glb := glb_car("cadillac", parent, p, rot_y, col)
+	if glb != null:
+		return glb
 	# grande berline noire type Cadillac V-16 (1930) : long capot, calandre haute, roues de secours sur les ailes
 	var car := Node3D.new()
 	car.position = p
@@ -782,6 +844,9 @@ static func poker_corner(n: Node3D) -> void:
 
 
 static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D:
+	var glb := glb_car("jeep", parent, p, rot_y, col)
+	if glb != null:
+		return glb
 	# jeep de reconnaissance façon Willys : caisse plate et anguleuse, calandre à fentes verticales,
 	# ailes plates, pare-brise droit, sièges en toile, roue de secours et jerrican à l'arrière
 	var car := Node3D.new()
@@ -862,6 +927,9 @@ static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D
 
 
 static func ford_v8(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("ford_v8", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -955,6 +1023,9 @@ static func ford_v8(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 :
 
 
 static func packard(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("packard", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1103,6 +1174,9 @@ static func packard(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 :
 
 
 static func duesenberg(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("duesenberg", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1205,6 +1279,9 @@ static func duesenberg(parent: Node3D, p: Vector3, rot_y: float, col: Color, col
 
 
 static func ford41(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("ford41", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1378,6 +1455,9 @@ static func cadillac41(parent: Node3D, p: Vector3, rot_y: float, col: Color, col
 
 
 static func lincoln40(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("lincoln40", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1444,6 +1524,9 @@ static func lincoln40(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2
 
 
 static func dodge_wc(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("dodge_wc", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1515,6 +1598,9 @@ static func dodge_wc(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 
 
 
 static func mercedes40(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("mercedes40", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1632,6 +1718,9 @@ static func mercedes40(parent: Node3D, p: Vector3, rot_y: float, col: Color, col
 
 
 static func eldorado53(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("eldorado53", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1704,6 +1793,9 @@ static func eldorado53(parent: Node3D, p: Vector3, rot_y: float, col: Color, col
 
 
 static func belair55(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("belair55", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1781,6 +1873,9 @@ static func belair55(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 
 
 
 static func tbird55(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("tbird55", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1847,6 +1942,9 @@ static func tbird55(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 :
 
 
 static func mercury49(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("mercury49", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1912,6 +2010,9 @@ static func mercury49(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2
 
 
 static func hudson51(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("hudson51", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -1965,6 +2066,9 @@ static func hudson51(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 
 
 
 static func continental56(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("continental56", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -2023,6 +2127,9 @@ static func continental56(parent: Node3D, p: Vector3, rot_y: float, col: Color, 
 
 
 static func impala58(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("impala58", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -2108,6 +2215,9 @@ static func impala58(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 
 # ------------------------------------------------------------------ voitures de collection du Parrain (arrivée du matin)
 
 static func rolls_phantom(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("rolls_phantom", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -2181,6 +2291,9 @@ static func rolls_phantom(parent: Node3D, p: Vector3, rot_y: float, col: Color, 
 
 
 static func hispano_j12(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	var glb := glb_car("hispano_j12", parent, p, rot_y, col, col2)
+	if glb != null:
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y

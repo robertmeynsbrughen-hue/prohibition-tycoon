@@ -555,3 +555,11 @@ Chaque voiture garde ses propres réglages :
 
 - Saint-Patrick, 4 juillet, Noël, réveillon : clients +40 %, prix mieux acceptés, pression +50 %.
 - Guirlande sur la façade de Joe's, sapin à Noël.
+
+## Voitures low-poly (style de la Bugatti Atlantic)
+
+- **Les fichiers :** toutes les voitures du jeu sont des modèles à facettes dans `assets/models/cars/*.glb`.
+- **Comment ils sont faits :** ils sont générés par `tools/carkit/` (`kit.py` contient les outils de modélisation, `cars.py` décrit chaque voiture). Pour les régénérer : `python3 tools/carkit/cars.py`, puis copier `out/*.glb` dans `assets/models/cars/`.
+- **Dans le jeu :** chaque voiture garde sa couleur (matières « Carrosserie » et « Carrosserie2 » repeintes à la volée) et ses roues qui tournent (nœuds « Roue_* »). Le chargement des camions est le nœud « Chargement ».
+- **Repli :** si un fichier manque, le jeu reprend l'ancien modèle en formes simples.
+- **La Bugatti du Parrain** est le modèle fourni, dans `assets/models/bugatti_atlantic.glb`.

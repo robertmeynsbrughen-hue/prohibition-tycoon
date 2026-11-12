@@ -690,7 +690,9 @@ func boss_on_mission() -> bool:
 func act_racket(k: String, with_boss := false) -> void:
 	# les hommes libres partent en mission ; résultat à leur retour (3 h de jeu)
 	var idle_men := men_at("libre")
-	if with_boss and (boss_wounded() or boss_on_mission()):
+	if with_boss and (boss_unavailable() or boss_on_mission()):
+		if in_trial():
+			main.show_banner("Le boss est en liberté sous caution : pas question de le voir sur un coup avant son procès.")
 		return
 	if idle_men.is_empty():
 		main.show_banner("Il te faut des hommes libres (Famille → Hommes de main).")
@@ -811,7 +813,7 @@ func act_attack(k: String, with_boss := false) -> void:
 		return
 	main.dyn.attack_check(o)
 	close()
-	_start_battle(k, idle_men, with_boss and not boss_wounded() and main.cadillac != null)
+	_start_battle(k, idle_men, with_boss and not boss_unavailable() and main.cadillac != null)
 
 
 func act_garrison(k: String, add: bool) -> void:
@@ -1366,7 +1368,7 @@ func _valentine_answer(r: String, ch: int) -> void:
 				["Les prendre à revers", func(): _valentine_answer(r, 2)],
 				["Rentrer sans bruit", func(): main.show_banner("Tes hommes rentrent sains et saufs. %s ne perd rien pour attendre." % rn)]])
 		2:
-			var atk := power(men_at("libre")) + (boss_power() if not boss_wounded() else 0.0) * 0.5
+			var atk := power(men_at("libre")) + (boss_power() if not boss_unavailable() else 0.0) * 0.5
 			var def := float(rivals[r]["men"]) * 2.0 + 6.0
 			if atk > 0.0 and randf() < atk / (atk + def):
 				var killed := mini(int(rivals[r]["men"]), randi_range(4, 7))
@@ -1603,7 +1605,7 @@ func _vendetta(r: String) -> void:
 
 
 func contract_chance(r: String) -> float:
-	var atk := power(men_at("libre")) + (boss_power() if not boss_wounded() else 0.0) * 0.5
+	var atk := power(men_at("libre")) + (boss_power() if not boss_unavailable() else 0.0) * 0.5
 	var def := float(rivals[r]["men"]) * 3.0 + 18.0 + (10.0 if E.PERSONALITIES.get(r, {}).get("type", "") == "Calculateur" else 0.0)
 	if atk <= 0.0:
 		return 0.0
@@ -2709,7 +2711,7 @@ func _heist_chance(n: int) -> float:
 	var atk := power(team) + (boss_power() if offer_boss else 0.0)
 	# un camion est escorté par peu d'hommes, surpris en pleine rue : l'avantage est aux braqueurs
 	var def := int(offer.get("guards", 2)) * 3.0 + 2.0
-	return clampf(atk / (atk + def) + 0.12 + (car_bonus("attaque") if offer_boss and not boss_wounded() else 0.0) + 0.08 * spec_count("perceur", men_at("libre")), 0.15, 0.97)
+	return clampf(atk / (atk + def) + 0.12 + (car_bonus("attaque") if offer_boss and not boss_unavailable() else 0.0) + 0.08 * spec_count("perceur", men_at("libre")), 0.15, 0.97)
 
 
 func _heist_team(n: int) -> Array:
@@ -2739,9 +2741,9 @@ func _show_offer() -> void:
 		box.add_child(b)
 	box.add_child(main._btn("Laisser passer", ignore_offer, 14))
 	var bcb := CheckBox.new()
-	bcb.text = ("Le boss vient (%s)" % car_name()) if not boss_wounded() else "Le boss est blessé"
-	bcb.button_pressed = offer_boss and not boss_wounded()
-	bcb.disabled = boss_wounded() or main.cadillac == null
+	bcb.text = ("Le boss vient (%s)" % car_name()) if not boss_unavailable() else boss_absent_reason()
+	bcb.button_pressed = offer_boss and not boss_unavailable()
+	bcb.disabled = boss_unavailable() or main.cadillac == null
 	bcb.focus_mode = Control.FOCUS_NONE
 	bcb.toggled.connect(func(on): _set_offer_boss(on))
 	box.add_child(bcb)
@@ -2762,14 +2764,14 @@ func send_heist(n: int) -> void:
 	pol.offend(String(offer["rival"]), 15.0)
 	var win := randf() < _heist_chance(n)
 	var our_dead := []
-	var shield := (1.0 - car_bonus("protection")) if offer_boss and not boss_wounded() else 1.0
+	var shield := (1.0 - car_bonus("protection")) if offer_boss and not boss_unavailable() else 1.0
 	for m in team:
 		if dies(m, (0.04 if win else 0.2) * shield):
 			our_dead.append(m)
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
 	var truck := P.truck(main.level0, Vector3(-58, 0, 7.0), 0.0, true, rc.darkened(0.5))
-	var with_boss := offer_boss and not boss_wounded() and main.cadillac != null
+	var with_boss := offer_boss and not boss_unavailable() and main.cadillac != null
 	var car: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-78, 0, 4.6), 0.0)
 	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,
 		"truck": truck, "car": car, "a": [], "b": [], "all": [], "falls": [], "boss": with_boss, "boss_g": null,
@@ -2958,6 +2960,21 @@ func dies(m: Dictionary, base: float) -> bool:
 
 func boss_wounded() -> bool:
 	return int(boss.get("blesse", 0)) > int(main.day) or boss_in_prison()
+
+
+func boss_unavailable() -> bool:
+	# blessé, en prison, ou inculpé : en liberté sous caution, il ne peut pas se montrer sur un coup avant son procès
+	return boss_wounded() or in_trial()
+
+
+func boss_absent_reason() -> String:
+	if boss_in_prison():
+		return "Le boss est en prison"
+	if boss_wounded():
+		return "Le boss est blessé"
+	if in_trial():
+		return "Le boss attend son procès (jour %d)" % int(trial["jour"])
+	return ""
 
 
 func boss_rest_text() -> String:
@@ -3760,7 +3777,9 @@ func _district_panel(side: VBoxContainer) -> void:
 				b1.disabled = idle_men.is_empty()
 				side.add_child(b1)
 				var b1b = main._btn("Racketter avec le boss et sa %s (%d %%)" % [car_name(), int(win_chance(k, true) * 100)], func(): act_racket(k, true), 14)
-				b1b.disabled = idle_men.is_empty() or boss_wounded() or boss_on_mission()
+				b1b.disabled = idle_men.is_empty() or boss_unavailable() or boss_on_mission()
+				if in_trial():
+					b1b.text = "Le boss attend son procès : pas de racket pour lui"
 				side.add_child(b1b)
 				side.add_child(main._wrap("Tous tes hommes libres partent ; ils reviennent avec le résultat au bout de 3 h de jeu.", 12, MUTED, 260))
 		"joueur":
@@ -3796,7 +3815,9 @@ func _district_panel(side: VBoxContainer) -> void:
 			b5.disabled = idle_men.is_empty()
 			side.add_child(b5)
 			var b6 = main._btn("Attaquer avec le boss et sa %s (%d %%)" % [car_name(), int(win_chance(k, true) * 100)], func(): act_attack(k, true), 14)
-			b6.disabled = idle_men.is_empty() or boss_wounded()
+			b6.disabled = idle_men.is_empty() or boss_unavailable()
+			if in_trial():
+				b6.text = "Le boss attend son procès : pas d'attaque pour lui"
 			side.add_child(b6)
 			if rivals.has(o) and rivals[o]["alive"]:
 				var ro: String = o

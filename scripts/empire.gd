@@ -193,7 +193,25 @@ func daily_costs() -> float:
 		c += salary(m)
 		if m["poste"] == "hopital":
 			c += 5.0 * float(main.era_price_mult())
+	c += upkeep()
 	return c
+
+
+func upkeep() -> float:
+	# le train de vie de l'empire : chaque quartier tenu exige ses enveloppes (flics, élus, indics),
+	# et chaque ville ouverte un état-major. Plus l'empire est grand, plus il coûte.
+	var n := owned(false).size()
+	var e := float(main.era_price_mult())
+	return (n * 9.0 + n * n * 0.35 + maxi(0, cities_open.size() - 1) * 120.0) * e
+
+
+func fortune_heat() -> float:
+	# une fortune trop visible attire le fisc et les fédéraux : preuves en plus chaque jour
+	var tot := float(main.money) + float(dirty) + float(parrain)
+	var t := 40000.0 * float(main.era_price_mult())
+	if tot <= t:
+		return 0.0
+	return minf(2.0, (tot - t) / (t * 3.0))
 
 
 func recruit(idx: int) -> void:
@@ -967,6 +985,7 @@ func _fed_daily() -> void:
 			main.show_banner("Le Trésor fédéral confie ton dossier à l'%s. Blanchis ton argent sale !" % E.FED_AGENT)
 		return
 	var gain: float = 0.25 + main.heat * 0.01 + dirty / 1800.0 * (0.6 if pol.law("fiscale") else 1.0) + owned().size() * 0.12
+	gain += fortune_heat()
 	if main.annex_level >= 2:
 		gain += 0.35
 	if main.tripot:
@@ -4261,6 +4280,9 @@ func _tab_finances(c: VBoxContainer) -> void:
 		db.disabled = men_at("libre").is_empty() or main.money < cost
 		c.add_child(db)
 		c.add_child(main._wrap("Ce qui fait monter les preuves : l'argent sale, la pression policière, le nombre de quartiers, le Salon et le tripot. Les compétences Avocat et Juge acheté aident beaucoup.", 12, MUTED))
+		if fortune_heat() > 0.0:
+			c.add_child(main._wrap("💰 Ta fortune est trop visible (%s au total) : le fisc s'en mêle, +%.1f de preuves par jour. Dépense, investis ou cache-la sur le compte du Parrain… qui compte aussi." % [main._usd(float(main.money) + float(dirty) + float(parrain)), fortune_heat()], 12, RED))
+		c.add_child(main._wrap("🏛 Train de vie de l'empire (enveloppes des quartiers, états-majors des villes) : %s par jour, payés en argent sale avec les salaires." % main._usd(upkeep()), 12, MUTED))
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Journal de la famille", 18, GOLD))
 	for l in log_lines:

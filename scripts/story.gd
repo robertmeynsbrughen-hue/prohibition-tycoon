@@ -43,7 +43,13 @@ const LAST := 7                 # dernier acte : la partie continue jusqu'à la 
 # chaque acte a son époque : le calendrier avance plus ou moins vite pour que l'acte se termine vers la fin de son époque
 const ERAS := {1: [1931, 12, 31], 2: [1933, 12, 31], 3: [1938, 12, 31], 4: [1945, 9, 2], 5: [1952, 12, 31], 6: [1959, 12, 31], 7: [1969, 12, 31]}
 const ERA_NAMES := {1: "1930-1931", 2: "1932-1933", 3: "1934-1938", 4: "1939-1945", 5: "1946-1952", 6: "1953-1959", 7: "1960-1969"}
-const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80, 5: 70, 6: 80, 7: 90}     # journées de jeu prévues par acte (≈ 15 h de campagne)
+const EXPECT_DAYS := {1: 18, 2: 30, 3: 55, 4: 80, 5: 70, 6: 80, 7: 90}
+# un acte ne peut pas se terminer avant cette date, même si ses objectifs sont remplis :
+# la campagne suit l'Histoire (on ne peut pas être dans les années 60 en 1943)
+const ACT_MIN_END := {1: [1931, 6, 1], 2: [1933, 6, 1], 3: [1938, 1, 1], 4: [1945, 5, 8], 5: [1952, 1, 1], 6: [1959, 1, 1], 7: [1969, 1, 1]}
+# l'acte qui correspond à chaque époque (pour remettre une partie trop en avance à sa place)
+const ACT_START := {1: [1930, 1, 1], 2: [1931, 6, 1], 3: [1933, 6, 1], 4: [1938, 1, 1], 5: [1945, 5, 8], 6: [1952, 1, 1], 7: [1959, 1, 1]}
+var best_act := 1               # le plus loin atteint : pas de prime deux fois pour le même acte     # journées de jeu prévues par acte (≈ 15 h de campagne)
 
 var main
 var act_day := 0                # journée où l'acte en cours a commencé
@@ -186,8 +192,40 @@ func tick() -> void:
 		else:
 			all_ok = false
 	if all_ok:
-		_next_act()
+		if _too_early():
+			if not waiting:
+				waiting = true
+				main.show_banner("Campagne : tous les objectifs de l'acte sont remplis ! L'acte se terminera le %s : d'ici là, consolide ton empire." % _min_end_text())
+		else:
+			waiting = false
+			_next_act()
 	_refresh_panel()
+
+
+var waiting := false
+
+
+func _too_early() -> bool:
+	if not ACT_MIN_END.has(act):
+		return false
+	var d: Array = ACT_MIN_END[act]
+	return not main._after(int(d[0]), int(d[1]), int(d[2]))
+
+
+func _min_end_text() -> String:
+	var d: Array = ACT_MIN_END[act]
+	var months := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+	return "%d %s %d" % [int(d[2]), months[int(d[1]) - 1], int(d[0])]
+
+
+func era_act() -> int:
+	# l'acte qui correspond à la date du calendrier
+	var a := 1
+	for k in ACT_START:
+		var d: Array = ACT_START[k]
+		if main._after(int(d[0]), int(d[1]), int(d[2])):
+			a = maxi(a, int(k))
+	return a
 
 
 func _une(ad: Dictionary) -> void:
@@ -197,10 +235,13 @@ func _une(ad: Dictionary) -> void:
 func _next_act() -> void:
 	var ad := act_data()
 	var prime := float(ad["prime"]) * float(main.era_price_mult())
+	if act < best_act:
+		prime = 0.0                                   # acte déjà terminé une fois : pas de seconde prime
 	main.money += prime
 	main.book("primes", prime)
 	main.empire.add_xp("quartier", 1.5 + act * 0.5)
 	act += 1
+	best_act = maxi(best_act, act)
 	act_day = int(main.day)
 	done = []
 	main.play_sfx("cash")
@@ -217,6 +258,8 @@ func _next_act() -> void:
 func _refresh_panel() -> void:
 	if not main.ui.has("camp_title"):
 		return
+	if act <= LAST and waiting:
+		main.ui["camp_title"].text = "%s (%s) — objectifs remplis, fin de l'acte le %s" % [act_data()["titre"], ERA_NAMES[act], _min_end_text()]
 	if act > LAST:
 		main.ui["camp_title"].text = "Campagne terminée — partie sans fin" if sandbox else "Campagne terminée"
 		main.ui["camp_goals"].text = ""
@@ -314,11 +357,12 @@ func _hide_end() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"v": 2, "act": act, "act_day": act_day, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
+	return {"v": 2, "best": best_act, "act": act, "act_day": act_day, "done": done, "sandbox": sandbox, "game_over": game_over, "intro": intro_shown}
 
 
 func load_data(d: Dictionary) -> void:
 	act = clampi(int(d.get("act", 1)), 1, LAST + 1)
+	best_act = maxi(act, int(d.get("best", act)))
 	act_day = int(d.get("act_day", 0))
 	done = []
 	for g in d.get("done", []):
@@ -335,4 +379,11 @@ func load_data(d: Dictionary) -> void:
 func after_load() -> void:
 	if game_over != "":
 		lose(game_over)
+	best_act = maxi(best_act, act)
+	# partie trop en avance sur l'Histoire (ancienne version) : on revient à l'acte de l'époque
+	if not sandbox and game_over == "" and act > era_act() and act <= LAST + 1:
+		act = era_act()
+		done = []
+		waiting = false
+		main.headline("LA CAMPAGNE SUIT L'HISTOIRE", "Ton empire est en avance sur son temps. La campagne reprend à l'%s : les primes des actes déjà gagnés ne seront pas versées deux fois." % String(act_data()["titre"]).split(" — ")[0].to_lower())
 	_refresh_panel()

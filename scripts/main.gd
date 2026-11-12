@@ -1112,10 +1112,41 @@ func _build_site() -> void:
 		var st := Node3D.new()
 		st.name = "Stock"
 		site_node.add_child(st)
+		if empire != null and bool(empire.first_bottle.get("expo", false)):
+			_bottle_case(site_node, Vector3(3.9, 0, -5.3))
 	else:
 		P.lot_for_sale(site_node)
 		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("catalogue"))
 	storage_dirty = true
+
+
+func place_first_bottle() -> void:
+	if warehouse_owned:
+		_build_site()
+
+
+func _bottle_case(parent: Node3D, p: Vector3) -> void:
+	# la vitrine de la première bouteille de Joe's, dans le hall de la distillerie
+	var g := Node3D.new()
+	g.position = p
+	parent.add_child(g)
+	P.box(g, Vector3(0.7, 0.9, 0.7), Vector3(0, 0.45, 0), P.mat(Color(0.25, 0.13, 0.07), 0.4))
+	P.box(g, Vector3(0.78, 0.06, 0.78), Vector3(0, 0.93, 0), P.metal(Color(0.8, 0.65, 0.3), 0.3))
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.8, 0.9, 1.0, 0.18)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.2
+	glass.roughness = 0.05
+	P.box(g, Vector3(0.6, 0.7, 0.6), Vector3(0, 1.31, 0), glass)
+	var sp := String(empire.first_bottle.get("sp", "whisky"))
+	var bc: Color = SPIRIT_COL.get(sp, Color(0.6, 0.35, 0.12))
+	P.cyl(g, 0.08, 0.32, Vector3(0, 1.12, 0), P.mat(Color(bc.r, bc.g, bc.b), 0.15))
+	P.cyl(g, 0.03, 0.12, Vector3(0, 1.34, 0), P.mat(Color(bc.r, bc.g, bc.b), 0.15))
+	P.cyl(g, 0.04, 0.05, Vector3(0, 1.42, 0), P.mat(Color(0.6, 0.08, 0.08), 0.6))   # cachet de cire
+	P.box(g, Vector3(0.1, 0.08, 0.005), Vector3(0, 1.12, 0.082), P.mat(Color(0.95, 0.9, 0.75)))
+	P.light(g, Vector3(0, 1.8, 0.3), 2.5, Color(1.0, 0.85, 0.6), 1.2)
+	var l := P.label(g, "JOE'S · %d\nla première bouteille" % int(empire.first_bottle.get("annee", 1930)), Vector3(0, 1.9, 0), 28, Color(0.95, 0.85, 0.55))
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 
 
 func buy_warehouse() -> void:
@@ -1419,6 +1450,8 @@ func _production(gdt: float) -> void:
 					today["produit"] += lot
 					xp_gain("production", lot / 12.0)
 					stat_add("fournees")
+					if empire != null:
+						empire.note_batch(String(st["recipe"]))
 					play_sfx("cash", -10.0)
 					storage_dirty = true
 					var msg := "+%d bouteilles de %s" % [lot, D.SPIRIT_NAME[st["recipe"]].to_lower()]

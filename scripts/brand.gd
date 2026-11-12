@@ -43,6 +43,7 @@ var reputation := 0.0           # 0 à 100
 var offers: Array = []          # {client, type, sp, qte, jours, prix}
 var contracts: Array = []       # idem + "reste", "rates"
 var offers_day := -99
+var heritage := false           # la première bouteille de Joe's est exposée à la distillerie : la marque a une histoire
 var today := 0.0
 var sign_node: Node3D
 var name_edit: LineEdit
@@ -99,11 +100,21 @@ func buy_label() -> void:
 
 
 func bottle_price(sp: String, typ: String) -> float:
-	return float(main.wholesale_price(sp)) * float(TYPE_INFO[typ]["mult"]) * float(LABELS[label_lvl]["mult"]) * (1.0 + reputation / 200.0)
+	return float(main.wholesale_price(sp)) * float(TYPE_INFO[typ]["mult"]) * float(LABELS[label_lvl]["mult"]) * (1.0 + reputation / 200.0) * (1.1 if heritage else 1.0)
+
+
+func add_hotel_offer(who: String) -> Dictionary:
+	# le gros contrat proposé par un hôtelier rencontré au manoir : en tête des propositions, à saisir dans le Bureau
+	var sps := ["bourbon", "whisky", "gin", "rhum"]
+	var sp: String = sps[randi() % sps.size()]
+	var o := {"client": who, "type": "hotel", "sp": sp, "qte": randi_range(12, 20), "jours": 20, "prix": snappedf(bottle_price(sp, "hotel") * 1.25, 0.05), "prestige": true, "jour": int(main.day)}
+	offers.push_front(o)
+	return o
 
 
 func _new_offers() -> void:
-	offers = []
+	# le contrat de l'hôtelier du manoir reste proposé 10 jours
+	offers = offers.filter(func(o): return bool(o.get("prestige", false)) and int(main.day) - int(o.get("jour", 0)) < 10)
 	offers_day = int(main.day)
 	var pool := []
 	for c in CLIENTS:
@@ -295,7 +306,7 @@ func _sign() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"permit": permit, "nom": brand_name, "label": label_lvl, "rep": reputation, "offers": offers, "contracts": contracts, "offers_day": offers_day}
+	return {"permit": permit, "nom": brand_name, "label": label_lvl, "rep": reputation, "offers": offers, "contracts": contracts, "offers_day": offers_day, "heritage": heritage}
 
 
 func load_data(d: Dictionary) -> void:
@@ -303,6 +314,7 @@ func load_data(d: Dictionary) -> void:
 	brand_name = String(d.get("nom", ""))
 	label_lvl = clampi(int(d.get("label", 0)), 0, LABELS.size() - 1)
 	reputation = float(d.get("rep", 0.0))
+	heritage = bool(d.get("heritage", false))
 	offers = []
 	for o in d.get("offers", []):
 		if typeof(o) == TYPE_DICTIONARY and D.SPIRIT_NAME.has(String(o.get("sp", ""))):

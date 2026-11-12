@@ -2,6 +2,7 @@ extends Node
 ## La dynastie : la famille du boss (mariage, enfants, héritier, menaces), la Commission des parrains, et la voie de la respectabilité.
 
 const E := preload("res://scripts/empire_data.gd")
+const D := preload("res://scripts/data.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
 const MUTED := Color(0.66, 0.6, 0.48)
@@ -38,6 +39,9 @@ const CHEF_PRIX := 15000.0
 var jury_bonus := 0.0
 # la respectabilité
 var retired := false
+var generation := 0             # nombre de successions (0 : le fondateur)
+var next_dinner := 0
+const HOTELIERS := [["Conrad Whitmore", "les hôtels Whitmore"], ["Ernest Byfield", "le Sherman House et l'Ambassador"], ["Arnold Kirkeby", "une chaîne d'hôtels de luxe"], ["Victor Palmieri", "les grands hôtels du lac"]]
 
 
 func setup(m, e) -> void:
@@ -195,10 +199,112 @@ func succession() -> bool:
 	emp.convictions = 0
 	emp.level = maxi(1, int(emp.level / 2))
 	kids.erase(h)
+	generation += 1
 	main.refresh_boss_figure()
 	main.headline("LE FILS PREND LA RELÈVE", "Pendant que son père part pour Alcatraz, %s reprend les affaires de la famille. « Rien ne change », assure-t-on à Maxwell Street." % emp.boss_name())
 	main._event_dialog("Succession", "Le boss finit ses jours à Alcatraz, mais la famille survit : %s prend la tête des affaires (niveau du boss divisé par deux, casier vierge)." % emp.boss_name(), [["Longue vie au nouveau patron", func(): pass]])
 	return true
+
+
+# ================================================================== LES SOIRÉES AU MANOIR
+
+func manor() -> String:
+	for id in ["lakeforest", "palmbeach"]:
+		if emp.collection.has(id):
+			return String(E.COLLECTION[id]["nom"])
+	return ""
+
+
+func dinner_cost() -> float:
+	return snappedf(500.0 * _era(), 10.0)
+
+
+func can_dinner() -> bool:
+	return manor() != "" and int(main.day) >= next_dinner and main.money >= dinner_cost()
+
+
+func _dinner_pay() -> void:
+	main.money -= dinner_cost()
+	main.book("evenements", -dinner_cost())
+	next_dinner = int(main.day) + 30
+
+
+func dinner_hotel() -> void:
+	if not can_dinner() or not main.brand.active():
+		return
+	_dinner_pay()
+	var h: Array = HOTELIERS[randi() % HOTELIERS.size()]
+	var o: Dictionary = main.brand.add_hotel_offer("%s (%s)" % [h[0], h[1]])
+	var sp := String(o["sp"])
+	var stock := int(main.wh_bottles.get(sp, 0)) + int(main.verres.get(sp, 0)) / 10
+	main.headline("DÎNER AUX CHANDELLES À %s" % manor().to_upper(), "Le propriétaire de %s était l'invité d'honneur du patron de Joe's. On dit que %s pourrait bientôt couler dans tous leurs bars." % [h[1], main.brand.brand_name])
+	main._event_dialog("L'hôtelier est conquis", "Entre la poire et le fromage, %s te propose un gros contrat pour %s : %d bouteilles de %s par jour pendant 20 jours, à %s la bouteille (25 %% au-dessus du prix normal).\n\nL'offre t'attend 10 jours dans le Bureau (onglet de la marque). Attention : il faut que ta distillerie suive. Tu as %d bouteilles de %s en stock aujourd'hui, et chaque livraison ratée coûte une pénalité (3 ratés : il rompt)." % [h[0], main.brand.brand_name, int(o["qte"]), String(D.SPIRIT_NAME[sp]).to_lower(), main._usd(float(o["prix"])), stock, String(D.SPIRIT_NAME[sp]).to_lower()], [["Voir l'offre", func(): main.open_office("marque")], ["Plus tard", func(): pass]])
+	emp.refresh()
+
+
+func dinner_rival(r: String) -> void:
+	if not can_dinner() or not main.pol.rel.has(r):
+		return
+	_dinner_pay()
+	var op: float = main.pol.eff_opinion(r)
+	var chance := clampf(0.45 + op / 150.0 + (0.1 if chef else 0.0), 0.1, 0.95)
+	var rn: String = E.RIVALS[r]["nom"]
+	var boss_r: String = E.RIVALS[r]["boss"]
+	if randf() < chance:
+		main.pol.rel[r]["etat"] = "treve"
+		main.pol.rel[r]["until"] = int(main.day) + 40
+		main.pol.rel[r]["contre"] = ""
+		main.pol.rel[r]["opinion"] = minf(100.0, float(main.pol.rel[r]["opinion"]) + 15.0)
+		emp.rivals[r]["rancune"] = maxf(0.0, float(emp.rivals[r].get("rancune", 0.0)) - 30.0)
+		main.headline("DEUX PARRAINS À LA MÊME TABLE", "%s a été aperçu au manoir du patron de Joe's. Les deux hommes auraient trinqué « à la paix des affaires »." % boss_r)
+		main._event_dialog("La paix des affaires", "%s accepte une trêve de 40 jours. Ni attaques ni braquages entre vous, et tes camions peuvent livrer tes bars dans ses quartiers sans craindre d'embuscade." % boss_r, [["À la paix", func(): pass]])
+	else:
+		main.pol.rel[r]["opinion"] = minf(100.0, float(main.pol.rel[r]["opinion"]) + 5.0)
+		main.show_banner("%s a apprécié le dîner (opinion +5)… mais refuse de signer quoi que ce soit avec toi." % boss_r)
+	emp.refresh()
+
+
+func _dinner_rivals() -> Array:
+	var out := []
+	for r in emp.rivals:
+		if emp.rivals[r]["alive"] and emp.rival_known(r) and main.pol.rel.has(r) and not main.pol.at_peace(r):
+			out.append(r)
+	return out
+
+
+func tab_dinner(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🕯 Soirée au manoir", 18, GOLD))
+	if manor() == "":
+		c.add_child(main._wrap("Avec le manoir de Lake Forest (ou le domaine de Palm Beach), tu pourras recevoir à dîner une fois par mois et choisir qui mettre à ta table : un hôtelier qui veut ta marque, ou un parrain rival avec qui négocier une trêve.", 12, MUTED))
+		return
+	if int(main.day) < next_dinner:
+		c.add_child(main._lbl("Prochain dîner possible le jour %d." % next_dinner, 13, MUTED))
+		return
+	c.add_child(main._wrap("Un dîner coûte %s (argent propre). Choisis ton invité d'honneur selon l'état de tes affaires, pas selon son prestige." % main._usd(dinner_cost()), 12, MUTED))
+	# l'hôtelier : un débouché que la distillerie devra servir
+	var hb = main._btn("Inviter un grand hôtelier : gros contrat pour %s" % (main.brand.brand_name if main.brand.active() else "ta marque"), dinner_hotel, 13)
+	hb.disabled = not main.brand.active() or main.money < dinner_cost()
+	c.add_child(hb)
+	if not main.brand.active():
+		c.add_child(main._lbl("Il faut une marque légale (après l'abrogation, Bureau → Marque).", 12, MUTED))
+	else:
+		var prod := []
+		for sp in ["bourbon", "whisky", "gin", "rhum"]:
+			prod.append("%s %d" % [String(D.SPIRIT_NAME[sp]).to_lower(), int(main.wh_bottles.get(sp, 0)) + int(main.verres.get(sp, 0)) / 10])
+		c.add_child(main._wrap("Il voudra 12 à 20 bouteilles par jour pendant 20 jours. Ton stock : %s. Contrats en cours : %d." % [", ".join(prod), main.brand.contracts.size()], 12, CREAM))
+	# le parrain rival : une trêve pour sécuriser les livraisons
+	for r in _dinner_rivals():
+		var rr: String = r
+		var nb := 0
+		for k in emp.bars():
+			if String(emp.districts[k]["owner"]) == r:
+				nb += 1
+		var ch := int(clampf(0.45 + float(main.pol.eff_opinion(r)) / 150.0 + (0.1 if chef else 0.0), 0.1, 0.95) * 100)
+		var info := "%s%s" % [("en guerre avec toi" if main.pol.at_war(r) else "opinion %d" % int(main.pol.eff_opinion(r))), (", %d de tes bars dans ses quartiers" % nb) if nb > 0 else ""]
+		var rb = main._btn("Inviter %s (%s) : trêve de 40 jours (%d %%) · %s" % [E.RIVALS[r]["boss"], E.RIVALS[r]["nom"], ch, info], func(): dinner_rival(rr), 12)
+		rb.disabled = main.money < dinner_cost()
+		c.add_child(rb)
 
 
 # ================================================================== LA COMMISSION
@@ -455,7 +561,7 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
-		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef}
+		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef, "gen": generation, "dinner": next_dinner}
 
 
 func load_data(d: Dictionary) -> void:
@@ -479,6 +585,8 @@ func load_data(d: Dictionary) -> void:
 	jury_bonus = float(d.get("jury", 0.0))
 	retired = bool(d.get("retired", false))
 	chef = bool(d.get("chef", false))
+	generation = int(d.get("gen", 0))
+	next_dinner = int(d.get("dinner", 0))
 
 
 func on_day() -> String:

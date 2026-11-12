@@ -652,3 +652,16 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 - Une fois membre, tu peux acheter la présidence du conseil pour 15 000 $ en argent sale (Boss → Famille & Commission).
 - Tu ne peux plus être exclu, tes avertissements sont effacés, et attaquer un membre sans feu vert (ou lancer la drogue) ne compte plus comme infraction.
 - En échange : dossier de Kane +20 et pression policière +25 tout de suite, puis +0,3 et +1,5 chaque jour.
+
+### Les années 40 (Famille → Finances → Années 40)
+- **Machines à sous** (dès 1938) : jusqu'à 3 par bar (recette pour toi, mais une descente saisit les machines et perturbe le service), ou chez des commerçants partenaires (moitié-moitié, selon leur fiabilité : ils peuvent tricher, se faire saisir ou parler). Après la loi Johnson (1951), les saisies sont bien plus fréquentes.
+- **Recel automobile** (dès 1940, avec le Garage Hudson) : pièces détachées ou voitures entières. Pendant le rationnement, un lot de 400 pneus : le revendre, ou le garder pour que tes camions échappent à la pénurie (+8 % sur les matières premières) pendant un an.
+- **Entente sur les chantiers** (dès juin 1940, avec le syndicat du bâtiment ou 6 quartiers) : 12 % de chaque chantier livré. Si un entrepreneur fait défaut, tu finances (15 % du marché) ou le chantier reste à l'arrêt (pression, puis scandale au bout de 12 jours).
+- **Conscription** (nov. 1940 – août 1945) : un homme appelé environ chaque mois. Faux certificat, le cacher (déserteur recherché) ou le laisser partir : il revient en octobre 1945 en vétéran (combat +3, loyauté 95), s'il survit.
+- **Bons de guerre** (déc. 1941 – 1945) : achetés en argent propre, remboursés avec un tiers en plus après la guerre ; respectabilité en hausse. Gala patriotique au bar tous les 45 jours.
+- **Pénicilline** (juin 1943 – 1946) : détourner des lots de 40 doses, en vendre 10 par jour ; coupée, elle rapporte presque le double mais peut tuer. Enquête de la police militaire.
+- **GI en permission** (1942 – 1946) : soldats et marins dans la rue et au bar (+12 % de clients), bagarres, soirs de police militaire. **V-J Day (14 août 1945)** : défilé dans State Street fermée, confettis, affluence record pendant 2 jours.
+
+### Soirée au manoir et première bouteille (Boss → Compte du Parrain)
+- Avec le manoir de Lake Forest ou le domaine de Palm Beach, un dîner par mois (500 $) : un grand hôtelier (gros contrat de 12 à 20 bouteilles par jour pendant 20 jours, 25 % au-dessus du prix, que la distillerie doit pouvoir servir) ou un parrain rival (trêve de 40 jours : plus d'embuscades sur les livraisons de tes bars dans ses quartiers).
+- **La première bouteille de Joe's** : avant l'abrogation, garde une bouteille de ta première fournée. Elle reste dans la collection et passe à l'héritier. À partir de 1946, avec une marque légale et un héritier majeur (ou après une succession), expose-la dans la distillerie : vitrine dans l'entrepôt, réputation de la marque +15 et contrats +10 %.

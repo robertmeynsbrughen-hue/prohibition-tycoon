@@ -51,6 +51,8 @@ var parrain := 0.0              # compte personnel du Parrain (argent propre)
 var parrain_share := 1.0        # part de l'argent blanchi versée au compte
 var garage_view := ""           # voiture affichée dans l'aperçu du garage
 var collection: Array = []      # objets de collection achetés
+var first_bottle := {}          # la première bouteille de Joe's : {"sp", "annee", "expo"}
+var first_brew := ""            # spiritueux de la toute première fournée produite par le joueur
 var press_cd := 0              # prochaine campagne de presse possible (jour)
 var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
@@ -1433,6 +1435,88 @@ func buy_collection(id: String) -> void:
 	refresh()
 
 
+# ------------------------------------------------------------------ la première bouteille de Joe's
+
+func note_batch(sp: String) -> void:
+	if first_brew == "":
+		first_brew = sp
+
+
+func first_batch_spirit() -> String:
+	# une bouteille de ta propre production (de préférence celle de la toute première fournée)
+	if first_brew == "" and int(main.stats.get("fournees", 0)) <= 0:
+		return ""
+	if first_brew != "" and (int(main.verres.get(first_brew, 0)) >= 10 or int(main.wh_bottles.get(first_brew, 0)) > 0):
+		return first_brew
+	var best := ""
+	var best_n := 0
+	for sp in main.verres:
+		var n := int(main.verres[sp]) / 10 + int(main.wh_bottles.get(sp, 0))
+		if n > best_n:
+			best = String(sp)
+			best_n = n
+	return best
+
+
+func keep_first_bottle() -> void:
+	var sp := first_batch_spirit()
+	if not first_bottle.is_empty() or main.repealed() or sp == "":
+		return
+	if int(main.wh_bottles.get(sp, 0)) > 0:
+		main.wh_bottles[sp] = int(main.wh_bottles[sp]) - 1
+	else:
+		main.verres[sp] = maxi(0, int(main.verres[sp]) - 10)
+	first_bottle = {"sp": sp, "annee": int(main.cal_date()[0]), "expo": false}
+	if not collection.has("premiere_bouteille"):
+		collection.append("premiere_bouteille")
+	main.show_banner("Une bouteille de %s de la première fournée est cachetée à la cire et rangée dans le coffre : « Joe's, %d »." % [String(D.SPIRIT_NAME[sp]).to_lower(), int(first_bottle["annee"])])
+	refresh()
+
+
+func can_show_bottle() -> bool:
+	if first_bottle.is_empty() or bool(first_bottle.get("expo", false)) or not collection.has("premiere_bouteille"):
+		return false
+	return main.brand.active() and main._after(1946, 1, 1) and (main.dyn.generation > 0 or not main.dyn.heir().is_empty())
+
+
+func show_first_bottle() -> void:
+	if not can_show_bottle():
+		return
+	first_bottle["expo"] = true
+	main.brand.heritage = true
+	main.brand.reputation = minf(100.0, float(main.brand.reputation) + 15.0)
+	var who: String = boss_name() if main.dyn.generation > 0 else String(main.dyn.heir().get("nom", "l'héritier"))
+	main.headline("LA BOUTEILLE QUI A TOUT COMMENCÉ", "Dans le hall de la distillerie %s, une vitrine abrite désormais une vieille bouteille cachetée, « Joe's, %d », produite en pleine Prohibition. %s la présente comme « l'acte de naissance de la maison ». Les visiteurs se pressent." % [main.brand.brand_name, int(first_bottle["annee"]), who])
+	main.place_first_bottle()
+	refresh()
+
+
+func _first_bottle_ui(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🍾 La première bouteille de Joe's", 18, GOLD))
+	if first_bottle.is_empty():
+		if main.repealed():
+			c.add_child(main._wrap("Trop tard : aucune bouteille de l'époque de la Prohibition n'a été gardée.", 12, MUTED))
+			return
+		c.add_child(main._wrap("Garde une bouteille de ta première fournée, avant l'abrogation. Un jour, l'héritier pourra l'exposer dans la distillerie et en faire la pièce centrale de l'histoire de ta marque.", 12, MUTED))
+		var b = main._btn("Garder une bouteille de la première fournée", keep_first_bottle, 13)
+		b.disabled = first_batch_spirit() == ""
+		c.add_child(b)
+		if first_batch_spirit() == "":
+			c.add_child(main._lbl("Il faut d'abord avoir distillé ta première fournée (et en avoir encore en stock).", 12, MUTED))
+		return
+	var sp := String(first_bottle.get("sp", "whisky"))
+	if bool(first_bottle.get("expo", false)):
+		c.add_child(main._wrap("Exposée dans la distillerie : « Joe's, %d » (%s). La marque a une histoire : contrats +10 %%." % [int(first_bottle.get("annee", 1930)), sp], 13, GREEN))
+		return
+	c.add_child(main._wrap("Dans le coffre du Parrain : « Joe's, %d » (%s), cachetée à la cire. Elle passera à l'héritier avec le reste de la collection." % [int(first_bottle.get("annee", 1930)), sp], 13, CREAM))
+	var eb = main._btn("Exposer la bouteille dans la distillerie (réputation de la marque +15, contrats +10 %)", show_first_bottle, 13)
+	eb.disabled = not can_show_bottle()
+	c.add_child(eb)
+	if not can_show_bottle():
+		c.add_child(main._lbl("Possible à partir de 1946, avec une marque légale et un héritier majeur (ou après une succession).", 12, MUTED))
+
+
 func set_parrain_share(v: float) -> void:
 	parrain_share = clampf(v, 0.0, 1.0)
 	refresh()
@@ -1495,6 +1579,8 @@ func _tab_parrain(c: VBoxContainer) -> void:
 	allb.disabled = parrain <= 0.0
 	tr.add_child(allb)
 	c.add_child(tr)
+	_first_bottle_ui(c)
+	main.dyn.tab_dinner(c)
 	var cats := {"voiture": "Voitures de collection", "art": "Œuvres d'art et objets précieux", "planque": "Planques", "propriete": "Propriétés"}
 	for cat in cats:
 		c.add_child(HSeparator.new())
@@ -4012,7 +4098,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -4050,6 +4136,9 @@ func load_data(d: Dictionary) -> void:
 	parrain = float(d.get("parrain", 0.0))
 	parrain_share = float(d.get("parrain_share", 1.0))
 	collection = []
+	var fb_d = d.get("first_bottle", {})
+	first_bottle = fb_d if typeof(fb_d) == TYPE_DICTIONARY else {}
+	first_brew = String(d.get("first_brew", ""))
 	for ci in d.get("collection", []):
 		if E.COLLECTION.has(String(ci)):
 			collection.append(String(ci))

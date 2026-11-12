@@ -949,6 +949,8 @@ func launder_capacity() -> float:
 	for k in owned(false):
 		if String(E.DISTRICTS[k].get("bonus", "")) == "blanchiment":
 			c += E.WALLSTREET_LAUNDER
+	if main.apg != null:
+		c += float(main.apg.launder_bonus())
 	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0) * (1.0 + 0.05 * spec_count("comptable"))
 
 
@@ -1453,6 +1455,8 @@ func parrain_score() -> int:
 		s += int(E.COLLECTION[id]["prestige"])
 	if main.eur != null:
 		s += int(main.eur.prestige())
+	if main.apg != null:
+		s += int(main.apg.prestige())
 	return s
 
 
@@ -3723,7 +3727,7 @@ const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["succes", "Succès"]]],
-	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["suisse", "Suisse : compte, or & manoir"], ["menaces", "Fisc, FBI & rivaux"]]],
+	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["suisse", "Suisse : compte, or & manoir"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
@@ -3827,6 +3831,8 @@ func refresh() -> void:
 			main.eur.tab_europe(c)
 		"suisse":
 			main.eur.tab_suisse(c)
+		"apres":
+			main.apg.tab(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)
 		"presse":

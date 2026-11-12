@@ -612,3 +612,4 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
   - Le stock n'est crédité qu'au déchargement.
   - Le réappro automatique compte la marchandise encore en route.
 - **Voiture du matin** (onglet Compte du Parrain) : au hasard, la voiture du garage, ou la Rolls-Royce, l'Hispano-Suiza ou la Bugatti si elles sont dans la collection. Le choix vaut aussi pour les cortèges funèbres.
+- **Plafond des usines :** une usine ne livre pas plus que la quantité voulue du réappro automatique de l'entrepôt, plus 10 % (stock et marchandise en route compris). Le surplus reste à l'usine et le grossiste le rachète chaque jour à 10 h (60 % du prix, argent propre, déclaré aux impôts).

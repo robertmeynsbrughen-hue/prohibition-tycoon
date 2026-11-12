@@ -77,6 +77,11 @@ var audits := 0
 var pending: Array = []         # livraisons d'usine en attente : {"id", "cargo": {matière: n}}
 var last_send := -999.0         # heure de jeu (minutes) du dernier départ de camion
 const SEND_GAP := 25.0          # minutes de jeu entre deux départs
+const TARGET_MARGIN := 1.1      # les usines livrent au plus la quantité voulue du réappro + 10 %
+const SELL_HOUR := 10.0         # le surplus des usines est vendu chaque jour à 10 h
+var surplus := {}               # usine -> {matière: unités en attente de vente}
+var sold_day := -1
+var last_sale := ""
 
 
 func setup(m, e) -> void:
@@ -251,12 +256,53 @@ func _factory_truck_busy() -> bool:
 
 
 func _process(_delta: float) -> void:
-	if main == null or pending.is_empty() or main.in_title or main.level0 == null:
+	if main == null or main.in_title or main.level0 == null:
+		return
+	if sold_day != int(main.day) and float(main.hour()) >= SELL_HOUR:
+		_sell_surplus()
+	if pending.is_empty():
 		return
 	if _factory_truck_busy() or float(main.game_min) - last_send < SEND_GAP:
 		return
 	var pd: Dictionary = pending.pop_front()
 	_send_truck(String(pd["id"]), pd["cargo"])
+
+
+func _sell_surplus() -> void:
+	# chaque jour à 10 h : le grossiste rachète le surplus des usines (argent propre, déclaré)
+	sold_day = int(main.day)
+	if surplus.is_empty():
+		return
+	var total := 0.0
+	var parts := []
+	for id in surplus:
+		var gain := 0.0
+		for k in surplus[id]:
+			gain += int(surplus[id][k]) * float(main.item_price(k)) * SELL_RATE
+		if gain <= 0.0:
+			continue
+		total += gain
+		parts.append("%s %s" % [shop_name(id), main._usd(gain)])
+		if report.has(id):
+			report[id]["vendu"] = gain
+	surplus = {}
+	if total <= 0.0:
+		return
+	main.money += total
+	main.book("commerces", total)
+	declare(total)
+	main.play_sfx("cash", -10.0)
+	last_sale = "Surplus vendu à 10 h : %s (%s)." % [main._usd(total), ", ".join(parts)]
+	main.show_banner("10 h : le grossiste rachète le surplus des usines, %s d'argent propre." % main._usd(total))
+	main._refresh_office()
+
+
+func surplus_value() -> float:
+	var v := 0.0
+	for id in surplus:
+		for k in surplus[id]:
+			v += int(surplus[id][k]) * float(main.item_price(k)) * SELL_RATE
+	return v
 
 
 func _send_truck(id: String, cargo: Dictionary) -> void:
@@ -334,17 +380,21 @@ func on_day() -> String:
 					continue
 				var free: int = maxi(0, int(main._capacity(loc)) - int(main._stored(loc)) - transit_total())
 				var put := mini(whole, free)
+				# pas plus que la quantité voulue du réappro automatique (+10 %), stock et marchandise en route compris
+				var tgt := int(main.wh_targets.get(k, 0)) if loc == "entrepot" else 0
+				if tgt > 0:
+					var room := int(ceil(tgt * TARGET_MARGIN)) - int(main.raw[loc][k]) - in_transit(k)
+					put = mini(put, maxi(0, room))
 				if put > 0:
 					_queue(id, k, put)                 # le camion de l'usine l'apporte à l'entrepôt dans la matinée
 				rep["produits"][k] = put
 				var extra := whole - put
 				if extra > 0:
-					var gain: float = extra * float(main.item_price(k)) * SELL_RATE
-					main.money += gain
-					main.book("commerces", gain)
-					declare(gain)
-					rep["vendu"] = float(rep["vendu"]) + gain
-					sold += gain
+					# le surplus reste à l'usine : il part en gros à 10 h (argent propre)
+					var sd: Dictionary = surplus.get(id, {})
+					sd[k] = int(sd.get(k, 0)) + extra
+					surplus[id] = sd
+					rep["surplus"] = int(rep.get("surplus", 0)) + extra
 				made += whole
 		report[id] = rep
 	var tax_txt := _taxes_day()
@@ -358,6 +408,7 @@ func on_day() -> String:
 func tab(box: VBoxContainer) -> void:
 	box.add_child(main._lbl("Les commerces de State Street", 20, GOLD))
 	box.add_child(main._wrap("Des affaires parfaitement légales, juste à côté de Joe's. Les façades de blanchiment transforment chaque jour ton argent sale en argent propre. Les usines fabriquent tes matières premières à partir de matière brute bon marché ; chaque usine a son camion de livraison, et les camions apportent la production à %s à tour de rôle dans la matinée. Ce qui ne rentrerait pas est vendu en gros (argent propre). Clique sur un bâtiment dans la rue pour revenir ici." % ("l'entrepôt" if main.warehouse_owned else "la cave (achète l'entrepôt pour stocker davantage)"), 13, MUTED))
+	box.add_child(main._wrap("Les usines ne livrent pas plus que les quantités voulues du réappro automatique de l'entrepôt (+10 %%). Le reste est vendu au grossiste chaque jour à 10 h, en argent propre. Surplus en attente : %s.%s" % [main._usd(surplus_value()), ("  " + last_sale) if last_sale != "" else ""], 12, GOLD))
 	box.add_child(main._lbl("Capacité de blanchiment totale : %s par jour · argent sale en attente : %s" % [main._usd(emp.launder_capacity()), main._usd(emp.dirty)], 14, GREEN))
 	box.add_child(HSeparator.new())
 	box.add_child(main._lbl("Impôts (déclaration chaque semaine)", 16, GOLD))
@@ -440,7 +491,7 @@ func _factory_rows(box: VBoxContainer, id: String) -> void:
 		var parts := []
 		for k in rep["produits"]:
 			parts.append("%d %s" % [int(rep["produits"][k]), D.ITEMS[k]["nom"]])
-		txt += "  Hier : %d fournées%s%s." % [int(rep["fait"]), (" → " + ", ".join(parts)) if not parts.is_empty() else "", (", surplus vendu %s" % main._usd(float(rep["vendu"]))) if float(rep["vendu"]) > 0.0 else ""]
+		txt += "  Hier : %d fournées%s%s%s." % [int(rep["fait"]), (" → " + ", ".join(parts) + " livrés") if not parts.is_empty() else "", (", %d en surplus" % int(rep.get("surplus", 0))) if int(rep.get("surplus", 0)) > 0 else "", (", surplus vendu %s" % main._usd(float(rep["vendu"]))) if float(rep["vendu"]) > 0.0 else ""]
 	var saved := 0.0
 	for k in f["sorties"]:
 		saved += float(f["sorties"][k]) * float(main.item_price(k))
@@ -577,7 +628,7 @@ func save_data() -> Dictionary:
 	for t in main.trucks:
 		if t.has("factory") and t["state"] != "out":
 			pend.append({"id": t["factory"], "cargo": t["cargo"].duplicate()})
-	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend}
+	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend, "surplus": surplus, "sold_day": sold_day}
 
 
 func load_data(d: Dictionary) -> void:
@@ -608,6 +659,12 @@ func load_data(d: Dictionary) -> void:
 	compta = String(d.get("compta", "honnete"))
 	week_income = float(d.get("week", 0.0))
 	audits = int(d.get("audits", 0))
+	surplus = {}
+	var dsu = d.get("surplus", {})
+	if typeof(dsu) == TYPE_DICTIONARY:
+		for sid in dsu:
+			surplus[String(sid)] = dsu[sid]
+	sold_day = int(d.get("sold_day", -1))
 	pending = []
 	for pd in d.get("pending", []):
 		if typeof(pd) == TYPE_DICTIONARY and pd.has("cargo"):

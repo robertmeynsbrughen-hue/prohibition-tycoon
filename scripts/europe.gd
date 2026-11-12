@@ -369,6 +369,17 @@ func deposit(usd: float) -> void:
 	emp.refresh()
 
 
+func from_parrain(usd: float) -> void:
+	# virement bancaire depuis le compte du Parrain (argent propre) : pas besoin de valise
+	usd = minf(usd, float(emp.parrain))
+	if not account or usd <= 0.0:
+		return
+	emp.parrain = float(emp.parrain) - usd
+	chf += usd * 0.97 * rate()
+	main.show_banner("Virement de la First National vers la Banque Lombard & Cie : %s CHF crédités (frais 3 %%)." % _chf(usd * 0.97 * rate()))
+	emp.refresh()
+
+
 func withdraw(usd: float) -> void:
 	var need := usd * rate() / 0.94
 	if chf < need:
@@ -558,6 +569,16 @@ func tab_suisse(c: VBoxContainer) -> void:
 		var bd = main._btn(main._usd(v), func(): deposit(vv), 12)
 		bd.disabled = main.dirty_cash() < v
 		r.add_child(bd)
+	var rp := _row(c)
+	rp.add_child(main._lbl("Virer depuis le compte du Parrain (%s, −3 %%) :" % main._usd(float(emp.parrain)), 13, CREAM))
+	for vp in [1000.0, 5000.0, 20000.0]:
+		var vvp: float = vp
+		var bpp = main._btn(main._usd(vp), func(): from_parrain(vvp), 12)
+		bpp.disabled = float(emp.parrain) < vp
+		rp.add_child(bpp)
+	var bpa = main._btn("Tout", func(): from_parrain(float(emp.parrain)), 12)
+	bpa.disabled = float(emp.parrain) <= 0.0
+	rp.add_child(bpa)
 	var r2 := _row(c)
 	r2.add_child(main._lbl("Rapatrier en liquide (sale, −6 %) :", 13, CREAM))
 	for v2 in [1000.0, 5000.0, 20000.0]:

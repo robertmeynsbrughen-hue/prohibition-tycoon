@@ -1077,6 +1077,7 @@ func trial_chance() -> float:
 			"protege":
 				ch -= 0.05
 	ch += press_jury + coll_bonus("acquit") + float(main.dyn.jury_bonus)
+	ch += float(main.dyn.judge_mod())
 	ch -= float(trial["fuite"]) + 0.05 * convictions
 	return clampf(ch, 0.05, 0.95)
 
@@ -1149,6 +1150,7 @@ func witness_action(i: int, how: String) -> void:
 
 func _verdict() -> void:
 	var ch := trial_chance()
+	main.dyn.use_photos_at_trial()
 	trial = {}
 	press_jury = 0.0
 	main.dyn.jury_bonus = 0.0

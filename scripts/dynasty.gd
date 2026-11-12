@@ -40,6 +40,12 @@ var jury_bonus := 0.0
 # la respectabilité
 var retired := false
 var generation := 0             # nombre de successions (0 : le fondateur)
+var boss_born := 1895           # le fondateur a 35 ans en 1930
+var testament := {}             # {heir, consig, jour}
+var judge_photos := false
+var judge_enemy := false
+var judge_done := false
+const JUDGE := "Harold T. Whitfield"
 var next_dinner := 0
 const HOTELIERS := [["Conrad Whitmore", "les hôtels Whitmore"], ["Ernest Byfield", "le Sherman House et l'Ambassador"], ["Arnold Kirkeby", "une chaîne d'hôtels de luxe"], ["Victor Palmieri", "les grands hôtels du lac"]]
 
@@ -186,9 +192,13 @@ func _family_day() -> String:
 	return out
 
 
-func succession() -> bool:
-	# à la perpétuité du boss : un héritier majeur reprend la famille au lieu de la fin de partie
+func succession(reason := "prison") -> bool:
+	# à la perpétuité du boss (ou à sa mort) : un héritier majeur reprend la famille au lieu de la fin de partie
 	var h := heir()
+	if not testament.is_empty():
+		var hk := _kid(String(testament["heir"]))
+		if not hk.is_empty() and _year() - int(hk["ne"]) >= 18:
+			h = hk
 	if h.is_empty():
 		return false
 	var prof: Dictionary = emp.boss_profile().duplicate()
@@ -200,9 +210,22 @@ func succession() -> bool:
 	emp.level = maxi(1, int(emp.level / 2))
 	kids.erase(h)
 	generation += 1
+	boss_born = int(h["ne"])
+	# le lieutenant désigné devient consigliere
+	var cr := String(testament.get("consig", ""))
+	if cr != "" and cr != "consigliere" and main.pol.lts.has(cr):
+		main.pol.lts["consigliere"] = main.pol.lts[cr]
+		main.pol.lts.erase(cr)
+	testament = {}
+	for k in kids:
+		k["rancoeur"] = float(k.get("rancoeur", 0.0)) * 0.5
 	main.refresh_boss_figure()
-	main.headline("LE FILS PREND LA RELÈVE", "Pendant que son père part pour Alcatraz, %s reprend les affaires de la famille. « Rien ne change », assure-t-on à Maxwell Street." % emp.boss_name())
-	main._event_dialog("Succession", "Le boss finit ses jours à Alcatraz, mais la famille survit : %s prend la tête des affaires (niveau du boss divisé par deux, casier vierge)." % emp.boss_name(), [["Longue vie au nouveau patron", func(): pass]])
+	if reason == "mort":
+		main.headline("LE PARRAIN EST MORT", "Des milliers de personnes ont suivi le cortège. %s reprend les affaires de la famille. « Rien ne change », assure-t-on à Maxwell Street." % emp.boss_name())
+		main._event_dialog("Succession", "Le vieux patron s'est éteint dans son lit, entouré des siens. %s prend la tête des affaires (niveau du boss divisé par deux)." % emp.boss_name(), [["Longue vie au nouveau patron", func(): pass]])
+	else:
+		main.headline("LE FILS PREND LA RELÈVE", "Pendant que son père part pour Alcatraz, %s reprend les affaires de la famille. « Rien ne change », assure-t-on à Maxwell Street." % emp.boss_name())
+		main._event_dialog("Succession", "Le boss finit ses jours à Alcatraz, mais la famille survit : %s prend la tête des affaires (niveau du boss divisé par deux, casier vierge)." % emp.boss_name(), [["Longue vie au nouveau patron", func(): pass]])
 	return true
 
 
@@ -522,6 +545,8 @@ func tab(c: VBoxContainer) -> void:
 			gb.disabled = main.money < 400.0 * _era()
 			c.add_child(gb)
 			c.add_child(main._wrap("Sans protection, une famille rivale rancunière peut enlever ton épouse.", 12, RED))
+	_tab_testament(c)
+	_tab_judge(c)
 	# la Commission
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("La Commission", 20, GOLD))
@@ -561,9 +586,232 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(ret)
 
 
+# ================================================================== L'ÂGE DU PATRON ET LE TESTAMENT
+
+func boss_age() -> int:
+	return _year() - boss_born
+
+
+func testament_open() -> bool:
+	return boss_age() >= 60
+
+
+func _adult_kids() -> Array:
+	var out := []
+	for k in kids:
+		if _year() - int(k["ne"]) >= 18:
+			out.append(k)
+	return out
+
+
+func write_testament(heir_name: String, consig_role: String) -> void:
+	# le patron désigne son héritier et le futur consigliere ; les écartés le prennent mal
+	if not testament_open():
+		return
+	var first := testament.is_empty()
+	testament = {"heir": heir_name, "consig": consig_role, "jour": int(main.day)}
+	for k in _adult_kids():
+		if String(k["nom"]) != heir_name:
+			k["rancoeur"] = minf(100.0, float(k.get("rancoeur", 0.0)) + 40.0)
+	for role in main.pol.lts:
+		if role != consig_role and role != "consigliere":
+			var l: Dictionary = main.pol.lts[role]
+			l["ambition"] = minf(100.0, float(l["ambition"]) + 20.0)
+		elif role == "consigliere" and consig_role != "consigliere" and consig_role != "":
+			var l2: Dictionary = main.pol.lts[role]
+			l2["ambition"] = minf(100.0, float(l2["ambition"]) + 35.0)
+			l2["loyaute"] = maxf(0.0, float(l2["loyaute"]) - 15.0)
+	if first:
+		main.headline("LE PATRON DE JOE'S A RÉDIGÉ SON TESTAMENT", "Selon un notaire de LaSalle Street, %s a désigné son successeur. Dans la famille, certains sourient… d'autres pas du tout." % emp.boss_name())
+	else:
+		main.show_banner("Le testament est modifié. Les rancœurs se réveillent.")
+	emp.refresh()
+
+
+func _testament_day() -> String:
+	# vieillissement : passé 70 ans, le patron peut mourir de sa belle mort
+	if boss_age() >= 70 and randf() < 0.0015 * (boss_age() - 69) and not emp.boss_in_prison():
+		if succession("mort"):
+			return "le patron s'est éteint"
+	if testament.is_empty() or main.ui["dialog"].visible:
+		return ""
+	# un enfant écarté réclame sa part
+	for k in _adult_kids():
+		if float(k.get("rancoeur", 0.0)) > 30.0 and randf() < 0.02:
+			var kn := String(k["nom"])
+			var cost := snappedf(3000.0 * _era(), 10.0)
+			main._event_dialog("%s réclame sa part" % kn, "« Tu as tout donné à %s. Moi aussi je suis de ton sang. » %s exige sa part de l'héritage, maintenant.\n\nTu peux lui verser %s depuis le compte du Parrain, ou refuser : il/elle risque de partir chez un rival… avec ce qu'il/elle sait." % [testament["heir"], kn, main._usd(cost)], [
+				["Lui verser sa part · %s" % main._usd(cost), _kid_share.bind(kn, cost, true)],
+				["Refuser", _kid_share.bind(kn, cost, false)]])
+			return ""
+	# un lieutenant déçu complote
+	for role in main.pol.lts:
+		var l: Dictionary = main.pol.lts[role]
+		if role != String(testament.get("consig", "")) and float(l["ambition"]) - float(l["loyaute"]) > 20.0 and randf() < 0.015:
+			var rr: String = role
+			main._event_dialog("Un lieutenant déçu", "%s n'a pas digéré le testament. On le voit dîner avec des hommes d'une autre famille.\n\nTu peux lui promettre une belle part (%s, argent sale) ou le chasser avant qu'il ne te trahisse." % [l["nom"], main._usd(1500.0 * _era())], [
+				["Acheter sa loyauté · %s" % main._usd(1500.0 * _era()), _lt_soothe.bind(rr, true)],
+				["Le chasser", _lt_soothe.bind(rr, false)]])
+			return ""
+	return ""
+
+
+func _kid_share(kn: String, cost: float, pay: bool) -> void:
+	var k := _kid(kn)
+	if k.is_empty():
+		return
+	if pay and emp.parrain >= cost:
+		emp.parrain -= cost
+		k["rancoeur"] = 0.0
+		main.show_banner("%s encaisse sa part et se tient tranquille." % kn)
+	else:
+		if randf() < 0.5:
+			kids.erase(k)
+			var alive := []
+			for r in emp.rivals:
+				if emp.rivals[r]["alive"] and emp.rival_known(r):
+					alive.append(r)
+			if not alive.is_empty():
+				var r2: String = alive[randi() % alive.size()]
+				emp.rivals[r2]["men"] = float(emp.rivals[r2]["men"]) + 2.0
+				main.headline("LE FILS DU PATRON PASSE À L'ENNEMI", "%s a quitté la famille de son père pour rejoindre %s. Les secrets de Joe's changent de camp." % [kn, E.RIVALS[r2]["nom"]])
+			emp.evidence = minf(100.0, float(emp.evidence) + 8.0)
+		else:
+			k["rancoeur"] = minf(100.0, float(k.get("rancoeur", 0.0)) + 20.0)
+			main.show_banner("%s claque la porte en jurant que tu le regretteras." % kn)
+	emp.refresh()
+
+
+func _lt_soothe(role: String, pay: bool) -> void:
+	if not main.pol.lts.has(role):
+		return
+	var l: Dictionary = main.pol.lts[role]
+	var cost := 1500.0 * _era()
+	if pay and main.dirty_cash() >= cost:
+		main.pay_dirty(cost)
+		l["ambition"] = maxf(0.0, float(l["ambition"]) - 30.0)
+		l["loyaute"] = minf(100.0, float(l["loyaute"]) + 15.0)
+		main.show_banner("%s accepte l'enveloppe et jure fidélité à l'héritier." % l["nom"])
+	else:
+		main.show_banner("%s est chassé de la famille. Il part avec ses contacts…" % l["nom"])
+		main.pol.lts.erase(role)
+		emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
+	emp.refresh()
+
+
+func _kid(kn: String) -> Dictionary:
+	for k in kids:
+		if String(k["nom"]) == kn:
+			return k
+	return {}
+
+
+func _tab_testament(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("📜 Le testament — %s a %d ans" % [emp.boss_name(), boss_age()], 18, GOLD))
+	if not testament_open():
+		c.add_child(main._wrap("À 60 ans, le patron rédigera son testament : quel enfant hérite de la famille, quel lieutenant deviendra consigliere. Passé 70 ans, il peut s'éteindre de sa belle mort.", 12, MUTED))
+		return
+	if not testament.is_empty():
+		c.add_child(main._wrap("Héritier désigné : %s · futur consigliere : %s." % [testament["heir"], String(E.LIEUTENANTS[testament["consig"]]["titre"]) + " " + String(main.pol.lts[testament["consig"]]["nom"]) if main.pol.lts.has(String(testament["consig"])) else "personne"], 13, CREAM))
+	var ak := _adult_kids()
+	if ak.is_empty():
+		c.add_child(main._wrap("Aucun enfant majeur à désigner pour l'instant.", 12, MUTED))
+		return
+	c.add_child(main._wrap("Choisis l'héritier, puis le lieutenant qui le conseillera. Les enfants écartés et les lieutenants déçus le prendront mal.", 12, MUTED))
+	for k in ak:
+		var kn: String = k["nom"]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		c.add_child(row)
+		row.add_child(main._lbl("%s (%d ans)%s :" % [kn, _year() - int(k["ne"]), (" · rancœur %d" % int(k.get("rancoeur", 0.0))) if float(k.get("rancoeur", 0.0)) > 0.0 else ""], 13, CREAM))
+		if main.pol.lts.is_empty():
+			row.add_child(main._btn("Héritier", func(): write_testament(kn, ""), 12))
+		for role in main.pol.lts:
+			var rr: String = role
+			row.add_child(main._btn("Héritier, conseillé par %s" % main.pol.lts[role]["nom"], func(): write_testament(kn, rr), 12))
+
+
+# ================================================================== LE JUGE FÉDÉRAL (photos du Salon Rouge)
+
+func judge_mod() -> float:
+	return (0.25 if judge_photos else 0.0) - (0.15 if judge_enemy else 0.0)
+
+
+func use_photos_at_trial() -> void:
+	# appelé au verdict : les photos ont pesé sur le juge… qui peut découvrir qui le tient
+	if not judge_photos:
+		return
+	judge_photos = false
+	if randf() < 0.4:
+		_judge_finds_out()
+
+
+func _judge_finds_out() -> void:
+	judge_photos = false
+	judge_enemy = true
+	emp.evidence = minf(100.0, float(emp.evidence) + 10.0)
+	main.headline("LE JUGE %s CONTRE-ATTAQUE" % JUDGE.to_upper(), "Le magistrat fédéral aurait découvert l'origine de photos le compromettant. Il jure d'avoir la peau de « ce tenancier de Maxwell Street ».")
+
+
+func _judge_day() -> void:
+	if judge_photos and randf() < 0.01:
+		_judge_finds_out()
+		return
+	if judge_photos or judge_done or main.annex_level < 2 or main.ui["dialog"].visible:
+		return
+	if randf() < 0.012:
+		judge_done = true
+		var jailed := []
+		for m in emp.men:
+			if m["poste"] == "prison":
+				jailed.append(m)
+		var opts := [["Garder les photos pour mon prochain procès", _judge_choice.bind("garder", -1)],
+			["Les vendre à une famille rivale · %s" % main._usd(3000.0 * _era()), _judge_choice.bind("vendre", -1)]]
+		if not jailed.is_empty():
+			var m0: Dictionary = jailed[0]
+			opts.append(["Les échanger contre la libération de %s" % m0["nom"], _judge_choice.bind("liberer", int(m0["id"]))])
+		main._event_dialog("Des photos très compromettantes", "Une hôtesse du Salon Rouge a reconnu un client : le juge fédéral %s. Un photographe caché derrière le paravent a tout immortalisé.\n\nCe qu'on en fait ?" % JUDGE, opts)
+
+
+func _judge_choice(what: String, man_id: int) -> void:
+	match what:
+		"garder":
+			judge_photos = true
+			main.show_banner("Les photos dorment dans le coffre : au prochain procès, le juge %s sera… compréhensif (+25 %% d'acquittement)." % JUDGE)
+		"vendre":
+			var v := 3000.0 * _era()
+			main.money += v
+			emp.dirty_income(v)
+			main.book("divers", v)
+			if randf() < 0.3:
+				_judge_finds_out()
+			else:
+				main.show_banner("Une famille rivale rachète les photos : +%s d'argent sale." % main._usd(v))
+		"liberer":
+			for m in emp.men:
+				if int(m["id"]) == man_id and m["poste"] == "prison":
+					m["poste"] = "libre"
+					main.show_banner("Le juge %s signe un non-lieu : %s sort de prison ce soir." % [JUDGE, m["nom"]])
+			if randf() < 0.35:
+				_judge_finds_out()
+	emp.refresh()
+
+
+func _tab_judge(c: VBoxContainer) -> void:
+	if not judge_photos and not judge_enemy:
+		return
+	c.add_child(HSeparator.new())
+	if judge_photos:
+		c.add_child(main._wrap("📷 Les photos du juge %s sont dans le coffre : +25 %% d'acquittement au prochain procès fédéral (elles servent une fois). Chaque jour, le juge peut découvrir qui le tient." % JUDGE, 13, GREEN))
+	if judge_enemy:
+		c.add_child(main._wrap("⚖ Le juge %s est ton pire ennemi : −15 %% d'acquittement à chaque procès." % JUDGE, 13, RED))
+
+
 func save_data() -> Dictionary:
 	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
-		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef, "gen": generation, "dinner": next_dinner}
+		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef, "gen": generation, "dinner": next_dinner,
+		"born": boss_born, "testament": testament, "j_photos": judge_photos, "j_enemy": judge_enemy, "j_done": judge_done}
 
 
 func load_data(d: Dictionary) -> void:
@@ -572,7 +820,7 @@ func load_data(d: Dictionary) -> void:
 	kids = []
 	for k in d.get("kids", []):
 		if typeof(k) == TYPE_DICTIONARY and k.has("nom"):
-			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true))})
+			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true)), "rancoeur": float(k.get("rancoeur", 0.0))})
 	family_guard = bool(d.get("guard", false))
 	next_birth = int(d.get("next_birth", 0))
 	commission = String(d.get("commission", ""))
@@ -589,8 +837,19 @@ func load_data(d: Dictionary) -> void:
 	chef = bool(d.get("chef", false))
 	generation = int(d.get("gen", 0))
 	next_dinner = int(d.get("dinner", 0))
+	boss_born = int(d.get("born", 1895))
+	var td = d.get("testament", {})
+	testament = td if typeof(td) == TYPE_DICTIONARY else {}
+	judge_photos = bool(d.get("j_photos", false))
+	judge_enemy = bool(d.get("j_enemy", false))
+	judge_done = bool(d.get("j_done", false))
 
 
 func on_day() -> String:
 	_commission_day()
-	return _family_day()
+	_judge_day()
+	var tt := _testament_day()
+	var ft := _family_day()
+	if tt != "":
+		return (ft + ", " + tt) if ft != "" else tt
+	return ft

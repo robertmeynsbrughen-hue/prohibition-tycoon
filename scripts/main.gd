@@ -119,7 +119,7 @@ var etage_stairs: Node3D
 var _etage_vis_t := 0.0
 const ETAGE_Y := 4.2
 const ETAGE_STAIR_X := 6.75
-const ETAGE_TABLES := [Vector2(-4.0, -1.6), Vector2(-0.6, -1.6), Vector2(2.8, -1.6), Vector2(-4.0, 2.2), Vector2(-0.6, 2.2), Vector2(2.8, 2.2)]
+const ETAGE_TABLES := [Vector2(-4.0, -1.6), Vector2(-0.6, -1.6), Vector2(-4.0, 2.2), Vector2(-0.6, 2.2), Vector2(2.8, 2.2), Vector2(2.8, 4.6)]
 var cave_ext := false                # cave voûtée sous la mercerie
 var bar_left_wall: MeshInstance3D
 var cave_left_wall: MeshInstance3D
@@ -137,6 +137,7 @@ var casino_tables: Array = []
 var casino_people: Array = []
 var casino_node: Node3D
 var atelier_node: Node3D
+var bureau_node: Node3D
 const CASINO_POS := {"roulette": Vector3(2.8, 0, -11.6), "blackjack": Vector3(0.5, 0, -8.6), "des": Vector3(4.0, 0, -8.4), "prive": Vector3(-9.0, 0, -7.0)}
 var police_prot_until := 0           # protection policière achetée : jusqu'à ce jour
 var police_guards: Array = []
@@ -1014,31 +1015,33 @@ func _build_basement() -> void:
 		P.box(g, Vector3(0.35, 3.6, 0.35), Vector3(px, y + 1.8, -6.5), P.mat(Color(0.4, 0.38, 0.35)))
 	for bz in [-11.0, -7.0, -3.0]:
 		P.box(g, Vector3(12.0, 0.25, 0.3), Vector3(0, y + 3.5, bz), P.mat(Color(0.3, 0.2, 0.12)))
-	# bureau
-	P.box(g, Vector3(0.12, 1.2, 5.4), Vector3(-1.6, y + 0.6, -10.4), P.mat(Color(0.35, 0.22, 0.12)))
-	P.box(g, Vector3(0.06, 1.0, 5.4), Vector3(-1.6, y + 1.7, -10.4), P.mat(Color(0.7, 0.75, 0.75, 0.35), 0.05))
-	P.box(g, Vector3(4.2, 0.02, 4.8), Vector3(-3.9, y + 0.01, -10.5), P.mat(Color(0.45, 0.08, 0.08)))
-	P.box(g, Vector3(2.0, 0.08, 1.0), Vector3(-3.8, y + 0.85, -10.6), P.mat(Color(0.32, 0.18, 0.08), 0.4))
+	# bureau (déménage dans une pièce de luxe à l'étage quand Joe's en a un)
+	bureau_node = Node3D.new()
+	g.add_child(bureau_node)
+	P.box(bureau_node, Vector3(0.12, 1.2, 5.4), Vector3(-1.6, y + 0.6, -10.4), P.mat(Color(0.35, 0.22, 0.12)))
+	P.box(bureau_node, Vector3(0.06, 1.0, 5.4), Vector3(-1.6, y + 1.7, -10.4), P.mat(Color(0.7, 0.75, 0.75, 0.35), 0.05))
+	P.box(bureau_node, Vector3(4.2, 0.02, 4.8), Vector3(-3.9, y + 0.01, -10.5), P.mat(Color(0.45, 0.08, 0.08)))
+	P.box(bureau_node, Vector3(2.0, 0.08, 1.0), Vector3(-3.8, y + 0.85, -10.6), P.mat(Color(0.32, 0.18, 0.08), 0.4))
 	for dx in [-0.85, 0.85]:
-		P.box(g, Vector3(0.3, 0.8, 0.9), Vector3(-3.8 + dx, y + 0.4, -10.6), P.mat(Color(0.28, 0.16, 0.07)))
-	P.box(g, Vector3(0.5, 0.06, 0.35), Vector3(-4.2, y + 0.9, -10.5), P.mat(Color(0.9, 0.85, 0.75)))
-	P.cyl(g, 0.06, 0.3, Vector3(-3.2, y + 1.04, -10.8), P.metal(Color(0.7, 0.6, 0.3)))
-	P.sphere(g, 0.16, Vector3(-3.2, y + 1.2, -10.8), P.emissive(Color(0.2, 0.8, 0.3), 0.8), true)
-	P.box(g, Vector3(0.2, 0.1, 0.25), Vector3(-4.5, y + 0.94, -10.9), P.mat(Color(0.05, 0.05, 0.05), 0.3))
-	P.box(g, Vector3(0.6, 0.06, 0.6), Vector3(-3.8, y + 0.55, -9.7), P.mat(Color(0.35, 0.08, 0.06)))
-	P.box(g, Vector3(0.6, 0.7, 0.08), Vector3(-3.8, y + 0.9, -9.4), P.mat(Color(0.35, 0.08, 0.06)))
-	P.box(g, Vector3(0.9, 1.1, 0.8), Vector3(-5.5, y + 0.55, -12.5), P.metal(Color(0.25, 0.27, 0.3)))
-	var dial := P.cyl(g, 0.15, 0.05, Vector3(-5.5, y + 0.65, -12.08), P.metal(Color(0.8, 0.7, 0.3)))
+		P.box(bureau_node, Vector3(0.3, 0.8, 0.9), Vector3(-3.8 + dx, y + 0.4, -10.6), P.mat(Color(0.28, 0.16, 0.07)))
+	P.box(bureau_node, Vector3(0.5, 0.06, 0.35), Vector3(-4.2, y + 0.9, -10.5), P.mat(Color(0.9, 0.85, 0.75)))
+	P.cyl(bureau_node, 0.06, 0.3, Vector3(-3.2, y + 1.04, -10.8), P.metal(Color(0.7, 0.6, 0.3)))
+	P.sphere(bureau_node, 0.16, Vector3(-3.2, y + 1.2, -10.8), P.emissive(Color(0.2, 0.8, 0.3), 0.8), true)
+	P.box(bureau_node, Vector3(0.2, 0.1, 0.25), Vector3(-4.5, y + 0.94, -10.9), P.mat(Color(0.05, 0.05, 0.05), 0.3))
+	P.box(bureau_node, Vector3(0.6, 0.06, 0.6), Vector3(-3.8, y + 0.55, -9.7), P.mat(Color(0.35, 0.08, 0.06)))
+	P.box(bureau_node, Vector3(0.6, 0.7, 0.08), Vector3(-3.8, y + 0.9, -9.4), P.mat(Color(0.35, 0.08, 0.06)))
+	P.box(bureau_node, Vector3(0.9, 1.1, 0.8), Vector3(-5.5, y + 0.55, -12.5), P.metal(Color(0.25, 0.27, 0.3)))
+	var dial := P.cyl(bureau_node, 0.15, 0.05, Vector3(-5.5, y + 0.65, -12.08), P.metal(Color(0.8, 0.7, 0.3)))
 	dial.rotation_degrees = Vector3(90, 0, 0)
-	P.box(g, Vector3(0.7, 1.5, 0.6), Vector3(-2.3, y + 0.75, -12.6), P.mat(Color(0.3, 0.32, 0.3), 0.6))
-	P.light(g, Vector3(-3.6, y + 2.6, -10.4), 7.0, Color(1.0, 0.8, 0.5), 2.2)
+	P.box(bureau_node, Vector3(0.7, 1.5, 0.6), Vector3(-2.3, y + 0.75, -12.6), P.mat(Color(0.3, 0.32, 0.3), 0.6))
+	P.light(bureau_node, Vector3(-3.6, y + 2.6, -10.4), 7.0, Color(1.0, 0.8, 0.5), 2.2)
 	# éclairage général de la cave : ampoules nues le long des poutres
 	for lp in [Vector3(-3.6, y + 3.0, -4.0), Vector3(2.0, y + 3.0, -3.0), Vector3(0.5, y + 3.0, -7.0), Vector3(3.5, y + 3.0, -11.5)]:
 		P.light(g, lp, 8.5, Color(1.0, 0.82, 0.58), 1.6)
 		P.sphere(g, 0.1, lp + Vector3(0, 0.15, 0), P.emissive(Color(1.0, 0.9, 0.65), 3.0))
 		P.cyl(g, 0.012, 0.3, lp + Vector3(0, 0.35, 0), P.mat(Color(0.1, 0.1, 0.1)))
-	P.label(g, "BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
-	_click_area(g, Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
+	P.label(bureau_node, "BUREAU", Vector3(-3.8, y + 2.4, -10.6), 44, Color(1, 0.85, 0.5))
+	_click_area(bureau_node, Vector3(-3.8, y + 0.8, -10.5), Vector3(3.0, 1.8, 2.4), func(): open_office("catalogue"))
 	atelier_node = Node3D.new()
 	g.add_child(atelier_node)
 	# établi d'embouteillage et étagère des bouteilles pleines
@@ -5365,6 +5368,7 @@ func _build_casino() -> void:
 	for bx in 5:
 		P.cyl(g, 0.015, 1.0, Vector3(4.9 + bx * 0.25, y + 1.6, -11.85), P.metal(Color(0.85, 0.7, 0.3)))
 	P.label(g, "JETONS", Vector3(5.4, y + 2.3, -12.0), 28, Color(0.95, 0.85, 0.5))
+	_casino_glam(g, y)
 	for k in casino_tables:
 		_casino_table(g, k, CASINO_POS[k])
 	for cp in casino_people:
@@ -5372,6 +5376,63 @@ func _build_casino() -> void:
 			cp.queue_free()
 	casino_people.clear()
 	_casino_crowd()
+
+
+func _slot_machine(g: Node3D, p: Vector3, rot: float) -> void:
+	# bandit manchot chromé, cadran lumineux et levier
+	var m := Node3D.new()
+	m.position = p
+	m.rotation.y = rot
+	g.add_child(m)
+	P.box(m, Vector3(0.6, 1.0, 0.5), Vector3(0, 0.5, 0), P.mat(Color(0.55, 0.08, 0.08), 0.4))
+	P.box(m, Vector3(0.62, 0.5, 0.52), Vector3(0, 1.25, 0), P.metal(Color(0.85, 0.85, 0.88), 0.15))
+	P.box(m, Vector3(0.42, 0.22, 0.04), Vector3(0, 1.28, 0.27), P.emissive(Color(1.0, 0.95, 0.75), 1.8))
+	for r in 3:
+		P.box(m, Vector3(0.1, 0.16, 0.02), Vector3(-0.13 + r * 0.13, 1.28, 0.3), P.mat([Color(0.8, 0.1, 0.1), Color(0.9, 0.75, 0.1), Color(0.2, 0.5, 0.2)][r], 0.5))
+	P.box(m, Vector3(0.6, 0.14, 0.5), Vector3(0, 1.57, 0), P.emissive(Color(1.0, 0.5, 0.2), 1.5))
+	P.cyl(m, 0.025, 0.45, Vector3(0.34, 1.2, 0), P.metal(Color(0.85, 0.85, 0.88), 0.15))
+	P.sphere(m, 0.06, Vector3(0.34, 1.45, 0), P.mat(Color(0.8, 0.05, 0.05), 0.3))
+
+
+func _casino_glam(g: Node3D, y: float) -> void:
+	# un vrai casino : bien plus de lumière, colonnes dorées, appliques, bandits manchots, cordons de velours
+	var gold := P.metal(Color(0.92, 0.75, 0.32), 0.18)
+	for lp in [Vector3(1.0, y + 3.0, -7.0), Vector3(4.2, y + 3.0, -11.0), Vector3(2.6, y + 3.0, -5.2), Vector3(-0.6, y + 3.0, -10.0)]:
+		P.light(g, lp, 8.0, Color(1.0, 0.86, 0.62), 2.2)
+	for k in 4:
+		P.light(g, Vector3(0.4 + k * 1.8, y + 2.2, -12.4), 4.5, Color(1.0, 0.7, 0.45), 1.2)
+		P.box(g, Vector3(0.2, 0.3, 0.1), Vector3(0.4 + k * 1.8, y + 2.2, -12.85), P.emissive(Color(1.0, 0.8, 0.5), 2.5))
+	# colonne de la cave habillée d'or et de miroir
+	P.box(g, Vector3(0.5, 3.4, 0.5), Vector3(2.5, y + 1.7, -6.5), gold)
+	P.box(g, Vector3(0.52, 2.0, 0.52), Vector3(2.5, y + 1.7, -6.5), P.metal(Color(0.8, 0.82, 0.85), 0.05))
+	# rangée de bandits manchots contre le mur de droite
+	for i in 5:
+		_slot_machine(g, Vector3(5.7, y, -10.6 + i * 0.8), -PI / 2.0)
+	# cordons de velours rouge à l'entrée du casino
+	for cx in [-0.9, 0.3]:
+		P.cyl(g, 0.05, 0.9, Vector3(cx, y + 0.45, -4.6), gold)
+		P.sphere(g, 0.08, Vector3(cx, y + 0.95, -4.6), gold)
+	P.box(g, Vector3(1.2, 0.06, 0.06), Vector3(-0.3, y + 0.75, -4.6), P.mat(Color(0.7, 0.05, 0.08), 0.6))
+	# enseigne au néon
+	var ns := P.label(g, "★ CASINO ★", Vector3(2.4, y + 3.3, -12.9), 70, Color(1.0, 0.4, 0.6))
+	ns.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	ns.modulate = Color(2.4, 0.8, 1.4)
+	if etage:
+		# l'ancien bureau est devenu une salle de jeu : baccara, bar du casino, d'autres machines
+		P.box(g, Vector3(4.4, 0.03, 4.8), Vector3(-3.9, y + 0.02, -10.5), P.tmat(Color(0.5, 0.07, 0.08), "damier", 2.0, 0.95))
+		var felt := P.mat(Color(0.06, 0.38, 0.18), 0.95)
+		var wood := P.tmat(Color(0.32, 0.16, 0.08), "planche", 1.0, 0.45)
+		P.box(g, Vector3(2.4, 0.85, 1.2), Vector3(-3.9, y + 0.42, -10.0), wood)
+		P.box(g, Vector3(2.2, 0.04, 1.0), Vector3(-3.9, y + 0.87, -10.0), felt)
+		P.label(g, "BACCARA", Vector3(-3.9, y + 2.4, -10.0), 36, Color(1.0, 0.85, 0.5))
+		P.box(g, Vector3(3.2, 1.1, 0.7), Vector3(-3.9, y + 0.55, -12.4), wood)
+		P.box(g, Vector3(3.3, 0.06, 0.8), Vector3(-3.9, y + 1.12, -12.4), gold)
+		for b in 8:
+			P.cyl(g, 0.05, 0.3, Vector3(-5.3 + b * 0.4, y + 1.95, -12.95), P.emissive([Color(0.9, 0.85, 0.6), Color(0.6, 0.3, 0.1), Color(0.2, 0.45, 0.2)][b % 3], 0.6))
+		for i2 in 3:
+			_slot_machine(g, Vector3(-5.6, y, -9.2 + i2 * 0.8), PI / 2.0)
+		P.light(g, Vector3(-3.9, y + 2.8, -10.5), 7.0, Color(1.0, 0.85, 0.6), 2.0)
+		P.sphere(g, 0.3, Vector3(-3.9, y + 3.1, -10.5), P.emissive(Color(1.0, 0.9, 0.65), 2.8))
 
 
 func _casino_table(g: Node3D, k: String, c: Vector3) -> void:
@@ -5848,6 +5909,14 @@ func _build_etage() -> void:
 			n.queue_free()
 	etage_node = null
 	etage_stairs = null
+	if bureau_node != null:
+		# le bureau du sous-sol déménage à l'étage : on le cache et on désactive son clic
+		bureau_node.visible = not etage
+		for ar in bureau_node.get_children():
+			if ar is Area3D:
+				ar.collision_layer = 0 if etage else 1
+		if etage:
+			_build_casino()
 	if not etage:
 		return
 	var brick := P.tmat(Color(0.62, 0.33, 0.25), "brique")
@@ -5911,8 +5980,74 @@ func _build_etage() -> void:
 	for pp in [Vector3(-5.4, 0, 5.3), Vector3(5.3, 0, 5.3)]:
 		P.cyl(e, 0.2, 0.4, pp + Vector3(0, 0.2, 0), P.mat(Color(0.7, 0.65, 0.58)))
 		P.sphere(e, 0.38, pp + Vector3(0, 0.7, 0), P.mat(Color(0.15, 0.35, 0.15), 0.9))
-	var sg := P.label(e, "AU PREMIER", Vector3(0, 3.0, -5.8), 60, Color(1.0, 0.8, 0.45))
+	var sg := P.label(e, "AU PREMIER", Vector3(-2.0, 3.0, -5.8), 60, Color(1.0, 0.8, 0.45))
 	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	_boss_office(e)
+
+
+func _boss_office(e: Node3D) -> void:
+	# le bureau du patron : une pièce à part, à l'arrière droit de l'étage, très luxueuse
+	var o := Node3D.new()
+	o.position = Vector3(3.6, 0, -4.2)
+	e.add_child(o)
+	var panel := P.tmat(Color(0.3, 0.14, 0.07), "planche", 0.8, 0.3)
+	var gold := P.metal(Color(0.9, 0.72, 0.3), 0.2)
+	var leather := P.mat(Color(0.35, 0.12, 0.06), 0.45)
+	var green := P.mat(Color(0.1, 0.3, 0.18), 0.6)
+	# moquette verte à liseré doré, lambris d'acajou, cloison vitrée côté salle
+	P.box(o, Vector3(4.6, 0.03, 3.6), Vector3(0, 0.08, 0), P.mat(Color(0.8, 0.65, 0.3), 0.4))
+	P.box(o, Vector3(4.3, 0.04, 3.3), Vector3(0, 0.09, 0), P.tmat(Color(0.12, 0.3, 0.18), "damier", 2.0, 0.95))
+	P.box(o, Vector3(0.15, 3.3, 3.6), Vector3(-2.3, 1.65, 0), panel)
+	P.box(o, Vector3(4.6, 1.0, 0.12), Vector3(0, 0.5, 1.8), panel)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.85, 0.9, 1.0, 0.15)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.05
+	P.box(o, Vector3(4.6, 2.0, 0.04), Vector3(0, 2.0, 1.8), glass)
+	P.box(o, Vector3(4.6, 0.08, 0.16), Vector3(0, 3.0, 1.8), gold)
+	P.box(o, Vector3(4.6, 0.06, 0.14), Vector3(0, 1.02, 1.8), gold)
+	var lt := P.label(o, "PRIVÉ — LE PATRON", Vector3(0, 2.75, 1.86), 30, Color(1.0, 0.85, 0.5))
+	lt.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	# bureau massif, fauteuil de cuir, lampe banquier, téléphone, liasses
+	P.box(o, Vector3(2.0, 0.08, 1.0), Vector3(0.2, 0.86, -0.6), P.mat(Color(0.22, 0.09, 0.04), 0.25))
+	for dx in [-0.75, 0.75]:
+		P.box(o, Vector3(0.45, 0.78, 0.9), Vector3(0.2 + dx, 0.45, -0.6), panel)
+	P.box(o, Vector3(1.3, 0.02, 0.6), Vector3(0.2, 0.91, -0.6), green)
+	P.cyl(o, 0.03, 0.3, Vector3(-0.5, 1.05, -0.75), gold)
+	P.box(o, Vector3(0.35, 0.1, 0.16), Vector3(-0.5, 1.22, -0.75), P.emissive(Color(0.3, 0.9, 0.4), 1.4))
+	P.box(o, Vector3(0.22, 0.12, 0.18), Vector3(0.9, 0.98, -0.8), P.mat(Color(0.05, 0.05, 0.05), 0.2))
+	for i in 3:
+		P.box(o, Vector3(0.28, 0.06, 0.14), Vector3(0.3 + i * 0.05, 0.95 + i * 0.06, -0.45), P.mat(Color(0.3, 0.5, 0.25), 0.8))
+	P.box(o, Vector3(0.8, 0.5, 0.7), Vector3(0.2, 0.35, -1.45), leather)
+	P.box(o, Vector3(0.8, 1.0, 0.18), Vector3(0.2, 0.9, -1.75), leather)
+	# deux fauteuils clubs pour les visiteurs
+	for vx in [-0.5, 0.9]:
+		P.box(o, Vector3(0.7, 0.4, 0.7), Vector3(vx, 0.3, 0.5), leather)
+		P.box(o, Vector3(0.7, 0.55, 0.15), Vector3(vx, 0.65, 0.82), leather)
+	# bibliothèque, coffre-fort, globe-bar, portrait, plante
+	P.box(o, Vector3(0.4, 2.6, 2.0), Vector3(-2.0, 1.4, -0.6), panel)
+	for sh in 4:
+		for bk in 7:
+			P.box(o, Vector3(0.25, 0.4, 0.12), Vector3(-1.85, 0.5 + sh * 0.6, -1.4 + bk * 0.26), P.mat([Color(0.5, 0.1, 0.08), Color(0.15, 0.25, 0.4), Color(0.2, 0.35, 0.15), Color(0.6, 0.5, 0.3)][(bk + sh) % 4], 0.8))
+	P.box(o, Vector3(0.9, 1.1, 0.8), Vector3(1.8, 0.6, -1.3), P.metal(Color(0.22, 0.24, 0.28), 0.35))
+	var dial := P.cyl(o, 0.13, 0.04, Vector3(1.8, 0.7, -0.88), gold)
+	dial.rotation_degrees = Vector3(90, 0, 0)
+	P.sphere(o, 0.32, Vector3(1.6, 0.85, 0.9), P.mat(Color(0.65, 0.5, 0.3), 0.5))
+	P.cyl(o, 0.05, 0.5, Vector3(1.6, 0.3, 0.9), gold)
+	P.box(o, Vector3(1.2, 0.9, 0.05), Vector3(0.2, 2.1, -1.74), gold)
+	P.box(o, Vector3(1.05, 0.75, 0.06), Vector3(0.2, 2.1, -1.72), P.mat(Color(0.3, 0.22, 0.15), 0.7))
+	P.cyl(o, 0.2, 0.4, Vector3(-1.6, 0.2, 1.3), P.mat(Color(0.75, 0.7, 0.62)))
+	P.sphere(o, 0.35, Vector3(-1.6, 0.7, 1.3), P.mat(Color(0.15, 0.35, 0.15), 0.9))
+	# lustre de cristal
+	P.cyl(o, 0.02, 0.5, Vector3(0.2, 2.9, -0.3), gold)
+	P.sphere(o, 0.22, Vector3(0.2, 2.6, -0.3), P.emissive(Color(1.0, 0.9, 0.7), 3.0))
+	for k in 8:
+		var a := k * TAU / 8.0
+		P.sphere(o, 0.05, Vector3(0.2 + cos(a) * 0.35, 2.55, -0.3 + sin(a) * 0.35), P.emissive(Color(1.0, 0.95, 0.85), 3.5))
+	P.light(o, Vector3(0.2, 2.5, -0.3), 6.0, Color(1.0, 0.85, 0.6), 2.0)
+	var bl := P.label(o, "BUREAU", Vector3(0.2, 3.3, 0), 44, Color(1, 0.85, 0.5))
+	bl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_click_area(o, Vector3(0.2, 0.9, -0.5), Vector3(4.0, 1.8, 3.0), func(): open_office("catalogue"))
 
 
 func buy_bar_ext() -> void:

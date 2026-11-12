@@ -57,6 +57,8 @@ func on_day() -> void:
 		works_until = -1
 		_clear_works()
 		apply(target)
+		if main.c3d != null:
+			main.c3d.rebuild_all()
 		main.headline(_done_title(target), _done_text(target))
 		return
 	if works_until < 0 and target != era:
@@ -86,6 +88,8 @@ func force_now() -> void:
 	works_until = -1
 	_clear_works()
 	apply(target)
+	if main.c3d != null:
+		main.c3d.rebuild_all()
 
 
 # ------------------------------------------------------------------ appliquer une époque

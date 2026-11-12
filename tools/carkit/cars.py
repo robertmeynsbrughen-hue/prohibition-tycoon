@@ -418,6 +418,40 @@ def continental56():
 def impala58():
     return fifties("impala58", front=2.6, tail=-2.6, xf=1.55, xr=-1.55, roof=1.4, w=0.95, grille="large", panes=[(-0.7, -0.15), (-0.05, 0.3)], quad=True, tails=3, roof_mat="Carrosserie2")
 
+# ------------------------------------------------------------------ années 60
+def cadillac59():
+    return fifties("cadillac59", front=2.8, tail=-2.85, xf=1.6, xr=-1.65, roof=1.36, belt=0.9, w=0.97, fins=0.42, grille="large", quad=True, tails=2, panes=[(-0.75, -0.15), (-0.05, 0.3)], roof_mat="Carrosserie2")
+
+def continental61():
+    return fifties("continental61", front=2.75, tail=-2.75, xf=1.55, xr=-1.6, cab=(-0.95, 0.4), roof=1.36, belt=0.9, w=0.95, grille="large", quad=True, panes=[(-0.75, -0.2), (-0.1, 0.25)], roof_mat="Carrosserie", wrap=False)
+
+def mustang64():
+    return fifties("mustang64", front=2.15, tail=-2.1, xf=1.3, xr=-1.3, tr=0.7, cab=(-0.75, 0.3), roof=1.28, belt=0.86, w=0.86, grille="caisson", fastback=True, scoop=True, panes=[(-0.55, 0.1)], roof_mat="Carrosserie", wrap=False)
+
+def impala64():
+    return fifties("impala64", front=2.6, tail=-2.6, xf=1.5, xr=-1.5, roof=1.36, belt=0.9, w=0.94, grille="large", quad=True, tails=3, panes=[(-0.7, -0.15), (-0.05, 0.3)], roof_mat="Carrosserie", wrap=False)
+
+# ------------------------------------------------------------------ voitures de collection 1936-1960
+def delahaye135():
+    return thirties("delahaye135", hood=(0.4, 2.0), hood_w=0.36, body_w=0.62, belt=1.05, roof=1.62, cab=(-1.4, 0.3), tail=-2.15,
+                    panes=[(-1.2, -0.3)], grille="pointe", spokes="rayons", ww=True, trunk=(-1.6, 0.95), louvers=7, spare_rear=False, fl=0.5, fw=0.4)
+
+def talbot150():
+    return thirties("talbot150", hood=(0.35, 1.95), hood_w=0.35, body_w=0.6, belt=1.0, roof=1.55, cab=(-1.3, 0.25), tail=-2.0,
+                    panes=[(-1.05, -0.2)], grille="coeur", spokes="disque", ww=False, trunk=(-1.5, 0.9), louvers=0, spare_rear=False, fl=0.6, fw=0.42)
+
+def jaguarxk120():
+    return forties("jaguarxk120", xf=1.35, xr=-1.2, front=2.15, tail=-1.95, cab=(-0.9, 0.05), roof=1.28, belt=0.88, body_w=0.72, hood_w=0.52, panes=[(-0.6, -0.15)], grille="mercury", fender_thick=0.26)
+
+def mercedes300sl():
+    return fifties("mercedes300sl", front=2.15, tail=-2.15, xf=1.25, xr=-1.25, tr=0.68, cab=(-0.6, 0.3), roof=1.28, belt=0.82, w=0.86, grille="ovale", fastback=True, panes=[(-0.4, 0.1)], roof_mat="Carrosserie", wrap=False)
+
+def ferrari250():
+    return fifties("ferrari250", front=2.2, tail=-2.1, xf=1.3, xr=-1.25, tr=0.68, cab=(-0.65, 0.25), roof=1.25, belt=0.8, w=0.84, grille="ovale", fastback=True, scoop=True, panes=[(-0.45, 0.05)], roof_mat="Carrosserie", wrap=False)
+
+def rollscloud():
+    return fifties("rollscloud", front=2.6, tail=-2.6, xf=1.5, xr=-1.5, cab=(-1.05, 0.4), roof=1.58, belt=1.0, w=0.88, grille="large", panes=[(-0.85, -0.3), (-0.2, 0.25)], roof_mat="Carrosserie2", wrap=False, two_tone_side=False)
+
 CARS = {
     "sedan": (sedan, {"Carrosserie": [0.03, 0.03, 0.035]}),
     "police_car": (police, {"Carrosserie": [0.02, 0.02, 0.025]}),
@@ -440,6 +474,16 @@ CARS = {
     "tbird55": (tbird55, {"Carrosserie": [0.25, 0.45, 0.7], "Carrosserie2": [0.8, 0.77, 0.68]}),
     "continental56": (continental56, {"Carrosserie": [0.01, 0.01, 0.012], "Carrosserie2": [0.4, 0.38, 0.33]}),
     "impala58": (impala58, {"Carrosserie": [0.35, 0.03, 0.02], "Carrosserie2": [0.8, 0.77, 0.68]}),
+    "cadillac59": (cadillac59, {"Carrosserie": [0.6, 0.15, 0.25], "Carrosserie2": [0.8, 0.77, 0.68]}),
+    "continental61": (continental61, {"Carrosserie": [0.01, 0.01, 0.012]}),
+    "mustang64": (mustang64, {"Carrosserie": [0.5, 0.02, 0.02]}),
+    "impala64": (impala64, {"Carrosserie": [0.1, 0.2, 0.4]}),
+    "delahaye135": (delahaye135, {"Carrosserie": [0.08, 0.15, 0.35], "Carrosserie2": [0.8, 0.77, 0.68]}),
+    "talbot150": (talbot150, {"Carrosserie": [0.4, 0.42, 0.45], "Carrosserie2": [0.1, 0.1, 0.1]}),
+    "jaguarxk120": (jaguarxk120, {"Carrosserie": [0.75, 0.73, 0.68]}),
+    "mercedes300sl": (mercedes300sl, {"Carrosserie": [0.55, 0.57, 0.6]}),
+    "ferrari250": (ferrari250, {"Carrosserie": [0.5, 0.02, 0.02]}),
+    "rollscloud": (rollscloud, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.5, 0.48, 0.45]}),
 }
 if __name__ == "__main__":
     import os

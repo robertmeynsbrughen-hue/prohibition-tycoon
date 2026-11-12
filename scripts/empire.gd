@@ -1572,9 +1572,9 @@ func _tab_parrain(c: VBoxContainer) -> void:
 	mr.add_theme_constant_override("separation", 6)
 	mr.add_child(main._lbl("Voiture du matin :", 14))
 	var opts := [["", "Au hasard"], ["garage", car_name()]]
-	for ck in [["rolls", "Rolls-Royce"], ["hispano", "Hispano-Suiza"], ["bugatti", "Bugatti"]]:
-		if collection.has(ck[0]):
-			opts.append(ck)
+	for ck in main.coll_car_ids():
+		if collection.has(ck) and E.COLLECTION.has(ck):
+			opts.append([ck, String(E.COLLECTION[ck]["nom"]).split(" (")[0]])
 	for o in opts:
 		var oid: String = o[0]
 		var ob = main._btn(String(o[1]), func(): set_morning_car(oid), 13)

@@ -2639,20 +2639,11 @@ func _spawn_car() -> void:
 	var rc: Color = cols[randi() % cols.size()]
 	if randf() < 0.2:
 		c = P.truck(level0, pos, rot, randf() < 0.5)
-	elif _after(1948, 10, 1) and randf() < 0.55:
-		# après la guerre : chromes, ailerons et deux tons
-		var pool50 := ["mercury49"]
-		for m50 in [["hudson51", 1950], ["belair55", 1954], ["eldorado53", 1953], ["tbird55", 1955], ["impala58", 1957]]:
-			if _after(int(m50[1]), 10, 1):
-				pool50.append(String(m50[0]))
-		c = car_50s(String(pool50[randi() % pool50.size()]), level0, pos, rot, rc, Color(0.92, 0.89, 0.8))
-	elif _after(1940, 10, 1) and randf() < 0.45:
-		# les années 40 : les nouvelles carrosseries arrondies envahissent les rues
-		c = P.ford41(level0, pos, rot, rc) if randf() < 0.7 else P.lincoln40(level0, pos, rot, rc)
-	elif _after(1934, 1, 1) and randf() < 0.25:
-		c = P.ford_v8(level0, pos, rot, rc)
 	else:
-		c = P.sedan(level0, pos, rc, rot)
+		# les modèles suivent l'époque : les nouveautés arrivent, les vieilles voitures disparaissent peu à peu
+		if _after(1950, 1, 1):
+			rc = [Color(0.06, 0.06, 0.06), Color(0.55, 0.12, 0.1), Color(0.1, 0.35, 0.45), Color(0.85, 0.82, 0.7), Color(0.2, 0.3, 0.55), Color(0.4, 0.55, 0.4)][randi() % 6]
+		c = street_car(street_model(), level0, pos, rot, rc)
 	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
 	if randf() < 0.05 and view_level == 0:
 		play_sfx("horn", -12.0)
@@ -2980,14 +2971,7 @@ func funeral_cortege(names: Array) -> void:
 	if mine.is_empty():
 		make_car(String(empire.boss_car), g, Vector3(bx, 0, 0), 0.0)
 	else:
-		var cd: Array = COLL_CARS[mine[randi() % mine.size()]]
-		match String(cd[0]):
-			"rolls_phantom":
-				P.rolls_phantom(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
-			"hispano_j12":
-				P.hispano_j12(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
-			_:
-				P.bugatti_atlantic(g, Vector3(bx, 0, 0), 0.0, cd[1], cd[2])
+		_coll_car(String(mine[randi() % mine.size()]), g, Vector3(bx, 0, 0), 0.0)
 	if boss_figure != null and is_instance_valid(boss_figure):
 		boss_figure.visible = false                   # il est dans sa voiture
 	var tw := g.create_tween()
@@ -6627,9 +6611,87 @@ func refresh_boss_figure() -> void:
 
 # ================================================================== L'ARRIVÉE DU PARRAIN (chaque matin à 6 h 30)
 
+const NO_COL2 := Color(0.25, 0.12, 0.08)
 const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.35, 0.05, 0.08)],
 	"hispano": ["hispano_j12", Color(0.85, 0.8, 0.68), Color(0.42, 0.06, 0.08)],
-	"bugatti": ["bugatti_atlantic", Color(0.12, 0.2, 0.42), Color(0.086, 0.15, 0.31)]}
+	"bugatti": ["bugatti_atlantic", Color(0.12, 0.2, 0.42), Color(0.086, 0.15, 0.31)],
+	"delahaye": ["delahaye135", Color(0.08, 0.15, 0.35), Color(0.8, 0.77, 0.68)],
+	"talbot": ["talbot150", Color(0.45, 0.47, 0.5), Color(0.1, 0.1, 0.1)],
+	"jaguar": ["jaguarxk120", Color(0.82, 0.8, 0.74), NO_COL2],
+	"cadillac_ldo": ["eldorado53", Color(0.6, 0.04, 0.05), Color(0.92, 0.89, 0.8)],
+	"gullwing": ["mercedes300sl", Color(0.62, 0.64, 0.67), NO_COL2],
+	"silvercloud": ["rollscloud", Color(0.06, 0.06, 0.07), Color(0.55, 0.52, 0.48)],
+	"ferrari": ["ferrari250", Color(0.6, 0.03, 0.03), NO_COL2],
+	"cadillac59": ["cadillac59", Color(0.95, 0.95, 0.93), Color(0.95, 0.95, 0.93)],
+	"continental61": ["continental61", Color(0.02, 0.02, 0.025), NO_COL2]}
+
+
+func coll_car_ids() -> Array:
+	return COLL_CARS.keys()
+
+
+func _coll_car(k: String, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
+	# construit une voiture de la collection du Parrain
+	var cd: Array = COLL_CARS[k]
+	match String(cd[0]):
+		"rolls_phantom":
+			return P.rolls_phantom(parent, pos, rot, cd[1], cd[2])
+		"hispano_j12":
+			return P.hispano_j12(parent, pos, rot, cd[1], cd[2])
+		"bugatti_atlantic":
+			return P.bugatti_atlantic(parent, pos, rot, cd[1], cd[2])
+	var c = P.glb_car(String(cd[0]), parent, pos, rot, cd[1], cd[2])
+	return c if c != null else P.cadillac(parent, pos, rot, cd[1])
+
+
+# ------------------------------------------------------------------ voitures de la rue, selon l'époque
+# année d'apparition : un modèle est courant pendant ~8 ans, puis se raréfie et disparaît vers 20 ans
+const STREET_MODELS := [["sedan", 1926], ["ford_v8", 1932], ["packard", 1934], ["ford41", 1940], ["lincoln40", 1940], ["mercury49", 1949], ["hudson51", 1950],
+	["eldorado53", 1953], ["belair55", 1954], ["tbird55", 1955], ["continental56", 1956], ["impala58", 1957], ["cadillac59", 1959], ["continental61", 1961],
+	["impala64", 1963], ["mustang64", 1964]]
+
+
+func street_model() -> String:
+	var y := int(cal_date()[0])
+	var pool := []
+	var tot := 0.0
+	for m in STREET_MODELS:
+		var age := y - int(m[1])
+		if age < 0:
+			continue
+		var w := 1.0 if age <= 8 else maxf(0.0, 1.0 - (age - 8) / 12.0)
+		if String(m[0]) in ["packard", "continental56", "eldorado53", "cadillac59", "continental61"]:
+			w *= 0.4                           # les voitures de luxe sont plus rares
+		if w > 0.0:
+			pool.append([String(m[0]), w])
+			tot += w
+	if pool.is_empty():
+		return "sedan"
+	var r := randf() * tot
+	for p in pool:
+		r -= float(p[1])
+		if r <= 0.0:
+			return String(p[0])
+	return String(pool[pool.size() - 1][0])
+
+
+func street_car(model: String, parent: Node3D, pos: Vector3, rot: float, col: Color) -> Node3D:
+	var c2 := Color(0.92, 0.89, 0.8)
+	match model:
+		"sedan":
+			return P.sedan(parent, pos, col, rot)
+		"ford_v8":
+			return P.ford_v8(parent, pos, rot, col)
+		"packard":
+			return P.packard(parent, pos, rot, col)
+		"ford41":
+			return P.ford41(parent, pos, rot, col)
+		"lincoln40":
+			return P.lincoln40(parent, pos, rot, col, c2)
+		"mercury49", "hudson51", "eldorado53", "belair55", "tbird55", "continental56", "impala58":
+			return car_50s(model, parent, pos, rot, col, c2)
+	var g = P.glb_car(model, parent, pos, rot, col, c2 if model == "cadillac59" else NO_COL2)
+	return g if g != null else car_50s("impala58", parent, pos, rot, col, c2)
 
 
 func _arrival_process(dt: float) -> void:
@@ -6681,14 +6743,7 @@ func _start_arrival() -> void:
 	if choices.is_empty():
 		car = make_car(String(empire.boss_car), level0, start, PI)
 	else:
-		var cd: Array = COLL_CARS[choices[randi() % choices.size()]]
-		match String(cd[0]):
-			"rolls_phantom":
-				car = P.rolls_phantom(level0, start, PI, cd[1], cd[2])
-			"hispano_j12":
-				car = P.hispano_j12(level0, start, PI, cd[1], cd[2])
-			_:
-				car = P.bugatti_atlantic(level0, start, PI, cd[1], cd[2])
+		car = _coll_car(String(choices[randi() % choices.size()]), level0, start, PI)
 	var wp := []
 	if parking:
 		# il passe devant Joe's, prend Maxwell Street, la ruelle, et entre au parking par derrière
@@ -6811,6 +6866,10 @@ func make_car(id: String, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
 			return P.dodge_wc(parent, pos, rot, col, vd.get("col2", Color(0.55, 0.5, 0.36)))
 		"mercury49", "hudson51", "eldorado53", "belair55", "tbird55", "continental56", "impala58":
 			return car_50s(String(vd["modele"]), parent, pos, rot, col, vd.get("col2", Color(0.92, 0.89, 0.8)))
+		"cadillac59", "continental61", "mustang64", "impala64":
+			var g6 = P.glb_car(String(vd["modele"]), parent, pos, rot, col, vd.get("col2", NO_COL2))
+			if g6 != null:
+				return g6
 	return P.cadillac(parent, pos, rot, col)
 
 

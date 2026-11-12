@@ -83,6 +83,33 @@ func _build(c: String) -> void:
 		_:
 			_newyork(g, x0)
 	_traffic(g, x0, c)
+	if main._after(1960, 1, 1):
+		_modern_towers(g, x0, c)
+
+
+func rebuild_all() -> void:
+	# nouvelle décennie : les villes se mettent à jour (voitures, tours modernes)
+	for c in nodes.keys():
+		rebuild(c)
+
+
+func _modern_towers(g: Node3D, x0: float, c: String) -> void:
+	# années 60 : tours de verre et d'acier au fond, néons modernes
+	var glass := P.metal(Color(0.35, 0.5, 0.6), 0.1)
+	var frame := P.metal(Color(0.75, 0.76, 0.78), 0.3)
+	var lit := P.emissive(Color(0.85, 0.95, 1.0), 0.7)
+	var spots := [-34.0, 26.0, 40.0] if c != "vegas" else [-30.0, 30.0]
+	for i in spots.size():
+		var tx: float = x0 + float(spots[i])
+		var th := 26.0 + i * 6.0 if c in ["newyork", "detroit"] else 18.0 + i * 4.0
+		P.box(g, Vector3(9.0, th, 9.0), Vector3(tx, th / 2.0, -46.0 - i * 3.0), glass)
+		var fl := 0
+		while fl * 1.6 < th - 2.0:
+			P.box(g, Vector3(9.1, 0.12, 9.1), Vector3(tx, 1.0 + fl * 1.6, -46.0 - i * 3.0), frame)
+			if randf() < 0.5:
+				P.box(g, Vector3(2.0, 0.9, 0.05), Vector3(tx - 3.0 + randi_range(0, 3) * 2.0, 1.6 + fl * 1.6, -41.47 - i * 3.0), lit)
+			fl += 1
+		P.box(g, Vector3(9.4, 0.6, 9.4), Vector3(tx, th + 0.3, -46.0 - i * 3.0), frame)
 
 
 func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, h: float) -> void:
@@ -501,15 +528,10 @@ func _traffic(g: Node3D, x0: float, c: String) -> void:
 		var col: Color = cols[i % cols.size()]
 		if c == "newyork" and i == 3:
 			col = Color(0.95, 0.75, 0.1)          # un taxi jaune
-		var car: Node3D
-		if c == "vegas" or c == "havane":
-			# des belles américaines chromées des années 50
-			var m50: String = ["belair55", "eldorado53", "impala58", "tbird55", "mercury49"][i % 5]
-			car = main.car_50s(m50, g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, [Color(0.85, 0.3, 0.35), Color(0.3, 0.75, 0.7), Color(0.95, 0.85, 0.5), Color(0.4, 0.55, 0.85)][i % 4], Color(0.92, 0.89, 0.8))
-		elif main._after(1940, 10, 1):
-			car = P.ford41(g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
-		else:
-			car = P.ford_v8(g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
+		# les voitures suivent l'époque (mêmes modèles que dans la rue de Joe's)
+		if main._after(1950, 1, 1) and not (c == "newyork" and i == 3):
+			col = [Color(0.85, 0.3, 0.35), Color(0.3, 0.75, 0.7), Color(0.95, 0.85, 0.5), Color(0.4, 0.55, 0.85)][i % 4]
+		var car: Node3D = main.street_car(main.street_model(), g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
 		var tw := car.create_tween().set_loops()
 		tw.tween_interval(i * 3.5)
 		tw.tween_property(car, "position:x", x0 + 55.0 * dir, randf_range(10.0, 15.0))

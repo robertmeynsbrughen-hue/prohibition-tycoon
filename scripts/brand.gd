@@ -71,7 +71,7 @@ func buy_permit() -> void:
 	main._refresh_office()
 
 
-func set_name(n: String) -> void:
+func set_brand_name(n: String) -> void:
 	n = n.strip_edges()
 	if n.length() < 3 or not permit:
 		return
@@ -212,7 +212,7 @@ func tab(box: VBoxContainer) -> void:
 	name_edit.text = brand_name if brand_name != "" else NAMES[0]
 	name_edit.max_length = 28
 	nr.add_child(name_edit)
-	nr.add_child(main._btn("Valider le nom", func(): set_name(name_edit.text), 13))
+	nr.add_child(main._btn("Valider le nom", func(): set_brand_name(name_edit.text), 13))
 	box.add_child(nr)
 	var sug := HBoxContainer.new()
 	sug.add_theme_constant_override("separation", 4)

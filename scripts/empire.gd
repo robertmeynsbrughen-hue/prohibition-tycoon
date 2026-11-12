@@ -810,6 +810,54 @@ func act_garrison(k: String, add: bool) -> void:
 	refresh()
 
 
+# ------------------------------------------------------------------ bars : la propriété du bar est distincte du contrôle du quartier
+
+func has_bar(k: String) -> bool:
+	# un speakeasy clandestin n'existe que dans un quartier de la famille ; un bar légal t'appartient où qu'il soit
+	if not districts.has(k) or not bool(districts[k]["speakeasy"]):
+		return false
+	return districts[k]["owner"] == "joueur" or is_legal_bar(k)
+
+
+func is_legal_bar(k: String) -> bool:
+	return bool(districts[k].get("bar_legal", false))
+
+
+func bars() -> Array:
+	var out := []
+	for k in districts:
+		if has_bar(k):
+			out.append(k)
+	return out
+
+
+func bar_hostile(k: String) -> String:
+	# famille rivale (non alliée) qui contrôle le quartier d'un de tes bars légaux, ou ""
+	var o := String(districts[k]["owner"])
+	if o == "joueur" or o == "neutre" or not rivals.has(o):
+		return ""
+	if pol != null and pol.at_peace(o):
+		return ""
+	return o
+
+
+func bar_license_cost() -> float:
+	return snappedf(300.0 * float(main.era_price_mult()), 10.0)
+
+
+func legalize_bar(k: String) -> void:
+	var cost := bar_license_cost()
+	if not main.repealed() or not has_bar(k) or is_legal_bar(k) or main.money < cost:
+		return
+	main.money -= cost
+	main.book("achats", -cost)
+	districts[k]["bar_legal"] = true
+	main.play_sfx("cash", -6.0)
+	main.show_banner("Le speakeasy de %s devient un bar légal : licence au mur, argent propre, plus de descentes. Il reste à toi même si le quartier change de mains." % E.DISTRICTS[k]["nom"])
+	_log("Bar légalisé à %s." % E.DISTRICTS[k]["nom"])
+	refresh()
+
+
 func act_speakeasy(k: String) -> void:
 	var cost: float = E.SPEAKEASY_PRICE
 	if districts[k]["owner"] != "joueur" or districts[k]["speakeasy"] or main.money < cost:
@@ -934,7 +982,8 @@ func _trial_result(cost: float, chance: float) -> void:
 		if not lost.is_empty():
 			var k: String = lost[randi() % lost.size()]
 			districts[k]["owner"] = "neutre"
-			districts[k]["speakeasy"] = false
+			if not is_legal_bar(k):
+				districts[k]["speakeasy"] = false
 			for m in men_at(k):
 				m["poste"] = "libre"
 			lost_txt = " La famille perd %s." % E.DISTRICTS[k]["nom"]
@@ -1456,8 +1505,8 @@ func _vendetta(r: String) -> void:
 	var boss_name: String = E.RIVALS[r]["boss"]
 	var rc := rival_city(r)
 	var opts := []
-	for k in owned():
-		if city_of(k) == rc and districts[k]["speakeasy"]:
+	for k in bars():
+		if city_of(k) == rc:
 			opts.append(["speakeasy", k])
 	for m in men:
 		if E.DISTRICTS.has(String(m["poste"])) or m["poste"] == "escorte":
@@ -1477,6 +1526,7 @@ func _vendetta(r: String) -> void:
 			var atk := float(rivals[r]["men"]) * 1.6 * randf_range(0.6, 1.3)
 			if atk > def:
 				districts[k]["speakeasy"] = false
+				districts[k]["bar_legal"] = false
 				for m2 in men_at(k):
 					if dies(m2, 0.35):
 						_casualty(m2, "dans l'incendie du speakeasy")
@@ -1639,14 +1689,14 @@ func _speakeasies_day() -> float:
 	# chaque matin : les speakeasies vendent ce qu'ils ont en stock, puis un camion part les réapprovisionner jusqu'aux quantités voulues
 	var trucks_out := 0
 	var total_rev := 0.0
-	for k in owned():
-		if not districts[k]["speakeasy"]:
-			continue
+	for k in bars():
+		var legal := is_legal_bar(k)
+		var hostile := bar_hostile(k)
 		var stock := speak_stock(k)
 		var cible := speak_target(k)
 		# 1) ventes de la journée
 		var r := int(E.DISTRICTS[k]["richesse"])
-		var demand := int(round(speak_need(k) * randf_range(0.8, 1.2) * clampf(main.reputation, 0.5, 1.5)))
+		var demand := int(round(speak_need(k) * randf_range(0.8, 1.2) * clampf(main.reputation, 0.5, 1.5) * (0.75 if hostile != "" else 1.0)))
 		var order := D.SPIRITS.duplicate()
 		order.shuffle()
 		var sold := 0
@@ -1666,7 +1716,17 @@ func _speakeasies_day() -> float:
 			if not any:
 				break
 		rev *= clampf(main.reputation, 0.5, 1.5)
-		if sold > 0:
+		if sold > 0 and legal:
+			# bar légal : taxe sur l'alcool comme chez Joe's, argent propre déclaré, aucune pression
+			var net := rev * (1.0 - D.LICENSE_TAX)
+			main.money += net
+			main.book("speakeasies", net)
+			if main.com != null:
+				main.com.declare(net)
+			total_rev += net
+			if speak_lvl(k, "prestige") >= 2:
+				main.reputation = minf(1.5, float(main.reputation) + 0.004)
+		elif sold > 0:
 			main.money += rev
 			main.book("speakeasies", rev)
 			dirty_income(rev)
@@ -1692,7 +1752,11 @@ func _speakeasies_day() -> float:
 				taken += n + n2
 		if taken > 0 and city_of(k) != "chicago":
 			# hors de Chicago, l'alcool voyage par le train de nuit, caché dans des wagons de meubles
-			speak_delivered(k, taken, load)
+			if hostile != "" and randf() < 0.2:
+				_log("Livraison détournée à %s par %s : %d bouteilles perdues." % [E.DISTRICTS[k]["nom"], E.RIVALS[hostile]["nom"], taken])
+				main.show_banner("%s a détourné la livraison de ton bar de %s (%d bouteilles)." % [E.RIVALS[hostile]["nom"], E.DISTRICTS[k]["nom"], taken])
+			else:
+				speak_delivered(k, taken, load)
 		elif taken > 0:
 			main.dispatch_speak_truck(k, taken, load)
 			trucks_out += 1
@@ -1718,7 +1782,7 @@ const SPEAK_UP := {
 
 func speak_up(k: String, kind: String) -> void:
 	var lv := speak_lvl(k, kind)
-	if lv >= 2 or not districts[k]["speakeasy"]:
+	if lv >= 2 or not has_bar(k):
 		return
 	var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
 	if main.money < cost:
@@ -1752,7 +1816,7 @@ func set_speak_target(k: String, sp: String, d: int) -> void:
 
 
 func speak_delivered(k: String, bottles: int, load := {}) -> float:
-	if not districts.has(k) or districts[k]["owner"] != "joueur" or not districts[k]["speakeasy"]:
+	if not has_bar(k):
 		return 0.0
 	var stock := speak_stock(k)
 	if load.is_empty():
@@ -1890,7 +1954,8 @@ func _rival_attacks_district(r: String, k: String) -> void:
 	if atk > def:
 		districts[k]["owner"] = r
 		districts[k]["defense"] = 3
-		districts[k]["speakeasy"] = false
+		if not is_legal_bar(k):
+			districts[k]["speakeasy"] = false
 		for m in garrison:
 			if dies(m, 0.5):
 				_casualty(m, "en défendant " + nm)
@@ -3488,8 +3553,8 @@ func _tab_map(c: VBoxContainer) -> void:
 				txt += "\n⚓ rhum des Caraïbes"
 			"blanchiment":
 				txt += "\n$ blanchiment"
-		if districts[k]["speakeasy"]:
-			txt += "\n♣ speakeasy"
+		if has_bar(k):
+			txt += "\n♣ ton bar légal" if is_legal_bar(k) else "\n♣ speakeasy"
 		if o != "joueur" and o != "neutre":
 			txt += "\n%d hommes en garnison" % int(districts[k]["defense"])
 		elif o == "joueur" and men_at(k).size() > 0:
@@ -3602,6 +3667,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			side.add_child(b3)
 			if districts[k]["speakeasy"]:
 				side.add_child(main._btn("Aller voir le speakeasy (3D)", func(): _visit(k), 14))
+				_bar_status(side, k)
 				_speak_up_panel(side, k)
 				_speak_stock_panel(side, k)
 			else:
@@ -3610,6 +3676,13 @@ func _district_panel(side: VBoxContainer) -> void:
 				side.add_child(b4)
 			side.add_child(main._wrap("Une garnison protège le quartier quand une famille rivale attaque, et chaque homme posté augmente le racket de 10 % (3 au maximum).", 12, MUTED, 260))
 		_:
+			if has_bar(k):
+				side.add_child(main._lbl("Ton bar légal tient bon ici", 15, GREEN))
+				side.add_child(main._btn("Aller voir le bar (3D)", func(): _visit(k), 14))
+				_bar_status(side, k)
+				_speak_up_panel(side, k)
+				_speak_stock_panel(side, k)
+				side.add_child(HSeparator.new())
 			side.add_child(main._lbl("Garnison ennemie : %d hommes" % int(districts[k]["defense"]), 14, RED))
 			side.add_child(main._wrap("Si tu le prends : %s de racket par jour. L'attaque se joue dans la ruelle O'Leary." % main._usd(racket_income(k)), 13, MUTED, 260))
 			var b5 = main._btn("Attaquer (%d hommes libres · %d %%)" % [idle_men.size(), int(win_chance(k) * 100)], func(): act_attack(k), 14)
@@ -3627,6 +3700,22 @@ func _district_panel(side: VBoxContainer) -> void:
 				side.add_child(main._wrap("Éliminer le chef : sa famille se disperse et TOUS ses quartiers passent sous ton contrôle. Il faut 3 hommes libres ; en cas d'échec, il jure de se venger. Rancune actuelle : %d %%." % int(rivals[o].get("rancune", 0.0)), 12, MUTED, 260))
 	if idle_men.is_empty():
 		side.add_child(main._wrap("Aucun homme libre : recrute-en ou libère-en dans l'onglet Hommes de main.", 12, RED, 260))
+
+
+func _bar_status(side: VBoxContainer, k: String) -> void:
+	# statut juridique du bar : speakeasy clandestin ou bar légal (licence municipale après l'abrogation)
+	if is_legal_bar(k):
+		var host := bar_hostile(k)
+		if host != "":
+			side.add_child(main._wrap("Bar légal en territoire de %s : il continue à vendre (argent propre, taxe de 15 %%), mais les clients du quartier ont peur (−25 %%) et tes livraisons risquent l'embuscade." % E.RIVALS[host]["nom"], 12, GOLD, 260))
+		else:
+			side.add_child(main._wrap("Bar légal : argent propre (taxe de 15 %), aucune descente. Il reste à toi même si le quartier change de mains.", 12, GREEN, 260))
+	elif main.repealed():
+		var cost := bar_license_cost()
+		var lb = main._btn("Légaliser ce bar (licence) · %s" % main._usd(cost), func(): legalize_bar(k), 14)
+		lb.disabled = main.money < cost
+		side.add_child(lb)
+		side.add_child(main._wrap("Un speakeasy clandestin rapporte de l'argent sale et disparaît si le quartier tombe. Légal, il vend au grand jour et reste à toi quoi qu'il arrive au quartier.", 12, MUTED, 260))
 
 
 # ------------------------------------------------------------------ onglet hommes de main
@@ -3813,7 +3902,7 @@ func load_data(d: Dictionary) -> void:
 			var o := String(ds[k2].get("owner", districts[k2]["owner"]))
 			if o != "joueur" and o != "neutre" and not E.RIVALS.has(o):
 				o = "neutre"
-			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false))}
+			districts[k2] = {"owner": o, "defense": int(ds[k2].get("defense", 0)), "speakeasy": bool(ds[k2].get("speakeasy", false)), "bar_legal": bool(ds[k2].get("bar_legal", false))}
 			for lvk in ["places", "prestige"]:
 				districts[k2][lvk] = clampi(int(ds[k2].get(lvk, 0)), 0, 2)
 			for extra in ["stock", "cible"]:

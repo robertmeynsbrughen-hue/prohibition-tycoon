@@ -2609,6 +2609,11 @@ func dispatch_speak_truck(k: String, bottles: int, load := {}) -> void:
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0}
 	trucks.append(td)
 	empire.maybe_ambush(td, 22.0, 45.0)
+	# un bar légal en territoire ennemi : la famille du quartier guette tes camions
+	var host: String = empire.bar_hostile(k) if empire.districts.has(k) else ""
+	if host != "" and not td.has("ambush_x") and randf() < 0.35 * (0.6 if not empire.men_at("escorte").is_empty() else 1.0):
+		td["ambush_x"] = randf_range(22.0, 45.0)
+		td["ambush_rival"] = host
 
 
 func _speak_truck_arrived(t: Dictionary) -> void:
@@ -3825,7 +3830,7 @@ func obj_stat(s: String) -> int:
 		"speakeasies":
 			var n := 0
 			for k in empire.districts:
-				if empire.districts[k]["speakeasy"]:
+				if empire.has_bar(k):
 					n += 1
 			return n
 		"niveau":
@@ -4497,7 +4502,7 @@ func speak_x(k: String) -> float:
 func refresh_speakeasy_sites() -> void:
 	var want := []
 	for k in empire.districts:
-		if empire.districts[k]["owner"] == "joueur" and empire.districts[k]["speakeasy"]:
+		if empire.has_bar(k):
 			want.append(k)
 	for k2 in speak_sites.keys():
 		if not want.has(k2):

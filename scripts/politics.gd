@@ -514,7 +514,8 @@ func _coup_success(role: String) -> void:
 	for i in mini(2, mine.size()):
 		var k: String = mine[i]
 		emp.districts[k]["owner"] = "neutre"
-		emp.districts[k]["speakeasy"] = false
+		if not emp.is_legal_bar(k):
+			emp.districts[k]["speakeasy"] = false
 		lost.append(String(E.DISTRICTS[k]["nom"]))
 	var stolen := maxf(0.0, main.money) * 0.3
 	main.money -= stolen
@@ -602,7 +603,8 @@ func _lt_answer(role: String, ch: int) -> void:
 				return
 			var k: String = mine[randi() % mine.size()]
 			emp.districts[k]["owner"] = "neutre"
-			emp.districts[k]["speakeasy"] = false
+			if not emp.is_legal_bar(k):
+				emp.districts[k]["speakeasy"] = false
 			l["ambition"] = maxf(0.0, float(l["ambition"]) - 60.0)
 			l["loyaute"] = minf(100.0, float(l["loyaute"]) + 25.0)
 			main.refresh_speakeasy_sites()

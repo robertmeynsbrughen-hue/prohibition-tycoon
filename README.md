@@ -563,3 +563,14 @@ Chaque voiture garde ses propres réglages :
 - **Dans le jeu :** chaque voiture garde sa couleur (matières « Carrosserie » et « Carrosserie2 » repeintes à la volée) et ses roues qui tournent (nœuds « Roue_* »). Le chargement des camions est le nœud « Chargement ».
 - **Repli :** si un fichier manque, le jeu reprend l'ancien modèle en formes simples.
 - **La Bugatti du Parrain** est le modèle fourni, dans `assets/models/bugatti_atlantic.glb`.
+
+## Bars légaux : la propriété du bar est distincte du contrôle du quartier
+
+- **Légaliser un speakeasy :** après l'abrogation (décembre 1933), chaque speakeasy peut être légalisé (bouton dans le panneau du quartier, licence de 300 $ × époque). Il devient un bar légal : argent propre déclaré, taxe de 15 % sur l'alcool comme chez Joe's, aucune pression policière.
+- **Si le quartier tombe :** un bar légal reste à toi même si une famille rivale prend le quartier, si un lieutenant te le vole ou après une condamnation. Un speakeasy clandestin, lui, disparaît avec le quartier.
+- **En territoire ennemi :**
+  - le bar continue à vendre, mais avec 25 % de clients en moins ;
+  - ses camions de réassort sont pris en embuscade par la famille du quartier dans 35 % des cas (moins avec des escortes) ;
+  - hors de Chicago, les livraisons par train sont détournées dans 20 % des cas ;
+  - la famille rivale peut toujours l'incendier lors d'une vendetta.
+- **Avec une famille en paix avec toi :** aucune de ces pénalités.

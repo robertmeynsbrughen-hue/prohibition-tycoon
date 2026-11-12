@@ -18,6 +18,7 @@ const TRAITS := {
 }
 const RIVAL_ROLES := ["consigliere", "operations", "comptable", "securite", "maitre", "capo", "capo"]
 const SOTTO_PAY := 15.0
+const BAR_UP := {"places": [[600.0, 1500.0], "salle agrandie"], "prestige": [[500.0, 1400.0], "montée en gamme"]}   # comme empire.SPEAK_UP
 const CAPO_PAY := 8.0
 
 var main
@@ -29,6 +30,8 @@ var budgets := {}               # ville -> budget quotidien confié au capo (arg
 var wallets := {}               # ville -> caisse du capo
 var crews := {}                 # ville -> ids des hommes recrutés et payés par le capo
 var capo_log := {}              # ville -> dernier compte rendu
+var capo_buys := {}             # ville -> bouteilles achetées aux contrebandiers aujourd'hui
+var capo_bars := {}             # ville -> false si le joueur gère lui-même les bars de la ville
 var primes := {}                # rôle (ou "sotto") -> [jour de la dernière prime, nombre de primes rapprochées]
 const BUDGET_STEPS := [0.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0]
 var rlts := {}                  # rival -> [{nom, role, loyaute, prix}] : les lieutenants des autres familles
@@ -260,11 +263,77 @@ func city_districts(c: String) -> Array:
 	return out
 
 
+func _toggle_bars(c: String) -> void:
+	capo_bars[c] = not bool(capo_bars.get(c, true))
+	emp.refresh()
+
+
 func set_budget(c: String, step: int) -> void:
 	var i := BUDGET_STEPS.find(float(budgets.get(c, 0.0)))
 	i = clampi(i + step, 0, BUDGET_STEPS.size() - 1)
 	budgets[c] = BUDGET_STEPS[i]
 	emp.refresh()
+
+
+# ------------------------------------------------------------------ les bars de la ville
+
+func manages(k: String) -> bool:
+	var c := city_of(k)
+	return not capo_of(c).is_empty() and bool(capo_bars.get(c, true)) and float(budgets.get(c, 0.0)) > 0.0
+
+
+func auto_target(k: String, sold: int, demand: int) -> Dictionary:
+	# le capo commande ce qui se vend, avec une marge, réparti selon ce que l'entrepôt peut fournir
+	var need: int = emp.speak_need(k)
+	var total := int(ceil(maxf(float(need), float(demand)) * (1.35 if sold >= demand else 1.2)))
+	var w := {}
+	var sum := 0.0
+	for sp in ["gin", "whisky", "rhum", "biere", "bourbon"]:
+		if not main.wh_bottles.has(sp):
+			continue
+		var avail := float(main.wh_bottles[sp]) + float(main.verres[sp]) / 10.0 + (8.0 if sp in ["gin", "whisky"] else 1.0)
+		w[sp] = avail * float(main.quality.get(sp, 1.0))
+		sum += float(w[sp])
+	var cible: Dictionary = emp.speak_target(k)
+	for sp2 in w:
+		cible[sp2] = int(round(total * float(w[sp2]) / maxf(1.0, sum)))
+	return cible
+
+
+func buy_bottles(c: String, n: int) -> int:
+	var unit := 4.0 * float(main.era_price_mult())
+	var w := float(wallets.get(c, 0.0))
+	var can := mini(n, int(w / unit))
+	if can <= 0:
+		return 0
+	wallets[c] = w - can * unit
+	capo_buys[c] = int(capo_buys.get(c, 0)) + can
+	return can
+
+
+func _capo_bars(c: String, w: float, notes: Array) -> float:
+	if not bool(capo_bars.get(c, true)):
+		return w
+	var bought := int(capo_buys.get(c, 0))
+	if bought > 0:
+		notes.append("%d bouteilles achetées aux contrebandiers" % bought)
+		capo_buys[c] = 0
+	# il investit le surplus de sa caisse dans les bars de sa ville (agrandir, monter en gamme)
+	for k in emp.bars():
+		if emp.city_of(k) != c:
+			continue
+		for kind in ["places", "prestige"]:
+			var lv: int = emp.speak_lvl(k, kind)
+			if lv >= 2:
+				continue
+			var cost := float(BAR_UP[kind][0][lv]) * float(main.era_price_mult())
+			if w >= cost * 2.5:
+				w -= cost
+				emp.districts[k][kind] = lv + 1
+				main.rebuild_speakeasy(k)
+				notes.append("%s : %s" % [E.DISTRICTS[k]["nom"], String(BAR_UP[kind][1])])
+				return w
+	return w
 
 
 func _capo_day(c: String) -> String:
@@ -326,6 +395,7 @@ func _capo_day(c: String) -> String:
 				free.append(m2)
 		for i in free.size():
 			free[i]["poste"] = ks[i % ks.size()]
+	w = _capo_bars(c, w, notes)
 	wallets[c] = minf(w, maxf(budget, 1.0) * 10.0)
 	capo_log[c] = "%s : %d hommes, caisse %s%s" % [capo["nom"], crew.size(), main._usd(float(wallets[c])), (" · " + ", ".join(notes)) if not notes.is_empty() else ""]
 	emp.update_guards()
@@ -879,6 +949,9 @@ func tab(c: VBoxContainer) -> void:
 			r3.add_child(main._btn("+", func(): set_budget(cc, 1), 13))
 			var crew_n: int = (crews.get(ct3, []) as Array).size()
 			r3.add_child(main._lbl("équipe %d / %d · caisse %s" % [crew_n, crew_cap(ct3), main._usd(float(wallets.get(ct3, 0.0)))], 12, CREAM))
+			var tb = main._btn(("✓ " if bool(capo_bars.get(ct3, true)) else "") + "Il gère les bars de la ville", func(): _toggle_bars(cc), 12)
+			tb.tooltip_text = "Avec un budget, le capo règle lui-même les commandes de chaque bar selon les ventes et ce que l'entrepôt peut fournir, achète aux contrebandiers ce qui manque, escorte les livraisons hors de Chicago (4 fois moins de détournements) et investit le surplus de sa caisse dans les bars."
+			r3.add_child(tb)
 			c.add_child(r3)
 			if capo_log.has(ct3):
 				c.add_child(main._lbl("      " + String(capo_log[ct3]), 11, MUTED))
@@ -929,7 +1002,7 @@ func tab_poach(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "budgets": budgets, "wallets": wallets, "crews": crews, "primes": primes, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
+	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "budgets": budgets, "wallets": wallets, "crews": crews, "primes": primes, "capo_bars": capo_bars, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
 
 
 func load_data(d: Dictionary) -> void:
@@ -940,6 +1013,11 @@ func load_data(d: Dictionary) -> void:
 	if typeof(cp) == TYPE_DICTIONARY:
 		for k in cp:
 			capos[String(k)] = int(cp[k])
+	capo_bars = {}
+	var cb = d.get("capo_bars", {})
+	if typeof(cb) == TYPE_DICTIONARY:
+		for k6 in cb:
+			capo_bars[String(k6)] = bool(cb[k6])
 	primes = {}
 	var pm = d.get("primes", {})
 	if typeof(pm) == TYPE_DICTIONARY:

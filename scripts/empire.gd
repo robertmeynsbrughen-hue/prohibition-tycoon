@@ -1933,7 +1933,10 @@ func _speakeasies_day() -> float:
 				main.reputation = minf(1.5, float(main.reputation) + 0.004)
 		if sold < demand:
 			_log("Rupture au %s de %s : %d / %d bouteilles vendues." % [bar_word(k), E.DISTRICTS[k]["nom"], sold, demand])
-		# 2) réapprovisionnement jusqu'aux quantités voulues
+		# 2) réapprovisionnement jusqu'aux quantités voulues (le capo de la ville peut s'en charger)
+		var capo_run: bool = main.org != null and main.org.manages(k)
+		if capo_run:
+			cible = main.org.auto_target(k, sold, demand)
 		var load := {}
 		var taken := 0
 		for sp2 in D.SPIRITS:
@@ -1944,12 +1947,16 @@ func _speakeasies_day() -> float:
 			main.wh_bottles[sp2] = int(main.wh_bottles[sp2]) - n
 			var n2: int = mini(int(main.verres[sp2] / 10), want - n)
 			main.verres[sp2] = int(main.verres[sp2]) - n2 * 10
+			if capo_run and n + n2 < want:
+				# l'entrepôt est vide : le capo achète le reste à des contrebandiers, sur sa caisse
+				var n3: int = main.org.buy_bottles(city_of(k), want - n - n2)
+				n2 += n3
 			if n + n2 > 0:
 				load[sp2] = n + n2
 				taken += n + n2
 		if taken > 0 and city_of(k) != "chicago":
 			# hors de Chicago, l'alcool voyage par le train de nuit, caché dans des wagons de meubles
-			if hostile != "" and randf() < 0.2:
+			if hostile != "" and randf() < (0.05 if capo_run else 0.2):
 				_log("Livraison détournée à %s par %s : %d bouteilles perdues." % [E.DISTRICTS[k]["nom"], E.RIVALS[hostile]["nom"], taken])
 				main.show_banner("%s a détourné la livraison de ton bar de %s (%d bouteilles)." % [E.RIVALS[hostile]["nom"], E.DISTRICTS[k]["nom"], taken])
 			else:

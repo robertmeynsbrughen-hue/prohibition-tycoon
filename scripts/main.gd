@@ -310,6 +310,7 @@ var _office_refresh_t := 0.0
 # ================================================================== DÉMARRAGE
 
 func _ready() -> void:
+	_load_fonts()
 	randomize()
 	_migrate_old_save()
 	in_title = not title_done
@@ -628,7 +629,7 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 46.0]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0]]))
 	# réverbères
 	for lx in range(-42, 46, 12):
 		if absf(lx - cx) > 5.0:
@@ -6712,7 +6713,8 @@ func _cabaret_hour() -> void:
 
 # ------------------------------------------------------------------ la vedette arrive en limousine par la ruelle
 
-const STAR_PARK := Vector3(-9.5, 0, -26.3)       # la place réservée dans la ruelle O'Leary, derrière la cour
+const STAR_PARK := Vector3(-9.3, 0, -18.4)       # la place réservée, dans l'ancienne arrière-cour à gauche de la cour du Salon Rouge
+const STAR_LANE_Z := -26.3                         # la ruelle O'Leary
 var star_arrival := {}                         # {car, walker, phase}
 var backstage_node: Node3D                     # place de parking peinte et garde de la porte de service
 
@@ -6727,12 +6729,16 @@ func build_backstage() -> void:
 	level0.add_child(g)
 	backstage_node = g
 	var paint := P.mat(Color(0.9, 0.85, 0.6), 0.5)
-	P.box(g, Vector3(6.4, 0.02, 0.12), STAR_PARK + Vector3(0, 0.02, 1.2), paint)
-	P.box(g, Vector3(6.4, 0.02, 0.12), STAR_PARK + Vector3(0, 0.02, -1.2), paint)
-	P.box(g, Vector3(0.12, 0.02, 2.5), STAR_PARK + Vector3(-3.2, 0.02, 0), paint)
-	P.box(g, Vector3(0.12, 0.02, 2.5), STAR_PARK + Vector3(3.2, 0.02, 0), paint)
-	var l := P.label(g, "RÉSERVÉ · ARTISTES", STAR_PARK + Vector3(0, 0.05, 0), 40, Color(0.95, 0.85, 0.5))
-	l.rotation_degrees = Vector3(-90, 0, 0)
+	# l'ancienne arrière-cour est goudronnée : une seule place, bordée de jaune, ouverte sur la ruelle
+	P.box(g, Vector3(5.8, 0.03, 9.4), STAR_PARK + Vector3(0, 0.015, 0), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
+	P.box(g, Vector3(0.12, 0.02, 7.0), STAR_PARK + Vector3(-1.5, 0.035, -0.6), paint)
+	P.box(g, Vector3(0.12, 0.02, 7.0), STAR_PARK + Vector3(1.5, 0.035, -0.6), paint)
+	P.box(g, Vector3(3.1, 0.02, 0.12), STAR_PARK + Vector3(0, 0.035, -4.1), paint)
+	P.box(g, Vector3(0.3, 1.2, 0.3), STAR_PARK + Vector3(-2.7, 0.6, 4.4), P.tmat(Color(0.5, 0.28, 0.21), "brique"))
+	P.box(g, Vector3(0.3, 1.2, 0.3), STAR_PARK + Vector3(2.7, 0.6, 4.4), P.tmat(Color(0.5, 0.28, 0.21), "brique"))
+	P.box(g, Vector3(0.6, 0.4, 0.06), STAR_PARK + Vector3(-2.7, 1.0, 4.58), P.mat(Color(0.12, 0.1, 0.08)))
+	var l := P.label(g, "RÉSERVÉ · ARTISTES", STAR_PARK + Vector3(0, 0.05, 1.5), 40, Color(0.95, 0.85, 0.5))
+	l.rotation_degrees = Vector3(-90, 90, 0)
 	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	l.pixel_size = 0.006
 	# le garde de la porte de service, en permanence
@@ -6749,7 +6755,7 @@ func build_backstage() -> void:
 func _star_arrives() -> void:
 	if not star_arrival.is_empty() or level0 == null:
 		return
-	var car: Node3D = P.cadillac(level0, Vector3(-62.0, 0, STAR_PARK.z), 0.0, Color(0.95, 0.94, 0.9))
+	var car: Node3D = P.cadillac(level0, Vector3(-62.0, 0, STAR_LANE_Z), 0.0, Color(0.95, 0.94, 0.9))
 	star_arrival = {"car": car, "walker": null, "phase": "drive"}
 	show_banner("Une limousine blanche remonte la ruelle : %s arrive pour le spectacle de ce soir." % jrn.star_name())
 
@@ -6763,16 +6769,22 @@ func _star_process(dt: float) -> void:
 		return
 	match String(star_arrival["phase"]):
 		"drive":
+			# elle remonte la ruelle, puis tourne pour entrer sur sa place
 			car.position.x = move_toward(car.position.x, STAR_PARK.x, maxf(2.0, (STAR_PARK.x - car.position.x) * 0.8) * dt * 6.0)
 			if absf(car.position.x - STAR_PARK.x) < 0.05:
+				car.rotation.y = PI / 2.0
+				star_arrival["phase"] = "park"
+		"park":
+			car.position.z = move_toward(car.position.z, STAR_PARK.z, 2.5 * dt * 6.0)
+			if absf(car.position.z - STAR_PARK.z) < 0.05:
 				play_sfx("brake", -8.0)
 				var w = PERSON.new()
 				level0.add_child(w)
 				w.setup(self, "hotesse", Color(0.92, 0.82, 0.45), Color(0, 0, 0), "bun")
 				w.state = "vedette"
 				w.speed = 1.1
-				w.position = STAR_PARK + Vector3(0.5, 0, 1.6)
-				for v in [Vector3(-6.9, 0, -24.4), Vector3(-6.9, 0, -15.8), Vector3(-5.2, 0, -15.8), Vector3(2.8, 0, -14.2), Vector3(2.8, 0, -13.3)]:
+				w.position = STAR_PARK + Vector3(1.4, 0, 1.0)
+				for v in [Vector3(-6.8, 0, -15.8), Vector3(-5.2, 0, -15.8), Vector3(2.8, 0, -14.2), Vector3(2.8, 0, -13.3)]:
 					w.path.append(v)
 				star_arrival["walker"] = w
 				star_arrival["phase"] = "walk"
@@ -7746,12 +7758,16 @@ func _lbl(text: String, size := 16, col := CREAM) -> Label:
 	l.add_theme_color_override("font_color", col)
 	if size >= 18 and title_font != null:
 		l.add_theme_font_override("font", title_font)       # les titres en Limelight
+	elif ui_font != null:
+		l.add_theme_font_override("font", ui_font)
 	return l
 
 
 func _btn(text: String, cb: Callable, size := 15) -> Button:
 	var b := Button.new()
 	b.text = text
+	if ui_font != null:
+		b.add_theme_font_override("font", ui_font)
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
@@ -7782,18 +7798,28 @@ var ui_font: Font                     # police des menus (Poiret One, un peu ép
 var title_font: Font                  # police des titres (Limelight)
 
 
+func _font_file(path: String) -> Font:
+	# d'abord la ressource importée par l'éditeur ; à défaut, lecture directe du fichier .ttf
+	var f = load(path) if ResourceLoader.exists(path) else null
+	if f is Font:
+		return f
+	var ff := FontFile.new()
+	if ff.load_dynamic_font(path) == OK:
+		return ff
+	return null
+
+
 func _load_fonts() -> void:
 	if ui_font != null:
 		return
-	var body = load("res://assets/fonts/PoiretOne-Regular.ttf")
-	if body is Font:
+	var body := _font_file("res://assets/fonts/PoiretOne-Regular.ttf")
+	if body != null:
 		var fv := FontVariation.new()
 		fv.base_font = body
 		fv.variation_embolden = 0.55          # la Poiret One est très fine : on l'épaissit pour la lisibilité
 		ui_font = fv
-	var head = load("res://assets/fonts/Limelight-Regular.ttf")
-	if head is Font:
-		title_font = head
+		ThemeDB.fallback_font = fv            # pour tous les textes, même ceux qui n'héritent pas du thème
+	title_font = _font_file("res://assets/fonts/Limelight-Regular.ttf")
 
 
 func _ui_theme() -> Theme:
@@ -7894,11 +7920,15 @@ func _tab_strip(parent: Control, items: Array, current: String, cb: Callable, va
 		b.toggle_mode = true
 		b.button_pressed = iid == current
 		b.theme_type_variation = variation
+		if variation == "MainTab" and title_font != null:
+			b.add_theme_font_override("font", title_font)
 		parent.add_child(b)
 
 
 func _build_ui() -> void:
 	get_tree().root.theme = _ui_theme()
+	if ui_font != null:
+		get_tree().root.add_theme_font_override("font", ui_font)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 

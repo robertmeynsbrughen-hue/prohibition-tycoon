@@ -5827,7 +5827,7 @@ func refresh_boss_figure() -> void:
 
 const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.35, 0.05, 0.08)],
 	"hispano": ["hispano_j12", Color(0.85, 0.8, 0.68), Color(0.42, 0.06, 0.08)],
-	"bugatti": ["bugatti_atlantic", Color(0.12, 0.2, 0.42), Color(0.12, 0.2, 0.42)]}
+	"bugatti": ["bugatti_atlantic", Color(0.12, 0.2, 0.42), Color(0.086, 0.15, 0.31)]}
 
 
 func _arrival_process(dt: float) -> void:

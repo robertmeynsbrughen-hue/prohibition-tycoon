@@ -151,7 +151,8 @@ func goal_value(id: String) -> int:
 		"rivaux_chicago":
 			var fallen := 0
 			for r in emp.rivals:
-				if emp.rival_city(r) == "chicago" and not emp.rivals[r]["alive"]:
+				# les clans mineurs ne comptent pas : seules les grandes familles de Chicago
+				if emp.rival_city(r) == "chicago" and not bool(ED.RIVALS[r].get("mineur", false)) and not emp.rivals[r]["alive"]:
 					fallen += 1
 			return fallen
 	return 0

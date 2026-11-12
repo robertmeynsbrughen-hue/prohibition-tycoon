@@ -504,12 +504,31 @@ func _any_home(k: String) -> bool:
 
 func city_lock_reason(c: String) -> String:
 	var cd: Dictionary = E.CITIES[c]
+	if cd.has("fin") and main._after(int(cd["fin"][0]), int(cd["fin"][1]), int(cd["fin"][2])):
+		return "Perdue : la révolution a chassé la pègre de l'île."
 	if int(main.campaign_act()) < int(cd["acte"]):
 		return "Se débloque à l'acte %d de la campagne." % int(cd["acte"])
+	if cd.has("annee") and not main._after(int(cd["annee"][0]), int(cd["annee"][1]), int(cd["annee"][2])):
+		return "Pas avant %d." % int(cd["annee"][0])
 	var cost := float(cd["prix"]) * float(main.era_price_mult())
-	if main.money < cost:
-		return "Il faut %s." % main._usd(cost)
+	if main.dirty_cash() < cost:
+		return "Il faut %s d'argent sale." % main._usd(cost)
 	return ""
+
+
+func lose_city(c: String) -> void:
+	# la ville est perdue (révolution) : quartiers rendus, hommes rappelés, bars fermés
+	cities_open.erase(c)
+	for k in districts:
+		if city_of(k) == c:
+			districts[k]["owner"] = "neutre"
+			districts[k]["speakeasy"] = false
+			districts[k]["bar_legal"] = false
+			for m in men_at(k):
+				m["poste"] = "libre"
+	if city == c:
+		city = "chicago"
+	refresh()
 
 
 func open_city(c: String) -> void:
@@ -3601,7 +3620,7 @@ func _tab_map(c: VBoxContainer) -> void:
 	var water := Color(0.18, 0.3, 0.45)
 	if city == "chicago":
 		# rivière Chicago et lac Michigan (décor)
-		for ry in [163.0, 338.0]:
+		for ry in [122.0, 253.0]:
 			var river := ColorRect.new()
 			river.color = Color(0.2, 0.3, 0.42)
 			river.position = Vector2(0, ry)
@@ -3617,7 +3636,7 @@ func _tab_map(c: VBoxContainer) -> void:
 		map.add_child(ll)
 	else:
 		var band := ColorRect.new()
-		band.color = water
+		band.color = E.CITIES[city].get("bande", water)
 		band.position = Vector2(0, 462)
 		band.size = Vector2(880, 53)
 		map.add_child(band)

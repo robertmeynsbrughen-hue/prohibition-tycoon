@@ -636,3 +636,14 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 - Au-dessus de chaque alambic flotte une petite bouteille qui tourne doucement. Sa couleur indique l'alcool en cours (gin clair, whisky ambré, rhum brun, bière dorée, bourbon cuivré), et le liquide monte avec la progression de la fournée. À l'arrêt, la bouteille est vide et sombre.
 - En cas de problème, un encart « Production » apparaît en bas à droite de l'écran : ingrédients manquants (lesquels) ou aucun distillateur disponible. Le bouton « Voir » ouvre l'onglet de production.
 - Les prix du verre se règlent maintenant au Bureau, dans Argent & affaires → Finances, avec le prix conseillé pour chaque alcool. Le bouton « +20 $ » a été supprimé.
+
+### Sept villes, plus de quartiers et des clans mineurs
+- **Plus de quartiers.** Chicago passe à 16 quartiers (Cicero, Berwyn, Englewood, Chinatown). Detroit et New York passent à 12 chacune.
+- **Clans mineurs.** Des petites bandes tiennent 1 ou 2 quartiers : la bande Rizzo, le Tong de Chinatown, les Dearborn Boys, le gang d'Ecorse, la bande du Bronx, les Feldman, et un clan dans chaque nouvelle ville. Ils ne comptent pas pour l'objectif « faire tomber les familles de Chicago ».
+- **Quatre nouvelles villes**, chacune avec une grande famille, un clan mineur et sa scène 3D :
+  - **Kansas City** (6 000 $, acte 3) : clubs de jazz de la 18e rue, Union Station, silos et trains de marchandises ;
+  - **La Nouvelle-Orléans** (8 000 $, acte 4) : balcons en fer forgé, cathédrale, bateau à aubes sur le Mississippi ;
+  - **Las Vegas** (15 000 $, acte 5, à partir de 1946) : désert, casinos et grands panneaux au néon, palmiers et montagnes ;
+  - **La Havane** (20 000 $, acte 6, à partir de 1953) : arcades coloniales, Malecón, phare du Morro, voitures américaines des années 50. La ville est perdue à la révolution de janvier 1959.
+- **Ouvrir une ville se paie en argent sale.**
+

@@ -4,7 +4,7 @@ extends Node
 const P := preload("res://scripts/props.gd")
 const ED := preload("res://scripts/empire_data.gd")
 const PERSON := preload("res://scripts/person.gd")
-const ORIGIN := {"detroit": -1200.0, "newyork": -1900.0}
+const ORIGIN := {"detroit": -1200.0, "kansas": -2600.0, "newyork": -1900.0, "nola": -3300.0, "vegas": -4000.0, "havane": -4700.0}
 
 var main
 var nodes := {}
@@ -25,7 +25,7 @@ func refresh() -> void:
 func cycle() -> void:
 	# Joe's → Detroit → New York → Joe's
 	var order := ["chicago"]
-	for c in ["detroit", "newyork"]:
+	for c in ["detroit", "kansas", "newyork", "nola", "vegas", "havane"]:
 		if nodes.has(c):
 			order.append(c)
 	var cur := "chicago"
@@ -67,10 +67,19 @@ func _build(c: String) -> void:
 		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(x0 + mx, 0.01, 5.5), yellow)
 	for lx in [-30.0, -15.0, 0.0, 15.0, 30.0]:
 		main._lamp(Vector3(x0 + lx, 0, 1.7))
-	if c == "detroit":
-		_detroit(g, x0)
-	else:
-		_newyork(g, x0)
+	match c:
+		"detroit":
+			_detroit(g, x0)
+		"kansas":
+			_kansas(g, x0)
+		"nola":
+			_nola(g, x0)
+		"vegas":
+			_vegas(g, x0)
+		"havane":
+			_havane(g, x0)
+		_:
+			_newyork(g, x0)
 	_traffic(g, x0, c)
 
 
@@ -320,7 +329,11 @@ func _traffic(g: Node3D, x0: float, c: String) -> void:
 		if c == "newyork" and i == 3:
 			col = Color(0.95, 0.75, 0.1)          # un taxi jaune
 		var car: Node3D
-		if main._after(1940, 10, 1):
+		if c == "vegas" or c == "havane":
+			# des belles américaines chromées des années 50
+			var m50: String = ["belair55", "eldorado53", "impala58", "tbird55", "mercury49"][i % 5]
+			car = main.car_50s(m50, g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, [Color(0.85, 0.3, 0.35), Color(0.3, 0.75, 0.7), Color(0.95, 0.85, 0.5), Color(0.4, 0.55, 0.85)][i % 4], Color(0.92, 0.89, 0.8))
+		elif main._after(1940, 10, 1):
 			car = P.ford41(g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
 		else:
 			car = P.ford_v8(g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
@@ -328,3 +341,183 @@ func _traffic(g: Node3D, x0: float, c: String) -> void:
 		tw.tween_interval(i * 3.5)
 		tw.tween_property(car, "position:x", x0 + 55.0 * dir, randf_range(10.0, 15.0))
 		tw.tween_callback(func(): car.position.x = x0 - 55.0 * dir)
+
+
+# ================================================================== NOUVELLES VILLES
+
+func _palm(g: Node3D, pos: Vector3, h := 6.0) -> void:
+	var trunk := P.mat(Color(0.45, 0.35, 0.22), 0.9)
+	for i in 6:
+		var seg := P.cyl(g, 0.16 - i * 0.012, h / 6.0 + 0.05, pos + Vector3(i * 0.06, h / 12.0 + i * h / 6.0, 0), trunk)
+		seg.rotation.z = -0.06
+	var leaf := P.mat(Color(0.18, 0.42, 0.18), 0.8)
+	for k in 7:
+		var f := Node3D.new()
+		f.position = pos + Vector3(0.36, h, 0)
+		f.rotation.y = k * TAU / 7.0
+		g.add_child(f)
+		var b := P.box(f, Vector3(2.2, 0.06, 0.45), Vector3(1.0, -0.3, 0), leaf)
+		b.rotation.z = -0.4
+
+
+func _neon_pylon(g: Node3D, pos: Vector3, text: String, col: Color, h := 9.0) -> void:
+	# grand panneau lumineux sur pylône (casinos, clubs)
+	P.box(g, Vector3(0.5, h, 0.5), pos + Vector3(0, h / 2.0, 0), P.metal(Color(0.3, 0.3, 0.32), 0.5))
+	P.box(g, Vector3(0.4 + text.length() * 0.42, 1.8, 0.3), pos + Vector3(0, h + 0.6, 0), P.mat(Color(0.06, 0.05, 0.08)))
+	var l := P.label(g, text, pos + Vector3(0, h + 0.6, 0.2), 120, col)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.no_depth_test = false
+	l.modulate = Color(col.r * 2.2, col.g * 2.2, col.b * 2.2)
+	main.neon_signs.append(l)
+	var bulbs := P.emissive(Color(1.0, 0.85, 0.5), 2.2)
+	var w := 0.4 + text.length() * 0.42
+	for i in int(w / 0.4):
+		P.sphere(g, 0.07, pos + Vector3(-w / 2.0 + 0.2 + i * 0.4, h - 0.35, 0.16), bulbs)
+		P.sphere(g, 0.07, pos + Vector3(-w / 2.0 + 0.2 + i * 0.4, h + 1.55, 0.16), bulbs)
+
+
+func _water(g: Node3D, x0: float, z: float, col := Color(0.12, 0.22, 0.32)) -> void:
+	var water := StandardMaterial3D.new()
+	water.albedo_color = col
+	water.metallic = 0.4
+	water.roughness = 0.15
+	P.box(g, Vector3(120, 0.05, 50), Vector3(x0, -0.3, z), water)
+
+
+func _kansas(g: Node3D, x0: float) -> void:
+	var cols := [Color(0.5, 0.26, 0.2), Color(0.42, 0.3, 0.22), Color(0.55, 0.4, 0.3)]
+	main._fill_buildings([[x0 - 52.0, x0 - 9.0], [x0 + 9.0, x0 + 52.0]], -1.2, 5.0, 12.0, Vector2(0, 0), cols)
+	_base_building(g, x0, "HOTEL CROSSROADS", Color(0.48, 0.3, 0.22), Color(0.4, 0.7, 1.0), 13.0)
+	# en face : clubs de jazz de la 18e rue
+	P.box(g, Vector3(120, 0.1, 40), Vector3(x0, -0.06, 32), main.road_mat)
+	for i in 10:
+		var th := randf_range(5.0, 9.0)
+		P.box(g, Vector3(10, th, 8), Vector3(x0 - 48 + i * 10.6, th / 2.0, 17), P.tmat(cols[i % 3], "brique"))
+	_neon_pylon(g, Vector3(x0 - 20, 0, 13.0), "CLUB DE LA 18e · JAZZ", Color(0.4, 0.8, 1.0), 6.0)
+	_neon_pylon(g, Vector3(x0 + 22, 0, 13.0), "BLUE ROOM", Color(0.3, 0.5, 1.0), 6.0)
+	# la grande gare au fond, avec son horloge
+	var stone := P.tmat(Color(0.72, 0.66, 0.55), "pierre", 2.0)
+	P.box(g, Vector3(60, 14, 14), Vector3(x0, 7, -38), stone)
+	for k in 5:
+		P.box(g, Vector3(4.0, 7.0, 0.2), Vector3(x0 - 20 + k * 10, 6.5, -30.9), P.emissive(Color(1.0, 0.85, 0.55), 0.6))
+	var clock := P.cyl(g, 1.6, 0.3, Vector3(x0, 15.5, -31), P.mat(Color(0.95, 0.92, 0.85)))
+	clock.rotation_degrees = Vector3(90, 0, 0)
+	var gl := P.label(g, "UNION STATION", Vector3(x0, 12.5, -30.8), 110, Color(0.95, 0.9, 0.75))
+	gl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	gl.no_depth_test = false
+	# silos à grain
+	for i2 in 4:
+		P.cyl(g, 2.2, 18, Vector3(x0 + 36 + i2 * 4.6, 9, -50), P.mat(Color(0.75, 0.72, 0.66)))
+	# train de marchandises à vapeur sur les voies, en face
+	for rz in [24.0, 25.6]:
+		P.box(g, Vector3(120, 0.1, 0.12), Vector3(x0, 0.05, rz), P.metal(Color(0.5, 0.5, 0.5), 0.4))
+	var train := Node3D.new()
+	g.add_child(train)
+	train.position = Vector3(x0 - 70, 0, 24.8)
+	P.box(train, Vector3(6, 2.4, 2.4), Vector3(0, 1.6, 0), P.mat(Color(0.08, 0.08, 0.08), 0.5))
+	P.cyl(train, 0.3, 1.2, Vector3(2.2, 3.2, 0), P.mat(Color(0.08, 0.08, 0.08)))
+	for w in 5:
+		P.box(train, Vector3(7, 2.8, 2.6), Vector3(-7.6 - w * 7.6, 1.8, 0), P.mat([Color(0.45, 0.18, 0.12), Color(0.3, 0.3, 0.32)][w % 2], 0.8))
+	var tw := train.create_tween().set_loops()
+	tw.tween_property(train, "position:x", x0 + 110, 30.0)
+	tw.tween_callback(func(): train.position.x = x0 - 70)
+
+
+func _nola(g: Node3D, x0: float) -> void:
+	var cols := [Color(0.85, 0.6, 0.6), Color(0.9, 0.82, 0.55), Color(0.55, 0.72, 0.8), Color(0.6, 0.78, 0.6), Color(0.82, 0.7, 0.85)]
+	main._fill_buildings([[x0 - 52.0, x0 - 9.0], [x0 + 9.0, x0 + 52.0]], -1.2, 6.0, 9.0, Vector2(0, 0), cols)
+	_base_building(g, x0, "HÔTEL DU MARIGNY", Color(0.75, 0.5, 0.45), Color(1.0, 0.5, 0.8), 12.0)
+	# balcons en fer forgé du Vieux Carré
+	var iron := P.mat(Color(0.08, 0.1, 0.08), 0.5)
+	for i in 10:
+		var bx := x0 - 50 + i * 10.6 + (0.0 if i < 5 else 6.0)
+		if absf(bx - x0) < 8.0:
+			continue
+		for fl in 2:
+			var y := 3.4 + fl * 3.0
+			P.box(g, Vector3(7.0, 0.1, 1.2), Vector3(bx, y, -0.6), iron)
+			P.box(g, Vector3(7.0, 0.06, 0.06), Vector3(bx, y + 0.9, 0.0), iron)
+			for k in 8:
+				P.box(g, Vector3(0.04, 0.9, 0.04), Vector3(bx - 3.4 + k * 0.97, y + 0.45, 0.0), iron)
+	# la cathédrale au fond
+	var white := P.mat(Color(0.92, 0.9, 0.85), 0.7)
+	P.box(g, Vector3(18, 12, 10), Vector3(x0 - 6, 6, -36), white)
+	for sx in [-7.0, 0.0, 7.0]:
+		var hh := 22.0 if sx == 0.0 else 17.0
+		P.box(g, Vector3(3, hh, 3), Vector3(x0 - 6 + sx, hh / 2.0, -31.5), white)
+		P.cyl(g, 1.5, 4, Vector3(x0 - 6 + sx, hh + 2, -31.5), P.mat(Color(0.25, 0.25, 0.28)), 0.05)
+	# le Mississippi et un bateau à aubes
+	_water(g, x0, 35, Color(0.25, 0.28, 0.2))
+	P.box(g, Vector3(120, 1.0, 1.0), Vector3(x0, -0.2, 12.4), P.tmat(Color(0.45, 0.43, 0.4), "pierre"))
+	var boat := Node3D.new()
+	g.add_child(boat)
+	boat.position = Vector3(x0 - 40, 0, 28)
+	P.box(boat, Vector3(18, 1.2, 5), Vector3(0, 0.3, 0), P.mat(Color(0.92, 0.9, 0.85)))
+	P.box(boat, Vector3(14, 1.6, 4.4), Vector3(-1, 1.7, 0), P.mat(Color(0.95, 0.94, 0.9)))
+	P.box(boat, Vector3(9, 1.4, 3.6), Vector3(-1.5, 3.2, 0), P.mat(Color(0.95, 0.94, 0.9)))
+	for sx2 in [-0.8, 0.8]:
+		P.cyl(boat, 0.35, 6, Vector3(3, 6, sx2), P.mat(Color(0.1, 0.1, 0.1)))
+	var wheel := P.cyl(boat, 2.2, 3.0, Vector3(-9.5, 1.2, 0), P.mat(Color(0.7, 0.12, 0.1)))
+	wheel.rotation_degrees = Vector3(90, 0, 0)
+	for wl in 2:
+		P.box(boat, Vector3(12, 0.5, 0.05), Vector3(-1, 1.5 + wl * 1.5, 2.21), P.emissive(Color(1.0, 0.85, 0.5), 0.8))
+	var tw := boat.create_tween().set_loops()
+	tw.tween_property(boat, "position:x", x0 + 40, 40.0).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(boat, "position:x", x0 - 40, 40.0).set_trans(Tween.TRANS_SINE)
+	_palm(g, Vector3(x0 - 12, 0, 1.0), 5.5)
+	_palm(g, Vector3(x0 + 12, 0, 1.0), 6.0)
+
+
+func _vegas(g: Node3D, x0: float) -> void:
+	var sand := P.tmat(Color(0.72, 0.6, 0.42), "terre", 4.0)
+	P.box(g, Vector3(200, 0.08, 120), Vector3(x0, -0.1, 30), sand)
+	P.box(g, Vector3(200, 0.08, 60), Vector3(x0, -0.1, -60), sand)
+	var cols := [Color(0.85, 0.75, 0.6), Color(0.8, 0.65, 0.5), Color(0.9, 0.85, 0.75)]
+	main._fill_buildings([[x0 - 52.0, x0 - 9.0], [x0 + 9.0, x0 + 52.0]], -1.2, 4.0, 7.0, Vector2(0, 0), cols)
+	_base_building(g, x0, "HÔTEL OASIS", Color(0.8, 0.68, 0.55), Color(1.0, 0.4, 0.75), 12.0)
+	# casinos et leurs grands panneaux au néon, en face
+	_neon_pylon(g, Vector3(x0 - 30, 0, 14.0), "GOLDEN SADDLE", Color(1.0, 0.75, 0.2), 10.0)
+	_neon_pylon(g, Vector3(x0, 0, 16.0), "DESERT STAR ★", Color(0.3, 0.9, 1.0), 12.0)
+	_neon_pylon(g, Vector3(x0 + 30, 0, 14.0), "PALM ROYALE", Color(1.0, 0.35, 0.6), 10.0)
+	for cx in [-30.0, 0.0, 30.0]:
+		P.box(g, Vector3(22, 5, 12), Vector3(x0 + cx, 2.5, 24), P.mat(Color(0.92, 0.88, 0.8), 0.6))
+		for k in 8:
+			P.box(g, Vector3(1.6, 1.2, 0.1), Vector3(x0 + cx - 9 + k * 2.6, 2.4, 17.95), P.emissive(Color(1.0, 0.8, 0.5), 0.9))
+	# palmiers, cactus et montagnes du désert
+	for px in [-44.0, -16.0, 16.0, 44.0]:
+		_palm(g, Vector3(x0 + px, 0, 10.6), 6.5)
+	var cactus := P.mat(Color(0.25, 0.45, 0.2), 0.8)
+	for i in 6:
+		var cp := Vector3(x0 - 50 + i * 20, 0, 36 + randf_range(-4, 6))
+		P.cyl(g, 0.3, 3, cp + Vector3(0, 1.5, 0), cactus)
+		P.cyl(g, 0.2, 1.2, cp + Vector3(0.5, 1.8, 0), cactus)
+	var rock := P.mat(Color(0.55, 0.38, 0.28), 0.95)
+	for i2 in 7:
+		var m := P.cyl(g, 12.0, randf_range(10, 20), Vector3(x0 - 70 + i2 * 23, 5, -75), rock, 6)
+		m.scale = Vector3(1.6, 1.0, 1.0)
+
+
+func _havane(g: Node3D, x0: float) -> void:
+	var cols := [Color(0.95, 0.75, 0.6), Color(0.6, 0.85, 0.8), Color(0.95, 0.9, 0.6), Color(0.85, 0.65, 0.75), Color(0.7, 0.8, 0.95)]
+	main._fill_buildings([[x0 - 52.0, x0 - 9.0], [x0 + 9.0, x0 + 52.0]], -1.2, 6.0, 10.0, Vector2(0, 0), cols)
+	_base_building(g, x0, "HOTEL CARIBE · CASINO", Color(0.9, 0.82, 0.7), Color(1.0, 0.75, 0.3), 14.0)
+	# arcades coloniales au rez-de-chaussée
+	var white := P.mat(Color(0.95, 0.93, 0.88), 0.7)
+	for i in 22:
+		var ax := x0 - 52 + i * 5.0
+		if absf(ax - x0) < 8.0:
+			continue
+		P.box(g, Vector3(0.5, 3.0, 0.5), Vector3(ax, 1.5, 0.9), white)
+	P.box(g, Vector3(40, 0.4, 2.2), Vector3(x0 - 30, 3.1, 0.0), white)
+	P.box(g, Vector3(40, 0.4, 2.2), Vector3(x0 + 30, 3.1, 0.0), white)
+	# le Malecón, la mer et le phare du Morro
+	P.box(g, Vector3(120, 1.2, 1.4), Vector3(x0, 0.4, 13.0), white)
+	_water(g, x0, 38, Color(0.12, 0.38, 0.5))
+	var tower := P.mat(Color(0.85, 0.8, 0.65), 0.8)
+	P.box(g, Vector3(16, 6, 12), Vector3(x0 + 40, 3, 58), P.tmat(Color(0.7, 0.62, 0.48), "pierre", 2.0))
+	P.cyl(g, 1.6, 16, Vector3(x0 + 40, 14, 58), tower)
+	P.cyl(g, 1.2, 1.6, Vector3(x0 + 40, 22.8, 58), P.emissive(Color(1.0, 0.95, 0.7), 2.5))
+	_neon_pylon(g, Vector3(x0 - 26, 0, 11.0), "CASINO MARIANAO", Color(1.0, 0.4, 0.5), 7.0)
+	_neon_pylon(g, Vector3(x0 + 24, 0, 11.0), "CABARET TROPICAL", Color(0.4, 1.0, 0.6), 7.0)
+	for px in [-46.0, -36.0, 34.0, 46.0]:
+		_palm(g, Vector3(x0 + px, 0, 11.0), 7.0)

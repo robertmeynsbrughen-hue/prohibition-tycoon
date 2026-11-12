@@ -157,6 +157,9 @@ func _events() -> void:
 				if owned.has("havana"):
 					owned.erase("havana")
 					extra = "\n\nTon hôtel-casino de La Havane est perdu."
+				if emp.city_open("havane"):
+					emp.lose_city("havane")
+					extra += "\n\nTous tes quartiers de La Havane sont perdus : les barbudos ont fermé les casinos."
 		if recent:
 			main.headline(String(ev["titre"]).to_upper(), String(ev["texte"]) + extra)
 

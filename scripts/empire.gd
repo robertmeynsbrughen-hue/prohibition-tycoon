@@ -641,7 +641,12 @@ func owner_col(o: String) -> Color:
 func racket_income(k: String) -> float:
 	var dd: Dictionary = E.DISTRICTS[k]
 	var g := mini(men_at(k).size(), 3)
-	return (0.75 if boss_in_prison() else 1.0) * E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket") * pol.mult("racket")
+	var org_m := 1.0
+	var jail := 0.75
+	if main.org != null:
+		org_m = float(main.org.racket_mult(k))
+		jail = float(main.org.prison_racket())
+	return (jail if boss_in_prison() else 1.0) * org_m * E.RACKET_BASE * int(dd["richesse"]) * (1.0 + 0.25 * rank("intimidation")) * (1.0 + 0.1 * g) * main.era_price_mult() * main.mod("racket") * pol.mult("racket")
 
 
 func _district_def(k: String) -> float:
@@ -2191,6 +2196,8 @@ func _rival_attacks_district(r: String, k: String) -> void:
 	var atk := float(rd["men"]) * 4.5 * 0.35 * randf_range(0.6, 1.2)
 	var garrison := men_at(k)
 	var def: float = power(garrison) * float(pol.mult("defense")) + 5.0
+	if main.org != null:
+		def *= float(main.org.def_mult(k))
 	var nm: String = E.DISTRICTS[k]["nom"]
 	if atk > def:
 		districts[k]["owner"] = r
@@ -3685,8 +3692,9 @@ func _visible() -> bool:
 
 const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
-	["hommes", "Hommes de main", [["hommes", "Hommes"], ["coups", "Coups & activités"], ["lieutenants", "Lieutenants"], ["marche", "Armurerie (marché noir)"]]],
-	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"]]],
+	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
+	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["succes", "Succès"]]],
+	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
@@ -3767,6 +3775,17 @@ func refresh() -> void:
 			pol.tab_smuggle(c)
 		"lieutenants":
 			pol.tab_lieutenants(c)
+			main.org.tab_poach(c)
+		"organigramme":
+			main.org.tab(c)
+		"succes":
+			main.succ.tab(c)
+		"strip":
+			main.strip.tab(c)
+		"bourse":
+			main.bourse.tab(c)
+		"menaces":
+			main.menace.tab(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)
 		"presse":

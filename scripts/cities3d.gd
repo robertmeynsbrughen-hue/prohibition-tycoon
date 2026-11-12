@@ -674,6 +674,8 @@ func _vegas(g: Node3D, x0: float) -> void:
 	_neon_pylon(g, Vector3(x0 - 30, 0, 14.0), "GOLDEN SADDLE", Color(1.0, 0.75, 0.2), 10.0)
 	_neon_pylon(g, Vector3(x0, 0, 16.0), "DESERT STAR ★", Color(0.3, 0.9, 1.0), 12.0)
 	_neon_pylon(g, Vector3(x0 + 30, 0, 14.0), "PALM ROYALE", Color(1.0, 0.35, 0.6), 10.0)
+	if main.strip != null:
+		main.strip.build_3d(g, x0)
 	for cx in [-30.0, 0.0, 30.0]:
 		P.box(g, Vector3(22, 5, 12), Vector3(x0 + cx, 2.5, 24), P.mat(Color(0.92, 0.88, 0.8), 0.6))
 		for k in 8:

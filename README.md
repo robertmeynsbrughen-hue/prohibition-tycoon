@@ -701,3 +701,16 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 Six petits commerces de trottoir à acheter (kiosque, cireur, hot-dogs, fleuriste, glacier, cabine téléphonique à partir de 1935). Ils sortent de terre devant le bar, rapportent un peu d'argent propre chaque jour, attirent des passants et donnent du respect. Les œuvres de charité (soupe populaire, funérailles, orphelinat, bourses, hôpital, fêtes de fin d'année) dépensent de l'argent propre ou sale contre de la réputation et du respect, et font baisser la pression.
 
 Cigarettes de contrebande : à l'arrivée, revends la cargaison en gros ou range-la à l'entrepôt (100 cartouches). Le bar de Joe's en écoule 8 par jour et le Salon Rouge 6 (50 % plus cher). Une fois l'entrepôt acheté, sucre, maïs et whisky des camions braqués y arrivent au lieu du sous-sol.
+
+## Organigramme et lieutenants (Famille → Hommes de main → Organigramme / Lieutenants)
+L'organigramme montre toute la famille : Parrain, consigliere, bras droit (sottocapo), associés, lieutenants spécialisés, un caporegime par ville tenue et ses soldats. On nomme le bras droit et les capos parmi ses hommes. Un capo donne +15 % de racket et +25 % de défense dans sa ville. Le bras droit donne +5 % de racket partout et garde 92 % du racket quand le boss est en prison, mais il peut vouloir la couronne.
+
+Chaque lieutenant a un caractère : fidèle, vorace, ambitieux, prudent ou sanguin. Quand son ambition monte, sa loyauté baisse. Il se sert alors dans la caisse (le comptable peut le découvrir), complote (le bras droit ou le consigliere préviennent) ou fait sécession avec des quartiers et des hommes. Les lieutenants des familles rivales s'achètent avec de l'argent sale : on peut leur faire faire scission (leur famille perd des hommes et des quartiers) ou les recruter. Un transfuge sur cinq reste une taupe.
+
+## Investissements (Famille → Investissements)
+- **Chantier de Las Vegas (dès 1946)** : le Mirage d'Or se construit en cinq étapes, de 20 000 à 55 000 $ chacune, en argent propre ou sale. Le chantier subit dépassements, grèves, sabotages de Castellano, pénuries et un associé qui se sert. Une fois ouvert, il rapporte environ 1 600 $ propres par jour. On peut écrémer les recettes et l'agrandir (showroom, golf, tour, enseigne, congrès). Le chantier, puis l'hôtel, apparaissent dans la vue 3D de Las Vegas.
+- **Bourse et immobilier** : sept actions suivent l'histoire (guerre, Corée, télévision, autoroutes, krachs de 1937, 1946 et 1962). On peut acheter un tuyau ou faire monter un cours artificiellement, au risque d'attirer la SEC. Six immeubles rapportent des loyers et prennent de la valeur (les terrains de Skokie explosent après 1946). Payer par un prête-nom en argent sale coûte 10 % de plus.
+- **Fisc, FBI et rivaux** : selon la fortune visible, cinq niveaux de menace, de « Discret » à « Cible n° 1 ». Ils déclenchent des contrôles fiscaux, des taupes du FBI parmi tes hommes (à démasquer par une enquête interne) et des coalitions de familles annoncées deux jours avant l'attaque.
+
+## Succès (Famille → Le Boss → Succès)
+37 succès gardés d'une partie à l'autre (user://succes.json). Ils sont transmis à Steam si GodotSteam est présent.

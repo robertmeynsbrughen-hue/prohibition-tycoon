@@ -4,6 +4,7 @@ extends Node
 
 const E := preload("res://scripts/empire_data.gd")
 const D := preload("res://scripts/data.gd")
+const ORG := preload("res://scripts/organisation.gd")
 
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
@@ -376,8 +377,17 @@ func run_lines() -> Array:
 
 func _refresh_cands() -> void:
 	lt_cands = {}
+	var used := {}
+	for r0 in lts:
+		used[String(lts[r0]["nom"])] = true
 	for role in E.LIEUTENANTS:
-		lt_cands[role] = {"nom": E.LT_NAMES[randi() % E.LT_NAMES.size()], "loyaute": randf_range(50.0, 80.0), "ambition": randf_range(10.0, 40.0),
+		var nm := ""
+		for t in 12:
+			nm = E.LT_NAMES[randi() % E.LT_NAMES.size()]
+			if not used.has(nm):
+				break
+		used[nm] = true
+		lt_cands[role] = {"nom": nm, "loyaute": randf_range(50.0, 80.0), "ambition": randf_range(10.0, 40.0),
 			"salaire": float(E.LIEUTENANTS[role]["salaire"]) * randf_range(0.9, 1.2)}
 
 
@@ -947,6 +957,10 @@ func load_data(d: Dictionary) -> void:
 		if E.LIEUTENANTS.has(role):
 			lts[role] = {"nom": String(ld[role].get("nom", "?")), "loyaute": float(ld[role].get("loyaute", 60)), "ambition": float(ld[role].get("ambition", 20)), "salaire": float(ld[role].get("salaire", 10)),
 				"magot": float(ld[role].get("magot", 0.0)), "traitre": bool(ld[role].get("traitre", false))}
+			if ld[role].has("trait"):
+				lts[role]["trait"] = String(ld[role]["trait"])
+			if ld[role].has("transfuge"):
+				lts[role]["transfuge"] = String(ld[role]["transfuge"])
 	var rd: Dictionary = d.get("rel", {})
 	for r in rd:
 		if rel.has(r):
@@ -1138,7 +1152,7 @@ func _pick_escort(n: int) -> void:
 
 func tab_lieutenants(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Les lieutenants", 20, GOLD))
-	c.add_child(main._wrap("Des hommes de confiance aux postes clés, avec un bonus permanent. Leur ambition grandit avec ton empire : si elle dépasse trop leur loyauté, ils réclameront leur part… ou te trahiront.", 13, MUTED))
+	c.add_child(main._wrap("Des hommes de confiance aux postes clés, avec un bonus permanent. Chacun a son caractère. Plus leur ambition grandit, plus leur loyauté s'effrite : ils se servent dans la caisse (ton comptable peut le découvrir), réclament leur part, complotent (ton bras droit ou ton consigliere peut te prévenir)… ou font sécession avec tes quartiers.", 13, MUTED))
 	for role in E.LIEUTENANTS:
 		var ro: String = role
 		var ld: Dictionary = E.LIEUTENANTS[role]
@@ -1147,7 +1161,7 @@ func tab_lieutenants(c: VBoxContainer) -> void:
 		r.add_theme_constant_override("separation", 10)
 		if has_lt(role):
 			var l: Dictionary = lts[role]
-			r.add_child(_fixed(main._lbl("   " + String(l["nom"]), 15, CREAM), 300))
+			r.add_child(_fixed(main._lbl("   " + String(l["nom"]) + ((" · " + String(ORG.TRAITS[l["trait"]]["nom"])) if ORG.TRAITS.has(String(l.get("trait", ""))) else "") + ((" (ex-" + String(l["transfuge"]) + ")") if l.has("transfuge") else ""), 15, CREAM), 300))
 			r.add_child(_fixed(main._lbl("loyauté %d %%" % int(l["loyaute"]), 13, GREEN if float(l["loyaute"]) >= 50.0 else RED), 110))
 			r.add_child(_fixed(main._lbl("ambition %d %%" % int(l["ambition"]), 13, RED if float(l["ambition"]) > 60.0 else CREAM), 120))
 			r.add_child(_fixed(main._lbl("%s / jour" % main._usd(float(l["salaire"]) * float(main.wage_mult())), 13), 90))

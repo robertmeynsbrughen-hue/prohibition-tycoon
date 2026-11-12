@@ -1,0 +1,409 @@
+extends Node
+## La Bourse et l'immobilier : un gouffre à argent avec du risque. Les cours suivent l'actualité de l'époque
+## (guerre, après-guerre, Corée, télévision, autoroutes…). On achète en argent propre, ou en argent sale via
+## un prête-nom (10 % de commission) : revendre des actions donne de l'argent propre.
+
+const GOLD := Color(0.91, 0.78, 0.45)
+const CREAM := Color(0.93, 0.89, 0.78)
+const MUTED := Color(0.66, 0.6, 0.48)
+const RED := Color(1.0, 0.45, 0.35)
+const GREEN := Color(0.55, 0.9, 0.5)
+
+const STOCKS := {
+	"acier":   {"nom": "Gary Steel Corporation", "prix": 40.0, "vol": 0.05},
+	"rail":    {"nom": "Chicago & Great Lakes Railroad", "prix": 28.0, "vol": 0.04},
+	"radio":   {"nom": "Columbia Radio & Television", "prix": 12.0, "vol": 0.08},
+	"petrole": {"nom": "Texas Gulf Petroleum", "prix": 30.0, "vol": 0.06},
+	"armes":   {"nom": "Hartford Arms Company", "prix": 18.0, "vol": 0.07},
+	"auto":    {"nom": "Detroit Motor Works", "prix": 35.0, "vol": 0.06},
+	"avion":   {"nom": "Pacific Aircraft", "prix": 15.0, "vol": 0.09, "annee": 1938},
+}
+const PROPS := {
+	"halsted":  {"nom": "Immeuble de rapport sur Halsted Street", "prix": 9000.0, "loyer": 50.0, "info": "Vingt-quatre appartements d'ouvriers, des loyers qui tombent tous les mois."},
+	"garages":  {"nom": "Garages et parkings du Loop", "prix": 16000.0, "loyer": 85.0, "annee": 1935, "info": "Tout Chicago roule en voiture, et il faut bien la garer."},
+	"hotel":    {"nom": "Hôtel Lexington, Michigan Avenue", "prix": 42000.0, "loyer": 230.0, "info": "Un grand hôtel un peu fatigué. Les chambres du 5e étage restent à la disposition de la famille."},
+	"skokie":   {"nom": "Terrains à bâtir de Skokie (banlieue nord)", "prix": 18000.0, "loyer": 0.0, "speculatif": true, "info": "Des champs de maïs aujourd'hui. Après la guerre, les GI voudront tous un pavillon et un jardin…"},
+	"bureaux":  {"nom": "Tour de bureaux du Loop", "prix": 120000.0, "loyer": 620.0, "annee": 1950, "info": "Vingt-deux étages d'avocats, d'assureurs et de publicitaires."},
+	"centre":   {"nom": "Centre commercial d'Oak Brook", "prix": 190000.0, "loyer": 1050.0, "annee": 1956, "info": "Le premier mall de la banlieue ouest : la classe moyenne y passe ses samedis."},
+}
+
+var main
+var emp
+var price := {}                 # action -> cours
+var hist := {}                  # action -> 30 derniers cours
+var held := {}                  # action -> {n, cout}
+var props := {}                 # immeuble -> prix d'achat
+var tips := {}                  # action -> {jusqu, drift}
+var pump := {}                  # action -> {jusqu, krach}
+var crashes: Array = []         # krachs déjà passés
+var gains := 0.0                # plus-values réalisées
+var today := 0.0
+
+
+func setup(m, e) -> void:
+	main = m
+	emp = e
+	for s in STOCKS:
+		price[s] = float(STOCKS[s]["prix"])
+		hist[s] = [price[s]]
+
+
+func _year() -> int:
+	return int(main.cal_date()[0])
+
+
+func _day() -> int:
+	return int(main.day)
+
+
+func listed(s: String) -> bool:
+	return _year() >= int(STOCKS[s].get("annee", 1900))
+
+
+func _drift(s: String, y: int) -> float:
+	# la tendance de chaque secteur suit l'histoire
+	var d := 0.002
+	match s:
+		"armes":
+			if y >= 1940 and y <= 1945:
+				d = 0.03
+			elif y >= 1946 and y <= 1948:
+				d = -0.03
+			elif y >= 1950 and y <= 1953:
+				d = 0.02
+			elif y >= 1965:
+				d = 0.012
+		"acier":
+			if y >= 1941 and y <= 1945:
+				d = 0.015
+			elif y >= 1957:
+				d = -0.006
+		"auto":
+			if y >= 1942 and y <= 1945:
+				d = -0.012
+			elif y >= 1946 and y <= 1965:
+				d = 0.012
+		"radio":
+			if y >= 1948 and y <= 1962:
+				d = 0.022
+		"petrole":
+			if y >= 1946:
+				d = 0.01
+		"rail":
+			if y >= 1950:
+				d = -0.008
+			elif y >= 1941 and y <= 1945:
+				d = 0.012
+		"avion":
+			if y >= 1940 and y <= 1945:
+				d = 0.03
+			elif y >= 1955:
+				d = 0.02
+	if y < 1940:
+		d -= 0.003
+	return d
+
+
+func on_day() -> String:
+	var y := _year()
+	# krachs historiques
+	for cr in [[1937, "LE KRACH DE 1937", 0.75], [1946, "PANIQUE À WALL STREET", 0.85], [1962, "LE LUNDI NOIR DE MAI 1962", 0.8]]:
+		var cy: int = cr[0]
+		if y == cy and not crashes.has(cy):
+			crashes.append(cy)
+			for s in price:
+				price[s] = float(price[s]) * float(cr[2]) * randf_range(0.95, 1.05)
+			if not held.is_empty():
+				main.headline(String(cr[1]), "Les cours dévissent sur toutes les valeurs. Les petits porteurs vendent dans la panique.")
+	for s in STOCKS:
+		var vol := float(STOCKS[s]["vol"])
+		var d := _drift(s, y)
+		if tips.has(s):
+			if _day() < int(tips[s]["jusqu"]):
+				d += float(tips[s]["drift"])
+			else:
+				tips.erase(s)
+		if pump.has(s):
+			if _day() < int(pump[s]["jusqu"]):
+				d += 0.07
+			else:
+				price[s] = float(price[s]) * 0.55
+				pump.erase(s)
+		price[s] = maxf(0.5, float(price[s]) * (1.0 + d + randfn(0.0, vol)))
+		var h: Array = hist[s]
+		h.append(price[s])
+		while h.size() > 30:
+			h.pop_front()
+	today = 0.0
+	# dividendes (tous les 10 jours) et loyers (chaque jour), en argent propre déclaré
+	if _day() % 10 == 0:
+		for s2 in held:
+			today += float(held[s2]["n"]) * float(price[s2]) * 0.012
+	for p in props:
+		today += float(PROPS[p]["loyer"]) * main.era_price_mult() * randf_range(0.9, 1.1)
+	if today > 0.0:
+		main.money += today
+		main.book("bourse", today)
+		if main.com != null:
+			main.com.declare(today)
+	return ("loyers et dividendes %s" % main._usd(today)) if today > 0.0 else ""
+
+
+# ------------------------------------------------------------------ actions
+
+func value() -> float:
+	var v := 0.0
+	for s in held:
+		v += float(held[s]["n"]) * float(price[s])
+	for p in props:
+		v += prop_value(p)
+	return v
+
+
+func buy(s: String, n: int, dirty: bool) -> void:
+	var cost := float(price[s]) * n
+	if dirty:
+		cost *= 1.1
+		if main.dirty_cash() < cost:
+			return
+		main.pay_dirty(cost)
+		emp.evidence = minf(100.0, float(emp.evidence) + cost / 40000.0)
+	else:
+		if main.money < cost:
+			return
+		main.money -= cost
+	main.book("bourse", -cost)
+	var h: Dictionary = held.get(s, {"n": 0, "cout": 0.0})
+	h["n"] = int(h["n"]) + n
+	h["cout"] = float(h["cout"]) + cost
+	held[s] = h
+	emp.refresh()
+
+
+func sell(s: String, n: int) -> void:
+	if not held.has(s):
+		return
+	var h: Dictionary = held[s]
+	n = mini(n, int(h["n"]))
+	if n <= 0:
+		return
+	var g := float(price[s]) * n * 0.99
+	var basis := float(h["cout"]) * n / float(h["n"])
+	gains += g - basis
+	h["cout"] = float(h["cout"]) - basis
+	h["n"] = int(h["n"]) - n
+	if int(h["n"]) <= 0:
+		held.erase(s)
+	main.money += g
+	main.book("bourse", g)
+	if pump.has(s):
+		emp.evidence = minf(100.0, float(emp.evidence) + 4.0)
+		main.show_banner("La Commission des opérations de Bourse (SEC) s'intéresse à tes ventes de %s." % STOCKS[s]["nom"])
+	if main.succ != null and gains >= 50000.0:
+		main.succ.unlock("wallstreet")
+	emp.refresh()
+
+
+func buy_tip(s: String) -> void:
+	var cost := 1500.0
+	if main.dirty_cash() < cost:
+		return
+	main.pay_dirty(cost)
+	main.book("corruption", -cost)
+	var up := randf() < 0.75
+	tips[s] = {"jusqu": _day() + 5, "drift": 0.05 if up else -0.05}
+	main._event_dialog("Un tuyau", "Un banquier de LaSalle Street te glisse à l'oreille : « %s va %s dans les jours qui viennent. Vous ne tenez pas ça de moi. »" % [STOCKS[s]["nom"], "s'envoler" if up else "s'écrouler"], [["Merci", func(): pass]])
+
+
+func do_pump(s: String) -> void:
+	if pump.has(s) or main.dirty_cash() < 3000.0:
+		return
+	main.pay_dirty(3000.0)
+	main.book("corruption", -3000.0)
+	pump[s] = {"jusqu": _day() + 4}
+	main.show_banner("Des chroniqueurs financiers bien payés vantent %s. Le cours va grimper… puis s'effondrer : vends à temps !" % STOCKS[s]["nom"])
+
+
+# ------------------------------------------------------------------ immobilier
+
+func prop_index(p: String) -> float:
+	var y := float(_year()) + float(main.cal_date()[1]) / 12.0
+	var idx := 1.0
+	if y < 1940.0:
+		idx = 0.85 + (y - 1930.0) * 0.015
+	else:
+		idx = 1.0 + (y - 1940.0) * 0.035
+	if PROPS[p].get("speculatif", false):
+		if y >= 1946.0:
+			idx *= 1.0 + minf(4.0, (y - 1946.0) * 0.35)
+		else:
+			idx *= 0.9
+	return idx
+
+
+func prop_price(p: String) -> float:
+	return snappedf(float(PROPS[p]["prix"]) * prop_index(p), 100.0)
+
+
+func prop_value(p: String) -> float:
+	return prop_price(p) * 0.95
+
+
+func buy_prop(p: String, dirty: bool) -> void:
+	if props.has(p) or _year() < int(PROPS[p].get("annee", 1900)):
+		return
+	var cost := prop_price(p) * (1.1 if dirty else 1.0)
+	if dirty:
+		if main.dirty_cash() < cost:
+			return
+		main.pay_dirty(cost)
+		emp.evidence = minf(100.0, float(emp.evidence) + cost / 40000.0)
+	else:
+		if main.money < cost:
+			return
+		main.money -= cost
+	main.book("bourse", -cost)
+	props[p] = cost
+	main.show_banner("%s est à toi." % PROPS[p]["nom"])
+	if main.succ != null and props.size() >= 4:
+		main.succ.unlock("proprio")
+	emp.refresh()
+
+
+func sell_prop(p: String) -> void:
+	if not props.has(p):
+		return
+	var g := prop_value(p)
+	gains += g - float(props[p])
+	props.erase(p)
+	main.money += g
+	main.book("bourse", g)
+	if main.succ != null and gains >= 50000.0:
+		main.succ.unlock("wallstreet")
+	emp.refresh()
+
+
+# ------------------------------------------------------------------ l'onglet
+
+func _spark(s: String) -> Control:
+	var ctl := Control.new()
+	ctl.custom_minimum_size = Vector2(120, 28)
+	ctl.draw.connect(_draw_spark.bind(ctl, s))
+	return ctl
+
+
+func _draw_spark(ctl: Control, s: String) -> void:
+	var h: Array = hist.get(s, [])
+	if h.size() < 2:
+		return
+	var lo := 1e9
+	var hi := -1e9
+	for v in h:
+		lo = minf(lo, float(v))
+		hi = maxf(hi, float(v))
+	var span := maxf(0.01, hi - lo)
+	var pts := PackedVector2Array()
+	for i in h.size():
+		pts.append(Vector2(i * 120.0 / (h.size() - 1), 26.0 - (float(h[i]) - lo) / span * 24.0))
+	var col := GREEN if float(h[h.size() - 1]) >= float(h[0]) else RED
+	ctl.draw_polyline(pts, col, 1.5)
+
+
+func tab(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("📈 La Bourse de Chicago", 20, GOLD))
+	c.add_child(main._wrap("Les cours bougent chaque jour et suivent l'histoire : la guerre fait monter l'armement, la télévision fait exploser la radio, les autoroutes tuent le chemin de fer… Dividendes tous les 10 jours (1,2 %%). Payer via un prête-nom avec de l'argent sale coûte 10 %% de plus, mais la revente rapporte de l'argent propre. Portefeuille et immeubles : %s · plus-values réalisées : %s." % [main._usd(value()), main._usd(gains)], 12, MUTED))
+	for s in STOCKS:
+		if not listed(s):
+			continue
+		var ss: String = s
+		var p := float(price[s])
+		var h: Array = hist[s]
+		var ch := (p / float(h[0]) - 1.0) * 100.0 if h.size() > 0 else 0.0
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 6)
+		r.add_child(main._fixed(main._lbl(String(STOCKS[s]["nom"]), 13, CREAM), 250))
+		r.add_child(main._fixed(main._lbl("%s  %+.0f %%" % [main._usd(p), ch], 13, GREEN if ch >= 0.0 else RED), 120))
+		r.add_child(_spark(s))
+		var nh := int(held.get(s, {"n": 0})["n"])
+		r.add_child(main._fixed(main._lbl("%d act." % nh, 12, GOLD if nh > 0 else MUTED), 70))
+		for n in [10, 100, 1000]:
+			var nn: int = n
+			var b = main._btn("+%d" % n, func(): buy(ss, nn, false), 11)
+			b.disabled = main.money < p * n
+			b.tooltip_text = "Acheter %d actions (argent propre) : %s" % [n, main._usd(p * n)]
+			r.add_child(b)
+		var bd = main._btn("+100 sale", func(): buy(ss, 100, true), 11)
+		bd.disabled = main.dirty_cash() < p * 110.0
+		r.add_child(bd)
+		var bs = main._btn("Tout vendre", func(): sell(ss, 1000000), 11)
+		bs.disabled = nh <= 0
+		r.add_child(bs)
+		var bt = main._btn("Tuyau 1 500 $", func(): buy_tip(ss), 11)
+		bt.disabled = main.dirty_cash() < 1500.0 or tips.has(s)
+		r.add_child(bt)
+		if main.jrn != null and main.jrn.paper:
+			var bp = main._btn("Faire monter (3 000 $)", func(): do_pump(ss), 11)
+			bp.disabled = main.dirty_cash() < 3000.0 or pump.has(s)
+			bp.tooltip_text = "Ton journal et quelques chroniqueurs vantent l'action 4 jours, puis elle s'effondre. Vendre pendant la hausse attire la SEC."
+			r.add_child(bp)
+		c.add_child(r)
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🏢 Immobilier", 18, GOLD))
+	c.add_child(main._wrap("Des loyers propres chaque jour, et des murs qui prennent de la valeur avec le boom d'après-guerre. Revente à 95 % de la valeur du moment.", 12, MUTED))
+	for p2 in PROPS:
+		var pp: String = p2
+		var d: Dictionary = PROPS[p2]
+		var r2 := HBoxContainer.new()
+		r2.add_theme_constant_override("separation", 8)
+		r2.add_child(main._fixed(main._lbl(("✓ " if props.has(p2) else "") + String(d["nom"]), 13, GREEN if props.has(p2) else CREAM), 380))
+		r2.add_child(main._fixed(main._lbl(("loyer %s/j" % main._usd(float(d["loyer"]) * main.era_price_mult())) if float(d["loyer"]) > 0.0 else "spéculatif", 12, MUTED), 120))
+		if props.has(p2):
+			r2.add_child(main._lbl("valeur %s (payé %s)" % [main._usd(prop_value(p2)), main._usd(float(props[p2]))], 12, GREEN if prop_value(p2) >= float(props[p2]) else RED))
+			r2.add_child(main._btn("Vendre", func(): sell_prop(pp), 12))
+		elif _year() < int(d.get("annee", 1900)):
+			r2.add_child(main._lbl("🔒 dès %d" % int(d["annee"]), 12, MUTED))
+		else:
+			var pr := prop_price(p2)
+			var b1 = main._btn("Acheter %s" % main._usd(pr), func(): buy_prop(pp, false), 12)
+			b1.disabled = main.money < pr
+			r2.add_child(b1)
+			var b2 = main._btn("Prête-nom (sale) %s" % main._usd(pr * 1.1), func(): buy_prop(pp, true), 12)
+			b2.disabled = main.dirty_cash() < pr * 1.1
+			r2.add_child(b2)
+		c.add_child(r2)
+		c.add_child(main._wrap("      " + String(d["info"]), 11, MUTED))
+
+
+func save_data() -> Dictionary:
+	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "gains": gains}
+
+
+func load_data(d: Dictionary) -> void:
+	var pr = d.get("price", {})
+	if typeof(pr) == TYPE_DICTIONARY:
+		for s in pr:
+			if STOCKS.has(String(s)):
+				price[String(s)] = float(pr[s])
+	var hs = d.get("hist", {})
+	if typeof(hs) == TYPE_DICTIONARY:
+		for s2 in hs:
+			if STOCKS.has(String(s2)) and typeof(hs[s2]) == TYPE_ARRAY:
+				hist[String(s2)] = hs[s2]
+	held = {}
+	var hd = d.get("held", {})
+	if typeof(hd) == TYPE_DICTIONARY:
+		for s3 in hd:
+			if STOCKS.has(String(s3)):
+				held[String(s3)] = {"n": int(hd[s3].get("n", 0)), "cout": float(hd[s3].get("cout", 0.0))}
+	props = {}
+	var pp = d.get("props", {})
+	if typeof(pp) == TYPE_DICTIONARY:
+		for p in pp:
+			if PROPS.has(String(p)):
+				props[String(p)] = float(pp[p])
+	tips = d.get("tips", {}) if typeof(d.get("tips", {})) == TYPE_DICTIONARY else {}
+	pump = d.get("pump", {}) if typeof(d.get("pump", {})) == TYPE_DICTIONARY else {}
+	crashes = []
+	for cy in d.get("crashes", []):
+		crashes.append(int(cy))
+	gains = float(d.get("gains", 0.0))

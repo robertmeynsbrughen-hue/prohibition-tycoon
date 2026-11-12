@@ -5126,7 +5126,7 @@ func focus_speakeasy(k: String) -> void:
 	var sx: float = speak_sites[k]["x"]
 	cam_bounds = Rect2(sx - 40.0, -14.0, 80.0, 30.0)
 	cam_pivot.position = Vector3(sx, 0, -4)
-	show_banner("%s, ton speakeasy de %s." % [speak_sites[k]["name"], ED.DISTRICTS[k]["nom"]])
+	show_banner("%s, ton %s de %s." % [speak_sites[k]["name"], empire.bar_word(k), ED.DISTRICTS[k]["nom"]])
 
 
 func cycle_speakeasy() -> void:
@@ -8265,7 +8265,7 @@ func _office_ads(box: VBoxContainer) -> void:
 
 const LEDGER_NAMES := {
 	"bar": "Bar (verres et pourboires)", "salon": "Salon Rouge", "tripot": "Tripot", "casino": "Casino du sous-sol", "cabaret": "Cabaret (paris)",
-	"racket": "Racket des quartiers", "speakeasies": "Speakeasies", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
+	"racket": "Racket des quartiers", "speakeasies": "Speakeasies et bars", "braquages": "Braquages", "affaires": "Affaires (casinos, courses, syndicat, mairie)",
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
 	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",

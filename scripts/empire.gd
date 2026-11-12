@@ -901,7 +901,7 @@ func act_speakeasy(k: String) -> void:
 	districts[k]["speakeasy"] = true
 	add_xp("speakeasy")
 	main.refresh_speakeasy_sites()
-	main.show_banner("Un nouveau speakeasy ouvre à %s ! Il écoule chaque jour des bouteilles de l'entrepôt (ou du bar). Bouton « Speakeasies » en bas pour aller le voir." % E.DISTRICTS[k]["nom"])
+	main.show_banner("Un nouveau speakeasy ouvre à %s ! Il écoule chaque jour des bouteilles de l'entrepôt (ou du bar). Bouton « Aller voir » sur la carte pour le visiter." % E.DISTRICTS[k]["nom"])
 	_log("Speakeasy ouvert à %s." % E.DISTRICTS[k]["nom"])
 	refresh()
 
@@ -1886,7 +1886,7 @@ func _speakeasies_day() -> float:
 			if speak_lvl(k, "prestige") >= 2:
 				main.reputation = minf(1.5, float(main.reputation) + 0.004)
 		if sold < demand:
-			_log("Rupture au speakeasy de %s : %d / %d bouteilles vendues." % [E.DISTRICTS[k]["nom"], sold, demand])
+			_log("Rupture au %s de %s : %d / %d bouteilles vendues." % [bar_word(k), E.DISTRICTS[k]["nom"], sold, demand])
 		# 2) réapprovisionnement jusqu'aux quantités voulues
 		var load := {}
 		var taken := 0
@@ -1975,7 +1975,7 @@ func speak_delivered(k: String, bottles: int, load := {}) -> float:
 	for sp in load:
 		stock[sp] = int(stock.get(sp, 0)) + int(load[sp])
 	if city_of(k) == "chicago":
-		main.show_banner("Livraison arrivée au speakeasy de %s : %d bouteilles en stock." % [E.DISTRICTS[k]["nom"], bottles])
+		main.show_banner("Livraison arrivée au %s de %s : %d bouteilles en stock." % [bar_word(k), E.DISTRICTS[k]["nom"], bottles])
 	return 0.0
 
 
@@ -2001,7 +2001,7 @@ func _speak_stock_panel(side: VBoxContainer, k: String) -> void:
 	var tot := 0
 	for sp in stock:
 		tot += int(stock[sp])
-	side.add_child(main._lbl("Stock du speakeasy : %d bouteilles · ventes ~%d / jour" % [tot, speak_need(k)], 13, GOLD))
+	side.add_child(main._lbl("Stock du " + bar_word(k) + " : %d bouteilles · ventes ~%d / jour" % [tot, speak_need(k)], 13, GOLD))
 	for sp2 in D.SPIRITS:
 		var s2: String = sp2
 		var kk: String = k
@@ -3728,6 +3728,9 @@ func _tab_map(c: VBoxContainer) -> void:
 		tb.toggle_mode = true
 		tb.button_pressed = city == cid
 		tabs.add_child(tb)
+	if not main.speak_sites.is_empty():
+		var vb = main._btn("🍸 Voir mes bars ▸", func(): _cycle_bars(), 15)
+		tabs.add_child(vb)
 	if not E.DISTRICTS.has(sel) or city_of(sel) != city:
 		sel = String(E.CITIES[city]["home"])
 	var row := HBoxContainer.new()
@@ -4040,7 +4043,6 @@ func _district_panel(side: VBoxContainer) -> void:
 			b3.disabled = men_at(k).is_empty()
 			side.add_child(b3)
 			if districts[k]["speakeasy"]:
-				side.add_child(main._btn("Aller voir le speakeasy (3D)", func(): _visit(k), 14))
 				_bar_status(side, k)
 				_speak_up_panel(side, k)
 				_speak_stock_panel(side, k)
@@ -4078,8 +4080,15 @@ func _district_panel(side: VBoxContainer) -> void:
 		side.add_child(main._wrap("Aucun homme libre : recrute-en ou libère-en dans l'onglet Hommes de main.", 12, RED, 260))
 
 
+func bar_word(k: String) -> String:
+	# un speakeasy devient un « bar » dès qu'on a payé sa licence
+	return "bar" if is_legal_bar(k) else "speakeasy"
+
+
 func _bar_status(side: VBoxContainer, k: String) -> void:
 	# statut juridique du bar : speakeasy clandestin ou bar légal (licence municipale après l'abrogation)
+	if main.speak_sites.has(k):
+		side.add_child(main._btn("🍸 Aller voir le %s (3D)" % bar_word(k), func(): _visit(k), 14))
 	if is_legal_bar(k):
 		var host := bar_hostile(k)
 		if host != "":
@@ -4399,6 +4408,11 @@ func show_msg(t: String) -> void:
 	# le dernier message s'affiche aussi en bas de la fenêtre de la Famille
 	if ui.has("msg"):
 		ui["msg"].text = t
+
+
+func _cycle_bars() -> void:
+	close()
+	main.cycle_speakeasy()
 
 
 func _visit(k: String) -> void:

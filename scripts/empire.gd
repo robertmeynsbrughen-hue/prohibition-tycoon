@@ -2888,7 +2888,7 @@ func _offer_truck() -> void:
 		return
 	var r: String = alive[randi() % alive.size()]
 	var era: float = main.era_price_mult()
-	var kinds := ["whisky", "sucre", "argent"]
+	var kinds := ["whisky", "sucre", "argent", "cigarettes"]
 	var kind: String = kinds[randi() % kinds.size()]
 	var amount := 0
 	var txt: String = ""
@@ -2899,6 +2899,9 @@ func _offer_truck() -> void:
 		"sucre":
 			amount = randi_range(6, 14)
 			txt = "%d sacs de sucre et de maïs" % amount
+		"cigarettes":
+			amount = randi_range(40, 120)
+			txt = "%d cartouches de cigarettes de contrebande" % amount
 		_:
 			amount = int(randf_range(150.0, 400.0) * era)
 			txt = "la recette de la semaine (%s)" % main._usd(amount)
@@ -2906,6 +2909,21 @@ func _offer_truck() -> void:
 	offer = {"rival": r, "kind": kind, "amount": amount, "txt": txt, "guards": guards, "until": float(main.game_min) + 150.0}
 	_show_offer()
 	main.play_sfx("horn", -6.0)
+
+
+func _stolen_cigs(n: int) -> String:
+	# cartouches volées : à l'entrepôt (vendues au détail chez Joe's et au Salon Rouge), sinon revendues tout de suite à un receleur
+	var cg = main.coups
+	var unit := maxf(float(cg.cig_value), 1.6 * float(main.era_price_mult()))
+	if main.warehouse_owned:
+		cg.cig_value = (float(cg.cig_value) * int(cg.cig_stock) + unit * n) / float(int(cg.cig_stock) + n)
+		cg.cig_stock = int(cg.cig_stock) + n
+		return "%d cartouches de cigarettes (à l'entrepôt)" % n
+	var g := unit * n * 0.6
+	main.money += g
+	main.book("contrebande", g)
+	dirty_income(g)
+	return "%d cartouches revendues à un receleur (%s)" % [n, main._usd(g)]
 
 
 func _heist_chance(n: int) -> float:
@@ -3112,6 +3130,8 @@ func _heist_result() -> void:
 				main.raw[loc]["sucre"] = int(main.raw[loc].get("sucre", 0)) + amount
 				main.raw[loc]["mais"] = int(main.raw[loc].get("mais", 0)) + int(amount / 2)
 				got = "%d sacs de sucre et %d de maïs (%s)" % [amount, int(amount / 2), "à l'entrepôt" if main.warehouse_owned else "au sous-sol"]
+			"cigarettes":
+				got = _stolen_cigs(amount)
 			_:
 				main.money += amount
 				main.book("braquages", float(amount))
@@ -3132,7 +3152,9 @@ func _heist_result() -> void:
 		add_xp("attaque_subie")
 		if randf() < 0.5 and String(o["kind"]) != "argent":
 			var part := int(int(o["amount"]) / 3)
-			if String(o["kind"]) == "whisky":
+			if String(o["kind"]) == "cigarettes":
+				_stolen_cigs(part)
+			elif String(o["kind"]) == "whisky":
 				if main.warehouse_owned:
 					main.wh_bottles["whisky"] = int(main.wh_bottles["whisky"]) + part
 				else:

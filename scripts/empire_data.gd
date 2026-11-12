@@ -277,6 +277,14 @@ const EQUIP := {
 	"bar_a2":   { "auto": true,"nom": "BAR M1918A2",             "slot": "arme", "prix": 320.0, "combat": 11, "annee": [1941, 1, 1], "info": "Le fusil-mitrailleur de l'escouade, avec bipied."},
 	"casque":   {"nom": "Casque M1 et gilet de toile", "slot": "protection", "prix": 120.0, "protection": 0.55, "annee": [1941, 9, 1], "info": "L'équipement du GI, revendu au marché noir."},
 	"flak":     {"nom": "Gilet pare-éclats M1 (« flak »)", "slot": "protection", "prix": 260.0, "protection": 0.75, "annee": [1943, 6, 1], "info": "Plaques d'acier au manganèse cousues dans la toile : conçu pour les équipages de bombardiers."},
+	# années 60
+	"python":     {"nom": "Colt Python .357", "slot": "arme", "prix": 110.0, "combat": 4, "annee": [1958, 1, 1], "info": "Le « Rolls-Royce des revolvers » : canon ventilé, précision d'horloger."},
+	"model29":    {"nom": "Smith & Wesson Model 29 (.44 Magnum)", "slot": "arme", "prix": 140.0, "combat": 5, "annee": [1960, 1, 1], "info": "Le revolver le plus puissant du monde, dit-on. Il fait taire tout le monde."},
+	"hs22":       {"nom": "High Standard .22 à silencieux intégré", "slot": "arme", "prix": 260.0, "combat": 5, "annee": [1962, 1, 1], "info": "L'arme des agents de la CIA… qui en ont égaré quelques-unes."},
+	"ithaca":     {"nom": "Fusil à pompe Ithaca 37", "slot": "arme", "prix": 130.0, "combat": 6, "annee": [1960, 6, 1], "info": "Celui des polices et des gardes de banque : éjection par le dessous, fiable par tous les temps."},
+	"m14":        {"nom": "Fusil M14", "slot": "arme", "prix": 300.0, "combat": 9, "annee": [1961, 1, 1], "info": "Le nouveau fusil de l'armée : 20 coups de 7,62 mm. Quelques caisses ont disparu d'un dépôt de la Garde nationale."},
+	"m16":        {"nom": "Fusil d'assaut AR-15 / M16", "slot": "arme", "prix": 520.0, "combat": 12, "auto": true, "annee": [1964, 6, 1], "info": "Noir, léger, en plastique et en aluminium : l'arme du Vietnam. Le FBI la traque comme une bombe."},
+	"gilet60":    {"nom": "Gilet pare-balles de police (nylon balistique)", "slot": "protection", "prix": 320.0, "protection": 0.7, "annee": [1965, 1, 1], "info": "Des couches de nylon tissé : arrête une balle de revolver. Volé dans un commissariat."},
 	# après-guerre et années 50
 	"model10":    {"nom": "Smith & Wesson Model 10", "slot": "arme", "prix": 60.0, "combat": 3, "annee": [1946, 1, 1], "info": "Le revolver de toutes les polices d'Amérique : facile à trouver, difficile à tracer."},
 	"detective":  {"nom": "Colt Detective Special", "slot": "arme", "prix": 70.0, "combat": 3, "annee": [1946, 6, 1], "info": "Canon court de 2 pouces : il disparaît dans une poche de veston."},

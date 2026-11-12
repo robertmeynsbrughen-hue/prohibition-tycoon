@@ -389,6 +389,7 @@ const TRACKS := {
 	"blues":  {"nom": "« Lake Shore Blues » — blues lent", "de": 1930, "a": 1970},
 	"swing":  {"nom": "« State Street Swing » — big band", "de": 1936, "a": 1970},
 	"boogie": {"nom": "« Rationing Boogie » — boogie-woogie", "de": 1940, "a": 1970},
+	"twist":  {"nom": "« West Side Twist » — twist", "de": 1960, "a": 1970},
 }
 var tracks := {}
 var current := ""
@@ -400,6 +401,7 @@ func _gen_tracks() -> void:
 	tracks["blues"] = _wav(_blues())
 	tracks["swing"] = _wav(_swing())
 	tracks["boogie"] = _wav(_boogie())
+	tracks["twist"] = _wav(_twist())
 
 
 func set_year(y: int) -> void:
@@ -544,6 +546,34 @@ func _boogie() -> PackedFloat32Array:
 		if rng.randf() < 0.5:
 			for tr in 6:
 				_tone(b, t0 + 2 * beat + tr * beat / 6.0, beat / 6.0, _midi(float(root + 24 + (7 if tr % 2 == 0 else 10))), 0.05, 8.0, [1.0, 0.3])
+	_crackle(b)
+	_normalize(b, 0.8)
+	return b
+
+
+func _twist() -> PackedFloat32Array:
+	# twist des années 60 : batterie appuyée, basse sautillante, guitare en accords et orgue
+	var beat := 60.0 / 160.0
+	var prog := [48, 48, 53, 53, 55, 53, 48, 55, 48, 48, 53, 53, 55, 53, 48, 48]     # do, fa, sol
+	var b := _buf(prog.size() * 4 * beat)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1961
+	for bar in prog.size():
+		var root: int = prog[bar]
+		var t0 := bar * 4 * beat
+		for e in 8:
+			var at := t0 + e * beat * 0.5
+			var n := root - 12 + [0, 0, 7, 7, 9, 9, 7, 4][e]
+			_tone(b, at, beat * 0.4, _midi(float(n)), 0.22, 6.0, [1.0, 0.6, 0.2])
+		for hit in 4:
+			_noise(b, t0 + hit * beat, 0.08, 0.05 if hit % 2 == 1 else 0.03, 25.0, 0.9)
+			for k in 2:
+				_noise(b, t0 + hit * beat + k * beat * 0.5, 0.03, 0.015, 60.0, 1.0)
+			for nn in [0, 4, 7]:
+				_tone(b, t0 + hit * beat + beat * 0.5, beat * 0.22, _midi(float(root + 12 + nn)), 0.035, 9.0, [1.0, 0.5, 0.3, 0.2])
+		if rng.randf() < 0.6:
+			for o in 4:
+				_tone(b, t0 + o * beat, beat * 0.9, _midi(float(root + 24 + [0, 4, 7, 12][o])), 0.03, 1.5, [1.0, 0.0, 0.5, 0.0, 0.3])
 	_crackle(b)
 	_normalize(b, 0.8)
 	return b

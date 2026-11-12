@@ -74,7 +74,7 @@ func buy(id: String) -> void:
 	main.play_sfx("cash", -6.0)
 	var d: Dictionary = F.ACTIVITIES[id]
 	main.show_banner("Nouvelle affaire : %s (+%s par jour)." % [d["nom"], main._usd(daily(id))])
-	if String(d.get("commission", "")) == "contre" and main.dyn != null and String(main.dyn.commission) == "membre":
+	if String(d.get("commission", "")) == "contre" and main.dyn != null and String(main.dyn.commission) == "membre" and not bool(main.dyn.chef):
 		main.dyn.strikes = int(main.dyn.strikes) + 1
 		main.headline("LA COMMISSION DÉSAPPROUVE", "Les autres familles n'aiment pas la drogue : elle attire les fédéraux sur tout le monde. Un avertissement est inscrit à ton nom.")
 	emp.refresh()

@@ -647,3 +647,8 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
   - **La Havane** (20 000 $, acte 6, à partir de 1953) : arcades coloniales, Malecón, phare du Morro, voitures américaines des années 50. La ville est perdue à la révolution de janvier 1959.
 - **Ouvrir une ville se paie en argent sale.**
 
+
+### Prendre la tête de la Commission
+- Une fois membre, tu peux acheter la présidence du conseil pour 15 000 $ en argent sale (Boss → Famille & Commission).
+- Tu ne peux plus être exclu, tes avertissements sont effacés, et attaquer un membre sans feu vert (ou lancer la drogue) ne compte plus comme infraction.
+- En échange : dossier de Kane +20 et pression policière +25 tout de suite, puis +0,3 et +1,5 chaque jour.

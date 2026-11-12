@@ -33,6 +33,8 @@ var strikes := 0
 var green_light := {}           # rival -> jour limite du feu vert
 var next_meeting := 0
 var commission_bonus_until := 0
+var chef := false               # le boss préside la Commission : plus d'exclusion possible, mais Kane et la police s'acharnent
+const CHEF_PRIX := 15000.0
 var jury_bonus := 0.0
 # la respectabilité
 var retired := false
@@ -228,6 +230,27 @@ func _commission_day() -> void:
 		main.book("affaires", 80.0 * _era())
 	for r in members():
 		emp.rivals[r]["rancune"] = maxf(0.0, float(emp.rivals[r].get("rancune", 0.0)) - 3.0)
+	if chef:
+		# le patron de la pègre est l'homme le plus surveillé du pays
+		emp.evidence = minf(100.0, float(emp.evidence) + 0.3)
+		main.heat = minf(100.0, float(main.heat) + 1.5)
+
+
+func take_chair() -> void:
+	if commission != "membre" or chef:
+		return
+	if main.dirty_cash() < CHEF_PRIX:
+		main.show_banner("Il faut %s en argent sale pour acheter les voix du conseil." % main._usd(CHEF_PRIX))
+		return
+	main.pay_dirty(CHEF_PRIX)
+	main.book("corruption", -CHEF_PRIX)
+	chef = true
+	strikes = 0
+	emp.evidence = minf(100.0, float(emp.evidence) + 20.0)
+	main.heat = minf(100.0, float(main.heat) + 25.0)
+	main.headline("UN NOUVEAU « CAPO DI TUTTI CAPI » ?", "D'après nos sources, le patron de Joe's aurait pris la présidence du conseil secret de la pègre. L'agent Kane aurait aussitôt réclamé des effectifs supplémentaires.")
+	main._event_dialog("Le chef de la Commission", "Les voix sont achetées : tu présides désormais la table. Plus personne ne peut t'exclure, et tes avertissements sont effacés.\n\nMais tous les regards sont sur toi : le dossier de Kane grimpe (+20, puis un peu chaque jour) et la police te met la pression (+25, puis chaque jour).", [["Je suis la Commission", func(): pass]])
+	emp.refresh()
 
 
 func join_commission() -> void:
@@ -305,6 +328,9 @@ func attack_check(r: String) -> void:
 	if commission != "membre" or not members().has(r):
 		return
 	if int(green_light.get(r, -1)) >= int(main.day):
+		return
+	if chef:
+		main.show_banner("Tu présides la Commission : personne n'ose te reprocher l'attaque contre %s." % E.RIVALS[r]["nom"])
 		return
 	strikes += 1
 	if strikes >= 2:
@@ -400,7 +426,15 @@ func tab(c: VBoxContainer) -> void:
 		"exclu":
 			c.add_child(main._wrap("Exclu et condamné par la Commission : toutes les familles membres veulent ta peau.", 13, RED))
 		"membre", "invite":
-			c.add_child(main._wrap("Tu sièges au conseil. Prochaine réunion : jour %d (cotisation %s). Avertissements : %d / 2. Pour attaquer un membre, demande d'abord le feu vert." % [next_meeting, main._usd(300.0 * _era()), strikes], 13, CREAM))
+			if chef:
+				c.add_child(main._wrap("👑 Tu présides la Commission. Personne ne peut t'exclure ni te donner d'avertissement. En échange, le dossier de Kane et la pression policière montent chaque jour. Prochaine réunion : jour %d (cotisation %s)." % [next_meeting, main._usd(300.0 * _era())], 13, GOLD))
+			else:
+				c.add_child(main._wrap("Tu sièges au conseil. Prochaine réunion : jour %d (cotisation %s). Avertissements : %d / 2. Pour attaquer un membre, demande d'abord le feu vert." % [next_meeting, main._usd(300.0 * _era()), strikes], 13, CREAM))
+				if commission == "membre":
+					var cb = main._btn("Prendre la tête de la Commission · %s (argent sale)" % main._usd(CHEF_PRIX), take_chair, 13)
+					cb.disabled = main.dirty_cash() < CHEF_PRIX
+					c.add_child(cb)
+					c.add_child(main._wrap("Plus d'exclusion possible, avertissements effacés. Mais le dossier de Kane (+20) et la pression policière (+25) montent tout de suite, puis un peu chaque jour.", 12, RED))
 			for r2 in members():
 				var r3: String = r2
 				if int(green_light.get(r2, -1)) >= int(main.day):
@@ -419,7 +453,7 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
-		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired}
+		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef}
 
 
 func load_data(d: Dictionary) -> void:
@@ -442,6 +476,7 @@ func load_data(d: Dictionary) -> void:
 	commission_bonus_until = int(d.get("bonus_until", 0))
 	jury_bonus = float(d.get("jury", 0.0))
 	retired = bool(d.get("retired", false))
+	chef = bool(d.get("chef", false))
 
 
 func on_day() -> String:

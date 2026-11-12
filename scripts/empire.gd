@@ -1821,12 +1821,14 @@ func _rivals_day() -> void:
 	for r in _alive_rivals():
 		var rd: Dictionary = rivals[r]
 		var base := float(E.RIVALS[r]["men"])
-		rd["men"] = minf(base * 1.5, float(rd["men"]) + 0.35)
-		if float(rd["men"]) <= 0.5 and _rival_districts(r).is_empty():
+		# une famille qui n'a plus un seul quartier dans sa ville est finie : ses hommes désertent ou passent chez toi
+		if _rival_districts(r).is_empty() and city_open(rival_city(r)):
 			rd["alive"] = false
+			rd["men"] = 0.0
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
-			main.show_banner("%s est anéanti : ses derniers hommes ont quitté la ville." % E.RIVALS[r]["nom"])
+			main.headline("%s EST TOMBÉE" % String(E.RIVALS[r]["nom"]).to_upper(), "Sans un seul quartier à elle, la famille de %s s'est effondrée : ses derniers hommes ont quitté la ville ou demandé à travailler pour toi." % E.RIVALS[r]["boss"])
 			continue
+		rd["men"] = minf(base * 1.5, float(rd["men"]) + 0.35)
 		var rcity := rival_city(r)
 		var ally_t: String = pol.ally_target(r)
 		if ally_t != "" and rivals.has(ally_t) and rivals[ally_t]["alive"] and rival_city(ally_t) == rcity and randf() < 0.5:

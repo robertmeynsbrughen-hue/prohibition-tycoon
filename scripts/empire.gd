@@ -3788,7 +3788,7 @@ const FAM_CATS := [
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
 	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["suisse", "Suisse : compte, or & manoir"], ["zurich", "Fortune suisse"], ["menaces", "Fisc, FBI & rivaux"]]],
-	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
+	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["armes", "Trafic d'armes"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
 var fam_last := {}
@@ -3897,6 +3897,8 @@ func refresh() -> void:
 			main.apg.tab(c)
 		"zurich":
 			main.zur.tab(c)
+		"armes":
+			main.armes.tab(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)
 		"presse":

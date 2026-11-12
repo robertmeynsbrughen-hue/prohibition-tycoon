@@ -760,3 +760,7 @@ Tout se paie en francs suisses, depuis le compte numéroté.
 - **Casinos européens** (Campione dès 1946, Monte-Carlo dès 1950) et **hôtels de la Riviera** : revenus quotidiens en CHF et prestige.
 - **Le Rosey** : l'héritier gagne 5 points de formation et +5 de respectabilité.
 - **Retraite dorée** : fin de partie « suisse », avec la villa, 2 millions de CHF et aucun procès en cours.
+
+## Trafic d'armes (Famille → Finances → Trafic d'armes)
+- **Surplus de l'armée (mi-1945 à 1950)** : trois lots tous les 8 jours, à 25 à 45 % du prix, livrés dans l'armurerie. On s'en sert pour équiper ses hommes ou on les revend au marché noir à 75 % du prix. La police militaire (CID) enquête parfois.
+- **Armes pour Cuba (mi-1953 à 1958, depuis La Nouvelle-Orléans ou La Havane)** : livraisons aux rebelles (170 % de la valeur, une cargaison sur six saisie) ou au gouvernement Batista (125 %, peu de risque). En janvier 1959, avoir surtout armé les rebelles permet de garder La Havane et vaut 250 000 CHF. Avoir armé Batista, ou personne, fait tout perdre là-bas : quartiers, casino, maison close et hommes.

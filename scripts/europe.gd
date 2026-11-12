@@ -15,6 +15,7 @@ const DESTS := {
 	"naples":    {"nom": "Naples (administration militaire alliée)", "de": 1943.75, "mp": 0.25, "cut": 0.2, "cut_by": "la Camorra", "mult": 1.0},
 	"marseille": {"nom": "Marseille (port de débarquement)", "de": 1944.65, "mp": 0.22, "cut": 0.1, "cut_by": "le milieu marseillais", "mult": 0.9},
 	"breme":     {"nom": "Brême (zone d'occupation américaine)", "de": 1945.4, "mp": 0.3, "cut": 0.0, "cut_by": "", "mult": 1.25},
+	"berlin":    {"nom": "Berlin (secteur américain)", "de": 1945.5, "a": 1948.47, "mp": 0.28, "cut": 0.0, "cut_by": "", "mult": 1.6},
 }
 # prix d'achat d'un lot aux États-Unis, prix de vente du lot en Europe
 const GOODS := {
@@ -94,7 +95,7 @@ func rate() -> float:
 
 
 func dest_open(d: String) -> bool:
-	return _ydec() >= float(DESTS[d]["de"])
+	return _ydec() >= float(DESTS[d]["de"]) and _ydec() < float(DESTS[d].get("a", 9999.0))
 
 
 func good_open(g: String) -> bool:
@@ -338,7 +339,10 @@ func _arrive(p: Dictionary) -> String:
 		v *= 1.0 - float(d["cut"])
 		cut_txt = " (après la part de %s)" % d["cut_by"]
 	earned += v
-	if String(p["mode"]) == "chf":
+	if String(p["mode"]) == "rm" and String(p["dest"]) == "berlin" and main.berlin != null and not bool(main.berlin.reform_done):
+		main.berlin.add_rm(v)
+		main.show_banner("Colis vendu à Berlin : %d Reichsmarks de plus dans la valise. Attention à la réforme monétaire…" % int(v * 10.0))
+	elif String(p["mode"]) == "chf":
 		chf += v * rate()
 		main.show_banner("Colis vendu à %s%s : %s CHF versés sur ton compte à Zurich." % [town, cut_txt, _chf(v * rate())])
 	else:
@@ -776,6 +780,8 @@ func tab_europe(c: VBoxContainer) -> void:
 			rm.add_child(main._lbl("Paiement :", 13, CREAM))
 			rm.add_child(main._btn(("✓ " if sel_mode == "chf" else "") + "sur le compte suisse (CHF)", func(): set_sel("mode", "chf"), 12))
 			rm.add_child(main._btn(("✓ " if sel_mode == "usd" else "") + "en dollars liquides (sale, −8 %)", func(): set_sel("mode", "usd"), 12))
+			if sel_dest == "berlin":
+				rm.add_child(main._btn(("✓ " if sel_mode == "rm" else "") + "en Reichsmarks (Berlin, voir l'onglet Berlin)", func(): set_sel("mode", "rm"), 12))
 			var lots := 0
 			for g3 in sel_goods:
 				if GOODS.has(g3):

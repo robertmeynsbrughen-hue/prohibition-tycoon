@@ -771,3 +771,10 @@ Un hydravion transatlantique à 650 000 CHF, avec 250 CHF d'entretien par jour.
 - L'or revient en 2 jours, sans fret, avec 6 % de risque de saisie.
 - La contrebande part pour l'Europe dans sa soute : 2 jours, 300 $, 8 % de fouille, sans le sergent de l'armée et même après 1949.
 - On le voit survoler la carte de Chicago.
+
+## Berlin (Famille → Investissements → Berlin)
+- **Marché noir (été 1945 à juin 1948)** : Berlin devient une destination des colis, et on peut s'y faire payer en Reichsmarks. Le 20 juin 1948, la réforme monétaire ne laisse que 6,5 % des Reichsmarks. Pour s'en protéger, on peut changer au marché noir (−45 %), acheter des immeubles (qui rapportent ensuite des loyers en DM) ou acheter un tuyau à l'OMGUS pour connaître la date.
+- **Pont aérien (juin 1948 à mai 1949)** : avec le Clipper, un vol tous les 2 jours (6 000 à 9 000 $). L'US Air Force contrôle un vol sur sept environ ; payer les contrôleurs réduit le risque à 5 %.
+- **Rideau de fer (dès 1949)** : contrebande vers l'Est (Leica, montres, café, jazz). La Vopo fouille environ une voiture sur huit ; acheter un garde réduit le risque.
+- **Secrets (dès 1950)** : de vrais documents à vendre à la CIA (Kane freiné) ou au KGB (FBI aux trousses), et de faux dossiers fabriqués à Zurich.
+- **Tunnels sous le Mur (dès août 1961)** : de la respectabilité et une presse héroïque.

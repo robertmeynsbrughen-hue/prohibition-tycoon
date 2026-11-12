@@ -507,6 +507,8 @@ func respect() -> int:
 		s += float(main.pres.respect_bonus())
 	if main.zur != null:
 		s += float(main.zur.respect_bonus())
+	if main.berlin != null:
+		s += float(main.berlin.respect_bonus())
 	if married():
 		s += 5.0
 	if not heir().is_empty():

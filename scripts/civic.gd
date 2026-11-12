@@ -359,16 +359,30 @@ func _holidays_day() -> void:
 	if main.day >= holiday_until and holiday != "":
 		holiday = ""
 		_deco_off()
+	# un saut dans le temps (menu dev, chargement d'une vieille partie) ne déclenche aucune fête
+	if now < last_cal or now - last_cal > 31:
+		last_cal = now
+		return
+	# une seule fête à la fois : la plus récente tombée depuis hier (Noël et le réveillon peuvent tomber dans la même semaine)
 	var y0 := int(main.cal_date()[0])
+	var best := {}
+	var best_d := -1
 	for h in HOLIDAYS:
 		for y in [y0 - 1, y0]:
 			var hd := int(main.days_from_date(int(y), int(h["date"][0]), int(h["date"][1])))
-			if hd > last_cal and hd <= now:
-				_start_holiday(h)
+			if hd > last_cal and hd <= now and hd > best_d:
+				best = h
+				best_d = hd
+	if not best.is_empty() and String(best["id"]) != holiday:
+		_start_holiday(best)
 	last_cal = now
 
 
 func _start_holiday(h: Dictionary) -> void:
+	# retire l'effet de la fête précédente s'il court encore
+	for m in main.mods.duplicate():
+		if typeof(m) == TYPE_DICTIONARY and String(m.get("titre", "")).begins_with("Fête : "):
+			main.mods.erase(m)
 	holiday = String(h["id"])
 	holiday_until = int(main.day) + int(h["jours"])
 	main.mods.append({"titre": "Fête : %s" % h["nom"], "until": holiday_until, "effets": HOLIDAY_FX.duplicate()})

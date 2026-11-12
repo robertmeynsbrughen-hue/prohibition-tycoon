@@ -253,6 +253,8 @@ func on_day() -> String:
 				var free: int = maxi(0, int(main._capacity(loc)) - int(main._stored(loc)))
 				var put := mini(whole, free)
 				main.raw[loc][k] = int(main.raw[loc][k]) + put
+				if put > 0:
+					main.storage_dirty = true          # rafraîchit l'affichage des stocks (caisses et sacs sur les étagères)
 				rep["produits"][k] = put
 				var extra := whole - put
 				if extra > 0:

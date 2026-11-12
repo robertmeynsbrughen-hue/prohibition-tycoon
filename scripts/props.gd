@@ -2250,7 +2250,27 @@ static func hispano_j12(parent: Node3D, p: Vector3, rot_y: float, col: Color, co
 	return car
 
 
+# la Bugatti du Parrain : le modèle low-poly fourni (assets/models/bugatti_atlantic.glb) ; repli sur la version en formes simples
+const BUGATTI_GLB := "res://assets/models/bugatti_atlantic.glb"
+
+
 static func bugatti_atlantic(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
+	if ResourceLoader.exists(BUGATTI_GLB):
+		var ps = load(BUGATTI_GLB)
+		if ps is PackedScene:
+			var car := Node3D.new()
+			car.position = p
+			car.rotation.y = rot_y
+			parent.add_child(car)
+			var m: Node3D = ps.instantiate()
+			m.rotation.y = PI            # le modèle regarde vers −x, nos voitures vers +x
+			car.add_child(m)
+			car.set_meta("wheels", [])
+			return car
+	return bugatti_atlantic_simple(parent, p, rot_y, col, col2)
+
+
+static func bugatti_atlantic_simple(parent: Node3D, p: Vector3, rot_y: float, col: Color, col2 := Color(0.25, 0.12, 0.08)) -> Node3D:
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y

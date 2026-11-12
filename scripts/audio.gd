@@ -563,7 +563,7 @@ func _twist() -> PackedFloat32Array:
 		var t0 := bar * 4 * beat
 		for e in 8:
 			var at := t0 + e * beat * 0.5
-			var n := root - 12 + [0, 0, 7, 7, 9, 9, 7, 4][e]
+			var n: int = root - 12 + [0, 0, 7, 7, 9, 9, 7, 4][e]
 			_tone(b, at, beat * 0.4, _midi(float(n)), 0.22, 6.0, [1.0, 0.6, 0.2])
 		for hit in 4:
 			_noise(b, t0 + hit * beat, 0.08, 0.05 if hit % 2 == 1 else 0.03, 25.0, 0.9)

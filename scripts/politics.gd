@@ -462,7 +462,7 @@ func _coup_attempt(role: String) -> void:
 			loyal += 1
 		else:
 			shaky += 1
-	var txt := "Au parloir, ton avocat te glisse un mot : %s, ton %s, réunit les hommes dans l'arrière-salle de Joe's. Il dit que « le patron ne reviendra pas » et se fait appeler « le nouveau patron ».\n\nIl s'est déjà servi : %s pris dans la caisse depuis ton incarcération.\nHommes fidèles : %d · hommes qui hésitent : %d." % [l["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower(), main._usd(float(l.get("magot", 0.0))), loyal, shaky]
+	var txt: String = "Au parloir, ton avocat te glisse un mot : %s, ton %s, réunit les hommes dans l'arrière-salle de Joe's. Il dit que « le patron ne reviendra pas » et se fait appeler « le nouveau patron ».\n\nIl s'est déjà servi : %s pris dans la caisse depuis ton incarcération.\nHommes fidèles : %d · hommes qui hésitent : %d." % [l["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower(), main._usd(float(l.get("magot", 0.0))), loyal, shaky]
 	main._event_dialog("Coup d'État dans la famille", txt, [
 		["Ordonner à tes fidèles de l'éliminer (%d %%)" % int(_coup_kill_chance() * 100), func(): _coup_answer(role, 0)],
 		["Lui promettre la moitié des affaires (25 %% de ta caisse)", func(): _coup_answer(role, 1)],
@@ -583,7 +583,7 @@ func _lts_day() -> void:
 
 func _lt_crisis(role: String) -> void:
 	var l: Dictionary = lts[role]
-	var txt := "%s, ton %s, devient gourmand. « J'ai fait la fortune de cette famille, patron. Je veux ma part. »\n\nAmbition %d %%, loyauté %d %%." % [l["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower(), int(l["ambition"]), int(l["loyaute"])]
+	var txt: String = "%s, ton %s, devient gourmand. « J'ai fait la fortune de cette famille, patron. Je veux ma part. »\n\nAmbition %d %%, loyauté %d %%." % [l["nom"], String(E.LIEUTENANTS[role]["titre"]).to_lower(), int(l["ambition"]), int(l["loyaute"])]
 	main._event_dialog("Un lieutenant trop ambitieux", txt, [
 		["Doubler sa part (salaire ×2)", func(): _lt_answer(role, 0)],
 		["Lui céder un quartier", func(): _lt_answer(role, 1)],
@@ -841,7 +841,7 @@ func _elections_day() -> void:
 			var ch := elec_chance() if involved else 0.4
 			var ami: String = E.ELECTIONS[i]["ami"]
 			var ref: String = E.ELECTIONS[i]["reforme"]
-			var txt := ""
+			var txt: String = ""
 			if randf() < ch:
 				mayor = "ami"
 				mayor_name = ami

@@ -165,7 +165,7 @@ func _orders_day(parts: Array) -> void:
 			parts.append("%s volée pour %s" % [o["nom"], o["client"]])
 			main.show_banner("Ton homme ramène la %s ! Décide quoi en faire (Hommes de main → Coups & activités)." % o["nom"])
 		else:
-			var txt := "le vol de la %s a échoué" % o["nom"]
+			var txt: String = "le vol de la %s a échoué" % o["nom"]
 			if not m.is_empty() and randf() < 0.4:
 				main.show_banner(emp._arrest(m, "dans un parking du Loop"))
 				txt += " (ton homme est arrêté)"
@@ -467,7 +467,7 @@ func _runs_day(parts: Array) -> void:
 	# vente au détail : le bar de Joe's et les hôtesses du Salon Rouge
 	if cig_stock > 0:
 		var n_bar := mini(cig_stock, 8)
-		var n_salon := mini(cig_stock - n_bar, 6) if main.annex_level >= 2 else 0
+		var n_salon: int = mini(cig_stock - n_bar, 6) if main.annex_level >= 2 else 0
 		cig_stock -= n_bar + n_salon
 		var g2 := cig_value * (n_bar + n_salon * 1.5)
 		if g2 > 0.0:

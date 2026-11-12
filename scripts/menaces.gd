@@ -40,7 +40,7 @@ func _day() -> int:
 
 
 func wealth() -> float:
-	var w := float(main.money) + main.dirty_cash() + float(emp.parrain)
+	var w := float(main.money) + float(main.dirty_cash()) + float(emp.parrain)
 	if main.bourse != null:
 		w += float(main.bourse.value())
 	return w
@@ -96,7 +96,7 @@ func _man(id: int) -> Dictionary:
 func _audit(t: int) -> void:
 	audit_cd = _day() + 20
 	var due := snappedf(maxf(500.0, float(main.money) * (0.05 + 0.03 * t)), 50.0)
-	var txt := "Deux inspecteurs de l'Internal Revenue Service épluchent tes livres de comptes. « Votre train de vie ne correspond pas à vos déclarations, monsieur. » Redressement réclamé : %s." % main._usd(due)
+	var txt: String = "Deux inspecteurs de l'Internal Revenue Service épluchent tes livres de comptes. « Votre train de vie ne correspond pas à vos déclarations, monsieur. » Redressement réclamé : %s." % main._usd(due)
 	var opts: Array = [["Payer le redressement (propre)", func(): _audit_answer(due, 0)]]
 	if main.pol.has_lt("comptable"):
 		opts.append(["Envoyer ton comptable (60 %% : ramené à 30 %%)", func(): _audit_answer(due, 1)])

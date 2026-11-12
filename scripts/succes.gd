@@ -116,7 +116,7 @@ func check() -> void:
 	if main == null or emp == null or bool(main.in_title):
 		return
 	var y := int(main.cal_date()[0])
-	var w := float(main.money) + main.dirty_cash() + float(emp.parrain)
+	var w := float(main.money) + float(main.dirty_cash()) + float(emp.parrain)
 	if main.bourse != null:
 		w += float(main.bourse.value())
 	var tests := {

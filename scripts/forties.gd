@@ -521,7 +521,7 @@ func _vets_return() -> void:
 		else:
 			dead.append(String(d["nom"]))
 	drafted = []
-	var txt := ""
+	var txt: String = ""
 	if not back.is_empty():
 		txt += "De retour, plus durs et plus fidèles que jamais (combat +3, loyauté 95) : %s." % ", ".join(back)
 	if not dead.is_empty():

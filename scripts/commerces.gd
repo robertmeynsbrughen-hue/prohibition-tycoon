@@ -200,7 +200,7 @@ func _taxes_day() -> String:
 	if int(main.day) % 7 != 0 or week_income < 50.0:
 		return ""
 	var due := week_income * TAX_HONEST
-	var txt := ""
+	var txt: String = ""
 	if compta == "honnete":
 		main.money -= due
 		main.book("impots", -due)
@@ -550,7 +550,7 @@ func _factory_rows(box: VBoxContainer, id: String) -> void:
 		r2.add_child(ub)
 	box.add_child(r2)
 	var rep: Dictionary = report.get(id, {})
-	var txt := "      Frais : %s/jour." % main._usd(float(f["frais"]) + WORKER_WAGE * int(workers.get(id, 0)))
+	var txt: String = "      Frais : %s/jour." % main._usd(float(f["frais"]) + WORKER_WAGE * int(workers.get(id, 0)))
 	if not rep.is_empty():
 		var parts := []
 		for k in rep["produits"]:

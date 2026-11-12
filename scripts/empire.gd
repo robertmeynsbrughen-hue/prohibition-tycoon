@@ -1018,7 +1018,7 @@ func _trial() -> void:
 	var lawyer := snappedf(1500.0 * era, 10.0)
 	var jury := snappedf(800.0 * era, 10.0)
 	var j: float = 0.35 * rank("juge") + float(pol.trial_bonus())
-	var txt := "L'%s a réuni assez de preuves : le boss est inculpé de fraude fiscale devant la cour fédérale de Chicago." % E.FED_AGENT
+	var txt: String = "L'%s a réuni assez de preuves : le boss est inculpé de fraude fiscale devant la cour fédérale de Chicago." % E.FED_AGENT
 	txt += "\n\nArgent sale non blanchi : %s. Si tu perds, tu paies une lourde amende et la famille perd du terrain." % main._usd(dirty)
 	main._event_dialog("Procès fédéral", txt, [
 		["Engager Me Fitzgerald, ténor du barreau · %s (%d %%)" % [main._usd(lawyer), int((0.5 + j) * 100)], func(): _trial_result(lawyer, 0.5 + j)],
@@ -2891,7 +2891,7 @@ func _offer_truck() -> void:
 	var kinds := ["whisky", "sucre", "argent"]
 	var kind: String = kinds[randi() % kinds.size()]
 	var amount := 0
-	var txt := ""
+	var txt: String = ""
 	match kind:
 		"whisky":
 			amount = randi_range(12, 36)
@@ -3312,7 +3312,7 @@ func _equip_menu(man_id: int, slot: String, current: String) -> OptionButton:
 		if n <= 0 and id != current:
 			continue
 		var eff := ("+%d" % int(ed["combat"])) if slot == "arme" else ("−%d %%" % int(float(ed["protection"]) * 100))
-		var txt := "%s (%s)" % [ed["nom"], eff]
+		var txt: String = "%s (%s)" % [ed["nom"], eff]
 		if id == current:
 			txt += " — porté" + (", %d en stock" % n if n > 0 else "")
 		else:
@@ -3897,7 +3897,7 @@ func _tab_map(c: VBoxContainer) -> void:
 		var o: String = districts[k]["owner"]
 		var col := owner_col(o)
 		var key: String = k
-		var txt := "%s\n%s\n%s · police %s" % [dd["nom"], owner_name(o) if o != "neutre" else "Indépendant", "$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))]
+		var txt: String = "%s\n%s\n%s · police %s" % [dd["nom"], owner_name(o) if o != "neutre" else "Indépendant", "$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))]
 		match String(dd.get("bonus", "")):
 			"whisky":
 				txt += "\n⚓ whisky canadien"

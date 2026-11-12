@@ -211,7 +211,7 @@ func miss_reason(c: Dictionary) -> String:
 	if typeof(r) != TYPE_DICTIONARY or r.is_empty():
 		return "pas assez de bouteilles en stock le jour de la livraison."
 	var sp: String = String(D.SPIRIT_NAME[c["sp"]]).to_lower()
-	var txt := "seulement %d bouteille(s) de %s livrée(s) sur %d. Il n'y avait que %d bouteille(s) à l'entrepôt et %d dans la cave du bar (10 verres = 1 bouteille)." % [int(r["livre"]), sp, int(r["qte"]), int(r["wh"]), int(r["cave"])]
+	var txt: String = "seulement %d bouteille(s) de %s livrée(s) sur %d. Il n'y avait que %d bouteille(s) à l'entrepôt et %d dans la cave du bar (10 verres = 1 bouteille)." % [int(r["livre"]), sp, int(r["qte"]), int(r["wh"]), int(r["cave"])]
 	if int(r["wh"]) == 0 and int(r["cave"]) == 0:
 		txt += " Ton stock de %s était à zéro : lance-le sur un alambic ou garde des bouteilles en réserve." % sp
 	else:

@@ -3984,7 +3984,7 @@ func _patrol_cop_arrived(cop) -> void:
 	var amount := bribe_demand()
 	var names := ["O'Malley", "Murphy", "Kowalski", "Russo", "Callahan"]
 	var nm: String = names[randi() % names.size()]
-	var txt := "L'agent %s descend de sa voiture et s'approche de la porte. « Joli petit commerce, Joe… Ce serait dommage que mes collègues s'y intéressent. Disons %s, et je n'ai rien vu. »" % [nm, _usd(amount)]
+	var txt: String = "L'agent %s descend de sa voiture et s'approche de la porte. « Joli petit commerce, Joe… Ce serait dommage que mes collègues s'y intéressent. Disons %s, et je n'ai rien vu. »" % [nm, _usd(amount)]
 	txt += "\n\nPression policière actuelle : %d %%." % int(heat)
 	var risk := clampi(int((0.45 + heat / 200.0) * (0.7 if sk("politicien") > 0 else 1.0) * 100.0), 0, 95)
 	var opts := [
@@ -4749,7 +4749,7 @@ func _title_slots(fresh: bool) -> void:
 	for n in range(1, 4):
 		var nn: int = n
 		var inf := slot_info(n)
-		var txt := "Emplacement %d — %s" % [n, String(inf["txt"]) if not inf.is_empty() else "vide"]
+		var txt: String = "Emplacement %d — %s" % [n, String(inf["txt"]) if not inf.is_empty() else "vide"]
 		if fresh and not inf.is_empty():
 			txt += "  (sera écrasé)"
 		var b := _btn(txt, func(): _start_slot(nn, fresh), 16)
@@ -7980,7 +7980,7 @@ func _dev_diag() -> void:
 			free_seats += 1
 		elif not is_instance_valid(tk) or (not people.has(tk) and tk != patrol.get("cop", null)):
 			ghost += 1
-	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (limites : 75 rue+bar, 40 Maxwell St, 30 speakeasies) : %s\nPlaces libres : %d / %d (fantômes : %d) · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), ghost, order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
+	var txt: String = "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (limites : 75 rue+bar, 40 Maxwell St, 30 speakeasies) : %s\nPlaces libres : %d / %d (fantômes : %d) · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), ghost, order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
 	_event_dialog("[DEV] Diagnostic de la rue", txt, [["OK", func(): pass]])
 
 

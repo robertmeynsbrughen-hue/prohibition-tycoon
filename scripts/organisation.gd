@@ -327,7 +327,7 @@ func _lts_life() -> void:
 		var greed := float(l["ambition"]) - float(l["loyaute"])
 		# la caisse noire
 		if (tr == "vorace" and greed > 0.0) or greed > 25.0:
-			var skim := maxf(0.0, float(main.money) + main.dirty_cash()) * randf_range(0.002, 0.008)
+			var skim := maxf(0.0, float(main.money) + float(main.dirty_cash())) * randf_range(0.002, 0.008)
 			if skim > 1.0:
 				main.pay_dirty_first(skim)
 				l["magot"] = float(l.get("magot", 0.0)) + skim
@@ -350,7 +350,7 @@ func _skim_found(role: String) -> void:
 	var pol = main.pol
 	var l: Dictionary = pol.lts[role]
 	var mg := float(l.get("magot", 0.0))
-	var txt := "Ton comptable, %s, pose un registre sur ton bureau. « Patron, il manque %s. Les chiffres ne mentent pas : c'est %s. »\n\nCaractère : %s." % [pol.lts["comptable"]["nom"], main._usd(mg), l["nom"], TRAITS[l["trait"]]["nom"]]
+	var txt: String = "Ton comptable, %s, pose un registre sur ton bureau. « Patron, il manque %s. Les chiffres ne mentent pas : c'est %s. »\n\nCaractère : %s." % [pol.lts["comptable"]["nom"], main._usd(mg), l["nom"], TRAITS[l["trait"]]["nom"]]
 	main._event_dialog("Un trou dans la caisse", txt, [
 		["Le faire disparaître et récupérer l'argent", func(): _skim_answer(role, 0)],
 		["Exiger qu'il rembourse (loyauté −10)", func(): _skim_answer(role, 1)],
@@ -397,7 +397,7 @@ func _plot(role: String) -> void:
 		# personne pour te prévenir : la sécession arrive sans crier gare
 		_secession(role)
 		return
-	var txt := "%s te glisse un mot à l'oreille : %s réunit des hommes dans un entrepôt de la 22e rue. Il veut sa propre famille, et quelques-uns de tes quartiers avec.\n\nAmbition %d %%, loyauté %d %%, magot %s." % [who, l["nom"], int(l["ambition"]), int(l["loyaute"]), main._usd(float(l.get("magot", 0.0)))]
+	var txt: String = "%s te glisse un mot à l'oreille : %s réunit des hommes dans un entrepôt de la 22e rue. Il veut sa propre famille, et quelques-uns de tes quartiers avec.\n\nAmbition %d %%, loyauté %d %%, magot %s." % [who, l["nom"], int(l["ambition"]), int(l["loyaute"]), main._usd(float(l.get("magot", 0.0)))]
 	main._event_dialog("Un complot dans la famille", txt, [
 		["Frapper le premier (%d %%)" % int(_strike_chance() * 100), func(): _plot_answer(role, 0)],
 		["L'acheter : salaire ×2 et un quartier", func(): _plot_answer(role, 1)],
@@ -487,7 +487,7 @@ func _sotto_day() -> void:
 	if float(m["loyaute"]) > 70.0:
 		sotto_amb = maxf(0.0, sotto_amb - 0.2)
 	if sotto_amb - float(m["loyaute"]) > 40.0 and randf() < 0.07 and not main.ui["dialog"].visible:
-		var txt := "%s, ton bras droit, tient les caporegimes. Il ne se contente plus d'obéir : il veut la place du patron.\n\nAmbition %d %%, loyauté %d %%." % [m["nom"], int(sotto_amb), int(m["loyaute"])]
+		var txt: String = "%s, ton bras droit, tient les caporegimes. Il ne se contente plus d'obéir : il veut la place du patron.\n\nAmbition %d %%, loyauté %d %%." % [m["nom"], int(sotto_amb), int(m["loyaute"])]
 		main._event_dialog("Le bras droit veut la couronne", txt, [
 			["L'éliminer (%d %%)" % int(_strike_chance() * 100), func(): _sotto_answer(0)],
 			["Lui donner plus de pouvoir (ambition −40, 10 %% de la caisse)", func(): _sotto_answer(1)],

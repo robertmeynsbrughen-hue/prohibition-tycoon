@@ -246,7 +246,7 @@ func _vote() -> void:
 	dossier = 0.0
 	filature = false
 	marches = 0.0
-	var txt := ""
+	var txt: String = ""
 	if backed == "":
 		relation = "neutre"
 		txt = "Tu n'as soutenu personne : le nouveau maire ne te doit rien… et ne t'en veut pas."

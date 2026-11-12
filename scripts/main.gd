@@ -3058,6 +3058,10 @@ func refresh_police_guards() -> void:
 		cop.rotation.y = 0.2
 		cop.set_weapon("revolver")
 		police_guards.append(cop)
+	# la voiture de patrouille reste garée au coin de Maxwell Street pendant la protection
+	var car := P.police_car(level0, Vector3(D.CROSS_X + 7.0, 0, 2.9), PI)
+	if car != null:
+		police_guards.append(car)
 
 
 func _police_raid() -> void:

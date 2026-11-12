@@ -3,6 +3,7 @@ extends Node
 ## monopole des juke-box et des flippers, contrebande de cigarettes, club de boxe.
 
 const E := preload("res://scripts/empire_data.gd")
+const P := preload("res://scripts/props.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
 const MUTED := Color(0.66, 0.6, 0.48)
@@ -492,7 +493,71 @@ func buy_gym() -> void:
 	for i in 3:
 		_new_boxer()
 	main.show_banner("Le Maxwell Street Boxing Club est à toi : trois jeunes poings à faire monter.")
+	build_gym()
 	emp.refresh()
+
+
+var gym_node: Node3D
+
+
+func build_gym() -> void:
+	# la salle de boxe, sur Maxwell Street (côté ouest, au sud de State Street), et son affiche de combat sur le trottoir
+	if gym_node != null and is_instance_valid(gym_node):
+		gym_node.queue_free()
+	gym_node = null
+	if not gym or main.level0 == null:
+		return
+	var g := Node3D.new()
+	g.position = Vector3(-27.0, 0, 27.0)
+	main.level0.add_child(g)
+	gym_node = g
+	var brick := P.tmat(Color(0.45, 0.25, 0.2), "brique")
+	P.box(g, Vector3(9.0, 5.0, 11.0), Vector3(0, 2.5, 0), brick)
+	P.box(g, Vector3(9.3, 0.3, 11.3), Vector3(0, 5.15, 0), P.mat(Color(0.2, 0.15, 0.12)))
+	# façade côté Maxwell Street (x = +4.5) : porte, vitres éclairées, enseigne
+	P.box(g, Vector3(0.08, 2.2, 1.2), Vector3(4.52, 1.1, 0), P.mat(Color(0.2, 0.1, 0.06), 0.5))
+	for wz in [-3.2, 3.2]:
+		P.box(g, Vector3(0.06, 1.4, 2.0), Vector3(4.52, 1.6, wz), main.window_lit_mat)
+	P.box(g, Vector3(0.12, 0.9, 8.0), Vector3(4.6, 4.1, 0), P.mat(Color(0.08, 0.06, 0.05), 0.6))
+	var sg := P.label(g, "MAXWELL STREET BOXING CLUB", Vector3(4.68, 4.1, 0), 46, Color(1.0, 0.85, 0.45))
+	sg.rotation.y = PI / 2.0
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg.pixel_size = 0.006
+	main.shop_neons.append({"label": sg, "col": Color(2.4, 1.6, 0.6), "flick": true})
+	# l'affiche de combat, sur un chevalet devant la porte
+	var bd := Node3D.new()
+	bd.position = Vector3(5.6, 0, -1.6)
+	bd.rotation.y = PI / 2.0
+	g.add_child(bd)
+	var wood := P.mat(Color(0.35, 0.22, 0.12), 0.8)
+	P.box(bd, Vector3(0.08, 1.8, 0.08), Vector3(-0.6, 0.9, -0.1), wood)
+	P.box(bd, Vector3(0.08, 1.8, 0.08), Vector3(0.6, 0.9, -0.1), wood)
+	P.box(bd, Vector3(1.4, 1.9, 0.05), Vector3(0, 1.3, 0), P.mat(Color(0.92, 0.85, 0.65), 0.9))
+	P.box(bd, Vector3(1.3, 0.3, 0.06), Vector3(0, 2.05, 0.01), P.mat(Color(0.7, 0.1, 0.08), 0.8))
+	# le boxeur dessiné : tête, torse, short, gants rouges en garde
+	var ink := P.mat(Color(0.15, 0.1, 0.08), 0.9)
+	var red := P.mat(Color(0.8, 0.1, 0.08), 0.6)
+	P.sphere(bd, 0.11, Vector3(0, 1.62, 0.04), ink)
+	P.box(bd, Vector3(0.3, 0.38, 0.02), Vector3(0, 1.32, 0.04), ink)
+	P.box(bd, Vector3(0.32, 0.14, 0.02), Vector3(0, 1.08, 0.04), P.mat(Color(0.2, 0.25, 0.6), 0.8))
+	P.box(bd, Vector3(0.08, 0.3, 0.02), Vector3(-0.08, 0.86, 0.04), ink)
+	P.box(bd, Vector3(0.08, 0.3, 0.02), Vector3(0.08, 0.86, 0.04), ink)
+	P.sphere(bd, 0.09, Vector3(-0.2, 1.45, 0.06), red)
+	P.sphere(bd, 0.09, Vector3(0.22, 1.55, 0.06), red)
+	var top_name := "KID SALERNO"
+	if not boxers.is_empty():
+		top_name = String(boxers[0]["nom"]).to_upper()
+	var l1 := P.label(bd, "COMBAT · SAMEDI SOIR", Vector3(0, 2.05, 0.05), 22, Color(1, 0.95, 0.85))
+	l1.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l1.pixel_size = 0.004
+	var l2 := P.label(bd, top_name, Vector3(0, 0.62, 0.05), 24, Color(0.6, 0.08, 0.06))
+	l2.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l2.pixel_size = 0.004
+	l2.outline_size = 0
+	# une paire de gants qui pend au-dessus de la porte
+	P.sphere(g, 0.2, Vector3(4.75, 2.6, -0.25), red).scale = Vector3(1.0, 1.2, 0.9)
+	P.sphere(g, 0.2, Vector3(4.75, 2.55, 0.25), red).scale = Vector3(1.0, 1.2, 0.9)
+	main._click_area(g, Vector3(4.6, 1.5, 0), Vector3(1.2, 3.0, 8.0), func(): emp.open("coups"))
 
 
 func _new_boxer() -> void:
@@ -764,7 +829,7 @@ func load_data(d: Dictionary) -> void:
 	cig_value = float(d.get("cig_v", 0.0))
 	gym = bool(d.get("gym", false))
 	boxers = _arr(d.get("boxers", []))
-
+	build_gym()
 
 func _arr(v) -> Array:
 	var out := []

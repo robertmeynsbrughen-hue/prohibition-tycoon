@@ -660,6 +660,7 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 		s.pixel_size = 0.0055
 		main.shop_neons.append({"label": s, "col": lk["neon"], "flick": false})
 		_details(n, id, x, w, h, fz)
+		_icon(n, id, x, w, h, fz)
 	else:
 		# boutique fermée : vitrines condamnées et panneau « À vendre »
 		P.box(n, Vector3(w * 0.62, 1.5, 0.06), Vector3(x - w * 0.12, 1.05, fz + 0.03), main.window_dark_mat)
@@ -693,12 +694,7 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 	var sack := P.mat(Color(0.75, 0.68, 0.52), 0.95)
 	match id:
 		"coiffeur":
-			# enseigne de barbier tournante
-			P.cyl(n, 0.12, 1.1, Vector3(x - w * 0.45, 1.8, fz + 0.25), P.mat(Color(0.95, 0.95, 0.95), 0.4))
-			for st in 4:
-				var band := P.cyl(n, 0.125, 0.12, Vector3(x - w * 0.45, 1.4 + st * 0.26, fz + 0.25), P.mat(Color(0.8, 0.1, 0.1) if st % 2 == 0 else Color(0.15, 0.25, 0.7), 0.5))
-				band.rotation.z = 0.3
-			P.sphere(n, 0.13, Vector3(x - w * 0.45, 2.4, fz + 0.25), P.metal(Color(0.85, 0.75, 0.4), 0.2))
+			pass                              # l'enseigne tournante est dans _icon
 		"boulangerie":
 			P.box(n, Vector3(0.9, 0.5, 0.5), Vector3(x - w * 0.15, 0.25, fz + 0.5), P.tmat(Color(0.55, 0.4, 0.25), "planche", 1.0))
 			for b in 5:
@@ -746,6 +742,143 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 			t.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			t.no_depth_test = false
 			t.pixel_size = 0.004
+
+
+# ------------------------------------------------------------------ ce que chaque bâtiment produit ou vend, en grand
+
+func _torus(parent: Node3D, r_in: float, r_out: float, pos: Vector3, m: Material) -> MeshInstance3D:
+	var tm := TorusMesh.new()
+	tm.inner_radius = r_in
+	tm.outer_radius = r_out
+	tm.rings = 16
+	tm.ring_segments = 8
+	var mi := MeshInstance3D.new()
+	mi.mesh = tm
+	mi.position = pos
+	mi.material_override = m
+	parent.add_child(mi)
+	return mi
+
+
+func _spin(node: Node3D, secs: float) -> void:
+	var tw := node.create_tween().set_loops()
+	tw.tween_property(node, "rotation:y", TAU, secs).from(0.0)
+
+
+func _hanging_sign(n: Node3D, p: Vector3) -> Node3D:
+	# potence en fer forgé accrochée à la façade, d'où pend l'emblème
+	var iron := P.metal(Color(0.12, 0.12, 0.13), 0.5)
+	P.box(n, Vector3(0.05, 0.05, 0.9), p + Vector3(0, 0.3, 0.45), iron)
+	P.box(n, Vector3(0.04, 0.3, 0.04), p + Vector3(0, 0.15, 0.85), iron)
+	var s := Node3D.new()
+	s.position = p + Vector3(0, -0.15, 0.85)
+	n.add_child(s)
+	return s
+
+
+func _icon(n: Node3D, id: String, x: float, w: float, h: float, fz: float) -> void:
+	var roof := Vector3(x + w * 0.15, h + 0.35, fz - 3.0)
+	match id:
+		"verrerie":
+			# une bouteille géante sur le toit
+			var glass := P.mat(Color(0.2, 0.55, 0.3), 0.08)
+			glass.metallic = 0.3
+			P.cyl(n, 0.7, 2.4, roof + Vector3(0, 1.2, 0), glass)
+			P.cyl(n, 0.25, 0.7, roof + Vector3(0, 2.75, 0), glass, 0.7)
+			P.cyl(n, 0.24, 0.6, roof + Vector3(0, 3.4, 0), glass)
+			P.cyl(n, 0.27, 0.2, roof + Vector3(0, 3.75, 0), P.metal(Color(0.85, 0.7, 0.3), 0.3))
+			P.box(n, Vector3(1.0, 0.7, 0.05), roof + Vector3(0, 1.2, 0.69), P.mat(Color(0.95, 0.9, 0.75), 0.8))
+		"tonnellerie":
+			# un tonneau géant couché sur le toit
+			var bar := Node3D.new()
+			bar.position = roof + Vector3(0, 0.9, 0)
+			bar.rotation.z = PI / 2.0
+			n.add_child(bar)
+			P.cyl(bar, 0.85, 2.2, Vector3.ZERO, P.tmat(Color(0.5, 0.3, 0.15), "planche", 1.0), 0.85)
+			for hy in [-0.8, -0.35, 0.35, 0.8]:
+				P.cyl(bar, 0.88 if absf(hy) < 0.5 else 0.82, 0.08, Vector3(0, hy, 0), P.metal(Color(0.25, 0.25, 0.27), 0.4))
+		"raffinerie":
+			# morceaux de sucre géants et un sac « SUGAR »
+			var white := P.mat(Color(0.97, 0.97, 0.95), 0.6)
+			for i in 3:
+				var cb := P.box(n, Vector3(0.9, 0.9, 0.9), roof + Vector3(-0.6 + i * 0.6, 0.45 + (0.9 if i == 1 else 0.0), 0.2 * i), white)
+				cb.rotation.y = 0.3 * i
+			var sk := P.box(n, Vector3(1.1, 1.4, 0.7), roof + Vector3(1.4, 0.7, 0), P.mat(Color(0.8, 0.72, 0.55), 0.95))
+			sk.rotation.y = -0.3
+			var sl := P.label(n, "SUCRE", roof + Vector3(1.5, 0.8, 0.4), 30, Color(0.55, 0.12, 0.08))
+			sl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		"malterie":
+			# une gerbe d'orge dorée
+			var straw := P.mat(Color(0.88, 0.72, 0.3), 0.8)
+			for i in 9:
+				var a := TAU * i / 9.0
+				var st := P.cyl(n, 0.05, 2.4, roof + Vector3(cos(a) * 0.18, 1.2, sin(a) * 0.18), straw)
+				st.rotation = Vector3(sin(a) * 0.18, 0, cos(a) * 0.18)
+				P.sphere(n, 0.13, roof + Vector3(cos(a) * 0.4, 2.45, sin(a) * 0.4), straw).scale = Vector3(0.6, 1.6, 0.6)
+			P.cyl(n, 0.25, 0.25, roof + Vector3(0, 1.0, 0), P.mat(Color(0.6, 0.15, 0.1), 0.8))
+		"moulin":
+			# un épi de maïs géant
+			var cob := P.sphere(n, 0.55, roof + Vector3(0, 1.6, 0), P.mat(Color(0.98, 0.8, 0.2), 0.7))
+			cob.scale = Vector3(0.75, 2.2, 0.75)
+			for s in [-1.0, 1.0]:
+				var leaf := P.box(n, Vector3(0.5, 2.2, 0.06), roof + Vector3(0.45 * s, 1.1, 0), P.mat(Color(0.35, 0.6, 0.2), 0.8))
+				leaf.rotation.z = -0.35 * s
+		"garage":
+			# un pneu géant sur le toit
+			var tire := _torus(n, 0.45, 0.9, roof + Vector3(0, 0.95, 0), P.mat(Color(0.08, 0.08, 0.08), 0.7))
+			tire.rotation.x = PI / 2.0
+			P.cyl(n, 0.45, 0.25, roof + Vector3(0, 0.95, 0), P.metal(Color(0.75, 0.75, 0.78), 0.3)).rotation.x = PI / 2.0
+		"coiffeur":
+			# l'enseigne de barbier : cylindre de verre, rayures rouges, blanches et bleues qui tournent
+			var pole := Node3D.new()
+			pole.position = Vector3(x - w * 0.42, 1.75, fz + 0.3)
+			n.add_child(pole)
+			P.cyl(n, 0.2, 0.12, pole.position + Vector3(0, 0.8, 0), P.metal(Color(0.85, 0.72, 0.35), 0.2))
+			P.cyl(n, 0.2, 0.12, pole.position + Vector3(0, -0.8, 0), P.metal(Color(0.85, 0.72, 0.35), 0.2))
+			P.sphere(n, 0.14, pole.position + Vector3(0, 0.95, 0), P.metal(Color(0.85, 0.72, 0.35), 0.2))
+			P.box(n, Vector3(0.05, 0.05, 0.3), pole.position + Vector3(0, 0, -0.15), P.metal(Color(0.2, 0.2, 0.2), 0.4))
+			P.cyl(pole, 0.15, 1.5, Vector3.ZERO, P.mat(Color(0.97, 0.97, 0.97), 0.3))
+			var cols := [Color(0.85, 0.08, 0.08), Color(0.12, 0.22, 0.75)]
+			for i in 10:
+				var band := P.box(pole, Vector3(0.32, 0.07, 0.06), Vector3(0, -0.66 + i * 0.145, 0), P.mat(cols[i % 2], 0.4))
+				band.rotation.y = i * 0.6
+				band.rotation.z = 0.35
+			_spin(pole, 3.0)
+			P.light(n, pole.position + Vector3(0, 0, 0.3), 2.5, Color(1, 0.9, 0.85), 0.6)
+		"boulangerie":
+			# un bretzel doré pend à une potence
+			var s2 := _hanging_sign(n, Vector3(x + w * 0.42, 2.6, fz))
+			var gold := P.mat(Color(0.75, 0.48, 0.18), 0.6)
+			_torus(s2, 0.12, 0.3, Vector3(-0.17, -0.35, 0), gold).rotation.x = PI / 2.0
+			_torus(s2, 0.12, 0.3, Vector3(0.17, -0.35, 0), gold).rotation.x = PI / 2.0
+			_torus(s2, 0.1, 0.24, Vector3(0, -0.15, 0), gold).rotation.x = PI / 2.0
+		"restaurant":
+			# une assiette de spaghetti et une fourchette géantes
+			var s3 := _hanging_sign(n, Vector3(x + w * 0.42, 2.6, fz))
+			P.cyl(s3, 0.42, 0.06, Vector3(0, -0.45, 0), P.mat(Color(0.96, 0.96, 0.93), 0.4)).rotation.x = PI / 2.0
+			P.sphere(s3, 0.26, Vector3(0, -0.45, 0.05), P.mat(Color(0.95, 0.82, 0.45), 0.8)).scale = Vector3(1.0, 1.0, 0.35)
+			P.sphere(s3, 0.12, Vector3(0, -0.42, 0.12), P.mat(Color(0.7, 0.12, 0.08), 0.6)).scale = Vector3(1.0, 1.0, 0.4)
+			var fork := P.box(s3, Vector3(0.05, 0.75, 0.03), Vector3(0.3, -0.4, 0.14), P.metal(Color(0.8, 0.8, 0.82), 0.25))
+			fork.rotation.z = 0.5
+		"pompes":
+			# une couronne mortuaire sur la porte
+			var wreath := _torus(n, 0.25, 0.42, Vector3(x + w * 0.33, 1.6, fz + 0.12), P.mat(Color(0.12, 0.3, 0.15), 0.9))
+			wreath.rotation.x = PI / 2.0
+			P.box(n, Vector3(0.14, 0.4, 0.03), Vector3(x + w * 0.33, 1.3, fz + 0.15), P.mat(Color(0.05, 0.05, 0.05), 0.6))
+		"blanchisserie":
+			# une chemise blanche géante et un fer à repasser
+			var s4 := _hanging_sign(n, Vector3(x + w * 0.42, 2.6, fz))
+			var shirt := P.mat(Color(0.97, 0.97, 0.95), 0.7)
+			P.box(s4, Vector3(0.45, 0.55, 0.04), Vector3(0, -0.45, 0), shirt)
+			for sx in [-1.0, 1.0]:
+				var sl2 := P.box(s4, Vector3(0.35, 0.14, 0.04), Vector3(0.3 * sx, -0.25, 0), shirt)
+				sl2.rotation.z = -0.5 * sx
+			P.box(s4, Vector3(0.12, 0.08, 0.05), Vector3(0, -0.2, 0.01), P.mat(Color(0.2, 0.3, 0.6), 0.6))
+			var iron := P.box(n, Vector3(1.4, 0.6, 0.8), roof + Vector3(0, 0.3, 0), P.metal(Color(0.7, 0.72, 0.75), 0.3))
+			iron.scale = Vector3(1.0, 1.0, 1.0)
+			P.box(n, Vector3(0.9, 0.12, 0.15), roof + Vector3(0, 0.9, 0), P.mat(Color(0.12, 0.1, 0.1), 0.6))
+			P.box(n, Vector3(0.1, 0.35, 0.1), roof + Vector3(-0.4, 0.75, 0), P.mat(Color(0.12, 0.1, 0.1), 0.6))
+			P.box(n, Vector3(0.1, 0.35, 0.1), roof + Vector3(0.4, 0.75, 0), P.mat(Color(0.12, 0.1, 0.1), 0.6))
 
 
 # ------------------------------------------------------------------ sauvegarde

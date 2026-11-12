@@ -3754,6 +3754,7 @@ func _build_ui() -> void:
 	mv.add_child(main._lbl("Missions en cours", 16, GOLD))
 	ui["missions_text"] = main._wrap("", 13, CREAM, 380)
 	mv.add_child(ui["missions_text"])
+	main._collapsible(mv, 1)
 	var op = main._panel(left)
 	op.custom_minimum_size = Vector2(400, 0)
 	op.visible = false

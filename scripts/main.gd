@@ -628,7 +628,7 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.0, 34.0]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-6.3, 6.3], [8.0, 46.0]]))
 	# réverbères
 	for lx in range(-42, 46, 12):
 		if absf(lx - cx) > 5.0:
@@ -685,9 +685,9 @@ func _fill_buildings(spans: Array, front_z: float, hmin: float, hmax: float, low
 			x += w
 
 
-func _back_yards(spans: Array) -> void:
+func _back_yards(spans: Array, parent: Node3D = null) -> void:
 	# cours, palissades, cabanes, poubelles et cordes à linge derrière les immeubles
-	var g := level0
+	var g: Node3D = parent if parent != null else level0
 	var dirt := P.tmat(Color(0.3, 0.27, 0.21), "terre", 3.0)
 	var wood := P.tmat(Color(0.45, 0.35, 0.22), "planche", 1.2)
 	var z0 := D.BACK_Z + 5.0          # palissade le long de la ruelle
@@ -2534,6 +2534,8 @@ func entry_chance(ct: String, sp: String) -> float:
 	var bonus := (1.0 + prestige * 0.03) * (1.0 - 0.05 * glass_broken_count())
 	if parking:
 		bonus *= D.PARKING_BONUS
+	if parking_ext:
+		bonus *= 1.06
 	if pianist_playing():
 		bonus *= 1.35 * trait_avg("pianiste", "piano")
 	if _has_jukebox():
@@ -4450,6 +4452,38 @@ func _refresh_objectives() -> void:
 		box.add_child(_lbl("Tous les objectifs sont atteints. Chapeau, patron !", 14, GOLD))
 
 
+func _collapsible(box: VBoxContainer, keep: int) -> void:
+	# petit bouton flèche pour replier un panneau : on garde la ligne de titre, le reste passe dans un corps repliable
+	var kids := box.get_children()
+	if kids.size() <= keep:
+		return
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", box.get_theme_constant("separation"))
+	for i in range(keep, kids.size()):
+		box.remove_child(kids[i])
+		body.add_child(kids[i])
+	box.add_child(body)
+	var head: Node = kids[0]
+	if not (head is HBoxContainer):
+		var hb := HBoxContainer.new()
+		box.remove_child(head)
+		box.add_child(hb)
+		box.move_child(hb, 0)
+		hb.add_child(head)
+		if head is Control:
+			(head as Control).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head = hb
+	var b := _btn("▾", func(): pass, 13)
+	b.tooltip_text = "Replier / déplier"
+	b.pressed.connect(_toggle_body.bind(body, b))
+	head.add_child(b)
+
+
+func _toggle_body(body: Control, b: Button) -> void:
+	body.visible = not body.visible
+	b.text = "▾" if body.visible else "▸"
+
+
 func _toggle_objectives() -> void:
 	obj_open = not obj_open
 	_refresh_objectives()
@@ -5951,10 +5985,31 @@ func _build_backlots() -> void:
 			P.cyl(g, 0.06, 3.6, Vector3(lx, 1.8, pz + 4.2), P.mat(Color(0.12, 0.12, 0.12), 0.4))
 			P.sphere(g, 0.2, Vector3(lx, 3.7, pz + 4.2), P.emissive(Color(1, 0.88, 0.6), 2.0))
 			P.light(g, Vector3(lx, 3.5, pz + 4.0), 8.0, Color(1, 0.85, 0.6), 1.2)
+		if parking_ext:
+			# la deuxième moitié, sur les anciennes arrière-cours
+			var qx := 40.1
+			P.box(g, Vector3(11.8, 0.03, 9.4), Vector3(qx, 0.015, pz), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
+			for j in 6:
+				P.box(g, Vector3(0.1, 0.02, 4.0), Vector3(qx - 5.0 + j * 2.0, 0.035, pz - 2.4), white)
+				P.box(g, Vector3(0.1, 0.02, 3.4), Vector3(qx - 5.0 + j * 2.0, 0.035, pz + 2.6), white)
+			for j2 in 5:
+				if randf() < 0.65:
+					var cc2: Color = cols[randi() % cols.size()]
+					P.sedan(g, Vector3(qx - 4.0 + j2 * 2.0, 0, pz - 2.4), cc2, -PI / 2.0)
+				if randf() < 0.4:
+					var cc3: Color = cols[randi() % cols.size()]
+					P.sedan(g, Vector3(qx - 4.0 + j2 * 2.0, 0, pz + 2.6), cc3, PI / 2.0)
+			P.box(g, Vector3(11.8, 0.6, 0.25), Vector3(qx, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))
+			P.cyl(g, 0.06, 3.6, Vector3(qx + 5.4, 1.8, pz + 4.2), P.mat(Color(0.12, 0.12, 0.12), 0.4))
+			P.sphere(g, 0.2, Vector3(qx + 5.4, 3.7, pz + 4.2), P.emissive(Color(1, 0.88, 0.6), 2.0))
+			P.light(g, Vector3(qx + 5.4, 3.5, pz + 4.0), 8.0, Color(1, 0.85, 0.6), 1.2)
+		else:
+			_back_yards([[34.2, 46.0]], g)
 		var sg := P.label(g, "P · PARKING DE JOE'S", Vector3(px, 3.0, pz + 4.4), 40, Color(0.95, 0.85, 0.5))
 		sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		sg.no_depth_test = false
 	else:
+		_back_yards([[34.2, 46.0]], g)
 		P.box(g, Vector3(11.0, 0.02, 9.4), Vector3(px, 0.01, pz), dirt)
 		P.box(g, Vector3(11.0, 1.4, 0.08), Vector3(px, 0.7, pz - 4.7), wood)
 		var l2 := P.label(g, "TERRAIN À VENDRE\nPARKING · %s" % _usd(D.PARKING_PRICE), Vector3(px, 2.2, pz), 30, Color(0.95, 0.9, 0.75))
@@ -5973,9 +6028,33 @@ func _office_improvements(box: VBoxContainer) -> void:
 			box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
 
 
+const PARKING_EXT_PRICE := 3500.0
+var parking_ext := false              # le parking agrandi sur les arrière-cours voisines
+
+
+func buy_parking_ext() -> void:
+	if not parking or parking_ext or money < PARKING_EXT_PRICE:
+		return
+	money -= PARKING_EXT_PRICE
+	book("achats", -PARKING_EXT_PRICE)
+	parking_ext = true
+	reputation = minf(1.5, float(reputation) * 1.04)
+	xp_gain("investissement")
+	_build_backlots()
+	play_sfx("horn", -6.0)
+	show_banner("Les arrière-cours voisines sont rachetées et goudronnées : le parking de Joe's double de taille (+6 % de fréquentation).")
+	_refresh_office()
+
+
 func _office_parking(box: VBoxContainer) -> void:
 	if parking:
 		box.add_child(_lbl("Parking de Joe's : ouvert (+10 % de fréquentation et de popularité).", 15))
+		if parking_ext:
+			box.add_child(_lbl("Parking agrandi sur les arrière-cours voisines (+6 %).", 14))
+		else:
+			var eb := _btn("Agrandir le parking sur les arrière-cours voisines · %s" % _usd(PARKING_EXT_PRICE), buy_parking_ext, 15)
+			eb.disabled = money < PARKING_EXT_PRICE
+			box.add_child(eb)
 	else:
 		var pb := _btn("Aménager un parking derrière le bar · %s" % _usd(D.PARKING_PRICE), buy_parking, 16)
 		pb.disabled = money < D.PARKING_PRICE
@@ -7299,7 +7378,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7370,6 +7449,7 @@ func load_game() -> bool:
 			if D.RAW_KEYS.has(String(wk)) and int(wt[wk]) > 0:
 				wh_targets[String(wk)] = int(wt[wk])
 	parking = bool(d.get("parking", false))
+	parking_ext = bool(d.get("parking_ext", false))
 	salon_up = []
 	for su in d.get("salon_up", []):
 		if D.SALON_UPGRADES.has(String(su)):
@@ -7861,6 +7941,7 @@ func _build_ui() -> void:
 		det.add_child(dl)
 	ui["sat"] = ui["g_sat_lbl"]
 	ui["today"] = ui["t_clients"]
+	_collapsible(vb, 1)
 
 	# ---------- objectifs en bas à gauche
 	var op := _panel(layer)
@@ -7889,6 +7970,7 @@ func _build_ui() -> void:
 	ov2.add_child(ol)
 	ui["obj_list"] = ol
 
+	_collapsible(ov2, 1)
 	# ---------- alertes de production en bas à droite
 	var pa := _panel(layer)
 	pa.anchor_left = 1.0

@@ -24,6 +24,7 @@ var pol                         # politics.gd : corruption, contrebande, lieuten
 var xp := 0
 var level := 1
 var points := 0
+var heir_points := 0            # points de compétence mis de côté pour former l'héritier
 var skills := {}
 
 # ------------------------------------------------------------------ territoire et famille
@@ -4398,6 +4399,72 @@ func _tab_boss(c: VBoxContainer) -> void:
 				b.add_theme_color_override("font_disabled_color", GREEN)
 			col.add_child(b)
 			col.add_child(main._wrap(String(sd["info"]) + pr, 12, MUTED, 360))
+	_spare_points_panel(c)
+
+
+func _spare_points_panel(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Dépenser un point autrement", 18, GOLD))
+	c.add_child(main._wrap("Quand les compétences ne suffisent plus, un point peut acheter un service… ou être mis de côté pour former ton héritier. Points mis de côté pour l'héritier : %d (à la succession, chacun lui évite de perdre un niveau et donne +3 de loyauté à tous tes hommes)." % heir_points, 12, MUTED))
+	var hostile := _most_hostile()
+	var opts := [
+		["dossier", "Faire disparaître 10 points du dossier de Kane", evidence > 0.0],
+		["reputation", "Réputation du bar +5 %", float(main.reputation) < 1.5],
+		["loyaute", "+15 de loyauté pour tous tes hommes", not men.is_empty()],
+		["faveur", ("Faveur de la Commission : %s redevient neutre" % E.RIVALS[hostile]["nom"]) if hostile != "" else "Faveur de la Commission (aucune famille hostile)", hostile != ""],
+		["heritier", "Mettre le point de côté pour former l'héritier", true],
+	]
+	for o in opts:
+		var oid: String = o[0]
+		var b = main._btn(String(o[1]), func(): spend_spare(oid), 13)
+		b.disabled = points <= 0 or not bool(o[2])
+		c.add_child(b)
+
+
+func _most_hostile() -> String:
+	var best := ""
+	var lo := 1000.0
+	for r in _alive_rivals():
+		if not rival_known(r):
+			continue
+		var op: float = float(pol.eff_opinion(r)) - (100.0 if pol.etat(r) == "guerre" else 0.0)
+		if op < lo and (op < 0.0 or pol.etat(r) == "guerre"):
+			lo = op
+			best = r
+	return best
+
+
+func spend_spare(id: String) -> void:
+	if points <= 0:
+		return
+	match id:
+		"dossier":
+			evidence = maxf(0.0, evidence - 10.0)
+			main.show_banner("Des pièces du dossier se perdent entre deux bureaux du Bureau fédéral. Preuves −10.")
+		"reputation":
+			main.reputation = minf(1.5, float(main.reputation) + 0.05)
+			main.show_banner("Le bouche-à-oreille fait son œuvre : réputation du bar +5 %.")
+		"loyaute":
+			for m in men:
+				m["loyaute"] = minf(100.0, float(m["loyaute"]) + 15.0)
+			main.show_banner("Le patron passe serrer la main de chacun de ses hommes : loyauté +15.")
+		"faveur":
+			var r := _most_hostile()
+			if r == "":
+				return
+			pol.rel[r]["etat"] = "neutre"
+			pol.rel[r]["until"] = 0
+			pol.rel[r]["contre"] = ""
+			pol.rel[r]["opinion"] = maxf(10.0, float(pol.rel[r]["opinion"]))
+			rivals[r]["rancune"] = 0.0
+			main.show_banner("La Commission a parlé : %s range ses armes et oublie ses griefs." % E.RIVALS[r]["nom"])
+		"heritier":
+			heir_points += 1
+			main.show_banner("Le patron emmène son héritier partout : réunions, collectes, enterrements. Il apprend le métier (%d point(s) mis de côté)." % heir_points)
+		_:
+			return
+	points -= 1
+	refresh()
 
 
 # ------------------------------------------------------------------ onglet argent sale et fédéraux
@@ -4453,7 +4520,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 # ================================================================== SAUVEGARDE
 
 func save_data() -> Dictionary:
-	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
+	return {"xp": xp, "level": level, "points": points, "heir_points": heir_points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
 		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "casinos": casinos, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
@@ -4464,6 +4531,7 @@ func load_data(d: Dictionary) -> void:
 	xp = int(d.get("xp", 0))
 	level = maxi(1, int(d.get("level", 1)))
 	points = int(d.get("points", 0))
+	heir_points = int(d.get("heir_points", 0))
 	skills = {}
 	var sk: Dictionary = d.get("skills", {})
 	for k in sk:

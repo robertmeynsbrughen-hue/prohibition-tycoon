@@ -207,7 +207,13 @@ func succession(reason := "prison") -> bool:
 	emp.boss["profil"] = prof
 	emp.boss["prison"] = 0
 	emp.convictions = 0
-	emp.level = maxi(1, int(emp.level / 2))
+	var old_lvl := int(emp.level)
+	emp.level = mini(old_lvl, maxi(1, int(old_lvl / 2)) + int(emp.heir_points))
+	if int(emp.heir_points) > 0:
+		for m in emp.men:
+			m["loyaute"] = minf(100.0, float(m["loyaute"]) + 3.0 * int(emp.heir_points))
+		main.show_banner("%d point(s) de formation : l'héritier garde %d niveau(x) de plus, et les hommes le respectent déjà." % [int(emp.heir_points), int(emp.level) - maxi(1, int(old_lvl / 2))])
+		emp.heir_points = 0
 	kids.erase(h)
 	generation += 1
 	boss_born = int(h["ne"])

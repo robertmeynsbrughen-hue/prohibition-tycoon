@@ -8898,7 +8898,11 @@ func _update_ui(delta: float) -> void:
 		if int(verres[sps]) > 0 or sps in ["gin", "whisky"]:
 			var nb := int(verres[sps] / 10)
 			stock_parts.append("%s %s%d" % [D.SPIRIT_NAME[sps], "⚠" if nb < 3 else "", nb])
-	ui["stock"].text = "   ".join(stock_parts)
+	var stock_txt := "   ".join(stock_parts)
+	if coups != null and (int(coups.cig_stock) > 0 or warehouse_owned):
+		var cv := float(coups.cig_value)
+		stock_txt += "\nCigarettes : %d cartouches · %s pièce%s" % [int(coups.cig_stock), _usd(cv), (" (Salon Rouge %s)" % _usd(cv * 1.5)) if annex_level >= 2 else ""]
+	ui["stock"].text = stock_txt
 	ui["g_sat"].value = satisfaction * 100.0
 	ui["g_rep"].value = clampf(reputation * 100.0 / 1.5, 0.0, 100.0)
 	ui["g_sat_lbl"].text = "Satisfaction %d %%" % int(satisfaction * 100)

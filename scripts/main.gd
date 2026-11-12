@@ -2327,11 +2327,25 @@ func _pick_ctype() -> String:
 	return "ouvrier"
 
 
+func _count_people(states: Array, inside: bool) -> int:
+	# compte les personnages dont l'état est (inside = true) ou n'est pas (inside = false) dans la liste
+	var n := 0
+	for x in people:
+		if is_instance_valid(x) and (String(x.state) in states) == inside:
+			n += 1
+	return n
+
+
+const SIDE_STATES := ["side_walk", "deco_in"]
+
+
 func _spawn_passerby(anywhere: bool) -> void:
-	if people.size() > 75:
+	# la limite ne compte que les passants de State Street et les clients de Joe's
+	# (les promeneurs de Maxwell Street et les clients des speakeasies ont leur propre limite)
+	if _count_people(SIDE_STATES, false) > 75:
 		# des personnages supprimés ailleurs peuvent rester dans la liste et bloquer l'arrivée des passants
 		people = people.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
-	if people.size() > 75:
+	if _count_people(SIDE_STATES, false) > 75:
 		return
 	var ct := _pick_ctype()
 	var cd: Dictionary = D.CLIENTS[ct]
@@ -3764,7 +3778,7 @@ func _make_walker(ct: String):
 
 func _spawn_side_walker() -> void:
 	# passants de Maxwell Street et de la ruelle : ils animent le quartier, et la nuit certains filent au Salon Rouge
-	if people.size() > 90:
+	if _count_people(["side_walk"], true) > 40:
 		return
 	var p = _make_walker(_pick_ctype())
 	p.state = "side_walk"
@@ -5070,7 +5084,7 @@ func _speak_life(dt: float) -> void:
 		if float(s["acc"]) < 1.0:
 			continue
 		s["acc"] = 0.0
-		if people.size() > 90:
+		if _count_people(["deco_in"], true) > 30:
 			continue
 		var p2 = _make_walker(_pick_ctype())
 		var left := randf() < 0.5
@@ -7736,7 +7750,7 @@ func _dev_diag() -> void:
 			free_seats += 1
 		elif not is_instance_valid(tk) or (not people.has(tk) and tk != patrol.get("cop", null)):
 			ghost += 1
-	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (au-delà de 75, plus aucun passant) : %s\nPlaces libres : %d / %d (fantômes : %d) · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), ghost, order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
+	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (limites : 75 rue+bar, 40 Maxwell St, 30 speakeasies) : %s\nPlaces libres : %d / %d (fantômes : %d) · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), ghost, order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
 	_event_dialog("[DEV] Diagnostic de la rue", txt, [["OK", func(): pass]])
 
 

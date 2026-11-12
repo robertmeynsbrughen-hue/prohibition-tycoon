@@ -7586,7 +7586,9 @@ func _office_production(box: VBoxContainer) -> void:
 		var st: Dictionary = o["still"]
 		var status := ""
 		if st["running"]:
-			status = "En cours : %d %% (vitesse ×%.2f)" % [int(st["t"] / _still_duration(o) * 100.0), _still_speed(o)]
+			status = "%s en cours : %d %% (vitesse ×%.2f)" % [D.RECIPES[st["recipe"]]["nom"], int(st["t"] / _still_duration(o) * 100.0), _still_speed(o)]
+			if not bool(st.get("heating", true)):
+				status += " · en pause : aucun distillateur disponible"
 		else:
 			var miss := _missing_for(o)
 			status = "Prêt à lancer" if miss.is_empty() else "Il manque : " + ", ".join(miss)
@@ -7598,15 +7600,20 @@ func _office_production(box: VBoxContainer) -> void:
 			var rb := _btn(D.SPIRIT_NAME[rid], func(): _set_recipe(oo, rr))
 			rb.toggle_mode = true
 			rb.button_pressed = st["recipe"] == rid
-			rb.disabled = st["running"]
+			rb.disabled = st["running"] and st["recipe"] != rid      # pendant la distillation, seule la recette en cours reste allumée
 			rbox.add_child(rb)
 		var auto := CheckBox.new()
 		auto.text = "Relancer tout seul"
 		auto.focus_mode = Control.FOCUS_NONE
 		auto.button_pressed = st["auto"]
 		auto.toggled.connect(func(on): oo["still"]["auto"] = on)
-		var launch := _btn("Lancer", func(): _launch(oo))
-		launch.disabled = st["running"]
+		var launch: Control
+		if st["running"]:
+			# à droite : ce qui est en train de distiller, à la couleur de l'alcool
+			var sc: Color = SPIRIT_COL.get(st["recipe"], GOLD)
+			launch = _lbl("● En cours : %s" % D.SPIRIT_NAME[st["recipe"]], 16, sc.lightened(0.2))
+		else:
+			launch = _btn("Lancer", func(): _launch(oo))
 		var nm := "%s n°%d — %s" % ["Colonne" if o["type"] == "colonne" else "Alambic", num, D.LOC_NAME[o["loc"]]]
 		_row(box, [_fixed(_lbl(nm, 16, GOLD), 260), rbox, auto, launch])
 		box.add_child(_lbl("      %s · qualité prévue %s" % [status, _stars(_batch_quality(o))], 13, MUTED))

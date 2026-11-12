@@ -2356,7 +2356,12 @@ func entry_chance(ct: String, sp: String) -> float:
 func _free_seat() -> String:
 	var opts := []
 	for k in seats:
-		if seats[k]["taken"] == null:
+		var tk = seats[k]["taken"]
+		if tk != null and (not is_instance_valid(tk) or tk.is_queued_for_deletion() or (not people.has(tk) and tk != patrol.get("cop", null))):
+			# place réservée par un client qui n'existe plus : on la libère
+			seats[k]["taken"] = null
+			tk = null
+		if tk == null:
 			opts.append(k)
 	if opts.is_empty():
 		return ""
@@ -7338,10 +7343,14 @@ func _dev_diag() -> void:
 		else:
 			states["(supprimé)"] = int(states.get("(supprimé)", 0)) + 1
 	var free_seats := 0
+	var ghost := 0
 	for s in seats:
-		if seats[s]["taken"] == null or not is_instance_valid(seats[s]["taken"]):
+		var tk = seats[s]["taken"]
+		if tk == null:
 			free_seats += 1
-	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (au-delà de 75, plus aucun passant) : %s\nPlaces libres : %d / %d · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
+		elif not is_instance_valid(tk) or (not people.has(tk) and tk != patrol.get("cop", null)):
+			ghost += 1
+	var txt := "Heure %.1f · bar ouvert : %s (is_open %s, fermé jusqu'à %.0f)\nPersonnages suivis : %d (au-delà de 75, plus aucun passant) : %s\nPlaces libres : %d / %d (fantômes : %d) · file d'attente : %d\nPassants ×%.2f · clients ×%.2f · réputation %.2f · prestige %d · pression %d\nChance d'entrer (ouvrier, bière) : %d %%\nEffets en cours : %s" % [hour(), str(bar_open()), str(is_open), closed_until, people.size(), str(states), free_seats, seats.size(), ghost, order_queue.size(), mod("passants"), mod("clients"), reputation, prestige, int(heat), int(entry_chance("ouvrier", "biere") * 100), ", ".join(mods.map(func(md): return String(md.get("titre", "?"))))]
 	_event_dialog("[DEV] Diagnostic de la rue", txt, [["OK", func(): pass]])
 
 

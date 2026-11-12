@@ -75,16 +75,20 @@ func _build(c: String) -> void:
 
 
 func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, h: float) -> void:
+	# la base de la famille : un immeuble dont le dernier étage est une suite de luxe vue en coupe (la planque)
 	var brick := P.tmat(col, "brique")
-	P.box(g, Vector3(14, h, 10), Vector3(x, h / 2.0, -6.2), brick)
-	P.box(g, Vector3(14.4, 0.4, 10.4), Vector3(x, h + 0.2, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
+	var hb := h - 3.4                                   # hauteur sous la suite
+	P.box(g, Vector3(14, hb, 10), Vector3(x, hb / 2.0, -6.2), brick)
+	P.box(g, Vector3(14.4, 0.3, 10.4), Vector3(x, hb + 0.15, -6.2), P.mat(Color(0.2, 0.18, 0.16)))
 	var win := P.emissive(Color(1.0, 0.82, 0.5), 0.9)
-	for fl in int(h / 3.2):
+	var fl := 0
+	while 3.6 + fl * 3.2 + 0.85 < hb - 0.2:              # seulement les étages qui tiennent sous la corniche
 		for wx in 5:
 			P.box(g, Vector3(1.1, 1.5, 0.06), Vector3(x - 5.0 + wx * 2.5, 3.6 + fl * 3.2, -1.17), win if randf() < 0.7 else main.window_dark_mat)
+		fl += 1
 	P.box(g, Vector3(3.0, 2.6, 0.08), Vector3(x, 1.3, -1.15), P.mat(Color(0.2, 0.1, 0.05), 0.6))
 	P.box(g, Vector3(6.0, 0.15, 1.6), Vector3(x, 2.9, -0.4), P.mat(Color(0.45, 0.06, 0.06), 0.8))
-	var l := P.label(g, name, Vector3(x, h - 1.0, -1.0), 64, neon)
+	var l := P.label(g, name, Vector3(x, hb - 0.75, -1.0), 64, neon)
 	l.modulate = Color(neon.r * 2.0, neon.g * 2.0, neon.b * 2.0)
 	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	l.no_depth_test = false
@@ -96,6 +100,82 @@ func _base_building(g: Node3D, x: float, name: String, col: Color, neon: Color, 
 		p.setup(main, "gangster", Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02), "fedora")
 		p.state = "idle"
 		p.position = Vector3(x + gx, 0, 0.2)
+	_penthouse(g, x, hb + 0.3, brick)
+
+
+func _penthouse(g: Node3D, x: float, y: float, brick: Material) -> void:
+	# la suite du dernier étage, sans toit et avec des murs bas côté rue (comme Joe's) : on voit dedans
+	var wall := P.tmat(Color(0.5, 0.42, 0.3), "papier", 1.2)
+	var dark_wood := P.tmat(Color(0.3, 0.16, 0.08), "planche", 0.8, 0.35)
+	var gold := P.metal(Color(0.85, 0.68, 0.3), 0.25)
+	var velvet := P.mat(Color(0.45, 0.05, 0.08), 0.85)
+	var cream := P.mat(Color(0.88, 0.84, 0.74), 0.8)
+	var s := Node3D.new()
+	s.position = Vector3(x, y, -6.2)
+	g.add_child(s)
+	# sol : parquet et grand tapis
+	P.box(s, Vector3(13.6, 0.08, 9.6), Vector3(0, 0.04, 0), P.tmat(Color(0.42, 0.26, 0.14), "planche", 1.6, 0.5))
+	P.box(s, Vector3(7.0, 0.02, 4.6), Vector3(0.5, 0.09, 0.4), velvet)
+	P.box(s, Vector3(6.6, 0.025, 4.2), Vector3(0.5, 0.095, 0.4), P.mat(Color(0.6, 0.12, 0.12), 0.9))
+	# murs : fond et gauche pleine hauteur (papier peint), droite et façade basses
+	P.box(s, Vector3(14, 3.2, 0.3), Vector3(0, 1.6, -4.85), brick)
+	P.box(s, Vector3(13.4, 3.0, 0.04), Vector3(0, 1.6, -4.68), wall)
+	P.box(s, Vector3(0.3, 3.2, 10), Vector3(-6.85, 1.6, 0), brick)
+	P.box(s, Vector3(0.04, 3.0, 9.4), Vector3(-6.68, 1.6, 0), wall)
+	P.box(s, Vector3(0.3, 0.8, 10), Vector3(6.85, 0.4, 0), brick)
+	P.box(s, Vector3(14, 0.8, 0.3), Vector3(0, 0.4, 4.85), brick)
+	for bx in range(-6, 7, 2):
+		P.cyl(s, 0.04, 0.5, Vector3(bx, 1.05, 4.85), gold)
+	P.box(s, Vector3(14, 0.05, 0.08), Vector3(0, 1.32, 4.85), gold)
+	# moulures et tableau
+	P.box(s, Vector3(13.4, 0.12, 0.08), Vector3(0, 3.0, -4.64), gold)
+	P.box(s, Vector3(2.0, 1.3, 0.06), Vector3(-2.5, 1.9, -4.62), gold)
+	P.box(s, Vector3(1.8, 1.1, 0.07), Vector3(-2.5, 1.9, -4.6), P.mat(Color(0.25, 0.32, 0.22), 0.8))
+	# lit à baldaquin
+	P.box(s, Vector3(2.4, 0.5, 2.8), Vector3(4.2, 0.35, -3.0), cream)
+	P.box(s, Vector3(2.5, 0.35, 2.9), Vector3(4.2, 0.18, -3.0), dark_wood)
+	P.box(s, Vector3(2.6, 1.4, 0.15), Vector3(4.2, 0.8, -4.5), velvet)
+	for cx in [3.0, 5.4]:
+		P.cyl(s, 0.06, 2.4, Vector3(cx, 1.2, -4.4), dark_wood)
+		P.cyl(s, 0.06, 2.4, Vector3(cx, 1.2, -1.7), dark_wood)
+	P.box(s, Vector3(2.6, 0.08, 2.9), Vector3(4.2, 2.4, -3.05), velvet)
+	for pz in [-4.1, -3.6]:
+		P.box(s, Vector3(0.7, 0.18, 0.4), Vector3(4.2 + (pz + 3.85) * 2.0, 0.68, pz), cream)
+	# salon : canapé, fauteuils, table basse, bar roulant
+	P.box(s, Vector3(3.0, 0.45, 0.9), Vector3(0.5, 0.33, -1.6), velvet)
+	P.box(s, Vector3(3.0, 0.7, 0.25), Vector3(0.5, 0.65, -2.0), velvet)
+	for ax in [-1.6, 2.6]:
+		P.box(s, Vector3(0.9, 0.45, 0.9), Vector3(ax, 0.33, 0.6), velvet)
+		P.box(s, Vector3(0.9, 0.6, 0.2), Vector3(ax, 0.6, 0.9 if ax < 0.0 else 0.25), velvet)
+	P.box(s, Vector3(1.6, 0.08, 0.9), Vector3(0.5, 0.45, 0.4), P.mat(Color(0.12, 0.1, 0.1), 0.15))
+	P.box(s, Vector3(1.4, 0.35, 0.7), Vector3(0.5, 0.25, 0.4), dark_wood)
+	P.box(s, Vector3(0.5, 0.12, 0.35), Vector3(0.3, 0.55, 0.4), P.mat(Color(0.3, 0.5, 0.25), 0.8))   # liasses de billets
+	P.box(s, Vector3(1.0, 0.8, 0.5), Vector3(-5.6, 0.45, -3.8), dark_wood)
+	for i in 5:
+		P.cyl(s, 0.05, 0.28, Vector3(-5.95 + i * 0.17, 1.0, -3.8), P.emissive([Color(0.6, 0.35, 0.1), Color(0.75, 0.75, 0.7), Color(0.2, 0.45, 0.2)][i % 3], 0.4))
+	# bureau et coffre-fort
+	P.box(s, Vector3(1.8, 0.08, 0.9), Vector3(-4.6, 0.8, -1.2), dark_wood)
+	P.box(s, Vector3(1.7, 0.75, 0.8), Vector3(-4.6, 0.4, -1.2), dark_wood)
+	P.box(s, Vector3(0.8, 1.0, 0.7), Vector3(-6.1, 0.5, 2.6), P.metal(Color(0.22, 0.24, 0.26), 0.4))
+	var dial := P.cyl(s, 0.12, 0.04, Vector3(-5.73, 0.6, 2.6), gold)
+	dial.rotation_degrees = Vector3(0, 0, 90)
+	# plantes, lampes et lustre
+	for pp in [Vector3(-6.0, 0, -4.1), Vector3(6.1, 0, 4.0)]:
+		P.cyl(s, 0.22, 0.45, pp + Vector3(0, 0.22, 0), P.mat(Color(0.75, 0.72, 0.65)))
+		P.sphere(s, 0.45, pp + Vector3(0, 0.8, 0), P.mat(Color(0.15, 0.35, 0.15), 0.9))
+	for lp in [Vector3(-2.0, 0, -0.6), Vector3(2.8, 0, -1.2)]:
+		P.cyl(s, 0.03, 1.4, lp + Vector3(0, 0.7, 0), gold)
+		P.cyl(s, 0.22, 0.25, lp + Vector3(0, 1.45, 0), P.emissive(Color(1.0, 0.85, 0.6), 1.4))
+	P.light(s, Vector3(0, 2.6, -0.5), 9.0, Color(1.0, 0.8, 0.55), 1.4)
+	# deux gardes armés à l'intérieur de la suite
+	for gp in [[Vector3(-3.4, 0.08, 2.8), 0.5], [Vector3(5.6, 0.08, 1.6), -0.6]]:
+		var gd = PERSON.new()
+		s.add_child(gd)
+		gd.setup(main, "garde", Color(0.04, 0.04, 0.05), Color(0.02, 0.02, 0.02), "fedora")
+		gd.state = "idle"
+		gd.position = gp[0]
+		gd.rotation.y = gp[1]
+		gd.set_weapon("thompson")
 
 
 func _detroit(g: Node3D, x0: float) -> void:

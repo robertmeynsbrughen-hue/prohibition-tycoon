@@ -3319,10 +3319,24 @@ func _update_decorations() -> void:
 			var flag2 := P.box(decor_node, Vector3(0.35, 0.4, 0.02), Vector3(-5.5 + i, 3.0, -0.85), P.mat(cols2[i % 3]))
 			flag2.rotation.z = PI / 4.0
 	elif mo == 10:
-		for px in [-1.6, 1.6]:
-			var pumpkin := P.sphere(decor_node, 0.35, Vector3(px, 0.3, -0.4), P.mat(Color(0.9, 0.45, 0.08), 0.6))
-			pumpkin.scale = Vector3(1.0, 0.8, 1.0)
-			P.box(decor_node, Vector3(0.25, 0.08, 0.02), Vector3(px, 0.32, -0.04), P.emissive(Color(1, 0.8, 0.2), 3.0))
+		# citrouilles sculptées de part et d'autre de la porte (à l'écart des gardes)
+		var orange := P.mat(Color(0.88, 0.42, 0.06), 0.7)
+		var glow := P.emissive(Color(1.0, 0.75, 0.2), 3.0)
+		for pp in [Vector3(-2.7, 0, -0.55), Vector3(2.7, 0, -0.55), Vector3(-3.3, 0, -0.6)]:
+			var pk := Node3D.new()
+			pk.position = pp
+			decor_node.add_child(pk)
+			for k in 5:
+				var a: float = k * TAU / 5.0
+				var rib := P.sphere(pk, 0.2, Vector3(cos(a) * 0.1, 0.2, sin(a) * 0.1), orange)
+				rib.scale = Vector3(0.8, 0.85, 0.8)
+			P.cyl(pk, 0.03, 0.12, Vector3(0, 0.42, 0), P.mat(Color(0.25, 0.35, 0.12), 0.8))
+			# visage lumineux tourné vers la rue
+			for ex in [-0.08, 0.08]:
+				var eye := P.box(pk, Vector3(0.07, 0.06, 0.02), Vector3(ex, 0.26, 0.28), glow)
+				eye.rotation.z = 0.785
+			P.box(pk, Vector3(0.2, 0.045, 0.02), Vector3(0, 0.15, 0.28), glow)
+			P.light(pk, Vector3(0, 0.25, 0.4), 1.6, Color(1.0, 0.6, 0.2), 0.6)
 
 
 func _animate_decorations(delta: float) -> void:

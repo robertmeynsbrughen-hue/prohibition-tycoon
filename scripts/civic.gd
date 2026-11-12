@@ -24,7 +24,7 @@ const HOLIDAYS := [
 	{"id": "reveillon", "nom": "Réveillon du Nouvel An", "date": [12, 31], "jours": 1, "cols": [Color(2.4, 2.0, 0.6), Color(2.2, 2.2, 2.2)],
 		"texte": "Cotillons, orchestre et champagne jusqu'à l'aube : la plus grosse nuit de l'année. Gare aux descentes de minuit."},
 ]
-const HOLIDAY_FX := {"clients": 1.4, "passants": 1.35, "tolerance": 1.15, "heat": 1.5}
+const HOLIDAY_FX := {"tolerance": 1.15, "heat": 1.5}   # l'affluence et les décorations sont gérées par main.gd (holiday())
 
 var main
 var emp
@@ -372,8 +372,7 @@ func _start_holiday(h: Dictionary) -> void:
 	holiday = String(h["id"])
 	holiday_until = int(main.day) + int(h["jours"])
 	main.mods.append({"titre": "Fête : %s" % h["nom"], "until": holiday_until, "effets": HOLIDAY_FX.duplicate()})
-	main.headline(String(h["nom"]).to_upper() + " À CHICAGO", String(h["texte"]) + "\n\nClients +40 %, ils acceptent des prix plus hauts (+15 %), mais la pression monte 50 % plus vite.")
-	_deco_on(h)
+	main.headline(String(h["nom"]).to_upper() + " À CHICAGO", String(h["texte"]) + "\n\nAffluence au bar, les clients acceptent des prix plus hauts (+15 %), mais la pression monte 50 % plus vite.")
 
 
 func _deco_on(h: Dictionary) -> void:

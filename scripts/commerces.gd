@@ -89,6 +89,8 @@ const TARGET_MARGIN := 1.1      # les usines livrent au plus la quantité voulue
 const SELL_HOUR := 10.0         # le surplus des usines est vendu chaque jour à 10 h
 var surplus := {}               # usine -> {matière: unités en attente de vente}
 var sold_day := -1
+var pm_day := -1                # deuxième livraison de la journée (équipe de l'après-midi) déjà faite ce jour
+const PM_HOUR := 14.0
 var fl_amount := {}             # usine -> somme à blanchir chaque jour (choisie par le joueur)
 var fl_today := 0.0
 var last_sale := ""
@@ -270,12 +272,54 @@ func _process(_delta: float) -> void:
 		return
 	if sold_day != int(main.day) and float(main.hour()) >= SELL_HOUR:
 		_sell_surplus()
+	if pm_day != int(main.day) and float(main.hour()) >= PM_HOUR:
+		pm_day = int(main.day)
+		_afternoon_shift()
 	if pending.is_empty():
 		return
 	if _factory_truck_busy() or float(main.game_min) - last_send < SEND_GAP:
 		return
 	var pd: Dictionary = pending.pop_front()
 	_send_truck(String(pd["id"]), pd["cargo"])
+
+
+func _low(k: String) -> bool:
+	# stock bas : sous la moitié de la quantité voulue (ou sous 20 sans quantité voulue), marchandise en route comprise
+	var loc := dest()
+	var have := int(main.raw[loc].get(k, 0)) + in_transit(k)
+	var tgt := int(main.wh_targets.get(k, 0)) if loc == "entrepot" else 0
+	return have < (int(tgt * 0.5) if tgt > 0 else 20)
+
+
+func _afternoon_shift() -> void:
+	# deuxième livraison : si l'entrepôt manque d'une matière, l'équipe de l'après-midi fait une demi-journée de production en plus
+	var loc := dest()
+	var shipped := 0
+	for id in owned:
+		var f: Dictionary = FACTORIES[id]
+		var needed := false
+		for k in f["sorties"]:
+			if _low(String(k)):
+				needed = true
+		if not needed:
+			continue
+		var ratio := int(f["ratio"])
+		var batches := mini(int(ceil(cap_of(id) / 2.0)), int(inputs.get(id, 0)) / ratio)
+		if batches <= 0:
+			continue
+		inputs[id] = int(inputs[id]) - batches * ratio
+		for k2 in f["sorties"]:
+			var whole := int(floor(float(f["sorties"][k2]) * batches))
+			var free: int = maxi(0, int(main._capacity(loc)) - int(main._stored(loc)) - transit_total())
+			var tgt := int(main.wh_targets.get(k2, 0)) if loc == "entrepot" else 0
+			var put := mini(whole, free)
+			if tgt > 0:
+				put = mini(put, maxi(0, int(ceil(tgt * TARGET_MARGIN)) - int(main.raw[loc][k2]) - in_transit(k2)))
+			if put > 0:
+				_queue(id, String(k2), put)
+				shipped += put
+	if shipped > 0:
+		main.show_banner("Stock bas : les usines envoient une deuxième livraison cet après-midi (%d unités)." % shipped)
 
 
 func _sell_surplus() -> void:
@@ -712,7 +756,7 @@ func save_data() -> Dictionary:
 	for t in main.trucks:
 		if t.has("factory") and t["state"] != "out":
 			pend.append({"id": t["factory"], "cargo": t["cargo"].duplicate()})
-	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend, "surplus": surplus, "sold_day": sold_day, "fl": fl_amount}
+	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend, "surplus": surplus, "sold_day": sold_day, "fl": fl_amount, "pm_day": pm_day}
 
 
 func load_data(d: Dictionary) -> void:
@@ -754,6 +798,7 @@ func load_data(d: Dictionary) -> void:
 		for sid in dsu:
 			surplus[String(sid)] = dsu[sid]
 	sold_day = int(d.get("sold_day", -1))
+	pm_day = int(d.get("pm_day", -1))
 	pending = []
 	for pd in d.get("pending", []):
 		if typeof(pd) == TYPE_DICTIONARY and pd.has("cargo"):

@@ -2883,6 +2883,17 @@ func _auto_restock_wh(force := false) -> void:
 	show_banner("Réappro automatique de l'entrepôt : %d unités commandées (%s)%s." % [_units_of(order), _usd(tot), (" — incomplet : " + ", ".join(short)) if not short.is_empty() else ""])
 
 
+func _auto_restock_wh_low() -> void:
+	# deuxième passage du grossiste dans l'après-midi, seulement si une matière est tombée sous la moitié de la quantité voulue
+	if not warehouse_owned or not wh_auto or wh_targets.is_empty():
+		return
+	for k in wh_targets:
+		var have := int(raw["entrepot"].get(k, 0)) + (int(com.in_transit(k)) if com != null else 0)
+		if have < int(int(wh_targets[k]) * 0.5):
+			_auto_restock_wh()
+			return
+
+
 func _units_of(order: Dictionary) -> int:
 	var u := 0
 	for k in order:
@@ -3889,6 +3900,8 @@ func _side_walker_arrived(p) -> void:
 func _hourly() -> void:
 	if in_title:
 		return
+	if int(hour()) == 15:
+		_auto_restock_wh_low()
 	for gd in guards:
 		gd.rotation.y = randf_range(-0.7, 0.7)
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar

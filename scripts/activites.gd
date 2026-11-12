@@ -473,6 +473,8 @@ func _runs_day(parts: Array) -> void:
 		if g2 > 0.0:
 			_dirty_gain(g2, "contrebande")
 			parts.append("cigarettes au détail (bar %d%s) %s" % [n_bar, (", Salon Rouge %d" % n_salon) if n_salon > 0 else "", main._usd(g2)])
+			if main.level0 != null:
+				main._float_text(Vector3(-2.0, 2.8, -10.6), "+%s · %d cartouches" % [main._usd(g2), n_bar + n_salon], Color(1.0, 0.85, 0.4))
 
 
 # ================================================================== 6. LE CLUB DE BOXE

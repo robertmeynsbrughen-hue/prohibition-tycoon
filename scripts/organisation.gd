@@ -29,6 +29,7 @@ var budgets := {}               # ville -> budget quotidien confié au capo (arg
 var wallets := {}               # ville -> caisse du capo
 var crews := {}                 # ville -> ids des hommes recrutés et payés par le capo
 var capo_log := {}              # ville -> dernier compte rendu
+var primes := {}                # rôle (ou "sotto") -> [jour de la dernière prime, nombre de primes rapprochées]
 const BUDGET_STEPS := [0.0, 25.0, 50.0, 100.0, 200.0, 400.0, 800.0]
 var rlts := {}                  # rival -> [{nom, role, loyaute, prix}] : les lieutenants des autres familles
 var rlts_day := {}              # rival -> jour du prochain renouvellement
@@ -154,6 +155,83 @@ func _clear_roles(id: int) -> void:
 	for c in capos.keys():
 		if int(capos[c]) == id:
 			capos.erase(c)
+
+
+# ================================================================== LES PRIMES
+
+func prime_cost(role: String) -> float:
+	if role == "sotto":
+		return snappedf(SOTTO_PAY * float(main.wage_mult()) * 20.0, 10.0)
+	if not main.pol.has_lt(role):
+		return 0.0
+	return snappedf(float(main.pol.lts[role]["salaire"]) * float(main.wage_mult()) * 20.0, 10.0)
+
+
+func prime_factor(role: String) -> float:
+	# une prime fait plaisir… la troisième en deux semaines beaucoup moins
+	var h: Array = primes.get(role, [-100, 0])
+	if _day() - int(h[0]) >= 15:
+		return 1.0
+	return 1.0 / float(int(h[1]) + 1)
+
+
+func give_prime(role: String) -> void:
+	var cost := prime_cost(role)
+	if cost <= 0.0 or float(main.money) + float(main.dirty_cash()) < cost:
+		return
+	var f := prime_factor(role)
+	main.pay_dirty_first(cost)
+	main.book("salaires", -cost)
+	var h: Array = primes.get(role, [-100, 0])
+	primes[role] = [_day(), (int(h[1]) + 1) if _day() - int(h[0]) < 15 else 1]
+	if role == "sotto":
+		var m := man(sotto)
+		if m.is_empty():
+			return
+		sotto_amb = maxf(0.0, sotto_amb - 25.0 * f)
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 12.0 * f)
+		main.show_banner("%s empoche l'enveloppe : il se tiendra tranquille (ambition −%d)." % [m["nom"], int(25.0 * f)])
+	else:
+		var l: Dictionary = main.pol.lts[role]
+		var tr := String(l.get("trait", ""))
+		if tr == "vorace":
+			f *= 0.7
+		elif tr == "fidele":
+			f *= 1.2
+		l["ambition"] = maxf(0.0, float(l["ambition"]) - 25.0 * f)
+		l["loyaute"] = minf(100.0, float(l["loyaute"]) + 12.0 * f)
+		if f < 0.6:
+			main.show_banner("%s prend la prime sans un mot. Il commence à trouver ça normal (effet ×%.1f)." % [l["nom"], f])
+		else:
+			main.show_banner("%s ouvre l'enveloppe et sourit : « Merci, patron. » (ambition −%d, loyauté +%d)" % [l["nom"], int(25.0 * f), int(12.0 * f)])
+	emp.refresh()
+
+
+func prime_all() -> void:
+	var roles: Array = main.pol.lts.keys()
+	if has_sotto():
+		roles.append("sotto")
+	for r in roles:
+		if float(main.money) + float(main.dirty_cash()) >= prime_cost(r):
+			give_prime(r)
+
+
+func prime_all_cost() -> float:
+	var c := 0.0
+	for r in main.pol.lts:
+		c += prime_cost(r)
+	if has_sotto():
+		c += prime_cost("sotto")
+	return c
+
+
+func prime_btn(role: String) -> Button:
+	var cost := prime_cost(role)
+	var f := prime_factor(role)
+	var b: Button = main._btn("Prime · %s%s" % [main._usd(cost), "" if f >= 1.0 else " (×%.1f)" % f], func(): give_prime(role), 12)
+	b.disabled = cost <= 0.0 or float(main.money) + float(main.dirty_cash()) < cost
+	b.tooltip_text = "Une enveloppe de 20 jours de salaire (argent sale d'abord) : ambition −25, loyauté +12. Plusieurs primes en moins de 15 jours font de moins en moins d'effet. Un vorace en profite moins, un fidèle davantage."
+	return b
 
 
 # ================================================================== LE BUDGET DES CAPOS
@@ -780,6 +858,8 @@ func tab(c: VBoxContainer) -> void:
 	var ob := _option(names, ids.find(sotto) + 1)
 	ob.item_selected.connect(_sotto_pick.bind(ids))
 	r1.add_child(ob)
+	if has_sotto():
+		r1.add_child(prime_btn("sotto"))
 	c.add_child(r1)
 	for ct3 in cities:
 		var r2 := HBoxContainer.new()
@@ -849,7 +929,7 @@ func tab_poach(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "budgets": budgets, "wallets": wallets, "crews": crews, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
+	return {"sotto": sotto, "sotto_amb": sotto_amb, "capos": capos, "budgets": budgets, "wallets": wallets, "crews": crews, "primes": primes, "rlts": rlts, "rlts_day": rlts_day, "doubles": doubles, "scissions": scissions, "transfuges": transfuges, "skim_seen": skim_seen}
 
 
 func load_data(d: Dictionary) -> void:
@@ -860,6 +940,12 @@ func load_data(d: Dictionary) -> void:
 	if typeof(cp) == TYPE_DICTIONARY:
 		for k in cp:
 			capos[String(k)] = int(cp[k])
+	primes = {}
+	var pm = d.get("primes", {})
+	if typeof(pm) == TYPE_DICTIONARY:
+		for k5 in pm:
+			if typeof(pm[k5]) == TYPE_ARRAY and pm[k5].size() >= 2:
+				primes[String(k5)] = [int(pm[k5][0]), int(pm[k5][1])]
 	budgets = {}
 	wallets = {}
 	crews = {}

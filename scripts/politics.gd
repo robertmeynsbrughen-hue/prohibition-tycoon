@@ -1153,6 +1153,10 @@ func _pick_escort(n: int) -> void:
 func tab_lieutenants(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Les lieutenants", 20, GOLD))
 	c.add_child(main._wrap("Des hommes de confiance aux postes clés, avec un bonus permanent. Chacun a son caractère. Plus leur ambition grandit, plus leur loyauté s'effrite : ils se servent dans la caisse (ton comptable peut le découvrir), réclament leur part, complotent (ton bras droit ou ton consigliere peut te prévenir)… ou font sécession avec tes quartiers.", 13, MUTED))
+	if main.org != null and (not lts.is_empty() or main.org.has_sotto()):
+		var pa = main._btn("Prime à tout l'état-major · %s" % main._usd(main.org.prime_all_cost()), func(): main.org.prime_all(), 13)
+		pa.tooltip_text = "Une enveloppe pour chaque lieutenant et le bras droit."
+		c.add_child(pa)
 	for role in E.LIEUTENANTS:
 		var ro: String = role
 		var ld: Dictionary = E.LIEUTENANTS[role]
@@ -1166,6 +1170,8 @@ func tab_lieutenants(c: VBoxContainer) -> void:
 			r.add_child(_fixed(main._lbl("ambition %d %%" % int(l["ambition"]), 13, RED if float(l["ambition"]) > 60.0 else CREAM), 120))
 			r.add_child(_fixed(main._lbl("%s / jour" % main._usd(float(l["salaire"]) * float(main.wage_mult())), 13), 90))
 			r.add_child(main._btn("Augmenter (+25 %)", func(): lt_raise(ro), 12))
+			if main.org != null:
+				r.add_child(main.org.prime_btn(ro))
 			r.add_child(main._btn("Renvoyer", func(): lt_fire(ro), 12))
 		elif lt_cands.has(role):
 			var cd: Dictionary = lt_cands[role]

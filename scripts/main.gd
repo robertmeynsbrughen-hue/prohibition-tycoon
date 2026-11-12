@@ -115,6 +115,7 @@ var bar_ext := false                 # salle agrandie (ancienne mercerie)
 var etage := false                   # le premier étage de Joe's (salle en plus, escalier extérieur)
 var etage_view := false
 var etage_node: Node3D
+var etage_objs: Node3D               # meubles posés à l'étage (mode construction), cachés hors de la vue de l'étage
 var etage_stairs: Node3D
 var _etage_vis_t := 0.0
 const ETAGE_Y := 4.2
@@ -195,7 +196,7 @@ var dlg_speed := 1.0
 # ------------------------------------------------------------------ objets placés (mode construction)
 var placed: Array = []              # [{id, type, loc, cell: Vector2i, rot, node, fire, label, still}]
 var next_id := 1
-var occupancy := {"bar": {}, "cave": {}, "entrepot": {}}   # Vector2i -> id
+var occupancy := {"bar": {}, "cave": {}, "entrepot": {}, "etage": {}}   # Vector2i -> id
 var seats := {}                     # clé -> {pos: Vector3, taken}
 
 # ------------------------------------------------------------------ monde vivant
@@ -1218,6 +1219,13 @@ func _cell_blocked(loc: String, c: Vector2i) -> bool:
 	var g: Array = loc_grid(loc)
 	if c.x < g[0] or c.x >= g[1] or c.y < g[2] or c.y >= g[3]:
 		return true
+	if loc == "etage":
+		if not etage:
+			return true
+		for tp in etage_tables():
+			var tz: float = -7.0 + tp.y
+			if c.x >= floor(tp.x - 1.2) and c.x < ceil(tp.x + 1.2) and c.y >= floor(tz - 1.2) and c.y < ceil(tz + 1.2):
+				return true
 	for r in D.LOC_BLOCKED[loc]:
 		if c.x >= r[0] and c.x < r[1] and c.y >= r[2] and c.y < r[3]:
 			return true
@@ -1225,7 +1233,7 @@ func _cell_blocked(loc: String, c: Vector2i) -> bool:
 
 
 func can_place(type: String, loc: String, cell: Vector2i, rot: int, ignore_id := -1) -> bool:
-	if loc == "" or not (loc in D.PLACEABLES[type]["locs"]):
+	if loc == "" or not (("bar" if loc == "etage" else loc) in D.PLACEABLES[type]["locs"]):
 		return false
 	if loc == "entrepot" and not warehouse_owned:
 		return false
@@ -1244,7 +1252,7 @@ func place_object(type: String, loc: String, cell: Vector2i, rot: int, pay: bool
 	if pay:
 		money -= data["prix"]
 	var node := Node3D.new()
-	var parent: Node3D = level1 if loc == "cave" else level0
+	var parent: Node3D = level1 if loc == "cave" else (_etage_parent() if loc == "etage" else level0)
 	parent.add_child(node)
 	var o := {"id": next_id, "type": type, "loc": loc, "cell": cell, "rot": rot, "node": node, "fire": null, "label": null, "still": null}
 	next_id += 1
@@ -1348,8 +1356,9 @@ func _rebuild_seats() -> void:
 		for i in data["seats"].size():
 			var off: Vector3 = data["seats"][i]
 			var wp := center + off.rotated(Vector3.UP, o["rot"] * PI / 2.0)
-			var key := "t%d_%d" % [o["id"], i]
-			new_seats[key] = {"pos": Vector3(wp.x, 0, wp.z), "taken": keep.get(key, null)}
+			var up: bool = o["loc"] == "etage"
+			var key := ("ut%d_%d" if up else "t%d_%d") % [o["id"], i]
+			new_seats[key] = {"pos": Vector3(wp.x, ETAGE_Y if up else 0.0, wp.z), "taken": keep.get(key, null)}
 	if etage:
 		var tl := etage_tables()
 		for ti in tl.size():
@@ -1778,6 +1787,8 @@ func set_level(l: int) -> void:
 	etage_view = false
 	if etage_node != null and is_instance_valid(etage_node):
 		etage_node.visible = false
+	if etage_objs != null:
+		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
 		cam_bounds = Rect2(-45.0, -42.0, 90.0, 60.0)
 		if absf(cam_pivot.position.x) > 60.0:
@@ -1964,13 +1975,13 @@ func _mouse_loc_cell() -> void:
 	var mp := get_viewport().get_mouse_position()
 	var origin := cam.project_ray_origin(mp)
 	var dir := cam.project_ray_normal(mp)
-	var y := D.BASE_Y if view_level == 1 else 0.0
+	var y := D.BASE_Y if view_level == 1 else (ETAGE_Y if etage_view else 0.0)
 	var hit = Plane(Vector3.UP, y).intersects_ray(origin, dir)
 	if hit == null:
 		return
 	var hp: Vector3 = hit
 	var cell := Vector2i(int(floor(hp.x)), int(floor(hp.z)))
-	var locs := ["cave"] if view_level == 1 else ["bar", "entrepot"]
+	var locs := ["cave"] if view_level == 1 else (["etage"] if etage_view else ["bar", "entrepot"])
 	for loc in locs:
 		var g: Array = loc_grid(loc)
 		if cell.x >= g[0] - 2 and cell.x < g[1] + 1 and cell.y >= g[2] - 1 and cell.y < g[3] + 2:
@@ -2017,7 +2028,7 @@ func _build_click() -> void:
 			for c in _cells(o["type"], o["cell"], o["rot"]):
 				occupancy[o["loc"]].erase(c)
 			if o["loc"] != hover_loc:
-				var np: Node3D = level1 if hover_loc == "cave" else level0
+				var np: Node3D = level1 if hover_loc == "cave" else (_etage_parent() if hover_loc == "etage" else level0)
 				o["node"].reparent(np)
 			o["loc"] = hover_loc
 			o["cell"] = hover_cell
@@ -5776,7 +5787,7 @@ func _office_improvements(box: VBoxContainer) -> void:
 
 func loc_grid(loc: String) -> Array:
 	var g: Array = D.LOC_GRID[loc].duplicate()
-	if (loc == "bar" and bar_ext) or (loc == "cave" and cave_ext):
+	if ((loc == "bar" or loc == "etage") and bar_ext) or (loc == "cave" and cave_ext):
 		g[0] = -12
 	if loc == "entrepot" and wh_ext:
 		g[2] = -21
@@ -5887,12 +5898,23 @@ func show_etage() -> void:
 	etage_view = true
 	if etage_node != null:
 		etage_node.visible = true
+	if etage_objs != null:
+		etage_objs.visible = true
+	_refresh_build_panel()
 	cam_target_y = ETAGE_Y
 	cam_pivot.position.x = 0.0
 	cam_pivot.position.z = -6.0
 	if ui.has("lvl0"):
 		ui["lvl0"].button_pressed = false
 	show_banner("Premier étage de Joe's")
+
+
+func _etage_parent() -> Node3D:
+	if etage_objs == null or not is_instance_valid(etage_objs):
+		etage_objs = Node3D.new()
+		level0.add_child(etage_objs)
+		etage_objs.visible = etage_view
+	return etage_objs
 
 
 func _etage_up_path() -> Array:
@@ -5974,8 +5996,20 @@ func _build_etage() -> void:
 		# une banquette contre le mur du fond, au-dessus de la mercerie
 		P.box(e, Vector3(3.4, 0.45, 0.6), Vector3(-9.0, 0.3, -5.4), P.mat(Color(0.5, 0.1, 0.08), 0.7))
 		P.box(e, Vector3(3.4, 0.6, 0.18), Vector3(-9.0, 0.7, -5.75), P.mat(Color(0.5, 0.1, 0.08), 0.7))
-	P.box(e, Vector3(0.3, 0.6, 9.8), Vector3(6.0, 0.3, 1.1), low)
-	P.box(e, Vector3(0.3, 0.6, 1.0), Vector3(6.0, 0.3, -5.5), low)
+	# mur de droite bas, percé d'une vraie porte au palier de l'escalier extérieur
+	P.box(e, Vector3(0.3, 0.6, 6.9), Vector3(6.0, 0.3, -2.55), low)
+	P.box(e, Vector3(0.3, 0.6, 4.1), Vector3(6.0, 0.3, 3.95), low)
+	for dz in [0.85, 1.95]:
+		P.box(e, Vector3(0.4, 2.6, 0.25), Vector3(6.0, 1.3, dz), brick)
+	P.box(e, Vector3(0.4, 0.4, 1.35), Vector3(6.0, 2.8, 1.4), brick)
+	var leaf := P.box(e, Vector3(0.06, 2.2, 0.85), Vector3(6.35, 1.1, 1.8), P.mat(Color(0.35, 0.18, 0.08), 0.5))
+	leaf.rotation.y = -1.2
+	P.sphere(e, 0.04, Vector3(6.6, 1.1, 1.55), P.metal(Color(0.85, 0.7, 0.3), 0.2))
+	P.box(e, Vector3(0.2, 0.14, 0.5), Vector3(6.1, 3.15, 1.4), P.emissive(Color(1.0, 0.8, 0.45), 2.0))
+	P.light(e, Vector3(6.6, 2.9, 1.4), 4.0, Color(1.0, 0.8, 0.5), 1.2)
+	var dl := P.label(e, "JOE'S · 1er", Vector3(6.25, 2.6, 1.4), 30, Color(1.0, 0.85, 0.5))
+	dl.rotation.y = PI / 2.0
+	dl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	P.box(e, Vector3(12, 0.6, 0.3), Vector3(0, 0.3, 6.0), low)
 	for wx in [-4.0, -1.0, 2.0, 5.0]:
 		P.box(e, Vector3(1.2, 1.5, 0.06), Vector3(wx, 1.9, -5.83), P.emissive(Color(0.95, 0.8, 0.5), 0.6))
@@ -6021,8 +6055,27 @@ func _boss_office(e: Node3D) -> void:
 	var leather := P.mat(Color(0.35, 0.12, 0.06), 0.45)
 	var green := P.mat(Color(0.1, 0.3, 0.18), 0.6)
 	# moquette verte à liseré doré, lambris d'acajou, cloison vitrée côté salle
-	P.box(o, Vector3(4.6, 0.03, 3.6), Vector3(0, 0.08, 0), P.mat(Color(0.8, 0.65, 0.3), 0.4))
-	P.box(o, Vector3(4.3, 0.04, 3.3), Vector3(0, 0.09, 0), P.tmat(Color(0.12, 0.3, 0.18), "damier", 2.0, 0.95))
+	P.box(o, Vector3(4.6, 0.03, 3.6), Vector3(0, 0.08, 0), P.tmat(Color(0.35, 0.18, 0.08), "planche", 1.2, 0.35))
+	# tapis persan : fond rouge profond, bordures crème et bleu nuit, médaillon central, franges
+	var rug := Node3D.new()
+	rug.position = Vector3(0.2, 0.1, -0.2)
+	o.add_child(rug)
+	P.box(rug, Vector3(3.4, 0.02, 2.4), Vector3(0, 0, 0), P.mat(Color(0.12, 0.13, 0.3), 0.95))
+	P.box(rug, Vector3(3.2, 0.022, 2.2), Vector3(0, 0, 0), P.mat(Color(0.85, 0.75, 0.55), 0.95))
+	P.box(rug, Vector3(3.0, 0.024, 2.0), Vector3(0, 0, 0), P.mat(Color(0.5, 0.06, 0.07), 0.95))
+	P.box(rug, Vector3(2.7, 0.026, 1.7), Vector3(0, 0, 0), P.mat(Color(0.6, 0.1, 0.08), 0.95))
+	var med := P.box(rug, Vector3(0.9, 0.03, 0.9), Vector3(0, 0, 0), P.mat(Color(0.12, 0.13, 0.3), 0.95))
+	med.rotation.y = PI / 4.0
+	var med2 := P.box(rug, Vector3(0.6, 0.032, 0.6), Vector3(0, 0, 0), P.mat(Color(0.85, 0.7, 0.35), 0.95))
+	med2.rotation.y = PI / 4.0
+	P.box(rug, Vector3(0.25, 0.034, 0.25), Vector3(0, 0, 0), P.mat(Color(0.5, 0.06, 0.07), 0.95))
+	for cx in [-1.15, 1.15]:
+		for cz in [-0.65, 0.65]:
+			var cn := P.box(rug, Vector3(0.3, 0.03, 0.3), Vector3(cx, 0, cz), P.mat(Color(0.12, 0.13, 0.3), 0.95))
+			cn.rotation.y = PI / 4.0
+	for fx in [-1.72, 1.72]:
+		for fi in 12:
+			P.box(rug, Vector3(0.08, 0.01, 0.03), Vector3(fx, 0, -1.1 + fi * 0.2), P.mat(Color(0.92, 0.88, 0.78), 0.9))
 	P.box(o, Vector3(0.15, 3.3, 3.6), Vector3(-2.3, 1.65, 0), panel)
 	P.box(o, Vector3(4.6, 1.0, 0.12), Vector3(0, 0.5, 1.8), panel)
 	var glass := StandardMaterial3D.new()
@@ -6071,8 +6124,6 @@ func _boss_office(e: Node3D) -> void:
 		var a := k * TAU / 8.0
 		P.sphere(o, 0.05, Vector3(0.2 + cos(a) * 0.35, 2.55, -0.3 + sin(a) * 0.35), P.emissive(Color(1.0, 0.95, 0.85), 3.5))
 	P.light(o, Vector3(0.2, 2.5, -0.3), 6.0, Color(1.0, 0.85, 0.6), 2.0)
-	var bl := P.label(o, "BUREAU", Vector3(0.2, 3.3, 0), 44, Color(1, 0.85, 0.5))
-	bl.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	_click_area(o, Vector3(0.2, 0.9, -0.5), Vector3(4.0, 1.8, 3.0), func(): open_office("catalogue"))
 
 
@@ -7792,7 +7843,7 @@ func _refresh_build_panel() -> void:
 	if not build_on:
 		return
 	box.add_child(_lbl("Construction", 22, GOLD))
-	var where := "sous-sol de Joe's" if view_level == 1 else "salle de Joe's et entrepôt"
+	var where := "sous-sol de Joe's" if view_level == 1 else ("étage de Joe's" if etage_view else "salle de Joe's et entrepôt")
 	box.add_child(_lbl("Ici : " + where, 14, MUTED))
 	if build_type != "":
 		box.add_child(_lbl("Placement : " + D.PLACEABLES[build_type]["nom"], 15))
@@ -7818,7 +7869,10 @@ func _refresh_build_panel() -> void:
 		var data: Dictionary = D.PLACEABLES[t]
 		var here := false
 		for l in data["locs"]:
-			if (view_level == 1 and l == "cave") or (view_level == 0 and l != "cave"):
+			if etage_view:
+				if l == "bar":
+					here = true
+			elif (view_level == 1 and l == "cave") or (view_level == 0 and l != "cave"):
 				here = true
 		if not here:
 			continue

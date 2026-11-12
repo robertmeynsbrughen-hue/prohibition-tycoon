@@ -1351,8 +1351,9 @@ func _rebuild_seats() -> void:
 			var key := "t%d_%d" % [o["id"], i]
 			new_seats[key] = {"pos": Vector3(wp.x, 0, wp.z), "taken": keep.get(key, null)}
 	if etage:
-		for ti in ETAGE_TABLES.size():
-			var tp: Vector2 = ETAGE_TABLES[ti]
+		var tl := etage_tables()
+		for ti in tl.size():
+			var tp: Vector2 = tl[ti]
 			var offs := [Vector2(-0.75, 0), Vector2(0.75, 0), Vector2(0, -0.75), Vector2(0, 0.75)]
 			for oi in 4:
 				var key2 := "u%d_%d" % [ti, oi]
@@ -1819,7 +1820,10 @@ func _input(event: InputEvent) -> void:
 			set_level(1)
 			get_viewport().set_input_as_handled()
 		elif k == KEY_PAGEUP:
-			set_level(0)
+			if view_level == 1 or not etage or etage_view:
+				set_level(0)
+			else:
+				show_etage()
 			get_viewport().set_input_as_handled()
 
 
@@ -5847,6 +5851,14 @@ func _build_extensions() -> void:
 
 # ------------------------------------------------------------------ le premier étage
 
+func etage_tables() -> Array:
+	# avec la mercerie rachetée, l'étage s'étend aussi au-dessus d'elle : trois tables de plus
+	var tl: Array = ETAGE_TABLES.duplicate()
+	if bar_ext:
+		tl.append_array([Vector2(-9.0, -2.6), Vector2(-9.0, 0.9), Vector2(-9.0, 4.2)])
+	return tl
+
+
 func etage_price() -> float:
 	return snappedf(900.0 * era_price_mult(), 10.0)
 
@@ -5909,6 +5921,8 @@ func _build_etage() -> void:
 			n.queue_free()
 	etage_node = null
 	etage_stairs = null
+	if ui.has("lvl_up"):
+		ui["lvl_up"].visible = etage
 	if bureau_node != null:
 		# le bureau du sous-sol déménage à l'étage : on le cache et on désactive son clic
 		bureau_node.visible = not etage
@@ -5944,10 +5958,22 @@ func _build_etage() -> void:
 	e.visible = etage_view
 	level0.add_child(e)
 	etage_node = e
-	P.box(e, Vector3(12.2, 0.25, 12.2), Vector3(0, -0.12, 0), P.mat(Color(0.2, 0.12, 0.07)))
-	P.box(e, Vector3(12, 0.06, 12), Vector3(0, 0.03, 0), P.tmat(Color(0.48, 0.3, 0.16), "planche", 1.6, 0.55))
-	P.box(e, Vector3(12, 3.4, 0.3), Vector3(0, 1.7, -6.0), brick)
-	P.box(e, Vector3(0.3, 3.4, 12), Vector3(-6.0, 1.7, 0), brick)
+	var xl := -12.0 if bar_ext else -6.0          # bord gauche : au-dessus de la mercerie si elle est rachetée
+	var wd := 6.0 - xl
+	var cx := (6.0 + xl) / 2.0
+	P.box(e, Vector3(wd + 0.2, 0.25, 12.2), Vector3(cx, -0.12, 0), P.mat(Color(0.2, 0.12, 0.07)))
+	P.box(e, Vector3(wd, 0.06, 12), Vector3(cx, 0.03, 0), P.tmat(Color(0.48, 0.3, 0.16), "planche", 1.6, 0.55))
+	P.box(e, Vector3(wd, 3.4, 0.3), Vector3(cx, 1.7, -6.0), brick)
+	P.box(e, Vector3(0.3, 3.4, 12), Vector3(xl, 1.7, 0), brick)
+	if bar_ext:
+		P.box(e, Vector3(6.0, 0.6, 0.3), Vector3(-9.0, 0.3, 6.0), low)
+		for wx2 in [-10.5, -7.5]:
+			P.box(e, Vector3(1.2, 1.5, 0.06), Vector3(wx2, 1.9, -5.83), P.emissive(Color(0.95, 0.8, 0.5), 0.6))
+		P.light(e, Vector3(-9.0, 2.9, 0.5), 7.0, Color(1.0, 0.7, 0.4), 1.4)
+		P.cyl(e, 0.25, 0.15, Vector3(-9.0, 3.1, 0.5), P.emissive(Color(1, 0.75, 0.4), 2.0))
+		# une banquette contre le mur du fond, au-dessus de la mercerie
+		P.box(e, Vector3(3.4, 0.45, 0.6), Vector3(-9.0, 0.3, -5.4), P.mat(Color(0.5, 0.1, 0.08), 0.7))
+		P.box(e, Vector3(3.4, 0.6, 0.18), Vector3(-9.0, 0.7, -5.75), P.mat(Color(0.5, 0.1, 0.08), 0.7))
 	P.box(e, Vector3(0.3, 0.6, 9.8), Vector3(6.0, 0.3, 1.1), low)
 	P.box(e, Vector3(0.3, 0.6, 1.0), Vector3(6.0, 0.3, -5.5), low)
 	P.box(e, Vector3(12, 0.6, 0.3), Vector3(0, 0.3, 6.0), low)
@@ -5966,7 +5992,7 @@ func _build_etage() -> void:
 	bm.state = "idle"
 	bm.position = Vector3(-3.4, 0.06, -5.1)
 	# tables rondes et chaises
-	for tp in ETAGE_TABLES:
+	for tp in etage_tables():
 		P.cyl(e, 0.55, 0.06, Vector3(tp.x, 0.78, tp.y), wood)
 		P.cyl(e, 0.07, 0.76, Vector3(tp.x, 0.38, tp.y), wood)
 		P.box(e, Vector3(0.12, 0.14, 0.12), Vector3(tp.x, 0.88, tp.y), P.emissive(Color(1.0, 0.8, 0.45), 1.5))
@@ -6058,6 +6084,9 @@ func buy_bar_ext() -> void:
 	xp_gain("investissement")
 	_build_extensions()
 	_build_stage()
+	if etage:
+		_build_etage()
+		_rebuild_seats()
 	_update_prestige()
 	set_level(0)
 	cam_pivot.position = Vector3(-4, 0, -6)
@@ -7979,9 +8008,9 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		var eb := _btn("Ajouter un étage à Joe's · %s" % _usd(etage_price()), buy_etage, 16)
 		eb.disabled = money < etage_price()
 		box.add_child(eb)
-		box.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus, un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
+		box.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus (36 avec la mercerie), un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
 	else:
-		box.add_child(_lbl("Premier étage : 24 places en plus (bouton « Étage » pour le voir).", 15))
+		box.add_child(_lbl("Premier étage : %d places en plus (bouton « Étage » ou Page↑ pour y monter)." % (etage_tables().size() * 4), 15))
 	if annex_level == 0:
 		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
 		ab.disabled = money < D.ANNEX_PRICE

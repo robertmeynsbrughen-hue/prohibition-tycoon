@@ -110,6 +110,25 @@ func swiss_open() -> bool:
 
 # ------------------------------------------------------------------ la journée
 
+func mission_lines() -> Array:
+	var out: Array = []
+	for p in parcels:
+		var n := 0
+		for g in p["goods"]:
+			n += int(p["goods"][g])
+		out.append("Caisses pour %s · %d lot(s), ≈ %s · arrivée le jour %d" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], n, main._usd(float(p["valeur"])), int(p["jour"])])
+	for s in ships:
+		out.append("Or de Suisse vers New York · %d kg%s · arrivée le jour %d" % [int(s["kg"]), " (douaniers payés)" if bool(s["bribe"]) else "", int(s["jour"])])
+	if on_vacation():
+		out.append("Le Parrain en vacances à Montreux · retour le jour %d" % vac_until)
+	return out
+
+
+func _refresh_missions() -> void:
+	if emp.has_method("_show_missions"):
+		emp._show_missions()
+
+
 func on_vacation() -> bool:
 	return vac_until > _day()
 
@@ -125,6 +144,7 @@ func go_vacation(days: int) -> void:
 	vac_until = _day() + days
 	vac_ev = float(emp.evidence)
 	vac_drop = 0.0
+	_refresh_missions()
 	main.headline("LE PATRON DE JOE'S A QUITTÉ LE PAYS", "Il aurait embarqué sur le Queen Mary pour l'Europe. L'agent Kane enrage : « Sans lui, mes témoins se taisent et mes dossiers prennent la poussière. »")
 	main.show_banner("Le Parrain part %d jours à la villa Belvédère. Pendant ce temps, le dossier ne peut plus grossir et Kane perd ses témoins. Mais le boss ne participe plus à aucun coup." % days)
 	emp.refresh()
@@ -158,6 +178,8 @@ func on_day() -> String:
 		if _day() >= int(s["jour"]):
 			ships.erase(s)
 			out.append(_ship_arrive(s))
+	if not out.is_empty() or vac_ev >= 0.0:
+		_refresh_missions()
 	if chf > 0.0 and _day() % 30 == 0:
 		chf *= 1.01                 # intérêts de la banque privée
 	return ", ".join(out.filter(func(x): return String(x) != ""))
@@ -239,6 +261,7 @@ func send() -> void:
 	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + randi_range(3, 5), "valeur": parcel_value(), "mode": sel_mode})
 	sel_goods = {}
 	sent += 1
+	_refresh_missions()
 	main.show_banner("Le colis embarque à Brooklyn dans un convoi pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
 	emp.refresh()
 
@@ -382,6 +405,7 @@ func ship_gold(kg: int, bribe: bool) -> void:
 	main.book("europe", -(b + 200.0))
 	gold_ch -= kg
 	ships.append({"kg": kg, "jour": _day() + randi_range(4, 6), "bribe": bribe})
+	_refresh_missions()
 	main.show_banner("%d kg d'or quittent Gênes dans la double coque d'un cargo de bananes. Destination : les docks de New York." % kg)
 	emp.refresh()
 

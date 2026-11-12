@@ -326,6 +326,10 @@ func tab(c: VBoxContainer) -> void:
 		r.add_child(_spark(s))
 		var nh := int(held.get(s, {"n": 0})["n"])
 		r.add_child(main._fixed(main._lbl("%d act." % nh, 12, GOLD if nh > 0 else MUTED), 70))
+		c.add_child(r)
+		r = HBoxContainer.new()
+		r.add_theme_constant_override("separation", 6)
+		r.add_child(main._fixed(Control.new(), 30))
 		for n in [10, 100, 1000]:
 			var nn: int = n
 			var b = main._btn("+%d" % n, func(): buy(ss, nn, false), 11)

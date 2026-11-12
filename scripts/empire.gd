@@ -3647,7 +3647,7 @@ func _build_ui() -> void:
 	v.add_child(HSeparator.new())
 	var sc := ScrollContainer.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO     # un onglet trop large défile au lieu d'élargir la fenêtre
 	v.add_child(sc)
 	var c := VBoxContainer.new()
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -3757,6 +3757,14 @@ func refresh() -> void:
 	if not _visible():
 		return
 	_fam_tabs()
+	# la fenêtre reprend sa taille normale (un onglet large ne doit pas la laisser déborder de l'écran)
+	var w: Control = ui["win"]
+	w.offset_left = -600
+	w.offset_right = 600
+	w.offset_top = -360
+	w.offset_bottom = 340
+	w.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	w.grow_vertical = Control.GROW_DIRECTION_BOTH
 	ui["sub"].text = "  ·  Boss niveau %d  ·  %d point(s) à dépenser  ·  %d hommes  ·  %d quartiers" % [level, points, men.size(), owned(false).size()]
 	var c: VBoxContainer = ui["content"]
 	for ch in c.get_children():
@@ -3852,6 +3860,18 @@ func _tab_map(c: VBoxContainer) -> void:
 		tabs.add_child(vb)
 	if not E.DISTRICTS.has(sel) or city_of(sel) != city:
 		sel = String(E.CITIES[city]["home"])
+	if main.org != null and city_open(city):
+		var cr := HBoxContainer.new()
+		cr.add_theme_constant_override("separation", 10)
+		var cm: Dictionary = main.org.capo_of(city)
+		if cm.is_empty():
+			cr.add_child(main._lbl("Caporegime de %s : personne" % E.CITIES[city]["nom"], 14, MUTED))
+		else:
+			var crew_n: int = (main.org.crews.get(city, []) as Array).size()
+			cr.add_child(main._lbl("Caporegime de %s : %s" % [E.CITIES[city]["nom"], cm["nom"]], 15, Color(0.95, 0.6, 0.35)))
+			cr.add_child(main._lbl("loyauté %d · son équipe %d / %d · budget %s/j · caisse %s" % [int(cm["loyaute"]), crew_n, int(main.org.crew_cap(city)), main._usd(float(main.org.budgets.get(city, 0.0)) * float(main.wage_mult())), main._usd(float(main.org.wallets.get(city, 0.0)))], 13, MUTED))
+		cr.add_child(main._btn("Organigramme ▸", func(): open("organigramme"), 13))
+		c.add_child(cr)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	c.add_child(row)
@@ -4126,6 +4146,10 @@ func _district_panel(side: VBoxContainer) -> void:
 	var o: String = districts[k]["owner"]
 	side.add_child(main._lbl(dd["nom"], 20, GOLD))
 	side.add_child(main._wrap("Tenu par : %s" % owner_name(o), 14, owner_col(o).lightened(0.3), 260))
+	if o == "joueur" and main.org != null:
+		var cpm: Dictionary = main.org.capo_of(String(dd.get("ville", "chicago")))
+		if not cpm.is_empty():
+			side.add_child(main._wrap("Sous les ordres du capo %s" % cpm["nom"], 13, Color(0.95, 0.6, 0.35), 260))
 	side.add_child(main._lbl("Richesse %s · police %s" % ["$".repeat(int(dd["richesse"])), "★".repeat(int(dd["police"]))], 14))
 	var idle_men := men_at("libre")
 	if k == E.HOME:

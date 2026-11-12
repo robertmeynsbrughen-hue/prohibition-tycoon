@@ -3807,6 +3807,7 @@ func _tab_map(c: VBoxContainer) -> void:
 	row.add_child(side)
 	if unlocked:
 		_district_panel(side)
+		_brothel_ui(side)
 	else:
 		_city_panel(side)
 	c.add_child(HSeparator.new())
@@ -3827,7 +3828,6 @@ func _tab_map(c: VBoxContainer) -> void:
 			t2 += "anéanti"
 		var rcol: Color = rd["col"]
 		rv.add_child(main._lbl(t2, 13, rcol.lightened(0.25)))
-	_brothel_ui(c)
 
 
 # ------------------------------------------------------------------ maisons closes (une par ville entièrement tenue, sous la planque)
@@ -3891,15 +3891,15 @@ func _brothel_ui(c: VBoxContainer) -> void:
 	c.add_child(HSeparator.new())
 	var nm: String = E.CITIES[city]["nom"]
 	if brothels.has(city):
-		c.add_child(main._lbl("💋 Maison close de %s : %d filles, à l'étage sous la planque" % [nm, BROTHEL_GIRLS], 15, Color(1.0, 0.55, 0.7)))
-		c.add_child(main._wrap("Environ %s par jour (argent sale). Chaque maison close fait monter la pression policière de %s par jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)], 12, MUTED))
+		c.add_child(main._wrap("💋 Maison close de %s : %d filles, à l'étage sous la planque" % [nm, BROTHEL_GIRLS], 15, Color(1.0, 0.55, 0.7), 260))
+		c.add_child(main._wrap("Environ %s par jour (argent sale). Chaque maison close fait monter la pression policière de %s par jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)], 12, MUTED, 260))
 		c.add_child(main._btn("Fermer la maison close", func(): close_brothel(city), 12))
 		return
 	var full := city_full(city)
-	var b = main._btn("Ouvrir une maison close sous la planque (%d filles) · %s" % [BROTHEL_GIRLS, main._usd(brothel_cost())], func(): build_brothel(city), 13)
+	var b = main._btn("💋 Ouvrir une maison close\n(%d filles) · %s" % [BROTHEL_GIRLS, main._usd(brothel_cost())], func(): build_brothel(city), 13)
 	b.disabled = not full or main.dirty_cash() < brothel_cost()
 	c.add_child(b)
-	c.add_child(main._wrap(("Une seule par ville. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED))
+	c.add_child(main._wrap(("Une seule par ville. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED, 260))
 
 
 func _visit_city(c: String) -> void:

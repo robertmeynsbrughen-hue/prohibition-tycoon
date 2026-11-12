@@ -156,6 +156,7 @@ var police_guards: Array = []
 var ledger := {}                     # comptes de la journée : catégorie -> montant (+ recette, − dépense)
 var wh_targets := {}                 # réappro auto de l'entrepôt : matière -> quantité voulue
 var wh_auto := true
+var wh_max := {}                      # stock maximum de bouteilles à l'entrepôt (alcool -> bouteilles, 0 = sans limite)
 var wh_ext := false                  # entrepôt agrandi
 var parking := false                 # parking derrière le bar
 var salon_up: Array = []             # améliorations du Salon Rouge
@@ -3902,6 +3903,7 @@ func _hourly() -> void:
 		return
 	if int(hour()) == 15:
 		_auto_restock_wh_low()
+	_wh_overflow()
 	for gd in guards:
 		gd.rotation.y = randf_range(-0.7, 0.7)
 	# chaque heure de jeu : une voiture de police passe peut-être devant le bar
@@ -7000,6 +7002,41 @@ func wholesale_price(sp: String) -> float:
 	return snappedf(base * era_price_mult() * wholesale_rate * tolerance() * mod("grossiste") / mod("tolerance") * float(quality[sp]), 0.05)
 
 
+func _wh_overflow() -> void:
+	# au-delà du stock maximum, le grossiste Kaminski emporte le surplus de production
+	if not warehouse_owned or wh_max.is_empty():
+		return
+	var total := 0.0
+	var parts := []
+	for sp in wh_max:
+		var mx := int(wh_max[sp])
+		var n := int(wh_bottles.get(sp, 0)) - mx
+		if mx <= 0 or n <= 0:
+			continue
+		wh_bottles[sp] = mx
+		var gain := wholesale_price(sp) * n
+		var tax := gain * D.LICENSE_TAX if licensed else 0.0
+		money += gain - tax
+		book("ventes", gain - tax)
+		if not licensed:
+			empire.dirty_income(gain)
+		heat = minf(100.0, heat + n * 0.05 * heat_mult())
+		total += gain - tax
+		parts.append("%d %s" % [n, String(D.SPIRIT_NAME[sp]).to_lower()])
+	if total <= 0.0:
+		return
+	storage_dirty = true
+	_float_text(Vector3(WH_X, 4.5, -7.0), "Surplus vendu +%s" % _usd(total), Color(0.6, 1.0, 0.5))
+	if ui.has("office") and ui["office"].visible:
+		_refresh_office()
+
+
+func set_wh_max(sp: String, d: int) -> void:
+	wh_max[sp] = clampi(int(wh_max.get(sp, 0)) + d, 0, 2000)
+	_wh_overflow()
+	_refresh_office()
+
+
 func sell_bottles(sp: String, loc: String, n: int) -> void:
 	var have := int(verres[sp] / 10) if loc == "cave" else int(wh_bottles[sp])
 	n = mini(n, have)
@@ -7097,7 +7134,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7151,6 +7188,11 @@ func load_game() -> bool:
 	casino = bool(d.get("casino", false))
 	wh_ext = bool(d.get("wh_ext", false))
 	wh_auto = bool(d.get("wh_auto", true))
+	wh_max = {}
+	var wm = d.get("wh_max", {})
+	if typeof(wm) == TYPE_DICTIONARY:
+		for wk2 in wm:
+			wh_max[String(wk2)] = int(wm[wk2])
 	ledger = {}
 	var lg = d.get("ledger", {})
 	if typeof(lg) == TYPE_DICTIONARY:
@@ -8819,6 +8861,14 @@ func _office_stocks(box: VBoxContainer) -> void:
 		for spw2 in D.SPIRITS:
 			whp.append("%s %d" % [String(D.SPIRIT_NAME[spw2]).to_lower(), int(wh_bottles[spw2])])
 		box.add_child(_lbl("Bouteilles en attente à l'entrepôt : " + ", ".join(whp), 15))
+		box.add_child(_lbl("Stock maximum à l'entrepôt", 16, GOLD))
+		box.add_child(_wrap("Au-delà, le grossiste Kaminski emporte chaque heure le surplus de production, au cours du jour (argent sale tant que le bar n'a pas de licence). 0 = sans limite.", 12, MUTED))
+		for spm in D.SPIRITS:
+			var sm: String = spm
+			var mxv := int(wh_max.get(spm, 0))
+			_row(box, [_fixed(_lbl(D.SPIRIT_NAME[spm], 15), 140), _fixed(_lbl("en stock : %d" % int(wh_bottles[spm]), 14, MUTED), 120),
+				_btn("−50", func(): set_wh_max(sm, -50)), _btn("−10", func(): set_wh_max(sm, -10)), _fixed(_lbl(("max : %d" % mxv) if mxv > 0 else "max : sans limite", 15, GOLD), 150),
+				_btn("+10", func(): set_wh_max(sm, 10)), _btn("+50", func(): set_wh_max(sm, 50))])
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Vendre en gros au grossiste Kaminski", 18, GOLD))
 	var wsp := []

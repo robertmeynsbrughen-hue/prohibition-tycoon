@@ -604,3 +604,11 @@ Au passage de 1940, puis de 1950, des travaux démarrent automatiquement : écha
 
 - Les décorations achetées par le joueur restent prioritaires sur le style de l'époque.
 - Menu dev : un bouton applique tout de suite le style de l'année en cours.
+
+## Camions des usines et voiture du matin
+
+- **Camions des usines :** chaque usine a son camion de livraison, aux couleurs de l'usine, avec un panneau sur les ridelles indiquant le nom de l'usine et la cargaison.
+  - Le matin, la production part en file d'attente et les camions roulent à tour de rôle jusqu'à l'entrepôt (un départ toutes les 25 minutes de jeu au plus).
+  - Le stock n'est crédité qu'au déchargement.
+  - Le réappro automatique compte la marchandise encore en route.
+- **Voiture du matin** (onglet Compte du Parrain) : au hasard, la voiture du garage, ou la Rolls-Royce, l'Hispano-Suiza ou la Bugatti si elles sont dans la collection. Le choix vaut aussi pour les cortèges funèbres.

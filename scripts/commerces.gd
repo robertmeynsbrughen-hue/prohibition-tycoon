@@ -74,6 +74,9 @@ var compta := "honnete"         # « honnete » ou « double » (double comptabi
 var week_income := 0.0          # revenus légaux déclarables depuis la dernière déclaration
 var last_tax := ""
 var audits := 0
+var pending: Array = []         # livraisons d'usine en attente : {"id", "cargo": {matière: n}}
+var last_send := -999.0         # heure de jeu (minutes) du dernier départ de camion
+const SEND_GAP := 25.0          # minutes de jeu entre deux départs
 
 
 func setup(m, e) -> void:
@@ -212,6 +215,85 @@ func _taxes_day() -> String:
 	return txt
 
 
+# ------------------------------------------------------------------ camions des usines (un par usine, à tour de rôle)
+
+func _queue(id: String, k: String, n: int) -> void:
+	for pd in pending:
+		if String(pd["id"]) == id:
+			pd["cargo"][k] = int(pd["cargo"].get(k, 0)) + n
+			return
+	pending.append({"id": id, "cargo": {k: n}})
+
+
+func in_transit(k: String) -> int:
+	# marchandise produite mais pas encore déchargée (file d'attente + camions sur la route)
+	var n := 0
+	for pd in pending:
+		n += int(pd["cargo"].get(k, 0))
+	for t in main.trucks:
+		if t.has("factory") and t["state"] != "out":     # « out » : déjà déchargé
+			n += int(t["cargo"].get(k, 0))
+	return n
+
+
+func transit_total() -> int:
+	var n := 0
+	for k in ["sucre", "melasse", "orge", "bouteilles", "fut", "mais"]:
+		n += in_transit(k)
+	return n
+
+
+func _factory_truck_busy() -> bool:
+	for t in main.trucks:
+		if t.has("factory") and t["state"] != "out":
+			return true
+	return false
+
+
+func _process(_delta: float) -> void:
+	if main == null or pending.is_empty() or main.in_title or main.level0 == null:
+		return
+	if _factory_truck_busy() or float(main.game_min) - last_send < SEND_GAP:
+		return
+	var pd: Dictionary = pending.pop_front()
+	_send_truck(String(pd["id"]), pd["cargo"])
+
+
+func _send_truck(id: String, cargo: Dictionary) -> void:
+	last_send = float(main.game_min)
+	var lot: Array = LOTS.get(id, [-40.0])
+	var lk: Dictionary = LOOK.get(id, {"col": Color(0.4, 0.3, 0.2), "enseigne": shop_name(id)})
+	var loc := dest()
+	var stop: float = 14.5 if loc == "entrepot" else 2.5
+	var x0: float = float(lot[0])
+	var from_east := x0 > stop
+	var start := Vector3(x0, 0, 7.0 if from_east else 4.6)
+	var truck: Node3D = P.truck(main.level0, start, PI if from_east else 0.0, true, Color(lk["col"]).lightened(0.1))
+	_truck_logo(truck, String(lk["enseigne"]), cargo, lk.get("neon", Color(2.2, 1.6, 0.5)))
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": loc, "stop": stop, "end": -58.0 if from_east else 58.0, "factory": id}
+	main.trucks.append(td)
+
+
+func _truck_logo(truck: Node3D, name: String, cargo: Dictionary, neon: Color) -> void:
+	# panneau peint sur les ridelles : nom de l'usine et ce qu'il transporte
+	var what := []
+	for k in cargo:
+		what.append("%d %s" % [int(cargo[k]), String(D.ITEMS[k]["nom"]).split(" (")[0].to_lower()])
+	var c := Color(minf(neon.r, 1.0) * 0.8, minf(neon.g, 1.0) * 0.8, minf(neon.b, 1.0) * 0.8)
+	for z in [0.83, -0.83]:
+		P.box(truck, Vector3(2.1, 0.5, 0.02), Vector3(-1.45, 1.12, z), P.mat(Color(0.92, 0.9, 0.82), 0.8))
+		P.box(truck, Vector3(2.1, 0.06, 0.025), Vector3(-1.45, 1.4, z), P.mat(c, 0.6))
+		var l := Label3D.new()
+		l.text = "%s\n%s" % [name, ", ".join(what)]
+		l.font_size = 30
+		l.pixel_size = 0.0045
+		l.modulate = Color(0.12, 0.08, 0.05)
+		l.outline_size = 0
+		l.position = Vector3(-1.45, 1.12, z + (0.02 if z > 0.0 else -0.02))
+		l.rotation.y = 0.0 if z > 0.0 else PI
+		truck.add_child(l)
+
+
 func dest() -> String:
 	return "entrepot" if main.warehouse_owned else "cave"
 
@@ -250,11 +332,10 @@ func on_day() -> String:
 				frac[key] = amount - whole
 				if whole <= 0:
 					continue
-				var free: int = maxi(0, int(main._capacity(loc)) - int(main._stored(loc)))
+				var free: int = maxi(0, int(main._capacity(loc)) - int(main._stored(loc)) - transit_total())
 				var put := mini(whole, free)
-				main.raw[loc][k] = int(main.raw[loc][k]) + put
 				if put > 0:
-					main.storage_dirty = true          # rafraîchit l'affichage des stocks (caisses et sacs sur les étagères)
+					_queue(id, k, put)                 # le camion de l'usine l'apporte à l'entrepôt dans la matinée
 				rep["produits"][k] = put
 				var extra := whole - put
 				if extra > 0:
@@ -276,7 +357,7 @@ func on_day() -> String:
 
 func tab(box: VBoxContainer) -> void:
 	box.add_child(main._lbl("Les commerces de State Street", 20, GOLD))
-	box.add_child(main._wrap("Des affaires parfaitement légales, juste à côté de Joe's. Les façades de blanchiment transforment chaque jour ton argent sale en argent propre. Les usines fabriquent tes matières premières à partir de matière brute bon marché et livrent %s ; ce qui ne rentre pas est vendu en gros (argent propre). Clique sur un bâtiment dans la rue pour revenir ici." % ("l'entrepôt" if main.warehouse_owned else "la cave (achète l'entrepôt pour stocker davantage)"), 13, MUTED))
+	box.add_child(main._wrap("Des affaires parfaitement légales, juste à côté de Joe's. Les façades de blanchiment transforment chaque jour ton argent sale en argent propre. Les usines fabriquent tes matières premières à partir de matière brute bon marché ; chaque usine a son camion de livraison, et les camions apportent la production à %s à tour de rôle dans la matinée. Ce qui ne rentrerait pas est vendu en gros (argent propre). Clique sur un bâtiment dans la rue pour revenir ici." % ("l'entrepôt" if main.warehouse_owned else "la cave (achète l'entrepôt pour stocker davantage)"), 13, MUTED))
 	box.add_child(main._lbl("Capacité de blanchiment totale : %s par jour · argent sale en attente : %s" % [main._usd(emp.launder_capacity()), main._usd(emp.dirty)], 14, GREEN))
 	box.add_child(HSeparator.new())
 	box.add_child(main._lbl("Impôts (déclaration chaque semaine)", 16, GOLD))
@@ -491,7 +572,12 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 # ------------------------------------------------------------------ sauvegarde
 
 func save_data() -> Dictionary:
-	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits}
+	# les camions encore sur la route sont remis dans la file d'attente à la sauvegarde
+	var pend := pending.duplicate(true)
+	for t in main.trucks:
+		if t.has("factory") and t["state"] != "out":
+			pend.append({"id": t["factory"], "cargo": t["cargo"].duplicate()})
+	return {"owned": owned, "inputs": inputs, "auto": auto, "frac": frac, "lvl": lvl, "workers": workers, "compta": compta, "week": week_income, "audits": audits, "pending": pend}
 
 
 func load_data(d: Dictionary) -> void:
@@ -522,4 +608,8 @@ func load_data(d: Dictionary) -> void:
 	compta = String(d.get("compta", "honnete"))
 	week_income = float(d.get("week", 0.0))
 	audits = int(d.get("audits", 0))
+	pending = []
+	for pd in d.get("pending", []):
+		if typeof(pd) == TYPE_DICTIONARY and pd.has("cargo"):
+			pending.append({"id": String(pd.get("id", "")), "cargo": pd["cargo"]})
 	rebuild()

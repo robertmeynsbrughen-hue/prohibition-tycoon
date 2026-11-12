@@ -42,7 +42,8 @@ var boss := {"arme": "", "protection": "", "blesse": 0}
 var offer_boss := false
 var owned_cars: Array = ["cadillac"]
 var boss_car := "cadillac"
-var car_mods := {}               # voiture -> réglages du garage (blindage, moteur…)
+var car_mods := {}
+var morning_car := ""            # voiture du Parrain le matin : "" = au hasard, "garage", ou rolls / hispano / bugatti               # voiture -> réglages du garage (blindage, moteur…)
 var trial := {}                 # procès fédéral en préparation
 var convictions := 0            # condamnations du boss (3 = fin de partie)
 var speak_rev_today := 0.0
@@ -1427,6 +1428,12 @@ func parrain_to_cash(amount: float) -> void:
 	refresh()
 
 
+func set_morning_car(id: String) -> void:
+	morning_car = id
+	main.show_banner("Demain matin, le Parrain viendra %s." % ("avec une voiture au hasard" if id == "" else ("avec %s" % (car_name() if id == "garage" else String(E.COLLECTION[id]["nom"])))))
+	refresh()
+
+
 func _tab_parrain(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Le compte du Parrain — %s" % main._usd(parrain), 22, GOLD))
 	c.add_child(main._wrap("Un compte à la First National, au nom de %s. Chaque matin, l'argent blanchi par tes façades y est versé : c'est ta fortune personnelle, propre et à l'abri des fédéraux. Elle sert à acheter ce qui fait un vrai parrain : voitures de collection, œuvres d'art, planques et propriétés. Prestige du Parrain : %d." % [boss_name(), parrain_score()], 13, MUTED))
@@ -1440,6 +1447,21 @@ func _tab_parrain(c: VBoxContainer) -> void:
 		b.button_pressed = absf(parrain_share - v) < 0.01
 		sh.add_child(b)
 	c.add_child(sh)
+	# voiture avec laquelle le Parrain arrive au bar chaque matin (et suit les cortèges)
+	var mr := HBoxContainer.new()
+	mr.add_theme_constant_override("separation", 6)
+	mr.add_child(main._lbl("Voiture du matin :", 14))
+	var opts := [["", "Au hasard"], ["garage", car_name()]]
+	for ck in [["rolls", "Rolls-Royce"], ["hispano", "Hispano-Suiza"], ["bugatti", "Bugatti"]]:
+		if collection.has(ck[0]):
+			opts.append(ck)
+	for o in opts:
+		var oid: String = o[0]
+		var ob = main._btn(String(o[1]), func(): set_morning_car(oid), 13)
+		ob.toggle_mode = true
+		ob.button_pressed = morning_car == oid
+		mr.add_child(ob)
+	c.add_child(mr)
 	var tr := HBoxContainer.new()
 	tr.add_theme_constant_override("separation", 6)
 	tr.add_child(main._lbl("Reverser dans la caisse :", 14))
@@ -3890,7 +3912,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -3991,6 +4013,7 @@ func load_data(d: Dictionary) -> void:
 		if E.VEHICLES.has(cid) and not owned_cars.has(cid):
 			owned_cars.append(String(cid))
 	boss_car = String(d.get("boss_car", "cadillac"))
+	morning_car = String(d.get("morning_car", ""))
 	car_mods = {}
 	var cmd = d.get("car_mods", {})
 	if typeof(cmd) == TYPE_DICTIONARY:

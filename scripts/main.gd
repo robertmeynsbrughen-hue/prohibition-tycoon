@@ -2490,8 +2490,14 @@ func _unload(t: Dictionary) -> void:
 				verres["whisky"] += int(cargo[k]) * 120
 			else:
 				raw[dest][k] = int(raw[dest][k]) + int(cargo[k])
-		_float_text(n2.global_position + Vector3(0, 3, 0), "Livraison déchargée", Color(1, 0.85, 0.4))
-		show_banner("Livraison arrivée : %s." % D.LOC_NAME[dest])
+		if t.has("factory"):
+			var parts := []
+			for k2 in cargo:
+				parts.append("+%d %s" % [int(cargo[k2]), D.ITEMS[k2]["nom"].split(" (")[0].to_lower()])
+			_float_text(n2.global_position + Vector3(0, 3, 0), ", ".join(parts), Color(0.6, 1.0, 0.6))
+		else:
+			_float_text(n2.global_position + Vector3(0, 3, 0), "Livraison déchargée", Color(1, 0.85, 0.4))
+			show_banner("Livraison arrivée : %s." % D.LOC_NAME[dest])
 	storage_dirty = true
 
 
@@ -2567,7 +2573,7 @@ func _auto_restock_wh(force := false) -> void:
 	var order := {}
 	var short := []
 	for k in D.RAW_KEYS:
-		var need := int(wh_targets.get(k, 0)) - int(in_raw[k])
+		var need := int(wh_targets.get(k, 0)) - int(in_raw[k]) - (com.in_transit(k) if com != null else 0)   # la production des usines en route compte déjà
 		if need <= 0:
 			continue
 		var unit := item_price(k)
@@ -2742,10 +2748,7 @@ func funeral_cortege(names: Array) -> void:
 	# le Parrain ferme la marche dans sa voiture (de collection s'il en a une)
 	var rows := int((mini(8, 3 + names.size() * 2) + 1) / 2)
 	var bx := -4.0 - rows * 1.3 - 3.2
-	var mine := []
-	for k in COLL_CARS:
-		if empire.collection.has(k):
-			mine.append(k)
+	var mine := _parrain_cars()
 	if mine.is_empty():
 		make_car(String(empire.boss_car), g, Vector3(bx, 0, 0), 0.0)
 	else:
@@ -6017,10 +6020,7 @@ func _start_arrival() -> void:
 		parked_parrain.queue_free()
 	parked_parrain = null
 	# une voiture de la collection si le Parrain en possède, sinon sa voiture du garage
-	var choices := []
-	for k in COLL_CARS:
-		if empire.collection.has(k):
-			choices.append(k)
+	var choices := _parrain_cars()
 	var car: Node3D
 	var start := Vector3(62.0, 0, 6.3)
 	if choices.is_empty():
@@ -6046,6 +6046,20 @@ func _start_arrival() -> void:
 		boss_figure.queue_free()
 	boss_figure = null
 	show_banner("6 h 30 : le Parrain arrive%s." % (" en %s" % _coll_name(choices) if not choices.is_empty() else ""))
+
+
+func _parrain_cars() -> Array:
+	# voitures possibles pour le Parrain, selon son choix (onglet Compte du Parrain) ; vide = voiture du garage
+	var mc: String = empire.morning_car
+	if mc == "garage":
+		return []
+	if mc != "" and empire.collection.has(mc) and COLL_CARS.has(mc):
+		return [mc]
+	var out := []
+	for k in COLL_CARS:
+		if empire.collection.has(k):
+			out.append(k)
+	return out
 
 
 func _coll_name(choices: Array) -> String:

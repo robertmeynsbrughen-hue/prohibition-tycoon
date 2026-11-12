@@ -503,6 +503,8 @@ func respect() -> int:
 		s += float(main.eur.respect_bonus())
 	if main.apg != null:
 		s += float(main.apg.respect_bonus())
+	if main.pres != null:
+		s += float(main.pres.respect_bonus())
 	if married():
 		s += 5.0
 	if not heir().is_empty():

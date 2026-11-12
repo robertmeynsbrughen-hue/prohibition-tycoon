@@ -736,3 +736,11 @@ Un deuxième entrepôt, sur Maxwell Street (côté est, au sud de State Street),
 
 ## Deuxième livraison de l'entrepôt de la 12e rue
 Si une matière tombe sous la moitié de la quantité voulue, les usines envoient une deuxième livraison à 14 h (une demi-journée de production en plus, avec la matière brute en réserve) et le grossiste repasse à 15 h.
+
+## Présidence de la Commission (en test) (Famille → Le Boss → Présidence)
+Actif quand le boss préside la Commission. La présidence apporte :
+- **la dîme** : tous les 10 jours, en argent sale, avec un taux léger, normal ou lourd qui influe sur l'opinion des familles ;
+- **les arbitrages** : disputes de quartier, de dette ou vendettas à trancher. Le gagnant paie, le perdant peut déclencher une guerre ;
+- **les feux verts** : des familles paient pour attaquer une autre famille membre ;
+- **les contrats** : on fait voter l'élimination du patron d'une famille, et d'autres familles exécutent le contrat ;
+- **les règles du milieu**, mises au vote : pas de drogue, Las Vegas ville ouverte, casinos de La Havane jusqu'en 1959, pas de flics ni de journalistes tués.

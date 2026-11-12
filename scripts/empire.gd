@@ -2214,6 +2214,8 @@ func _rival_vs_rival(a: String, x: String) -> void:
 
 
 func _rival_attacks_district(r: String, k: String) -> void:
+	if main.pres != null and main.pres.protects(k):
+		return                                  # règle de la Commission : Las Vegas, ville ouverte
 	var rd: Dictionary = rivals[r]
 	var atk := float(rd["men"]) * 4.5 * 0.35 * randf_range(0.6, 1.2)
 	var garrison := men_at(k)
@@ -3739,7 +3741,7 @@ func _visible() -> bool:
 const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
-	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["succes", "Succès"]]],
+	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
 	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["suisse", "Suisse : compte, or & manoir"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
@@ -3834,6 +3836,8 @@ func refresh() -> void:
 			main.org.tab(c)
 		"succes":
 			main.succ.tab(c)
+		"presidence":
+			main.pres.tab(c)
 		"strip":
 			main.strip.tab(c)
 		"bourse":

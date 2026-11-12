@@ -1127,7 +1127,7 @@ func _build_site() -> void:
 		site_node.add_child(st)
 	else:
 		P.lot_for_sale(site_node)
-		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("catalogue"))
+		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("batiments"))
 	storage_dirty = true
 	place_first_bottle()
 
@@ -3603,14 +3603,14 @@ func _build_annex() -> void:
 		salon_sign = null
 	if annex_level == 0:
 		P.annex_lot(annex_node, D.ANNEX_PRICE)
-		_click_area(annex_node, Vector3(0, 2.4, -3.8), Vector3(3.0, 2.0, 1.0), func(): open_office("catalogue"))
+		_click_area(annex_node, Vector3(0, 2.4, -3.8), Vector3(3.0, 2.0, 1.0), func(): open_office("batiments"))
 		return
 	P.courtyard(annex_node)
 	if tripot:
 		P.poker_corner(annex_node)
 	if annex_level == 1:
 		P.annex_shell(annex_node)
-		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("catalogue"))
+		_click_area(annex_node, Vector3(0, 1.8, -2), Vector3(11.6, 3.6, 5), func(): open_office("batiments"))
 	else:
 		salon_sign = P.salon(annex_node, salon_up.has("aile"), salon_up)
 		_salon_people()
@@ -5719,7 +5719,7 @@ func _build_backlots() -> void:
 		if warehouse_owned:
 			var l := P.label(g, "TERRAIN · AGRANDIR L'ENTREPÔT\n%s" % _usd(D.WH_EXT_PRICE), Vector3(WH_X, 2.2, -20.0), 30, Color(0.95, 0.9, 0.75))
 			l.pixel_size = 0.008
-			_click_area(g, Vector3(WH_X, 1.0, -18.2), Vector3(9.0, 2.0, 8.0), func(): open_office("catalogue"))
+			_click_area(g, Vector3(WH_X, 1.0, -18.2), Vector3(9.0, 2.0, 8.0), func(): open_office("batiments"))
 	# le parking de Joe's
 	var px := 25.0
 	var pz := -18.2
@@ -5750,7 +5750,7 @@ func _build_backlots() -> void:
 		P.box(g, Vector3(11.0, 1.4, 0.08), Vector3(px, 0.7, pz - 4.7), wood)
 		var l2 := P.label(g, "TERRAIN À VENDRE\nPARKING · %s" % _usd(D.PARKING_PRICE), Vector3(px, 2.2, pz), 30, Color(0.95, 0.9, 0.75))
 		l2.pixel_size = 0.008
-		_click_area(g, Vector3(px, 1.0, pz), Vector3(10.0, 2.0, 8.0), func(): open_office("catalogue"))
+		_click_area(g, Vector3(px, 1.0, pz), Vector3(10.0, 2.0, 8.0), func(): open_office("batiments"))
 
 
 func _office_improvements(box: VBoxContainer) -> void:
@@ -5762,6 +5762,9 @@ func _office_improvements(box: VBoxContainer) -> void:
 			wb.disabled = money < D.WH_EXT_PRICE
 			box.add_child(wb)
 			box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
+
+
+func _office_parking(box: VBoxContainer) -> void:
 	if parking:
 		box.add_child(_lbl("Parking de Joe's : ouvert (+10 % de fréquentation et de popularité).", 15))
 	else:
@@ -5769,6 +5772,9 @@ func _office_improvements(box: VBoxContainer) -> void:
 		pb.disabled = money < D.PARKING_PRICE
 		box.add_child(pb)
 		box.add_child(_wrap("Les clients motorisés viennent de tout le quartier : +10 % de fréquentation et de popularité.", 12, MUTED))
+
+
+func _office_salon_ups(box: VBoxContainer) -> void:
 	if annex_level >= 2:
 		box.add_child(_lbl("Le Salon Rouge — améliorations", 16, GOLD))
 		for id in D.SALON_UPGRADES:
@@ -5815,7 +5821,7 @@ func _build_extensions() -> void:
 		_awning(Vector3(-9.4, 1.95, -1.2), 5.0)
 		var l := P.label(n, "MERCERIE KLEIN\nÀ VENDRE · %s" % _usd(D.BAR_EXT_PRICE), Vector3(-9.4, 3.4, -1.0), 34, Color(0.95, 0.9, 0.75))
 		l.pixel_size = 0.008
-		_click_area(n, Vector3(-9.4, 2.0, -1.5), Vector3(5.4, 3.5, 1.0), func(): open_office("catalogue"))
+		_click_area(n, Vector3(-9.4, 2.0, -1.5), Vector3(5.4, 3.5, 1.0), func(): open_office("batiments"))
 	else:
 		bar_ext_node = Node3D.new()
 		level0.add_child(bar_ext_node)
@@ -7895,7 +7901,8 @@ const OFFICE_CATS := [
 	["production", "Production", [["production", "Alambics"]]],
 	["equipe", "Équipe & scène", [["personnel", "Personnel"], ["cabaret", "Cabaret"]]],
 	["salle", "La salle", [["decor", "Décoration"], ["pub", "Publicité"]]],
-	["argent", "Argent & affaires", [["finances", "Finances"], ["commerces", "Commerces"], ["marque", "Marque"]]],
+	["argent", "Argent & affaires", [["finances", "Finances"], ["marque", "Marque"]]],
+	["ameliorations", "Améliorations", [["batiments", "Bâtiments"], ["commerces", "Commerces & usines"]]],
 ]
 var office_last := {}
 
@@ -7975,6 +7982,8 @@ func _refresh_office() -> void:
 	match office_tab:
 		"catalogue":
 			_office_catalogue(box)
+		"batiments":
+			_office_buildings(box)
 		"production":
 			_office_production(box)
 		"personnel":
@@ -8034,16 +8043,23 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			box.add_child(lb)
 			box.add_child(_wrap("Depuis la fin de la Prohibition, un bar avec licence ne craint plus la police et attire 15 % de clients en plus, mais l'État prélève 15 % sur chaque verre.", 12, MUTED))
 		box.add_child(HSeparator.new())
-	box.add_child(_lbl("Immobilier et véhicules", 18, GOLD))
+	box.add_child(_wrap("Les achats de bâtiments (entrepôt, étage, mercerie, cave, arrière-cour, Salon Rouge, casino…) sont dans l'onglet Améliorations.", 12, MUTED))
+
+
+func _office_buildings(box: VBoxContainer) -> void:
+	# tout ce qui s'achète en bâtiments : Joe's (étage, mercerie, sous-sol, casino), l'entrepôt, l'arrière-cour, le Salon Rouge
+	box.add_child(_wrap("Tout ce qui agrandit ou transforme tes bâtiments. Les commerces et les usines de State Street sont dans l'onglet voisin.", 13, MUTED))
+	box.add_child(_lbl("🏭 L'entrepôt", 18, GOLD))
 	if warehouse_owned:
 		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
-		_office_casino(box)
 	else:
 		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
 		wb.disabled = money < D.WAREHOUSE_PRICE
 		box.add_child(wb)
 		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
 	_office_improvements(box)
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("🍸 Joe's : salle, étage et sous-sol", 18, GOLD))
 	if not bar_ext:
 		var xb := _btn("Agrandir la salle de Joe's (racheter la mercerie voisine) · %s" % _usd(D.BAR_EXT_PRICE), buy_bar_ext, 16)
 		xb.disabled = money < D.BAR_EXT_PRICE
@@ -8065,6 +8081,13 @@ func _office_catalogue(box: VBoxContainer) -> void:
 		box.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus (36 avec la mercerie), un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
 	else:
 		box.add_child(_lbl("Premier étage : %d places en plus (bouton « Étage » ou Page↑ pour y monter)." % (etage_tables().size() * 4), 15))
+	_office_parking(box)
+	if warehouse_owned:
+		_office_casino(box)
+	else:
+		box.add_child(_wrap("Casino du sous-sol : il faut d'abord l'entrepôt, pour y déménager les alambics.", 12, MUTED))
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("💋 L'arrière-cour et le Salon Rouge", 18, GOLD))
 	if annex_level == 0:
 		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
 		ab.disabled = money < D.ANNEX_PRICE
@@ -8100,7 +8123,10 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			stb.disabled = money < D.STAND_TIR_PRICE
 			box.add_child(stb)
 			box.add_child(_wrap("Des bouteilles vides sur des tonneaux : tes hommes s'y entraînent (mini-jeu) pour gagner des points de combat.", 12, MUTED))
+	_office_salon_ups(box)
 	box.add_child(_btn("Voir l'arrière-cour", _view_annex))
+	box.add_child(HSeparator.new())
+	box.add_child(_lbl("🚚 Véhicules", 18, GOLD))
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
 	box.add_child(tb)

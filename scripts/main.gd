@@ -8902,7 +8902,7 @@ func _update_ui(delta: float) -> void:
 	var street_lv := (0.7 - 0.35 * night_factor()) if view_level == 0 and not in_title else 0.12
 	audio.set_ambience(crowd_lv, street_lv, delta)
 	var wicon := {"clair": "", "pluie": " · pluie", "neige": " · neige"}
-	ui["clock"].text = "%s  ·  %02d:%02d %s%s" % [date_text(), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
+	ui["clock"].text = "%s  ·  jour %d  ·  %02d:%02d %s%s" % [date_text(), int(day), h, m, "☾" if night_factor() > 0.5 else "☀", wicon[weather]]
 	var stock_parts := []
 	for sps in D.SPIRITS:
 		if int(verres[sps]) > 0 or sps in ["gin", "whisky"]:

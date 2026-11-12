@@ -2106,6 +2106,18 @@ func _resurgence_day() -> void:
 	var who: String = ["Le neveu de %s", "Un ancien lieutenant de %s", "Le fils de %s, sorti de prison,", "La veuve de %s"][randi() % 4] % E.RIVALS[r2]["boss"]
 	main.headline("%s RENAÎT DE SES CENDRES" % String(E.RIVALS[r2]["nom"]).to_upper(), "%s relève la famille avec %d hommes, mieux armés que jamais. %s passent sous son contrôle en une nuit." % [who, int(rd2["men"]), ", ".join(taken)])
 	_log("%s reprend %s." % [E.RIVALS[r2]["nom"], ", ".join(taken)])
+	var cname: String = E.CITIES[rival_city(r2)]["nom"]
+	main.show_banner("⚠ %s est de retour à %s !" % [E.RIVALS[r2]["nom"], cname])
+	main.play_sfx("chime")
+	var rc := rival_city(r2)
+	main._event_dialog("⚠ Retour d'une famille rivale", "%s est de retour à %s.\n\n%s a repris le flambeau avec %d hommes et s'est emparé de : %s.\n\nRenforce tes quartiers ou reprends-les avant qu'elle ne grandisse." % [E.RIVALS[r2]["nom"], cname, who, int(rd2["men"]), ", ".join(taken)], [
+		["Voir %s sur la carte" % cname, _show_city.bind(rc)],
+		["Plus tard", func(): pass]])
+
+
+func _show_city(c: String) -> void:
+	city = c
+	open("carte")
 
 
 func _rivals_day() -> void:

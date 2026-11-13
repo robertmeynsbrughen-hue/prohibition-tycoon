@@ -37,7 +37,7 @@ var main
 var emp
 var level := 0                      # 0 : pas de garage · 1 atelier · 2 cabine et pont · 3 concession
 var shop: Array = []                # voitures en cours de maquillage : {model, nom, prime, jour}
-var ready: Array = []               # voitures maquillées : {model, nom, prime}
+var ready_cars: Array = []               # voitures maquillées : {model, nom, prime}
 var sel: Array = []                 # indices des voitures prêtes choisies pour la traversée
 var dest := "naples"
 var voyages: Array = []             # {cars: [..], dest, jour}
@@ -144,10 +144,10 @@ func buy_from_thieves() -> void:
 
 
 func sell_local(i: int) -> void:
-	if i < 0 or i >= ready.size():
+	if i < 0 or i >= ready_cars.size():
 		return
-	var o: Dictionary = ready[i]
-	ready.remove_at(i)
+	var o: Dictionary = ready_cars[i]
+	ready_cars.remove_at(i)
 	sel.clear()
 	var v := float(o["prime"]) * 1.3
 	_gain(v)
@@ -181,9 +181,9 @@ func ship() -> void:
 	idx.sort()
 	idx.reverse()
 	for i in idx:
-		if i < ready.size():
-			cars.append(ready[i])
-			ready.remove_at(i)
+		if i < ready_cars.size():
+			cars.append(ready_cars[i])
+			ready_cars.remove_at(i)
 	sel.clear()
 	voyages.append({"cars": cars, "dest": dest, "jour": _day() + SEA_DAYS})
 	main.show_banner("%d voiture(s) maquillée(s) embarquent à Brooklyn pour %s%s. Arrivée dans %d jours." % [cars.size(), DESTS[dest]["nom"], " dans la cale du Santa Rosalia" if ship_fee() == 0.0 else "", SEA_DAYS])
@@ -215,7 +215,7 @@ func on_day() -> String:
 	for s in shop.duplicate():
 		if _day() >= int(s["jour"]):
 			shop.erase(s)
-			ready.append({"model": s["model"], "nom": s["nom"], "prime": s["prime"]})
+			ready_cars.append({"model": s["model"], "nom": s["nom"], "prime": s["prime"]})
 			out.append("%s maquillée" % s["nom"])
 	for v in voyages.duplicate():
 		if _day() >= int(v["jour"]):
@@ -372,7 +372,7 @@ func _scene(c: VBoxContainer) -> void:
 			var paper := P.box(car, Vector3(1.4, 0.35, 1.5), Vector3(-0.3, 1.35, 0), P.mat(Color(0.9, 0.86, 0.72), 0.95))
 			paper.scale = Vector3(1.0, 1.0, 1.0)
 		n += 1
-	for r in ready:
+	for r in ready_cars:
 		if n >= spots.size():
 			break
 		P.glb_car(String(r["model"]), g, spots[n], 0.3 - n * 0.2, [Color(0.08, 0.1, 0.18), Color(0.4, 0.08, 0.06), Color(0.1, 0.25, 0.15), Color(0.85, 0.82, 0.72)][n % 4], P.NO_COL2)
@@ -432,10 +432,10 @@ func tab(c: VBoxContainer) -> void:
 			bs.disabled = not can_take()
 			rt.add_child(bs)
 	# voitures prêtes
-	c.add_child(main._lbl("Prêtes, repeintes et replaquées (%d)" % ready.size(), 16, GOLD))
-	for j in ready.size():
+	c.add_child(main._lbl("Prêtes, repeintes et replaquées (%d)" % ready_cars.size(), 16, GOLD))
+	for j in ready_cars.size():
 		var jj: int = j
-		var o2: Dictionary = ready[j]
+		var o2: Dictionary = ready_cars[j]
 		var r := _row(c)
 		r.add_child(main._fixed(main._lbl("🚗 %s" % o2["nom"], 13, CREAM), 260))
 		r.add_child(main._btn("Vendre à Gary · %s" % main._usd(float(o2["prime"]) * 1.3), func(): sell_local(jj), 12))
@@ -508,7 +508,7 @@ func _from_coups(i: int) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"level": level, "shop": shop, "ready": ready, "dest": dest, "voyages": voyages, "imports": imports, "showroom": showroom, "thief_cd": thief_cd, "earned": earned}
+	return {"level": level, "shop": shop, "ready": ready_cars, "dest": dest, "voyages": voyages, "imports": imports, "showroom": showroom, "thief_cd": thief_cd, "earned": earned}
 
 
 func load_data(d: Dictionary) -> void:
@@ -522,10 +522,10 @@ func load_data(d: Dictionary) -> void:
 	for s in d.get("shop", []):
 		if typeof(s) == TYPE_DICTIONARY:
 			shop.append({"model": String(s.get("model", "sedan")), "nom": String(s.get("nom", "voiture")), "prime": float(s.get("prime", 600.0)), "jour": int(s.get("jour", 0))})
-	ready = []
+	ready_cars = []
 	for r in d.get("ready", []):
 		if typeof(r) == TYPE_DICTIONARY:
-			ready.append({"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0))})
+			ready_cars.append({"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0))})
 	voyages = []
 	for v in d.get("voyages", []):
 		if typeof(v) == TYPE_DICTIONARY and DESTS.has(String(v.get("dest", ""))):

@@ -280,6 +280,7 @@ var window_dark_mat: StandardMaterial3D
 var glass_mat: StandardMaterial3D
 var glass_panes: Array = []          # vitrines de Joe's : {node, broken, x, bits}
 var glass_labels: Array = []
+var veteran_sign: Node3D = null      # pancarte « VÉTÉRANS -20 % » dans la vitrine de Joe's (1945-1949)
 var neon_signs: Array = []
 var lamps: Array = []
 var sun: DirectionalLight3D
@@ -2288,6 +2289,7 @@ func _advance_time(gdt: float) -> void:
 		var s6_txt: String = s60.on_day()
 		var cp_txt: String = coups.on_day()
 		var q_txt: String = qrt.on_day()
+		update_veteran_sign()
 		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, berlin, exports, succ]:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
@@ -5795,6 +5797,37 @@ func _build_glass() -> void:
 		l.position = Vector3(e[0], 2.35, -0.97)
 		level0.add_child(l)
 		glass_labels.append(l)
+	_build_veteran_sign()
+
+
+# pancarte en carton posée contre la vitrine de gauche, au retour des GI (1945-1949)
+func _build_veteran_sign() -> void:
+	veteran_sign = Node3D.new()
+	veteran_sign.position = Vector3(-4.55, 1.2, -0.95)
+	level0.add_child(veteran_sign)
+	P.box(veteran_sign, Vector3(1.05, 0.62, 0.02), Vector3.ZERO, P.mat(Color(0.93, 0.89, 0.78), 0.9))
+	P.box(veteran_sign, Vector3(1.05, 0.1, 0.025), Vector3(0, 0.22, 0), P.mat(Color(0.72, 0.12, 0.12), 0.8))
+	P.box(veteran_sign, Vector3(1.05, 0.1, 0.025), Vector3(0, -0.22, 0), P.mat(Color(0.14, 0.2, 0.5), 0.8))
+	for zz in [-0.015, 0.015]:
+		var l := Label3D.new()
+		l.text = "★ VÉTÉRANS ★\n-20 %"
+		l.font_size = 44
+		l.pixel_size = 0.004
+		l.outline_size = 0
+		l.modulate = Color(0.12, 0.1, 0.1)
+		l.position = Vector3(0, -0.01, zz)
+		if zz < 0.0:
+			l.rotation.y = PI          # lisible depuis la rue comme depuis le bar
+		veteran_sign.add_child(l)
+	update_veteran_sign()
+
+
+func update_veteran_sign() -> void:
+	if veteran_sign == null:
+		return
+	var d: Array = cal_date()
+	var y: float = float(d[0]) + (float(d[1]) - 1.0) / 12.0
+	veteran_sign.visible = y >= 1945.6 and y < 1950.0
 
 
 func _broken_list() -> Array:
@@ -7721,6 +7754,7 @@ func load_game() -> bool:
 			o["still"]["auto"] = bool(st.get("auto", true))
 	build_backstage()
 	move_cave_stock()
+	update_veteran_sign()
 	return true
 
 

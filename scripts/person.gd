@@ -109,6 +109,25 @@ func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D
 	return _part(mesh, pos, c, parent)
 
 
+func _mp_marks() -> void:
+	# police militaire : brassard noir « MP », ceinturon et baudrier blancs, matraque
+	var white := Color(0.95, 0.95, 0.92)
+	_part(_shape("box", 0.25, 0.04, 0.24), Vector3(0, 0.82, 0), white, _body)
+	_part(_shape("box", 0.04, 0.42, 0.012), Vector3(0.0, 1.0, 0.115), white, _body, Vector3.ONE, Vector3(0, 0, 0.5))
+	if _arm2 != null:
+		_part(_shape("cyl", 0.05, 0.05, 0.07), Vector3(0, -0.1, 0), Color(0.08, 0.08, 0.08), _arm2)
+		var al := Label3D.new()
+		al.text = "MP"
+		al.font_size = 30
+		al.pixel_size = 0.002
+		al.outline_size = 0
+		al.modulate = Color(0.95, 0.95, 0.92)
+		al.position = Vector3(0.055, -0.1, 0)
+		al.rotation.y = PI / 2.0
+		_arm2.add_child(al)
+	_part(_shape("cyl", 0.018, 0.018, 0.4), Vector3(0.14, 0.7, 0.04), Color(0.2, 0.13, 0.07), _body)
+
+
 func _police_marks() -> void:
 	# on doit reconnaître un policier au premier coup d'œil : étoile dorée, brassard blanc et « POLICE » dans le dos
 	var gold := Color(0.95, 0.78, 0.25)
@@ -210,6 +229,8 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 			_fore2 = elbow
 	if kind == "flic":
 		_police_marks()
+	elif kind == "mp":
+		_mp_marks()
 	# ---- cou et tête : visage ovale, nez, yeux, oreilles
 	_part(_shape("cyl", 0.045, 0.05, 0.09), Vector3(0, 1.16, 0), skin, _body)
 	_part(_shape("sph", 0.105), Vector3(0, 1.3, 0), skin, _body, Vector3(0.9, 1.12, 0.98))
@@ -244,6 +265,19 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
 			_part(_shape("cyl", 0.135, 0.125, 0.07), Vector3(0, 1.425, -0.01), hat_color, _body)
 			_part(_shape("box", 0.15, 0.02, 0.12), Vector3(0, 1.4, 0.14), hat_color.darkened(0.3), _body)
+		"casque_mp":
+			# casque de la police militaire, peint en blanc, « MP » sur le devant
+			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))
+			_part(_shape("sph", 0.14), Vector3(0, 1.4, 0), Color(0.95, 0.95, 0.92), _body, Vector3(1.0, 0.72, 1.08))
+			_part(_shape("cyl", 0.15, 0.15, 0.015), Vector3(0, 1.36, 0), Color(0.92, 0.92, 0.88), _body)
+			var hm := Label3D.new()
+			hm.text = "MP"
+			hm.font_size = 40
+			hm.pixel_size = 0.0025
+			hm.outline_size = 0
+			hm.modulate = Color(0.08, 0.08, 0.08)
+			hm.position = Vector3(0, 1.43, 0.15)
+			_body.add_child(hm)
 		"calot":
 			# calot de l'armée, posé de travers
 			_part(_shape("sph", 0.108), Vector3(0, 1.33, -0.01), hair, _body, Vector3(0.95, 0.7, 1.0))

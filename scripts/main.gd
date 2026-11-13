@@ -2499,6 +2499,10 @@ func _spawn(gdt: float) -> void:
 	while side_acc >= 1.0:
 		side_acc -= 1.0
 		_spawn_side_walker()
+	# la police militaire fait sa ronde dans Joe's les soirs où elle patrouille (années de guerre)
+	if f40 != null and bool(f40.mp_pending) and h >= 19.0 and bar_open() and view_level == 0:
+		f40.mp_pending = false
+		_spawn_mp_patrol()
 	car_acc += gdt * 0.08
 	if car_acc >= 1.0:
 		car_acc = 0.0
@@ -2839,6 +2843,22 @@ func _spawn_car() -> void:
 		play_sfx("horn", -12.0)
 	elif randf() < 0.35 and view_level == 0:
 		play_sfx("engine", -14.0)
+
+
+func _spawn_mp_patrol() -> void:
+	# deux MP en casque blanc entrent, font le tour de la salle à la recherche de permissionnaires en retard, et repartent
+	for i in 2:
+		var p = PERSON.new()
+		level0.add_child(p)
+		p.setup(self, "mp", Color(0.36, 0.38, 0.24), Color(0.95, 0.95, 0.92), "casque_mp")
+		p.ctype = "ouvrier"
+		p.speed = 1.05
+		p.state = "leaving"
+		p.position = Vector3(-26.0 - i * 1.2, 0, STREET_Z + 0.2 + i * 0.5)
+		var path: Array[Vector3] = [Vector3(DOOR_X - 0.6, 0, STREET_Z), door_front, door_in, Vector3(-1.6 + i * 0.8, 0, -6.0), Vector3(-0.8 + i * 1.6, 0, -11.0), Vector3(1.4 - i * 0.6, 0, -7.0), door_in, door_front, Vector3(28.0 + i, 0, STREET_Z)]
+		p.go(path)
+		people.append(p)
+	show_banner("Deux MP en casque blanc font le tour de Joe's : ils cherchent des permissionnaires en retard et des déserteurs.")
 
 
 func _spawn_taxi() -> void:

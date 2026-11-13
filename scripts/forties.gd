@@ -61,6 +61,7 @@ var next_gala := 0
 # pénicilline
 var peni_stock := 0
 var peni_cut := false
+var mp_pending := false          # la patrouille de MP passe dans le bar ce soir
 var peni_heat := 0.0            # enquête de la police militaire (0-100)
 # GI
 var vj_done := false
@@ -673,6 +674,7 @@ func _gi_day(parts: Array) -> void:
 		parts.append("bagarre entre marins et soldats au bar : %s de casse" % main._usd(dmg))
 	elif r < 0.35:
 		_set_mod("La police militaire patrouille", 1, {"heat": 0.5})
+		mp_pending = true
 		parts.append("ce soir, c'est la police militaire qui patrouille, pas les flics")
 
 

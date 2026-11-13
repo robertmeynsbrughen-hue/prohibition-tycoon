@@ -228,7 +228,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-68.0, -42.0, 113.0, 60.0)
+var cam_bounds := Rect2(-80.0, -42.0, 125.0, 60.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -2005,7 +2005,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-68.0, -42.0, 113.0, 60.0)
+		cam_bounds = Rect2(-80.0, -42.0, 125.0, 60.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
@@ -7667,7 +7667,10 @@ func _arrival_process(dt: float) -> void:
 	var h := hour()
 	# le soir, le Parrain repart : la voiture quitte le parking
 	if arrival.is_empty() and h >= 23.0 and parked_parrain != null and is_instance_valid(parked_parrain):
-		parked_parrain.queue_free()
+		if mnr != null and bool(mnr.owned):
+			mnr.drive_home(parked_parrain, parking)        # il rentre à la villa Bellavista
+		else:
+			parked_parrain.queue_free()
 		parked_parrain = null
 	if arrival.is_empty() and arrival_day != day and h >= 6.5 and h < 9.0:
 		arrival_day = day

@@ -397,7 +397,7 @@ static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Colo
 		for side3 in [-1.0, 1.0]:
 			var a := Label3D.new()
 			a.text = "BAR CHEZ JOE"
-			a.font_size = 44
+			a.font_size = 36                 # ≈ 1,05 m de large : tient dans le panneau de 1,25 m
 			a.pixel_size = 0.0042
 			a.outline_size = 0
 			a.modulate = Color(1.0, 0.86, 0.45)

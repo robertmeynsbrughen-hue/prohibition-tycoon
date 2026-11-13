@@ -81,6 +81,36 @@ func respect_bonus() -> float:
 	return minf(10.0, saved / 40.0)
 
 
+## acheter des Reichsmarks avec des dollars au marché noir : le GI et sa cartouche de Lucky Strike font la loi,
+## le dollar s'y échange bien au-dessus du cours officiel (10 RM). La police criminelle de l'armée (CID) rôde.
+func rm_rate() -> float:
+	return 25.0 if _y() < 1947.5 else 32.0          # plus la réforme approche, plus le Reichsmark s'effondre
+
+
+func buy_rm(usd: float) -> void:
+	if reform_done or _y() < 1945.5 or not _pay(usd):
+		return
+	if randf() < 0.08:
+		emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+		main.show_banner("La police criminelle de l'armée américaine (CID) a coffré ton changeur à la gare du Zoo : %s envolés, dossier +2." % main._usd(usd))
+		emp.refresh()
+		return
+	var got := usd * rm_rate() * randf_range(0.9, 1.12)
+	rm += got
+	main.show_banner("Ton changeur de la porte de Brandebourg a échangé %s contre %d Reichsmarks." % [main._usd(usd), int(got)])
+	emp.refresh()
+
+
+func open_parcels() -> void:
+	# raccourci vers les colis pour l'Europe, Berlin et paiement en Reichsmarks déjà choisis
+	var e = _eur()
+	if e == null:
+		return
+	e.sel_dest = "berlin"
+	e.sel_mode = "rm"
+	emp.open("m_transat")
+
+
 func add_rm(usd: float) -> void:
 	# les gains du marché noir de Berlin, payés en Reichsmarks (10 pour un dollar au cours officiel)
 	rm += usd * 10.0
@@ -367,6 +397,17 @@ func tab(c: VBoxContainer) -> void:
 		var b0 = main._btn("Changer au marché noir (≈ %s, −45 %%)" % main._usd(rm / 10.0 * 0.55), func(): rm_to_usd(), 12)
 		b0.disabled = rm <= 0.0
 		r.add_child(b0)
+		# comment se procurer des Reichsmarks
+		c.add_child(main._wrap("Deux façons d'en avoir : changer des dollars au marché noir (≈ %d RM pour 1 $, 8 %% de risque de tomber sur la police de l'armée), ou envoyer des colis à Berlin payés en Reichsmarks." % int(rm_rate()), 12, MUTED))
+		var rb := _row(c)
+		for amt in [2000.0, 10000.0, 50000.0]:
+			var a: float = amt
+			var bx = main._btn("Changer %s → ≈ %d RM" % [main._usd(a), int(a * rm_rate())], func(): buy_rm(a), 12)
+			bx.disabled = float(main.money) + float(main.dirty_cash()) < a
+			rb.add_child(bx)
+		var bpc = main._btn("📦 Envoyer un colis à Berlin, payé en Reichsmarks", func(): open_parcels(), 12)
+		bpc.disabled = e == null or not bool(e.dest_open("berlin"))
+		rb.add_child(bpc)
 		if not tip_known:
 			var bt = main._btn("Acheter un tuyau à un officier de l'OMGUS · 2 000 $", func(): buy_tip(), 12)
 			r.add_child(bt)

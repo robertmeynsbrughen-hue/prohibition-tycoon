@@ -1033,7 +1033,7 @@ func load_data(d: Dictionary) -> void:
 			if typeof(g0) == TYPE_DICTIONARY:
 				for g in g0:
 					gd[String(g)] = int(g0[g])
-			parcels.append({"dest": String(p["dest"]), "goods": gd, "bribe": int(p.get("bribe", 0)), "jour": int(p.get("jour", 0)), "valeur": float(p.get("valeur", 0.0)), "mode": String(p.get("mode", "usd")), "air": bool(p.get("air", false))})
+			parcels.append({"dest": String(p["dest"]), "goods": gd, "bribe": int(p.get("bribe", 0)), "jour": int(p.get("jour", 0)), "valeur": float(p.get("valeur", 0.0)), "mode": String(p.get("mode", "usd")), "air": bool(p.get("air", false)), "cargo": bool(p.get("cargo", false))})
 	chf = float(d.get("chf", 0.0))
 	gold_ch = int(d.get("gold_ch", 0))
 	gold_us = int(d.get("gold_us", 0))

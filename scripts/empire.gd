@@ -822,6 +822,8 @@ func _show_missions() -> void:
 	var extra: Array = pol.run_lines() if pol != null else []
 	if main.eur != null:
 		extra.append_array(main.eur.mission_lines())
+	if main.exports != null:
+		extra.append_array(main.exports.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])

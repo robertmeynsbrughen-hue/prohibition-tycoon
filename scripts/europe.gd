@@ -31,6 +31,7 @@ const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
 const EXP_PRICE := 25000.0
 const EXP_CAP := 80                         # lots stockés au maximum
+var EXP_CAP_VAL := EXP_CAP                  # accessible depuis les autres scripts
 const EXP_NAME := "EU EXPORT LIMITED INC."
 const GOLD_USD_KG := 1125.0                 # 35 $ l'once : le prix officiel
 const MANOR_CHF := 380000.0

@@ -331,11 +331,29 @@ func divert() -> void:
 		return
 	divert_cd = int(main.day) + 5
 	if randf() < (0.95 if main.pol.has_contact("general") else 0.75):
-		var gain := randf_range(600.0, 1100.0) * _era()
-		main.money += gain
-		main.book("armee", gain)
-		emp.dirty_income(gain)
-		main.show_banner("Un chargement de rations, de pneus et de cigarettes de l'armée « tombe du camion » : +%s au marché noir." % main._usd(gain))
+		var stored: Array = []
+		var eur = main.eur
+		if eur != null and bool(eur.exp_wh):
+			# le chargement file au hangar EU Export (s'il y a de la place) : il partira pour l'Europe
+			var y: float = float(main.cal_date()[0]) + float(main.cal_date()[1]) / 12.0
+			var loot := {"cigarettes": randi_range(1, 3), "sucre": randi_range(1, 2), "cafe": randi_range(0, 2), "nylon": randi_range(0, 1)}
+			if y >= 1944.4 and randf() < 0.4:
+				loot["penicilline"] = 1
+			for g in loot:
+				var room: int = int(eur.EXP_CAP_VAL) - int(eur.exp_total())
+				var n: int = mini(int(loot[g]), room)
+				if n > 0:
+					eur.exp_stock[g] = int(eur.exp_stock.get(g, 0)) + n
+					stored.append("%d %s" % [n, String(g)])
+			eur._fill_crates()
+		if not stored.is_empty():
+			main.show_banner("Un chargement de l'armée « tombe du camion » et file au hangar EU Export : %s (en lots)." % ", ".join(stored))
+		else:
+			var gain := randf_range(600.0, 1100.0) * _era()
+			main.money += gain
+			main.book("armee", gain)
+			emp.dirty_income(gain)
+			main.show_banner("Un chargement de rations, de pneus et de cigarettes de l'armée « tombe du camion » : +%s au marché noir." % main._usd(gain))
 	else:
 		army = false
 		emp.evidence = minf(100.0, emp.evidence + 20.0)

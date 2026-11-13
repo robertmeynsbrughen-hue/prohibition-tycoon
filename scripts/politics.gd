@@ -1117,7 +1117,8 @@ func tab_smuggle(c: VBoxContainer) -> void:
 	var lb = main._btn("Lancer l'expédition : %d bouteilles · %s" % [qty, main._usd(cost)], launch_run, 16)
 	lb.disabled = main.money < cost
 	c.add_child(lb)
-
+	if main.exports != null:
+		main.exports.tab(c)
 
 func _along(path: Array, frac: float) -> Vector2:
 	var pts := []

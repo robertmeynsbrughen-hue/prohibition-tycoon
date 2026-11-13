@@ -778,3 +778,7 @@ Un hydravion transatlantique à 650 000 CHF, avec 250 CHF d'entretien par jour.
 - **Rideau de fer (dès 1949)** : contrebande vers l'Est (Leica, montres, café, jazz). La Vopo fouille environ une voiture sur huit ; acheter un garde réduit le risque.
 - **Secrets (dès 1950)** : de vrais documents à vendre à la CIA (Kane freiné) ou au KGB (FBI aux trousses), et de faux dossiers fabriqués à Zurich.
 - **Tunnels sous le Mur (dès août 1961)** : de la respectabilité et une presse héroïque.
+
+### Exportations de contrebande (menu Contrebande)
+- `scripts/exports.gd` : cigarettes, bas nylon (1940) et pénicilline (1945) vers Ciudad Juárez, Veracruz (depuis La Nouvelle-Orléans), Windsor (depuis Detroit) et La Havane. Les marchandises sont prises d'abord dans le hangar EU Export puis dans les cartouches de l'entrepôt, sinon achetées en gros. Il y a un délai de livraison, un risque de saisie et une option mordida. Les envois s'affichent dans les missions en cours.
+- Convois de l'armée détournés : quand le hangar EU Export est acheté et qu'il reste de la place, le chargement (cigarettes, sucre, café, nylon, parfois pénicilline) y est stocké en lots, prêt à partir pour l'Europe ou le Mexique. Sinon il est vendu au marché noir comme avant.

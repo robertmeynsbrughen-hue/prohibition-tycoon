@@ -28,6 +28,18 @@ var sel := {}
 var mordida := false
 var sends: Array = []           # {dest, goods, jour, valeur, mordida}
 var earned := 0.0
+var cuba_runs: Array = []       # {id, jour, valeur} : vedettes cubaines payées en roubles
+var cuba_cd := 0
+var cuba_earned := 0.0
+
+## après la révolution, Cuba vit sous perfusion soviétique : le rouble y achète tout.
+## Depuis l'embargo de février 1962, cigares et rhum cubains sont de la contrebande aux États-Unis.
+const CUBA_ON := 1962.1
+const CUBA_GOODS := {
+	"cigares": {"nom": "Cigares de La Havane (Partagás, H. Upmann)", "rub": 2000.0, "vente": 6200.0},
+	"rhum":    {"nom": "Rhum cubain (Havana Club)", "rub": 1300.0, "vente": 3400.0},
+	"sucre":   {"nom": "Sucre de canne (pour les alambics de Floride)", "rub": 800.0, "vente": 1900.0},
+}
 
 
 func setup(m, e) -> void:
@@ -139,6 +151,8 @@ func mission_lines() -> Array:
 	var out: Array = []
 	for s in sends:
 		out.append("Export vers %s · ≈ %s · arrivée le jour %d" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], main._usd(float(s["valeur"])), int(s["jour"])])
+	for cr in cuba_runs:
+		out.append("Vedette cubaine (%s) · arrivée en Floride le jour %d" % [String(CUBA_GOODS[cr["id"]]["nom"]).split(" (")[0], int(cr["jour"])])
 	return out
 
 
@@ -170,6 +184,12 @@ func on_day() -> String:
 					_seize(s)
 				continue
 			out.append("export %s" % main._usd(_deliver(s)))
+	for cr in cuba_runs.duplicate():
+		if _day() >= int(cr["jour"]):
+			cuba_runs.erase(cr)
+			var ct := _cuba_arrive(cr)
+			if ct != "":
+				out.append(ct)
 	if not out.is_empty():
 		emp._show_missions()
 	return ", ".join(out)
@@ -213,12 +233,68 @@ func tab(c: VBoxContainer) -> void:
 	sb.disabled = lots <= 0 or not dest_ok(sel_dest) or main.dirty_cash() < cost()
 	r2.add_child(sb)
 	c.add_child(r2)
+	cuba_tab(c)
 	for s in sends:
 		c.add_child(main._lbl("   🚚 vers %s · arrivée le jour %d" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], int(s["jour"])], 12, CREAM))
 
 
+func cuba_on() -> bool:
+	return _y() >= CUBA_ON
+
+
+func buy_cuba(id: String) -> void:
+	var b = main.berlin
+	if not cuba_on() or b == null or _day() < cuba_cd or float(b.rub) < float(CUBA_GOODS[id]["rub"]):
+		return
+	b.rub = float(b.rub) - float(CUBA_GOODS[id]["rub"])
+	cuba_cd = _day() + 3
+	var val := float(CUBA_GOODS[id]["vente"]) * float(main.era_price_mult())
+	cuba_runs.append({"id": id, "jour": _day() + 5, "valeur": val})
+	main.show_banner("Payé en roubles sur les quais de La Havane : une vedette part de nuit vers les Keys de Floride.")
+	emp._show_missions()
+	emp.refresh()
+
+
+func _cuba_arrive(r: Dictionary) -> String:
+	if randf() < 0.1:
+		emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+		main.show_banner("Les garde-côtes ont arraisonné la vedette au large de Key West : %s jetés par-dessus bord." % String(CUBA_GOODS[r["id"]]["nom"]).split(" (")[0].to_lower())
+		return ""
+	var g := float(r["valeur"]) * randf_range(0.85, 1.2)
+	main.money += g
+	main.book("contrebande", g)
+	emp.dirty_income(g)
+	cuba_earned += g
+	main.show_banner("%s débarqués à Miami et revendus sous le manteau : +%s." % [String(CUBA_GOODS[r["id"]]["nom"]).split(" (")[0], main._usd(g)])
+	return "Cuba %s" % main._usd(g)
+
+
+func cuba_tab(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🇨🇺 La filière cubaine, payée en roubles (dès 1962)", 20, GOLD))
+	c.add_child(main._wrap("Depuis la révolution, Cuba vit de l'aide soviétique et l'embargo américain fait des cigares et du rhum cubains une contrebande recherchée. Les roubles gagnés à Berlin-Est (onglet Berlin, passages après le Mur) y achètent tout. Une vedette tous les 3 jours, 5 jours jusqu'aux Keys de Floride, les garde-côtes en arraisonnent une sur dix. Déjà rapporté : %s." % main._usd(cuba_earned), 12, MUTED))
+	if not cuba_on():
+		c.add_child(main._lbl("🔒 À partir de l'embargo, en février 1962.", 13, MUTED))
+		return
+	var b = main.berlin
+	var have := float(b.rub) if b != null else 0.0
+	c.add_child(main._lbl("Roubles disponibles : %d ₽" % int(have), 15, GOLD))
+	for id in CUBA_GOODS:
+		var ii: String = id
+		var gd: Dictionary = CUBA_GOODS[id]
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		r.add_child(main._fixed(main._lbl(String(gd["nom"]), 13, CREAM), 330))
+		var bb = main._btn("%d ₽ → ≈ %s" % [int(gd["rub"]), main._usd(float(gd["vente"]) * float(main.era_price_mult()))], func(): buy_cuba(ii), 12)
+		bb.disabled = have < float(gd["rub"]) or _day() < cuba_cd
+		r.add_child(bb)
+		c.add_child(r)
+	if _day() < cuba_cd:
+		c.add_child(main._lbl("Prochaine vedette disponible le jour %d." % cuba_cd, 12, MUTED))
+
+
 func save_data() -> Dictionary:
-	return {"dest": sel_dest, "mordida": mordida, "sends": sends, "earned": earned}
+	return {"dest": sel_dest, "mordida": mordida, "sends": sends, "earned": earned, "cuba_runs": cuba_runs, "cuba_cd": cuba_cd, "cuba_earned": cuba_earned}
 
 
 func load_data(d: Dictionary) -> void:
@@ -237,3 +313,9 @@ func load_data(d: Dictionary) -> void:
 						gd[String(g)] = int(g0[g])
 			sends.append({"dest": String(s["dest"]), "goods": gd, "jour": int(s.get("jour", 0)), "valeur": float(s.get("valeur", 0.0)), "mordida": bool(s.get("mordida", false))})
 	earned = float(d.get("earned", 0.0))
+	cuba_cd = int(d.get("cuba_cd", 0))
+	cuba_earned = float(d.get("cuba_earned", 0.0))
+	cuba_runs = []
+	for cr in d.get("cuba_runs", []):
+		if typeof(cr) == TYPE_DICTIONARY and CUBA_GOODS.has(String(cr.get("id", ""))):
+			cuba_runs.append({"id": String(cr["id"]), "jour": int(cr.get("jour", 0)), "valeur": float(cr.get("valeur", 0.0))})

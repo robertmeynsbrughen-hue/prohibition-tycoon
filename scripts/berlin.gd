@@ -26,6 +26,8 @@ const BORDER_GOODS := {
 var main
 var emp
 var rm := 0.0                   # Reichsmarks accumulés au marché noir
+var rub := 0.0                  # roubles gagnés à l'Est après le Mur (dépensés à Cuba, exports.gd)
+var pay_rub := false            # se faire payer en roubles les passages vers l'Est
 var dm := 0.0                   # Deutsche Marks après la réforme
 var props: Array = []           # biens achetés à Berlin
 var reform_done := false
@@ -231,6 +233,10 @@ func fly_airlift() -> void:
 
 # ================================================================== LE RIDEAU DE FER
 
+func rub_on() -> bool:
+	return _y() >= 1961.62                  # le Mur : la RDA paie en roubles venus de Moscou
+
+
 func border_on() -> bool:
 	return _y() >= 1949.4
 
@@ -254,8 +260,15 @@ func border_run(id: String) -> void:
 		emp.refresh()
 		return
 	var g := float(gd["gain"]) * randf_range(0.85, 1.2)
-	_gain(g)
 	stats["frontiere"] = int(stats["frontiere"]) + 1
+	if pay_rub and rub_on():
+		# l'Est paie mieux en roubles qu'en dollars introuvables : +20 %, au cours officiel de 0,90 rouble pour 1 $
+		var r := g * 1.2 * 0.9
+		rub += r
+		main.show_banner("%s passés à l'Est : %d roubles. Ils ne valent rien en Amérique… mais à La Havane, si." % [gd["nom"].split(" (")[0], int(r)])
+		emp.refresh()
+		return
+	_gain(g)
 	main.show_banner("%s passés à l'Est : %s." % [gd["nom"].split(" (")[0], main._usd(g)])
 	emp.refresh()
 
@@ -272,6 +285,8 @@ func toggle(what: String) -> void:
 	match what:
 		"air":
 			bribe_air = not bribe_air
+		"rub":
+			pay_rub = not pay_rub
 		_:
 			bribe_vopo = not bribe_vopo
 	emp.refresh()
@@ -462,6 +477,10 @@ func tab(c: VBoxContainer) -> void:
 			bb.disabled = _day() < border_cd
 			r5.add_child(bb)
 		c.add_child(main._btn(("✓ " if bribe_vopo else "") + "Payer un garde-frontière (300 $ par passage)", func(): toggle("vopo"), 12))
+		if rub_on():
+			var rr := _row(c)
+			rr.add_child(main._btn(("✓ " if pay_rub else "") + "Se faire payer en roubles (+20 %, utilisables à Cuba)", func(): toggle("rub"), 12))
+			rr.add_child(main._lbl("Roubles : %d ₽" % int(rub), 14, GOLD))
 	# secrets
 	_sec(c, "🕵 Le commerce des secrets (dès 1950)", "De temps en temps, ton réseau tombe sur de vrais documents : à toi de choisir l'acheteur. Et depuis Zurich, un ancien faussaire de l'Abwehr fabrique de faux dossiers (30 000 CHF) pour égarer la CIA ou le KGB. Un faux sur quatre est démasqué. Ventes : CIA %d · KGB %d." % [int(stats["cia"]), int(stats["kgb"])])
 	if traitor_until > _day():
@@ -486,7 +505,7 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"rm": rm, "dm": dm, "props": props, "reform": reform_done, "tip": tip_known, "air_cd": air_cd, "grounded": grounded_until, "border_cd": border_cd,
-		"bribe_air": bribe_air, "bribe_vopo": bribe_vopo, "secrets_cd": secrets_cd, "traitor": traitor_until, "fake_cd": fake_cd, "tunnels": tunnels, "tunnel_cd": tunnel_cd, "saved": saved, "stats": stats}
+		"bribe_air": bribe_air, "bribe_vopo": bribe_vopo, "secrets_cd": secrets_cd, "traitor": traitor_until, "fake_cd": fake_cd, "tunnels": tunnels, "tunnel_cd": tunnel_cd, "saved": saved, "stats": stats, "rub": rub, "pay_rub": pay_rub}
 
 
 func load_data(d: Dictionary) -> void:
@@ -501,6 +520,8 @@ func load_data(d: Dictionary) -> void:
 	air_cd = int(d.get("air_cd", 0))
 	grounded_until = int(d.get("grounded", 0))
 	border_cd = int(d.get("border_cd", 0))
+	rub = float(d.get("rub", 0.0))
+	pay_rub = bool(d.get("pay_rub", false))
 	bribe_air = bool(d.get("bribe_air", false))
 	bribe_vopo = bool(d.get("bribe_vopo", false))
 	secrets_cd = int(d.get("secrets_cd", 0))

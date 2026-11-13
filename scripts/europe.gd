@@ -161,9 +161,18 @@ func go_vacation(days: int) -> void:
 	vac_ev = float(emp.evidence)
 	vac_drop = 0.0
 	_refresh_missions()
+	_boss_scene()
 	main.headline("LE PATRON DE JOE'S A QUITTÉ LE PAYS", "Il aurait embarqué sur le Queen Mary pour l'Europe. L'agent Kane enrage : « Sans lui, mes témoins se taisent et mes dossiers prennent la poussière. »")
 	main.show_banner("Le Parrain part %d jours à la villa Belvédère. Pendant ce temps, le dossier ne peut plus grossir et Kane perd ses témoins. Mais le boss ne participe plus à aucun coup." % days)
 	emp.refresh()
+
+
+# le Parrain part ou rentre : sa voiture garée et sa silhouette devant Joe's suivent
+func _boss_scene() -> void:
+	if on_vacation() and main.parked_parrain != null and is_instance_valid(main.parked_parrain):
+		main.parked_parrain.queue_free()
+		main.parked_parrain = null
+	main.refresh_boss_figure()
 
 
 func _vacation_day() -> void:
@@ -172,6 +181,7 @@ func _vacation_day() -> void:
 	if not on_vacation():
 		main._event_dialog("Retour de Suisse", "Le Parrain rentre bronzé de Montreux. Pendant son absence, le dossier de Kane a fondu de %d points : les témoins ont oublié, les pistes ont refroidi.\n\nKane, lui, a repris des forces : il ne lâchera pas." % int(vac_drop), [["Content d'être rentré", func(): pass]])
 		vac_ev = -1.0
+		_boss_scene()
 		return
 	# sans le boss sur place, Kane n'a rien de neuf : le dossier ne monte plus, il descend doucement
 	var drop := 1.2

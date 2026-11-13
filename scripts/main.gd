@@ -7009,12 +7009,17 @@ func update_extra_guards(at_bar: Array) -> void:
 		gd2.set_weapon(w if ED.EQUIP.has(w) else "")
 
 
+func _boss_on_vacation() -> bool:
+	# le Parrain est en Suisse : ni arrivée en voiture le matin, ni silhouette devant Joe's
+	return eur != null and eur.on_vacation()
+
+
 func refresh_boss_figure() -> void:
 	# le boss en personne, devant sa voiture, quand il n'est ni blessé, ni en prison, ni en mission
 	if boss_figure != null and is_instance_valid(boss_figure):
 		boss_figure.queue_free()
 	boss_figure = null
-	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false) or empire.boss_on_mission():
+	if empire == null or empire.boss_wounded() or empire.scene.get("boss", false) or empire.boss_on_mission() or _boss_on_vacation():
 		return
 	if not arrival.is_empty() and arrival.get("walker") != null:
 		return                                         # il est en train d'arriver à pied
@@ -7125,7 +7130,7 @@ func _arrival_process(dt: float) -> void:
 		parked_parrain = null
 	if arrival.is_empty() and arrival_day != day and h >= 6.5 and h < 9.0:
 		arrival_day = day
-		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission()):
+		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission() or _boss_on_vacation()):
 			_start_arrival()
 	if arrival.is_empty() or dt <= 0.0:
 		return

@@ -38,6 +38,7 @@ var bank_cap_i := 1
 var casinos: Array = []
 var hotels: Array = []
 var rosey := false
+var rosey_name := ""             # l'enfant inscrit au Rosey
 var today := 0.0
 
 
@@ -198,12 +199,34 @@ func buy_hotel(id: String) -> void:
 	emp.refresh()
 
 
+const ROSEY_AGE := 8
+
+
+## l'enfant qu'on peut envoyer au Rosey : celui désigné dans le testament s'il a l'âge, sinon l'aîné (dès 8 ans)
+func rosey_kid() -> Dictionary:
+	var dy = main.dyn
+	if dy == null:
+		return {}
+	var tn := String(dy.testament.get("heir", ""))
+	var best: Dictionary = {}
+	for k in dy.kids:
+		if dy._year() - int(k["ne"]) < ROSEY_AGE:
+			continue
+		if tn != "" and String(k["nom"]) == tn:
+			return k
+		if best.is_empty() or int(k["ne"]) < int(best["ne"]):
+			best = k
+	return best
+
+
 func send_rosey() -> void:
-	if rosey or main.dyn == null or main.dyn.heir().is_empty() or not _pay(ROSEY_CHF):
+	var k := rosey_kid()
+	if rosey or k.is_empty() or not _pay(ROSEY_CHF):
 		return
 	rosey = true
+	rosey_name = String(k["nom"])
 	emp.heir_points = int(emp.heir_points) + 5
-	main.show_banner("%s part pour l'Institut Le Rosey, à Rolle : ski à Gstaad l'hiver, fils de rois et d'armateurs pour camarades. Il reviendra avec des manières… et des contacts." % main.dyn.heir().get("nom", "L'héritier"))
+	main.show_banner("%s part pour l'Institut Le Rosey, à Rolle : ski à Gstaad l'hiver, enfants de rois et d'armateurs pour camarades. Retour avec des manières… et des contacts." % rosey_name)
 	emp.refresh()
 
 
@@ -308,15 +331,15 @@ func tab(c: VBoxContainer) -> void:
 				b5.disabled = _chf() < float(hd["chf"])
 				r5.add_child(b5)
 	# Rosey
-	_sec(c, "🎓 L'Institut Le Rosey", "L'héritier fait ses études dans le pensionnat le plus cher du monde, à Rolle (et à Gstaad l'hiver). Il reviendra avec des manières et des contacts : 5 points de formation d'héritier et +5 de respectabilité.")
+	_sec(c, "🎓 L'Institut Le Rosey", "Dès 8 ans, l'enfant désigné dans le testament (sinon l'aîné) part en pension dans l'internat le plus cher du monde, à Rolle (et à Gstaad l'hiver). Il reviendra avec des manières et des contacts : 5 points de formation d'héritier et +5 de respectabilité.")
 	if rosey:
-		c.add_child(main._lbl("✓ L'héritier a fait ses classes au Rosey.", 14, GREEN))
+		c.add_child(main._lbl("✓ %s a fait ses classes au Rosey." % (rosey_name if rosey_name != "" else "L'héritier"), 14, GREEN))
 	else:
-		var has_heir: bool = main.dyn != null and not main.dyn.heir().is_empty()
-		var b6 = main._btn("L'inscrire · %s CHF" % _fmt(ROSEY_CHF), func(): send_rosey(), 14)
-		b6.disabled = not has_heir or _chf() < ROSEY_CHF
-		if not has_heir:
-			b6.tooltip_text = "Il faut un héritier (Famille & Commission)."
+		var rk := rosey_kid()
+		var b6 = main._btn(("Inscrire %s · %s CHF" % [rk["nom"], _fmt(ROSEY_CHF)]) if not rk.is_empty() else "L'inscrire · %s CHF" % _fmt(ROSEY_CHF), func(): send_rosey(), 14)
+		b6.disabled = rk.is_empty() or _chf() < ROSEY_CHF
+		if rk.is_empty():
+			b6.tooltip_text = "Il faut un enfant d'au moins %d ans (Famille & Commission). L'enfant désigné dans le testament passe en priorité, sinon l'aîné." % ROSEY_AGE
 		c.add_child(b6)
 	# retraite
 	_sec(c, "🏔 La retraite dorée", "Fin de partie « suisse » : le Parrain se retire à la villa Belvédère avec sa fortune à l'abri. Il faut la villa, au moins %s CHF sur le compte, et aucun procès en cours." % _fmt(RETIRE_CHF))
@@ -326,7 +349,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"lawyers": lawyers_until, "secret": secret, "bank": bank, "bank_cap": bank_cap_i, "casinos": casinos, "hotels": hotels, "rosey": rosey}
+	return {"lawyers": lawyers_until, "secret": secret, "bank": bank, "bank_cap": bank_cap_i, "casinos": casinos, "hotels": hotels, "rosey": rosey, "rosey_name": rosey_name}
 
 
 func load_data(d: Dictionary) -> void:
@@ -347,3 +370,4 @@ func load_data(d: Dictionary) -> void:
 		if HOTELS.has(String(h)):
 			hotels.append(String(h))
 	rosey = bool(d.get("rosey", false))
+	rosey_name = String(d.get("rosey_name", ""))

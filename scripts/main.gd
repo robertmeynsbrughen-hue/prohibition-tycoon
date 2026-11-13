@@ -276,6 +276,9 @@ var areas1: Array = []
 const STREET_Z := 0.6
 const STREET_END := 46.0
 const DOOR_X := 0.0
+const CURB_Z := 2.55                  # voitures garées le long du trottoir de Joe's (la voie roule en z = 4,6)
+const PATROL_STOP_X := 7.0            # la voiture de patrouille, devant la vitrine de droite
+const TAXI_STOP_X := -2.0             # le taxi, devant la vitrine de gauche
 const WH_X := 17.0                  # centre de l'entrepôt (décalé de 3 m en 1943 pour la place de parking du boss)
 const WH_SHIFT := 3                  # décalage appliqué aux anciennes sauvegardes
 const BOSS_PARK := Vector3(9.7, 0, -3.4)    # la place du boss, dans le passage entre Joe's et l'entrepôt
@@ -2834,8 +2837,8 @@ func _spawn_taxi() -> void:
 	var col := Color(0.96, 0.74, 0.1) if yellow else Color(0.1, 0.36, 0.2)
 	var top := Color(0.96, 0.74, 0.1) if yellow else Color(0.92, 0.88, 0.74)
 	var car: Node3D = P.taxi(level0, pos, PI, col, top, "toit_taxi" in ads_active)
-	var stop := Vector3(3.2, 0, 3.0)
-	taxis.append({"node": car, "wp": [Vector3(14.0, 0, 4.6), stop, Vector3(-6.0, 0, 4.6), Vector3(-58.0, 0, 4.6)], "i": 0, "t": 0.0, "dropped": false})
+	var stop := Vector3(TAXI_STOP_X, 0, CURB_Z)
+	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, 4.6), stop, Vector3(TAXI_STOP_X - 9.0, 0, 4.6), Vector3(-58.0, 0, 4.6)], "i": 0, "t": 0.0, "dropped": false})
 	if view_level == 0 and randf() < 0.5:
 		play_sfx("horn", -14.0)
 
@@ -2851,7 +2854,7 @@ func _drop_taxi_client(car: Node3D) -> void:
 	p.pref = _pick_pref(ct)
 	if "toit_taxi" in ads_active:
 		p.set_meta("taxi_ad", true)
-	p.position = Vector3(car.position.x - 0.4, 0, 1.9)
+	p.position = Vector3(car.position.x - 0.4, 0, 1.45)
 	p.exit_point = Vector3(-STREET_END, 0, STREET_Z)
 	p.go([Vector3(DOOR_X, 0, STREET_Z)])
 	people.append(p)
@@ -4143,14 +4146,18 @@ func _patrol_process(dt: float) -> void:
 				_patrol_end()
 				return
 		"stop":
-			car.position.x = move_toward(car.position.x, 3.0, maxf(1.5, absf(car.position.x - 3.0)) * 0.9 * dt + 0.2 * dt)
-			if absf(car.position.x - 3.0) < 0.05:
-				car.position.x = 3.0
+			# il se range contre le trottoir, devant la vitrine de droite, pour ne pas bloquer la circulation ni les taxis
+			car.position.x = move_toward(car.position.x, PATROL_STOP_X, maxf(1.5, absf(car.position.x - PATROL_STOP_X)) * 0.9 * dt + 0.2 * dt)
+			if absf(car.position.x - PATROL_STOP_X) < 10.0:
+				car.position.z = move_toward(car.position.z, CURB_Z, 1.4 * dt)
+			if absf(car.position.x - PATROL_STOP_X) < 0.05:
+				car.position.x = PATROL_STOP_X
+				car.position.z = CURB_Z
 				patrol["state"] = "cop_out"
 				var cop = PERSON.new()
 				level0.add_child(cop)
 				cop.setup(self, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
-				cop.position = Vector3(2.4, 0, 3.4)
+				cop.position = Vector3(PATROL_STOP_X - 0.6, 0, 1.6)
 				cop.state = "cop_talk"
 				cop.speed = 1.1
 				cop.go([Vector3(1.2, 0, 1.5), door_front + Vector3(0.6, 0, 0)])
@@ -4165,6 +4172,7 @@ func _patrol_process(dt: float) -> void:
 				_patrol_cop_done()
 		"leave":
 			car.position.x -= minf(8.0, 2.0 + patrol["t"] * 3.0) * dt
+			car.position.z = move_toward(car.position.z, 4.6, 1.6 * dt)     # il reprend sa voie
 			patrol["t"] += dt
 			if car.position.x < -58.0:
 				_patrol_end()
@@ -4299,7 +4307,7 @@ func _patrol_cop_done() -> void:
 	if cop != null and is_instance_valid(cop):
 		cop.sit(false)
 		cop.state = "cop_back"
-		cop.go([door_in, door_front, Vector3(1.2, 0, 1.5), Vector3(2.4, 0, 3.4)])
+		cop.go([door_in, door_front, Vector3(1.2, 0, 1.5), Vector3(PATROL_STOP_X - 0.6, 0, 1.6)])
 	else:
 		patrol["state"] = "leave"
 

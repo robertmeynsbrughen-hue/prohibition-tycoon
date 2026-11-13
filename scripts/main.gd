@@ -106,6 +106,7 @@ var paused_speed := 1.0
 var ads_active: Array = []
 var taxis: Array = []                # taxis qui déposent un client devant Joe's : {node, wp, i, t, sign}
 var taxi_acc := 0.0
+var econ_alerts: Array = []           # alertes de Bourse à publier dans l'encadré « Économie » du prochain journal
 var sandwich_man = null
 var annex_level := 0                # 0 = terrain à vendre, 1 = arrière-cour, 2 = maison close
 var annex_node: Node3D
@@ -3903,6 +3904,14 @@ func _np_fill(e: Dictionary) -> void:
 			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			row.add_child(cl)
 		econ.add_child(_np_rule(ink, 1))
+		if not econ_alerts.is_empty():
+			var at := _lbl("ALERTE SUR TES VALEURS", 14, down)
+			at.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			econ.add_child(at)
+			for al in econ_alerts:
+				econ.add_child(_wrap(String(al), 12, up if String(al).begins_with("▲") else down, 270))
+			econ_alerts.clear()
+			econ.add_child(_np_rule(ink, 1))
 		if mine > 0.0:
 			econ.add_child(_wrap("★ tes valeurs · portefeuille : %s" % _usd(mine), 12, ink, 270))
 		else:

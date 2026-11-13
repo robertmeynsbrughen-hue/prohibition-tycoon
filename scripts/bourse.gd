@@ -179,25 +179,21 @@ func _stock_alerts() -> void:
 			downs.append(line)
 	if ups.is_empty() and downs.is_empty():
 		return
-	var titre := ""
-	if downs.is_empty():
-		titre = "WALL STREET : %s S'ENVOLE" % String(STOCKS[_first(ups)]["nom"]).to_upper() if ups.size() == 1 else "WALL STREET : TES VALEURS S'ENVOLENT"
-	elif ups.is_empty():
-		titre = "WALL STREET : %s S'EFFONDRE" % String(STOCKS[_first(downs)]["nom"]).to_upper() if downs.size() == 1 else "WALL STREET : TES VALEURS S'EFFONDRENT"
-	else:
-		titre = "JOURNÉE AGITÉE À WALL STREET"
-	var txt: Array = []
-	if not ups.is_empty():
-		txt.append("En hausse : " + " ".join(ups))
+	# pas de journal à part : les alertes vont dans l'encadré « Économie » du prochain journal, et un bandeau prévient tout de suite
+	for l in ups:
+		main.econ_alerts.append("▲ " + String(l))
+	for l2 in downs:
+		main.econ_alerts.append("▼ " + String(l2))
 	if not downs.is_empty():
-		txt.append("En baisse : " + " ".join(downs))
-	main.headline(titre, "\n".join(txt))
+		main.show_banner("Wall Street : %s s'effondre%s." % [String(STOCKS[_first(downs)]["nom"]), " (et d'autres de tes valeurs)" if downs.size() > 1 else ""])
+	else:
+		main.show_banner("Wall Street : %s s'envole%s." % [String(STOCKS[_first(ups)]["nom"]), " (et d'autres de tes valeurs)" if ups.size() > 1 else ""])
 
 
 func _first(lines: Array) -> String:
 	# retrouve l'action citée en tête de la première ligne
 	for s in STOCKS:
-		if String(lines[0]).begins_with(String(STOCKS[s]["nom"])):
+		if String(lines[0]).trim_prefix("▲ ").trim_prefix("▼ ").begins_with(String(STOCKS[s]["nom"])):
 			return s
 	return STOCKS.keys()[0]
 

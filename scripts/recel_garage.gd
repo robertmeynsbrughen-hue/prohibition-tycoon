@@ -795,7 +795,7 @@ func tab(c: VBoxContainer) -> void:
 						ri.add_child(bi)
 			# les sportives de collection européennes passent aussi par la concession
 			if main.vg != null:
-				c.add_child(main._lbl("Sportives de collection pour le Parrain (Ferrari, Aston Martin, Bentley)", 13, GOLD))
+				c.add_child(main._lbl("Voitures européennes de collection pour le Parrain (Rolls-Royce, Porsche, Lancia, Ferrari, Aston Martin, Bentley)", 13, GOLD))
 				for x in VG.EXPORT:
 					var xid: String = x
 					var cd: Dictionary = E.COLLECTION.get(x, {})

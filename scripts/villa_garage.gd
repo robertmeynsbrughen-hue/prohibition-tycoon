@@ -29,6 +29,11 @@ const CARS := {
 }
 # les sportives européennes de 1949-1952 : achetées en Europe, puis expédiées dans la collection de Chicago
 const EXPORT := {
+	"silverwraith": {"chf": 160000.0, "fab": 30},       # carrosserie sur mesure : 30 jours de fabrication avant l'expédition
+	"aston2l":    {"chf": 70000.0},
+	"porsche356": {"chf": 45000.0},
+	"porsche356c": {"chf": 50000.0},
+	"aureliab20": {"chf": 85000.0},
 	"ferrari166": {"chf": 110000.0},
 	"astondb2":   {"chf": 80000.0},
 	"bentleyrc":  {"chf": 150000.0},
@@ -110,8 +115,12 @@ func buy_export(id: String) -> void:
 		return
 	_eur().chf = float(_eur().chf) - cost
 	var air: bool = bool(_eur().clipper)
-	shipments.append({"id": id, "jour": _day() + (3 if air else 12)})
-	main.show_banner("%s est achetée en Europe et part pour Chicago %s." % [String(E.COLLECTION[id]["nom"]).split(" (")[0], "dans la soute du Clipper" if air else "à bord d'un cargo, depuis Le Havre"])
+	var fab := int(EXPORT[id].get("fab", 0))
+	shipments.append({"id": id, "jour": _day() + fab + (3 if air else 12)})
+	if fab > 0:
+		main.show_banner("%s est commandée sur mesure : %d jours de carrosserie, puis l'expédition vers Chicago %s." % [String(E.COLLECTION[id]["nom"]).split(" (")[0], fab, "dans la soute du Clipper" if air else "à bord d'un cargo"])
+	else:
+		main.show_banner("%s est achetée en Europe et part pour Chicago %s." % [main.coll_name(id).split(" (")[0], "dans la soute du Clipper" if air else "à bord d'un cargo, depuis Le Havre"])
 	if emp.has_method("_show_missions"):
 		emp._show_missions()
 	emp.refresh()
@@ -220,7 +229,7 @@ func tab(c: VBoxContainer) -> void:
 	for id in CARS:
 		var cid: String = id
 		_car_row(c, cid, String(CARS[cid]["nom"]), float(CARS[cid]["chf"]), CARS[cid], owned.has(cid), "✓ au garage de Montreux", func(): buy(cid))
-	c.add_child(main._lbl("🇪🇺 Sportives européennes, à expédier à Chicago", 15, GOLD))
+	c.add_child(main._lbl("🇪🇺 Voitures européennes, à expédier à Chicago", 15, GOLD))
 	c.add_child(main._wrap("Achetées chez les concessionnaires de Genève et de Lausanne, puis expédiées dans la collection de Chicago (%s CHF de transport et d'assurance, 12 jours en cargo ou 3 jours dans la soute du Clipper)." % _chf(SHIP_CHF), 12, MUTED))
 	for id2 in EXPORT:
 		if not E.COLLECTION.has(id2):
@@ -232,7 +241,7 @@ func tab(c: VBoxContainer) -> void:
 		elif shipping(id2):
 			st = "🚢 en route vers Chicago"
 		var xid: String = id2
-		_car_row(c, xid, String(cd["nom"]), float(EXPORT[xid]["chf"]) + SHIP_CHF, cd, st != "", st, func(): buy_export(xid))
+		_car_row(c, xid, main.coll_name(xid) + (" · sur mesure, +%d jours" % int(EXPORT[xid]["fab"]) if EXPORT[xid].has("fab") else ""), float(EXPORT[xid]["chf"]) + SHIP_CHF, cd, st != "", st, func(): buy_export(xid))
 	if sel != "":
 		_preview(c, sel)
 

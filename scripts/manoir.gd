@@ -61,7 +61,7 @@ func choices() -> Array:
 			out.append(["g:" + String(id), String(E.VEHICLES[id]["nom"])])
 	for c in emp.collection:
 		if main.coll_car_spec(String(c)).size() > 0:
-			out.append(["c:" + String(c), String(E.COLLECTION[c]["nom"]).split(" (")[0]])
+			out.append(["c:" + String(c), main.coll_name(String(c)).split(" (")[0]])
 	return out
 
 

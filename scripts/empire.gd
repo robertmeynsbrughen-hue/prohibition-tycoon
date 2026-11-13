@@ -1680,7 +1680,7 @@ func _tab_parrain(c: VBoxContainer) -> void:
 			var iid: String = id
 			var r := HBoxContainer.new()
 			r.add_theme_constant_override("separation", 10)
-			r.add_child(_fixed(main._lbl(cd["nom"], 15, GOLD if collection.has(id) else CREAM), 300))
+			r.add_child(_fixed(main._lbl(main.coll_name(id), 15, GOLD if collection.has(id) else CREAM), 300))
 			r.add_child(_fixed(main._lbl(String(cd["effet"]), 12, GREEN), 230))
 			if collection.has(id):
 				r.add_child(_fixed(main._lbl("✓ dans ta collection", 13, GREEN), 170))

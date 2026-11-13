@@ -639,8 +639,45 @@ def cunninghamc3():
     return fifties("cunninghamc3", front=2.3, tail=-2.3, xf=1.4, xr=-1.35, tr=0.7, cab=(-0.75, 0.35), roof=1.33, belt=0.86, w=0.86, grille="ovale",
                    fastback=True, panes=[(-0.5, 0.15)], roof_mat="Carrosserie2", wrap=True)
 
+# ------------------------------------------------------------------ collection européenne 1946-1951 (achetée en Suisse, expédiée à Chicago)
+def silverwraith():
+    # Rolls-Royce Silver Wraith, limousine noire carrossée sur mesure : long capot, calandre en temple, Spirit of Ecstasy
+    parts = forties("silverwraith", xf=1.75, xr=-1.6, front=2.85, tail=-2.75, cab=(-1.55, 0.45), roof=1.7, belt=1.06,
+                    panes=[(-1.35, -0.85), (-0.75, -0.2), (-0.1, 0.32)], grille="aucune", fender_thick=0.34, body_w=0.82, hood_w=0.56)
+    B = parts[0]
+    box(B, "Chrome", (2.86, 0.82, 0), (0.1, 0.62, 0.44))
+    box(B, "Noir", (2.9, 0.8, 0), (0.04, 0.54, 0.36))
+    for i in range(9):
+        box(B, "Chrome", (2.92, 0.8, -0.16 + i * 0.04), (0.012, 0.52, 0.012))
+    box(B, "Chrome", (2.88, 1.14, 0), (0.14, 0.05, 0.48))
+    cyl(B, "Chrome", (2.84, 1.2, 0), 0.03, 0.12, "y", 8)
+    box(B, "Chrome", (2.84, 1.3, 0), (0.1, 0.06, 0.02))
+    box(B, "Verre", (-0.55, 1.4, 0), (0.02, 0.4, 1.3))          # la vitre de séparation du chauffeur
+    return parts
+
+def aston2l():
+    return roadster("aston2l", 2.1, -2.05, 1.25, -1.2, 0.66, 0.86, 0.8, grille="ovale")
+
+def porsche356():
+    parts = fifties("porsche356", front=1.95, tail=-1.95, xf=1.1, xr=-1.1, tr=0.62, cab=(-0.55, 0.25), roof=1.25, belt=0.78, w=0.8,
+                    grille="aucune", fastback=True, panes=[(-0.35, 0.05)], roof_mat="Carrosserie", wrap=False)
+    box(parts[0], "Chrome", (0.12, 1.02, 0), (0.18, 0.4, 0.025), rz=-0.9)      # pare-brise en deux parties
+    return parts
+
+def porsche356c():
+    return roadster("porsche356c", 1.95, -1.95, 1.1, -1.1, 0.62, 0.78, 0.8, grille="aucune")
+
+def aureliab20():
+    return fifties("aureliab20", front=2.15, tail=-2.15, xf=1.3, xr=-1.25, tr=0.66, cab=(-0.6, 0.3), roof=1.32, belt=0.84, w=0.84,
+                   grille="ovale", fastback=True, panes=[(-0.45, 0.1)], roof_mat="Carrosserie", wrap=False)
+
 CARS = {
     "sedan": (sedan, {"Carrosserie": [0.03, 0.03, 0.035]}),
+    "silverwraith": (silverwraith, {"Carrosserie": [0.01, 0.01, 0.012]}),
+    "aston2l": (aston2l, {"Carrosserie": [0.12, 0.2, 0.3]}),
+    "porsche356": (porsche356, {"Carrosserie": [0.6, 0.62, 0.62]}),
+    "porsche356c": (porsche356c, {"Carrosserie": [0.75, 0.72, 0.62]}),
+    "aureliab20": (aureliab20, {"Carrosserie": [0.25, 0.28, 0.3]}),
     "police_car": (police, {"Carrosserie": [0.02, 0.02, 0.025]}),
     "truck": (truck, {"Carrosserie": [0.08, 0.12, 0.07]}),
     "cadillac": (cadillac, {"Carrosserie": [0.01, 0.01, 0.012]}),

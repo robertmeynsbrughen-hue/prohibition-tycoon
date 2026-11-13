@@ -4160,7 +4160,7 @@ func _car_releases() -> Array:
 			price = "%s CHF, à acheter en Europe (onglet Suisse, garage de la villa)" % eur._chf(float(ex.get("chf", 0.0)) + VGARAGE.SHIP_CHF)
 		else:
 			price = "%s, sur le compte du Parrain" % _usd(float(cd["prix"]) * era_price_mult())
-		out.append({"id": id, "nom": String(cd["nom"]), "info": String(cd["info"]), "prix": price, "spec": coll_car_spec(id)})
+		out.append({"id": id, "nom": coll_name(id), "info": String(cd["info"]), "prix": price, "spec": coll_car_spec(id)})
 	if vg != null:
 		for id2 in VGARAGE.CARS:
 			var vd: Dictionary = VGARAGE.CARS[id2]
@@ -7577,6 +7577,11 @@ const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.
 	"tucker48": ["tucker48", Color(0.62, 0.08, 0.06), NO_COL2],
 	"jaguar": ["jaguarxk120", Color(0.82, 0.8, 0.74), NO_COL2],
 	"ferrari166": ["ferrari166", Color(0.62, 0.03, 0.03), NO_COL2],
+	"silverwraith": ["silverwraith", Color(0.015, 0.015, 0.02), NO_COL2],
+	"aston2l": ["aston2l", Color(0.14, 0.24, 0.36), NO_COL2],
+	"porsche356": ["porsche356", Color(0.62, 0.64, 0.64), NO_COL2],
+	"porsche356c": ["porsche356c", Color(0.8, 0.76, 0.64), NO_COL2],
+	"aureliab20": ["aureliab20", Color(0.28, 0.31, 0.34), NO_COL2],
 	"astondb2": ["astondb2", Color(0.12, 0.26, 0.17), NO_COL2],
 	"bentleyrc": ["bentleyrc", Color(0.32, 0.34, 0.37), NO_COL2],
 	"cunninghamc3": ["cunninghamc3", Color(0.85, 0.85, 0.83), Color(0.1, 0.16, 0.45)],
@@ -7587,6 +7592,16 @@ const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.
 	"ferrari": ["ferrari250", Color(0.6, 0.03, 0.03), NO_COL2],
 	"cadillac59": ["cadillac59", Color(0.95, 0.95, 0.93), Color(0.95, 0.95, 0.93)],
 	"continental61": ["continental61", Color(0.02, 0.02, 0.025), NO_COL2]}
+
+
+## le nom d'un objet de la collection à la date du jour (l'Aston Martin 2-Litre devient la DB1 en 1950)
+func coll_name(id: String) -> String:
+	var cd: Dictionary = ED.COLLECTION.get(id, {})
+	if cd.is_empty():
+		return id
+	if cd.has("nom_1950") and int(cal_date()[0]) >= 1950:
+		return String(cd["nom_1950"])
+	return String(cd["nom"])
 
 
 func coll_car_spec(id: String) -> Array:

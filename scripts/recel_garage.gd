@@ -662,7 +662,7 @@ func refresh_hangar() -> void:
 	P.box(g, Vector3(0.08, 2.6, 3.0), Vector3(-4.1, 1.3, -2.8), tin)
 	var sg := P.label(g, "PROPRIÉTÉ PRIVÉE\nDÉFENSE D'ENTRER", Vector3(-4.2, 1.6, 2.5), 26, Color(0.85, 0.2, 0.15))
 	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	sg.rotation.y = -PI / 2.0
+	sg.rotation.y = PI / 2.0                 # tourné vers la rue et la caméra : le texte se lit à l'endroit
 	sg.outline_size = 0
 	P.light(g, Vector3(0, 3.6, 0), 9.0, Color(1.0, 0.85, 0.6), 1.0)
 	P.sphere(g, 0.1, Vector3(0, 3.9, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))

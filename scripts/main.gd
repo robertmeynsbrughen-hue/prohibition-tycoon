@@ -228,7 +228,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-80.0, -42.0, 125.0, 60.0)
+var cam_bounds := Rect2(-96.0, -42.0, 141.0, 66.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -726,6 +726,7 @@ func _build_street() -> void:
 	# plaques de rues
 	_street_sign(Vector3(cx + 3.6, 0, -0.6), "STATE ST. ↔\n↕ MAXWELL ST.")
 	_street_sign(Vector3(cx + 3.6, 0, bz + 3.6), "RUELLE O'LEARY ↔\n↕ MAXWELL ST.")
+	_build_park()
 	# voitures garées
 	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
@@ -1093,6 +1094,198 @@ func _steam(p: Vector3) -> void:
 	q.material = qm
 	pt.draw_pass_1 = q
 	level0.add_child(pt)
+
+
+# ------------------------------------------------------------------ le parc en face de la villa Bellavista
+const PARK_X0 := -108.0
+const PARK_X1 := -47.0
+const PARK_Z0 := 12.2
+const PARK_Z1 := 36.0
+
+
+func _build_park() -> void:
+	# Lakeside Park : pelouse, haies, allées de gravier, un petit lac alimenté par un ruisseau,
+	# un kiosque, des aires de pique-nique, des bancs et des réverbères
+	var g := Node3D.new()
+	g.name = "LakesidePark"
+	level0.add_child(g)
+	var lawn := P.mat(Color(0.22, 0.4, 0.17), 0.95)
+	var lawn2 := P.mat(Color(0.26, 0.45, 0.2), 0.95)
+	var gravel := P.mat(Color(0.66, 0.6, 0.5), 0.95)
+	var hedge := P.mat(Color(0.13, 0.31, 0.14), 0.95)
+	var stone := P.mat(Color(0.7, 0.66, 0.58), 0.85)
+	var sand := P.mat(Color(0.6, 0.55, 0.42), 0.95)
+	var water := P.mat(Color(0.16, 0.34, 0.42), 0.06)
+	water.metallic = 0.35
+	var wood := P.mat(Color(0.45, 0.3, 0.18), 0.8)
+	var wood_d := P.mat(Color(0.3, 0.19, 0.11), 0.8)
+	var iron := P.mat(Color(0.06, 0.06, 0.07), 0.5)
+	var cx0 := (PARK_X0 + PARK_X1) / 2.0
+	var cz0 := (PARK_Z0 + PARK_Z1) / 2.0
+	P.box(g, Vector3(PARK_X1 - PARK_X0, 0.06, PARK_Z1 - PARK_Z0), Vector3(cx0, 0.0, cz0), lawn)
+	# quelques nuances dans l'herbe
+	for pz in [[-98.0, 15.5, 7.0, 4.0], [-58.0, 29.0, 8.0, 5.0], [-70.0, 34.0, 10.0, 3.0]]:
+		P.box(g, Vector3(pz[2], 0.065, pz[3]), Vector3(pz[0], 0.002, pz[1]), lawn2)
+	# haies le long du trottoir (ouvertes à l'entrée, en face du portail de la villa) et sur les côtés
+	P.box(g, Vector3(-68.6 - PARK_X0, 0.9, 0.7), Vector3((PARK_X0 - 68.6) / 2.0, 0.45, PARK_Z0 + 0.5), hedge)
+	P.box(g, Vector3(PARK_X1 + 63.4, 0.9, 0.7), Vector3((PARK_X1 - 63.4) / 2.0, 0.45, PARK_Z0 + 0.5), hedge)
+	P.box(g, Vector3(0.7, 0.9, PARK_Z1 - PARK_Z0), Vector3(PARK_X0 + 0.35, 0.45, cz0), hedge)
+	P.box(g, Vector3(0.7, 0.9, PARK_Z1 - PARK_Z0), Vector3(PARK_X1 - 0.35, 0.45, cz0), hedge)
+	# l'entrée : deux piliers de pierre, une arche en fer forgé et le nom du parc
+	for ex in [-68.2, -63.8]:
+		P.box(g, Vector3(0.8, 2.6, 0.8), Vector3(ex, 1.3, PARK_Z0 + 0.5), stone)
+		P.sphere(g, 0.3, Vector3(ex, 2.85, PARK_Z0 + 0.5), stone)
+	P.box(g, Vector3(4.4, 0.12, 0.1), Vector3(-66.0, 3.3, PARK_Z0 + 0.5), iron)
+	for k in 9:
+		var ax := -68.0 + k * 0.5
+		var hh := 0.35 * sin(PI * k / 8.0)
+		P.box(g, Vector3(0.06, 0.6 + hh, 0.06), Vector3(ax, 2.95 + hh / 2.0, PARK_Z0 + 0.5), iron)
+	var sign_l := P.label(g, "LAKESIDE PARK", Vector3(-66.0, 3.6, PARK_Z0 + 0.6), 40, Color(0.95, 0.85, 0.55))
+	sign_l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sign_l.pixel_size = 0.008
+	# allées de gravier
+	P.box(g, Vector3(2.4, 0.07, 8.6), Vector3(-66.0, 0.006, PARK_Z0 + 4.3), gravel)               # entrée → allée principale
+	P.box(g, Vector3(54.0, 0.07, 2.0), Vector3(-77.0, 0.006, 20.0), gravel)                       # grande allée est-ouest
+	P.box(g, Vector3(2.0, 0.07, 14.6), Vector3(-61.0, 0.006, 27.3), gravel)                       # vers le ruisseau et la passerelle
+	P.box(g, Vector3(2.0, 0.07, 14.0), Vector3(-101.0, 0.006, 27.0), gravel)                      # vers le kiosque
+	# le lac : rives de sable, eau sombre, nénuphars, un ponton et une barque
+	var lake := [[-84.0, 28.6, 6.6], [-77.5, 30.2, 5.0], [-90.5, 29.4, 4.6], [-84.5, 32.5, 4.4]]
+	for l in lake:
+		P.cyl(g, float(l[2]) + 0.7, 0.08, Vector3(float(l[0]), 0.012, float(l[1])), sand)
+	for l in lake:
+		P.cyl(g, float(l[2]), 0.1, Vector3(float(l[0]), 0.03, float(l[1])), water)
+	var pad := P.mat(Color(0.2, 0.45, 0.2), 0.8)
+	for lp in [Vector3(-88.0, 0.085, 31.0), Vector3(-87.2, 0.085, 31.8), Vector3(-80.0, 0.085, 32.4), Vector3(-91.5, 0.085, 28.0)]:
+		P.cyl(g, 0.35, 0.01, lp, pad)
+	P.sphere(g, 0.08, Vector3(-87.2, 0.12, 31.8), P.mat(Color(0.95, 0.85, 0.9), 0.7))
+	# ponton de bois depuis la grande allée
+	P.box(g, Vector3(1.6, 0.12, 4.0), Vector3(-84.0, 0.2, 22.6), wood)
+	for pz2 in [21.0, 22.6, 24.2]:
+		for px2 in [-84.7, -83.3]:
+			P.cyl(g, 0.08, 0.5, Vector3(px2, 0.05, pz2), wood_d)
+	var boat := Node3D.new()
+	boat.position = Vector3(-80.5, 0.1, 27.0)
+	boat.rotation.y = 0.5
+	g.add_child(boat)
+	P.box(boat, Vector3(2.4, 0.3, 0.9), Vector3(0, 0.12, 0), wood)
+	P.box(boat, Vector3(2.0, 0.08, 0.7), Vector3(0, 0.26, 0), wood_d)
+	var oar := P.box(boat, Vector3(0.08, 0.05, 1.6), Vector3(0.2, 0.32, 0), wood_d)
+	oar.rotation.y = 0.3
+	# canards
+	var duck := P.mat(Color(0.95, 0.94, 0.9), 0.8)
+	var duck2 := P.mat(Color(0.42, 0.32, 0.22), 0.8)
+	var beak := P.mat(Color(0.95, 0.6, 0.15), 0.6)
+	for dk in [[Vector3(-86.5, 0.12, 27.0), 0.4, duck], [Vector3(-85.6, 0.12, 26.2), 0.9, duck2], [Vector3(-79.0, 0.12, 31.5), -1.2, duck2], [Vector3(-90.0, 0.12, 30.5), 2.2, duck]]:
+		var d := Node3D.new()
+		d.position = dk[0]
+		d.rotation.y = dk[1]
+		g.add_child(d)
+		var b := P.sphere(d, 0.16, Vector3.ZERO, dk[2])
+		b.scale = Vector3(1.5, 0.8, 1.0)
+		P.sphere(d, 0.09, Vector3(0.18, 0.14, 0), dk[2])
+		P.box(d, Vector3(0.09, 0.03, 0.05), Vector3(0.28, 0.13, 0), beak)
+	# le ruisseau qui descend vers le lac, et sa passerelle
+	var brook := [Vector2(-48.5, 33.0), Vector2(-54.0, 31.4), Vector2(-59.0, 32.6), Vector2(-64.0, 31.0), Vector2(-69.0, 31.8), Vector2(-73.5, 30.4)]
+	for i in brook.size() - 1:
+		var a2: Vector2 = brook[i]
+		var b2: Vector2 = brook[i + 1]
+		var mid := (a2 + b2) / 2.0
+		var L := a2.distance_to(b2) + 0.8
+		var ang := -atan2(b2.y - a2.y, b2.x - a2.x)
+		var bank := P.box(g, Vector3(L, 0.08, 2.0), Vector3(mid.x, 0.012, mid.y), sand)
+		bank.rotation.y = ang
+		var flow := P.box(g, Vector3(L, 0.1, 1.3), Vector3(mid.x, 0.03, mid.y), water)
+		flow.rotation.y = ang
+	for rk in [Vector3(-48.8, 0.1, 33.9), Vector3(-49.6, 0.12, 32.1), Vector3(-55.0, 0.08, 32.4), Vector3(-66.0, 0.08, 30.2)]:
+		var rock := P.sphere(g, 0.35, rk, stone)
+		rock.scale = Vector3(1.3, 0.6, 1.0)
+	# passerelle en bois, en dos d'âne, avec garde-corps
+	var br := Node3D.new()
+	br.position = Vector3(-61.0, 0, 32.0)
+	g.add_child(br)
+	for k2 in 5:
+		var bz2 := -1.6 + k2 * 0.8
+		P.box(br, Vector3(1.8, 0.1, 0.82), Vector3(0, 0.2 + 0.25 * cos(bz2 / 1.6 * PI / 2.0), bz2), wood)
+	for sx in [-0.85, 0.85]:
+		P.box(br, Vector3(0.08, 0.08, 3.4), Vector3(sx, 1.15, 0), wood_d)
+		for pz3 in [-1.6, 0.0, 1.6]:
+			P.box(br, Vector3(0.08, 0.9, 0.08), Vector3(sx, 0.75, pz3), wood_d)
+	# le kiosque à musique, à l'ouest du lac
+	var ks := Node3D.new()
+	ks.position = Vector3(-101.0, 0, 31.5)
+	g.add_child(ks)
+	P.cyl(ks, 3.0, 0.6, Vector3(0, 0.3, 0), stone)
+	for k3 in 8:
+		var th := k3 * TAU / 8.0
+		P.cyl(ks, 0.1, 2.6, Vector3(cos(th) * 2.6, 1.9, sin(th) * 2.6), P.mat(Color(0.94, 0.93, 0.9), 0.6))
+	P.cyl(ks, 3.3, 0.15, Vector3(0, 3.25, 0), P.mat(Color(0.94, 0.93, 0.9), 0.6))
+	P.cyl(ks, 3.2, 1.3, Vector3(0, 3.95, 0), P.mat(Color(0.3, 0.5, 0.45), 0.6), 0.15)
+	P.sphere(ks, 0.15, Vector3(0, 4.7, 0), P.metal(Color(0.85, 0.7, 0.3), 0.3))
+	# aires de pique-nique : table, deux bancs, et parfois une nappe à carreaux et un panier
+	var cloth := P.mat(Color(0.75, 0.15, 0.12), 0.9)
+	var spots := [[Vector3(-100.0, 0, 16.0), 0.2, true], [Vector3(-93.0, 0, 16.5), -0.3, false], [Vector3(-73.0, 0, 15.8), 0.1, true], [Vector3(-56.0, 0, 15.6), -0.15, false], [Vector3(-53.5, 0, 25.5), 0.4, true], [Vector3(-94.0, 0, 23.5), 1.4, false]]
+	for s in spots:
+		var pt := Node3D.new()
+		pt.position = s[0]
+		pt.rotation.y = s[1]
+		g.add_child(pt)
+		P.box(pt, Vector3(2.0, 0.08, 0.9), Vector3(0, 0.78, 0), wood)
+		for lx in [-0.8, 0.8]:
+			P.box(pt, Vector3(0.08, 0.76, 0.8), Vector3(lx, 0.38, 0), wood_d)
+		for bz3 in [-0.8, 0.8]:
+			P.box(pt, Vector3(2.0, 0.06, 0.3), Vector3(0, 0.45, bz3), wood)
+			for lx2 in [-0.8, 0.8]:
+				P.box(pt, Vector3(0.06, 0.45, 0.06), Vector3(lx2, 0.22, bz3), wood_d)
+		if bool(s[2]):
+			P.box(pt, Vector3(1.4, 0.01, 0.75), Vector3(0, 0.83, 0), cloth)
+			P.box(pt, Vector3(0.4, 0.25, 0.28), Vector3(0.4, 0.96, 0), P.mat(Color(0.7, 0.55, 0.3), 0.9))
+	# bancs le long de la grande allée, face au lac
+	for bx in [-96.0, -88.0, -79.0, -71.0]:
+		var bn := Node3D.new()
+		bn.position = Vector3(bx, 0, 21.4)
+		bn.rotation.y = PI
+		g.add_child(bn)
+		P.box(bn, Vector3(1.8, 0.06, 0.45), Vector3(0, 0.45, 0), wood)
+		P.box(bn, Vector3(1.8, 0.4, 0.06), Vector3(0, 0.75, -0.22), wood)
+		for lx3 in [-0.8, 0.8]:
+			P.box(bn, Vector3(0.06, 0.45, 0.45), Vector3(lx3, 0.22, 0), iron)
+	# les arbres : chênes, ormes, saules pleureurs au bord de l'eau, quelques sapins
+	var bark := P.mat(Color(0.3, 0.22, 0.15), 0.95)
+	var leaves := [P.mat(Color(0.16, 0.36, 0.14), 0.95), P.mat(Color(0.2, 0.42, 0.16), 0.95), P.mat(Color(0.25, 0.4, 0.13), 0.95)]
+	var willow := P.mat(Color(0.38, 0.52, 0.2), 0.95)
+	var fir := P.mat(Color(0.1, 0.26, 0.15), 0.95)
+	var trees := [[-105.0, 14.5, 0], [-104.5, 22.0, 0], [-106.0, 34.0, 3], [-97.0, 34.5, 0], [-90.0, 18.0, 0], [-81.0, 16.0, 0], [-77.0, 14.5, 3],
+		[-60.0, 14.3, 0], [-51.0, 14.5, 0], [-50.0, 20.5, 3], [-55.0, 21.8, 0], [-66.0, 24.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
+		[-74.5, 25.5, 1], [-92.5, 24.8, 1], [-95.5, 33.0, 1], [-73.0, 33.8, 1], [-107.0, 27.0, 3], [-86.0, 15.0, 0], [-63.0, 20.0 + 15.0, 0]]
+	for tr in trees:
+		var tp := Vector3(float(tr[0]), 0, float(tr[1]))
+		var kind: int = tr[2]
+		var s2 := 0.85 + fmod(absf(tp.x * 7.3 + tp.z * 3.1), 0.4)
+		if kind == 3:
+			P.cyl(g, 0.18, 1.0, tp + Vector3(0, 0.5, 0), bark)
+			for f in 3:
+				P.cyl(g, (1.6 - f * 0.45) * s2, 1.6 * s2, tp + Vector3(0, (1.3 + f * 1.0) * s2, 0), fir, 0.05)
+		elif kind == 1:
+			P.cyl(g, 0.22, 2.6 * s2, tp + Vector3(0, 1.3 * s2, 0), bark, 0.16)
+			var crown := P.sphere(g, 2.0 * s2, tp + Vector3(0, 2.8 * s2, 0), willow)
+			crown.scale = Vector3(1.0, 0.8, 1.0)
+			P.cyl(g, 2.1 * s2, 2.0 * s2, tp + Vector3(0, 1.6 * s2, 0), willow, 1.4 * s2)
+		else:
+			P.cyl(g, 0.25, 2.4 * s2, tp + Vector3(0, 1.2 * s2, 0), bark, 0.18)
+			var lm: Material = leaves[int(absf(tp.x + tp.z)) % 3]
+			P.sphere(g, 1.7 * s2, tp + Vector3(0, 3.3 * s2, 0), lm)
+			P.sphere(g, 1.2 * s2, tp + Vector3(0.9 * s2, 2.8 * s2, 0.4 * s2), lm)
+			P.sphere(g, 1.1 * s2, tp + Vector3(-0.7 * s2, 3.0 * s2, -0.6 * s2), lm)
+	# parterres de fleurs autour de l'entrée
+	var flowers := [P.mat(Color(0.85, 0.2, 0.25), 0.8), P.mat(Color(0.95, 0.8, 0.25), 0.8), P.mat(Color(0.9, 0.9, 0.95), 0.8)]
+	for fb in [-70.0, -62.0]:
+		P.box(g, Vector3(3.0, 0.15, 1.4), Vector3(fb, 0.07, PARK_Z0 + 2.2), P.mat(Color(0.3, 0.2, 0.14), 0.95))
+		for fi in 10:
+			P.sphere(g, 0.14, Vector3(fb - 1.3 + fi * 0.29, 0.2, PARK_Z0 + 1.9 + (fi % 2) * 0.6), flowers[fi % 3])
+	# réverbères le long des allées
+	for lp2 in [Vector3(-67.6, 0, 16.0), Vector3(-100.0, 0, 18.8), Vector3(-90.0, 0, 18.8), Vector3(-78.0, 0, 18.8), Vector3(-58.0, 0, 18.8),
+			Vector3(-62.4, 0, 27.0), Vector3(-99.6, 0, 26.0)]:
+		_lamp(lp2)
 
 
 func _lamp(p: Vector3) -> void:
@@ -2017,7 +2210,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-80.0, -42.0, 125.0, 60.0)
+		cam_bounds = Rect2(-96.0, -42.0, 141.0, 66.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
@@ -2393,6 +2586,7 @@ func _advance_time(gdt: float) -> void:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
+		empire._show_missions()
 		if q_txt != "":
 			cp_txt = (cp_txt + ", " + q_txt) if cp_txt != "" else q_txt
 		if cp_txt != "":
@@ -3862,6 +4056,8 @@ func _build_weather() -> void:
 	snow_cover = Node3D.new()
 	level0.add_child(snow_cover)
 	var sm := P.mat(Color(0.95, 0.96, 1.0, 0.75), 0.9)
+	# le parc d'en face de la villa sous la neige, le lac gelé
+	P.box(snow_cover, Vector3(PARK_X1 - PARK_X0, 0.02, PARK_Z1 - PARK_Z0), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.125, (PARK_Z0 + PARK_Z1) / 2.0), sm)
 	for span in _free_spans(WEST_END, 60.0, [[D.CROSS_X - 3.0, D.CROSS_X + 3.0]]):
 		var width: float = span[1] - span[0]
 		var center: float = (span[0] + span[1]) / 2.0

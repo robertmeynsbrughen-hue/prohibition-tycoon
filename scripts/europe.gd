@@ -526,7 +526,19 @@ func build_exp(rise := false) -> void:
 	var l2 := P.label(g, "IMPORT · EXPORT · TRANSATLANTIQUE", Vector3(-4.85, 4.75, 0), 22, Color(0.8, 0.8, 0.75))
 	l2.rotation.y = -PI / 2.0
 	P.light(g, Vector3(-5.5, 5.5, 0), 6.0, Color(1.0, 0.85, 0.6), 1.0)
-	P.light(g, Vector3(0, 5.0, 0), 8.0, Color(1.0, 0.9, 0.7), 0.8)
+	# éclairage du hangar : deux rangées de suspensions industrielles, et des appliques sur la façade
+	var shade := P.mat(Color(0.18, 0.28, 0.22), 0.5)
+	var cord := P.mat(Color(0.1, 0.1, 0.1), 0.6)
+	for lx in [-2.0, 2.0]:
+		for lz in [-4.0, 0.0, 4.0]:
+			P.cyl(g, 0.015, 0.7, Vector3(lx, 5.65, lz), cord)
+			P.cyl(g, 0.4, 0.22, Vector3(lx, 5.2, lz), shade, 0.08)
+			P.sphere(g, 0.11, Vector3(lx, 5.08, lz), P.emissive(Color(1.0, 0.88, 0.6), 2.6))
+			P.light(g, Vector3(lx, 4.8, lz), 7.5, Color(1.0, 0.88, 0.65), 1.4)
+	for wz in [-5.0, 5.0]:
+		P.box(g, Vector3(0.2, 0.15, 0.3), Vector3(-4.75, 3.9, wz), cord)
+		P.sphere(g, 0.12, Vector3(-4.95, 3.8, wz), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+		P.light(g, Vector3(-5.6, 3.6, wz), 6.0, Color(1.0, 0.85, 0.6), 1.0)
 	var crates := Node3D.new()
 	crates.name = "Caisses"
 	g.add_child(crates)

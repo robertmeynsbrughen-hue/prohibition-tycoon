@@ -520,14 +520,14 @@ var gym_node: Node3D
 
 
 func build_gym() -> void:
-	# la salle de boxe, sur Maxwell Street (côté ouest, au sud de State Street), et son affiche de combat sur le trottoir
+	# la salle de boxe, sur Maxwell Street (côté ouest), juste derrière la verrerie, et son affiche de combat sur le trottoir
 	if gym_node != null and is_instance_valid(gym_node):
 		gym_node.queue_free()
 	gym_node = null
 	if not gym or main.level0 == null:
 		return
 	var g := Node3D.new()
-	g.position = Vector3(-27.0, 0, 27.0)
+	g.position = Vector3(-27.5, 0, -17.6)
 	main.level0.add_child(g)
 	gym_node = g
 	var brick := P.tmat(Color(0.45, 0.25, 0.2), "brique")

@@ -700,13 +700,13 @@ func _build_street() -> void:
 	# immeubles de l'autre côté de la ruelle
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
 	# arrière-cours des immeubles de State Street
-	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0]]))
+	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0], [-32.5, cx - 5.0]]))   # derrière la verrerie : la salle de boxe
 	# réverbères
-	for lx in range(-42, 46, 12):
+	for lx in range(-78, 46, 6):
 		if absf(lx - cx) > 5.0:
 			_lamp(Vector3(lx, 0, 1.7))
-		if absf(lx + 6 - cx) > 5.0:
-			_lamp(Vector3(lx + 6, 0, 9.3))
+		if absf(lx + 3 - cx) > 5.0:
+			_lamp(Vector3(lx + 3, 0, 9.3))
 	for lx2 in [-36.0, -8.0, 12.0, 34.0]:
 		_lamp(Vector3(lx2, 0, bz + 3.4))
 	for lz in [-12.0, 20.0, -42.0]:
@@ -1097,7 +1097,7 @@ func _lamp(p: Vector3) -> void:
 		var theta := i * TAU / 4.0
 		P.cyl(head, 0.024, 0.42, Vector3(cos(theta) * 0.238, 0, sin(theta) * 0.238), iron)
 	lamp_heads.append({"node": head, "pos": p})
-	var l := P.light(level0, p + Vector3(0, 4.0, 0), 8.0, Color(1.0, 0.8, 0.5), 0.0)
+	var l := P.light(level0, p + Vector3(0, 4.0, 0), 11.0, Color(1.0, 0.8, 0.5), 0.0)
 	lamps.append(l)
 
 
@@ -2511,7 +2511,7 @@ func _day_night() -> void:
 		if not is_instance_valid(l):
 			lamps.erase(l)
 			continue
-		l.light_energy = n * 2.2
+		l.light_energy = n * 2.8
 	var flick := 1.0 if randf() > 0.01 else 0.3
 	for e in shop_neons.duplicate():
 		if not is_instance_valid(e["label"]):

@@ -378,7 +378,7 @@ static func _glass_mat() -> StandardMaterial3D:
 
 
 func _process(delta: float) -> void:
-	if main == null or main.in_title:
+	if main == null or main.in_title or main.booting:
 		return
 	_lt -= delta
 	if _lt > 0.0:

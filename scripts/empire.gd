@@ -2975,7 +2975,7 @@ func _battle_result() -> void:
 
 
 func _process(delta: float) -> void:
-	if main == null:
+	if main == null or main.booting:
 		return
 	var dt: float = delta * float(main.speed_mult)
 	if dt <= 0.0:

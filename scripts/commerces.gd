@@ -283,7 +283,7 @@ func _factory_truck_busy() -> bool:
 
 
 func _process(_delta: float) -> void:
-	if main == null or main.in_title or main.level0 == null:
+	if main == null or main.in_title or main.booting or main.level0 == null:
 		return
 	if sold_day != int(main.day) and float(main.hour()) >= SELL_HOUR:
 		_sell_surplus()

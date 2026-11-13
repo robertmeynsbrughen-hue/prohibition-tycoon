@@ -21,7 +21,7 @@ func setup(m) -> void:
 
 
 func _process(delta: float) -> void:
-	if main == null or main.level0 == null or bool(main.in_title):
+	if main == null or main.level0 == null or bool(main.in_title or main.booting):
 		return
 	if node == null or not is_instance_valid(node):
 		_build()

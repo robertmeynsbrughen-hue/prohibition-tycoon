@@ -1262,8 +1262,11 @@ func _rebuild_storage() -> void:
 			var h := float(int(i / 3)) * 0.42
 			var c: Color = looks[k][0]
 			if looks[k][1] == "sac":
-				var s := P.sphere(storage_node, 0.3, Vector3(x, y + 0.22 + h, z), P.mat(c))
-				s.scale = Vector3(1.0, 0.7, 0.8)
+				# sacs de toile rayés, empilés sur une palette
+				if i == 0:
+					P.pallet(storage_node, Vector3(x, y, -2.55), 0.7, 2.3)
+				var burl := Color(0.18, 0.17, 0.16) if k == "charbon" else Color(0.84, 0.76, 0.58)
+				P.sack(storage_node, Vector3(x, y + 0.3 + h * 0.7, z), burl, c, PI / 2.0 + (0.08 if i % 2 == 0 else -0.06))
 			elif looks[k][1] == "boite":
 				P.box(storage_node, Vector3(0.35, 0.25, 0.35), Vector3(x, y + 0.13 + h * 0.6, z), P.mat(c))
 			else:
@@ -1286,9 +1289,17 @@ func _rebuild_storage() -> void:
 			var total := 0
 			for k in D.RAW_KEYS:
 				total += int(raw["entrepot"][k])
+			# sacs de toile rayés sur palettes (bleu : sucre, ocre : maïs et orge, rouge : houblon)
+			var stripes := [Color(0.22, 0.4, 0.7), Color(0.78, 0.55, 0.15), Color(0.62, 0.15, 0.12)]
+			for pa in 3:
+				if total > pa * 10:
+					P.pallet(wn, Vector3(-4.2 + pa * 1.4, 0, 3.5), 1.25, 1.6)
 			for i in mini(total, 30):
-				var s2 := P.sphere(wn, 0.3, Vector3(-4.2 + (i % 6) * 0.7, 0.25 + int(i / 18) * 0.4, 4.2 - int(i / 6) % 3 * 0.7), P.mat(Color(0.85, 0.8, 0.65)))
-				s2.scale = Vector3(1.0, 0.7, 0.8)
+				var pi2 := int(i / 10)
+				var j := i % 10
+				var layer := int(j / 4)
+				var spot := j % 4
+				P.sack(wn, Vector3(-4.2 + pi2 * 1.4 + (spot % 2) * 0.62 - 0.31, 0.3 + layer * 0.26, 3.5 + int(spot / 2) * 0.62 - 0.31), Color(0.84, 0.76, 0.58), stripes[pi2 % 3], (0.06 if j % 2 == 0 else -0.05) + (PI / 2.0 if layer % 2 == 1 else 0.0))
 			var wb := 0
 			for spw in D.SPIRITS:
 				wb += int(wh_bottles[spw])

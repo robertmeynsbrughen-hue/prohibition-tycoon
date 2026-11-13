@@ -587,47 +587,172 @@ static func jukebox(n: Node3D) -> void:
 
 
 # ================================================================== APPAREILS DE PRODUCTION
+# style « Chicago Crown Distilling Co. » : cuivre à facettes, ferrures sombres, foyers en fonte dont la grille rougeoie
+
+static func cyl8(parent: Node, r: float, h: float, pos: Vector3, m: Material, r_top := -1.0) -> MeshInstance3D:
+	# cylindre à 8 pans (le cuivre martelé à facettes)
+	var c := cyl(parent, r, h, pos, m, r_top)
+	(c.mesh as CylinderMesh).radial_segments = 8
+	return c
+
+
+static func _pipe(parent: Node, a: Vector3, b: Vector3, r: float, m: Material) -> MeshInstance3D:
+	# tuyau droit de a à b (dans un plan vertical x-y ou z-y)
+	var d := b - a
+	var p := cyl(parent, r, d.length(), (a + b) / 2.0, m)
+	(p.mesh as CylinderMesh).radial_segments = 8
+	if absf(d.z) > absf(d.x):
+		p.rotation.x = atan2(d.z, d.y)
+	else:
+		p.rotation.z = -atan2(d.x, d.y)
+	return p
+
+
+static func _copper() -> StandardMaterial3D:
+	var m := metal(Color(0.78, 0.42, 0.22), 0.3)
+	m.metallic = 0.85
+	return m
+
+
+static func _iron() -> StandardMaterial3D:
+	return mat(Color(0.14, 0.13, 0.12), 0.55)
+
+
+static func _barrel(n: Node, pos: Vector3, r: float, h: float, lid := true) -> void:
+	var wood := tmat(Color(0.5, 0.31, 0.16), "planche", 0.6, 0.7)
+	cyl8(n, r * 0.9, h, pos + Vector3(0, h / 2.0, 0), wood)
+	cyl8(n, r, h * 0.5, pos + Vector3(0, h / 2.0, 0), wood, r)
+	for f in [0.12, 0.5, 0.88]:
+		cyl8(n, r * (1.02 if f == 0.5 else 0.93), 0.05, pos + Vector3(0, h * f, 0), _iron())
+	if lid:
+		cyl8(n, r * 0.88, 0.04, pos + Vector3(0, h + 0.02, 0), mat(Color(0.86, 0.72, 0.42), 0.6))
+
+
+static func _gauge(n: Node, pos: Vector3) -> void:
+	# manomètre : cadran blanc cerclé de laiton, tourné vers l'avant
+	var rim := cyl(n, 0.1, 0.04, pos, metal(Color(0.72, 0.55, 0.3), 0.3))
+	rim.rotation.x = PI / 2.0
+	var face := cyl(n, 0.08, 0.02, pos + Vector3(0, 0, 0.022), mat(Color(0.95, 0.93, 0.86), 0.5))
+	face.rotation.x = PI / 2.0
+	var nd := box(n, Vector3(0.012, 0.07, 0.01), pos + Vector3(0.01, 0.015, 0.036), mat(Color(0.1, 0.1, 0.1)))
+	nd.rotation.z = -0.6
+
+
+static func _firebox(n: Node, pos: Vector3, w: float, h: float, d: float, fire_m: Material) -> MeshInstance3D:
+	# foyer en fonte : porte à grille dont les fentes rougeoient, et la lueur au ras du sol
+	box(n, Vector3(w, h, d), pos + Vector3(0, h / 2.0, 0), mat(Color(0.2, 0.19, 0.18), 0.7))
+	box(n, Vector3(w + 0.08, 0.06, d + 0.08), pos + Vector3(0, h + 0.03, 0), _iron())
+	box(n, Vector3(w * 0.5, h * 0.42, 0.04), pos + Vector3(0, h * 0.45, d / 2.0 + 0.01), _iron())
+	var first: MeshInstance3D = null
+	for i in 4:
+		var s := box(n, Vector3(w * 0.06, h * 0.26, 0.02), pos + Vector3(-w * 0.17 + i * w * 0.113, h * 0.45, d / 2.0 + 0.035), fire_m)
+		if first == null:
+			first = s
+	box(n, Vector3(w * 0.96, 0.05, 0.02), pos + Vector3(0, 0.035, d / 2.0 + 0.012), fire_m)
+	return first
+
 
 static func alambic(n: Node3D) -> MeshInstance3D:
-	# retourne le foyer (pour l'allumer quand l'alambic chauffe)
-	var copper := metal(Color(0.84, 0.49, 0.25), 0.32)
-	var brass := metal(Color(0.68, 0.47, 0.25), 0.46)
-	box(n, Vector3(1.1, 0.5, 1.1), Vector3(-0.3, 0.25, 0), mat(Color(0.2, 0.18, 0.16)))
-	var fire := box(n, Vector3(0.5, 0.25, 0.05), Vector3(-0.3, 0.22, 0.56), emissive(Color(1, 0.45, 0.1), 0.0))
-	cyl(n, 0.5, 0.9, Vector3(-0.3, 0.95, 0), copper)
-	for y in [0.59, 1.36]:
-		cyl(n, 0.515, 0.075, Vector3(-0.3, y, 0), brass)
-	cyl(n, 0.125, 0.08, Vector3(-0.3, 1.92, 0), brass)
-	sphere(n, 0.5, Vector3(-0.3, 1.4, 0), copper, true)
-	cyl(n, 0.08, 0.6, Vector3(-0.3, 2.05, 0), copper)
-	var pipe := cyl(n, 0.06, 1.2, Vector3(0.25, 2.2, 0), copper)
-	pipe.rotation_degrees = Vector3(0, 0, 70)
-	cyl(n, 0.32, 1.1, Vector3(0.6, 0.55, 0), mat(Color(0.4, 0.28, 0.16)))
-	for i in 4:
-		cyl(n, 0.34, 0.05, Vector3(0.6, 0.2 + i * 0.25, 0), copper)
-	cyl(n, 0.12, 0.22, Vector3(0.6, 0.11, 0.42), mat(Color(0.3, 0.5, 0.3, 0.8), 0.1))
+	# alambic à repasse : foyer en fonte, chaudière en cuivre à facettes, dôme riveté, manomètre,
+	# col de cygne qui plonge dans la cuve de refroidissement en bois cerclée de fer
+	var copper := _copper()
+	var fire_m := emissive(Color(1, 0.45, 0.1), 0.0)
+	var fire := _firebox(n, Vector3(-0.3, 0, 0), 1.2, 0.55, 1.2, fire_m)
+	cyl8(n, 0.55, 0.15, Vector3(-0.3, 0.66, 0), copper, 0.45)
+	cyl8(n, 0.58, 0.5, Vector3(-0.3, 0.98, 0), copper)
+	cyl8(n, 0.6, 0.06, Vector3(-0.3, 1.24, 0), _iron())
+	for k in 8:
+		var a: float = k * TAU / 8.0 + TAU / 16.0
+		sphere(n, 0.025, Vector3(-0.3 + cos(a) * 0.6, 1.24, sin(a) * 0.6), metal(Color(0.6, 0.5, 0.35), 0.3))
+	var dome := sphere(n, 0.58, Vector3(-0.3, 1.27, 0), copper, true)
+	(dome.mesh as SphereMesh).radial_segments = 8
+	(dome.mesh as SphereMesh).rings = 3
+	dome.scale = Vector3(1.0, 0.72, 1.0)
+	_gauge(n, Vector3(-0.3, 1.05, 0.6))
+	cyl8(n, 0.1, 0.22, Vector3(-0.3, 1.8, 0), copper)
+	cyl8(n, 0.13, 0.05, Vector3(-0.3, 1.92, 0), _iron())
+	# le col de cygne : un arc puis une descente dans la cuve
+	var cx := 0.15
+	var cy := 1.92
+	var rr := 0.45
+	var prev := Vector3(cx - rr, cy, 0)
+	for k2 in range(1, 9):
+		var t := PI - k2 * PI / 8.0
+		var cur := Vector3(cx + cos(t) * rr, cy + sin(t) * rr * 0.8, 0)
+		_pipe(n, prev, cur, 0.055, copper)
+		prev = cur
+	_pipe(n, prev, Vector3(0.6, 1.0, 0), 0.055, copper)
+	_barrel(n, Vector3(0.6, 0, 0), 0.32, 0.95, false)
+	cyl8(n, 0.29, 0.04, Vector3(0.6, 0.97, 0), _iron())
+	_pipe(n, Vector3(0.6, 0.18, 0.3), Vector3(0.6, 0.18, 0.45), 0.03, metal(Color(0.72, 0.55, 0.3), 0.3))
+	cyl8(n, 0.08, 0.1, Vector3(0.6, 0.05, 0.5), mat(Color(0.2, 0.45, 0.25), 0.4))
 	return fire
 
 
 static func colonne(n: Node3D) -> MeshInstance3D:
-	var copper := metal(Color(0.78, 0.45, 0.25))
-	box(n, Vector3(1.6, 0.6, 1.6), Vector3(0, 0.3, 0), mat(Color(0.25, 0.22, 0.2)))
-	var fire := box(n, Vector3(0.8, 0.3, 0.05), Vector3(0, 0.28, 0.81), emissive(Color(1, 0.45, 0.1), 0.0))
-	cyl(n, 0.6, 1.0, Vector3(-0.3, 1.1, -0.2), copper)
-	cyl(n, 0.28, 3.2, Vector3(0.45, 2.2, 0.2), copper)
+	# colonne de distillation : socle en fonte, petite chaudière à charbon, haute colonne en cuivre cerclée
+	# de fer sur quatre pieds, chapeau pointu, et le tuyau de retour avec sa vanne rouge
+	var copper := _copper()
+	var fire_m := emissive(Color(1, 0.45, 0.1), 0.0)
+	box(n, Vector3(1.8, 0.32, 1.8), Vector3(0, 0.16, 0), mat(Color(0.18, 0.17, 0.16), 0.7))
+	box(n, Vector3(1.7, 0.05, 0.02), Vector3(0, 0.05, 0.91), fire_m)
+	box(n, Vector3(0.02, 0.05, 1.7), Vector3(0.91, 0.05, 0), fire_m)
+	var fire := _firebox(n, Vector3(-0.45, 0.32, 0.35), 0.62, 0.55, 0.62, fire_m)
+	cyl(n, 0.3, 0.12, Vector3(-0.45, 0.98, 0.35), _iron())
+	cyl(n, 0.08, 0.3, Vector3(-0.45, 1.18, 0.35), _iron())
+	cyl(n, 0.12, 0.05, Vector3(-0.45, 1.35, 0.35), _iron())
+	var cxz := Vector2(0.35, -0.2)
+	for lx in [-0.26, 0.26]:
+		for lz in [-0.26, 0.26]:
+			var leg := box(n, Vector3(0.07, 0.6, 0.07), Vector3(cxz.x + lx, 0.6, cxz.y + lz), _iron())
+			leg.rotation = Vector3(-lz * 0.4, 0, lx * 0.4)
+	cyl8(n, 0.4, 0.25, Vector3(cxz.x, 0.95, cxz.y), copper, 0.33)
+	cyl8(n, 0.33, 2.9, Vector3(cxz.x, 2.52, cxz.y), copper)
 	for i in 6:
-		cyl(n, 0.32, 0.06, Vector3(0.45, 0.9 + i * 0.5, 0.2), metal(Color(0.6, 0.35, 0.2)))
-	sphere(n, 0.28, Vector3(0.45, 3.8, 0.2), copper, true)
-	var pipe := cyl(n, 0.05, 1.0, Vector3(0.1, 3.4, 0.2), copper)
-	pipe.rotation_degrees = Vector3(0, 0, 60)
+		cyl8(n, 0.35, 0.09, Vector3(cxz.x, 1.15 + i * 0.52, cxz.y), _iron())
+	cyl8(n, 0.36, 0.12, Vector3(cxz.x, 4.0, cxz.y), _iron())
+	cyl8(n, 0.33, 0.35, Vector3(cxz.x, 4.24, cxz.y), copper, 0.08)
+	sphere(n, 0.06, Vector3(cxz.x, 4.45, cxz.y), copper)
+	_pipe(n, Vector3(cxz.x + 0.3, 3.75, cxz.y), Vector3(cxz.x + 0.6, 3.75, cxz.y), 0.05, copper)
+	_pipe(n, Vector3(cxz.x + 0.6, 3.75, cxz.y), Vector3(cxz.x + 0.6, 0.35, cxz.y), 0.05, copper)
+	var red := mat(Color(0.75, 0.1, 0.08), 0.5)
+	var wheel := cyl(n, 0.12, 0.03, Vector3(cxz.x + 0.6, 1.9, cxz.y + 0.1), red)
+	wheel.rotation.x = PI / 2.0
+	for s in 2:
+		var sp := box(n, Vector3(0.2, 0.02, 0.02), Vector3(cxz.x + 0.6, 1.9, cxz.y + 0.12), red)
+		sp.rotation.z = s * PI / 2.0
+	_gauge(n, Vector3(cxz.x, 1.45, cxz.y + 0.34))
 	return fire
 
 
 static func cuve(n: Node3D) -> void:
-	cyl(n, 0.45, 1.3, Vector3(0, 0.65, 0), mat(Color(0.45, 0.3, 0.16)), 0.4)
-	for y in [0.2, 0.65, 1.1]:
-		cyl(n, 0.47, 0.06, Vector3(0, y, 0), mat(Color(0.2, 0.2, 0.2), 0.5))
-	cyl(n, 0.4, 0.02, Vector3(0, 1.31, 0), mat(Color(0.75, 0.6, 0.3), 0.2))
+	# cuve de fermentation : gros fût cerclé, couvercle de bois clair, une dame-jeanne posée dessus
+	_barrel(n, Vector3.ZERO, 0.47, 1.25, true)
+	var jug := mat(Color(0.85, 0.9, 0.88, 0.55), 0.1)
+	jug.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cyl(n, 0.1, 0.22, Vector3(0.12, 1.4, 0.08), jug)
+	cyl(n, 0.035, 0.1, Vector3(0.12, 1.56, 0.08), jug)
+
+
+static func sack(n: Node, pos: Vector3, burlap: Color, stripe: Color, rot := 0.0) -> void:
+	# sac de toile en forme d'oreiller, avec sa bande de couleur et sa ligature
+	var s := Node3D.new()
+	s.position = pos
+	s.rotation.y = rot
+	n.add_child(s)
+	var m := mat(burlap, 0.95)
+	box(s, Vector3(0.56, 0.26, 0.4), Vector3.ZERO, m)
+	for e in [-1.0, 1.0]:
+		box(s, Vector3(0.06, 0.2, 0.34), Vector3(e * 0.3, 0, 0), m)
+	box(s, Vector3(0.1, 0.265, 0.405), Vector3(0.1, 0, 0), mat(stripe, 0.9))
+	box(s, Vector3(0.04, 0.12, 0.12), Vector3(0.35, 0.02, 0), mat(burlap.darkened(0.3), 0.95))
+
+
+static func pallet(n: Node, pos: Vector3, w := 1.2, d := 0.9) -> void:
+	var wood := mat(Color(0.5, 0.36, 0.2), 0.85)
+	box(n, Vector3(w, 0.03, d), pos + Vector3(0, 0.13, 0), wood)
+	for z in [-d * 0.42, 0.0, d * 0.42]:
+		box(n, Vector3(w, 0.08, 0.1), pos + Vector3(0, 0.07, z), wood)
 
 
 static func etagere(n: Node3D) -> void:

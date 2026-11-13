@@ -162,9 +162,13 @@ func _orders_day(parts: Array) -> void:
 		var m := _find(int(h["man"]))
 		var chance := 0.85 - 0.15 * int(o["rare"]) + (0.03 * int(m.get("combat", 5)) if not m.is_empty() else 0.0)
 		if randf() < chance:
-			stolen.append(o)
 			parts.append("%s volée pour %s" % [o["nom"], o["client"]])
-			main.show_banner("Ton homme ramène la %s ! Décide quoi en faire (Hommes de main → Coups & activités)." % o["nom"])
+			if main.dlg != null and main.dlg.auto_take() and main.rg.can_take():
+				# le chef d'atelier la récupère directement
+				main.rg.take(o)
+			else:
+				stolen.append(o)
+				main.show_banner("Ton homme ramène la %s ! Décide quoi en faire (Les affaires → Coups)." % o["nom"])
 		else:
 			var txt: String = "le vol de la %s a échoué" % o["nom"]
 			if not m.is_empty() and randf() < 0.4:
@@ -694,9 +698,15 @@ func _tab_cars(c: VBoxContainer) -> void:
 		r2.add_child(main._btn("Livrer · %s" % main._usd(float(s["prime"])), func(): sell_stolen(si, "livrer"), 12))
 		r2.add_child(main._btn("Pièces détachées", func(): sell_stolen(si, "pieces"), 12))
 		r2.add_child(main._btn("La garder", func(): sell_stolen(si, "garder"), 12))
-		if main.rg != null and int(main.rg.level) > 0:
-			var bg = main._btn("Au garage de maquillage", func(): sell_stolen(si, "atelier"), 12)
-			bg.disabled = not main.rg.can_take()
+		if main.rg != null:
+			var lvl := int(main.rg.level)
+			var dest_txt := "concession Hudson" if main.rg.concession() else "garage Kowalski"
+			var bg = main._btn("→ %s : maquiller et vendre (≈ %s%s)" % [dest_txt, main._usd(float(s["prime"]) * 1.3), " ou ×2,4 en Europe" if main.rg.concession() else ""], func(): sell_stolen(si, "atelier"), 12)
+			bg.disabled = lvl == 0 or not main.rg.can_take()
+			if lvl == 0:
+				bg.tooltip_text = "Achète d'abord le garage Kowalski (Les affaires → Voitures)."
+			elif not main.rg.can_take():
+				bg.tooltip_text = "L'atelier est plein (%d places) : attends qu'une voiture soit prête." % main.rg.places()
 			r2.add_child(bg)
 
 

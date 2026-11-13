@@ -31,7 +31,8 @@ var swiss_parrain := true
 var swiss_dirty := true
 var hangar_min := 20                # l'expéditeur part quand le hangar contient au moins ce nombre de lots
 var dest := "naples"
-var atelier_mode := "gary"          # "gary" : vente locale · "europe" : traversées de 4 voitures
+var atelier_mode := "gary"
+var atelier_take := true          # le chef d'atelier récupère aussi les voitures volées par tes hommes          # "gary" : vente locale · "europe" : traversées de 4 voitures
 var log_lines: Array = []           # dernières actions
 
 
@@ -68,6 +69,10 @@ func available(id: String) -> String:
 	return ""
 
 
+func auto_take() -> bool:
+	return bool(on.get("atelier", false)) and atelier_take and available("atelier") == ""
+
+
 func toggle(id: String) -> void:
 	on[id] = not bool(on.get(id, false))
 	emp.refresh()
@@ -89,6 +94,8 @@ func set_opt(what: String, v) -> void:
 			dest = String(v)
 		"atelier":
 			atelier_mode = String(v)
+		"take":
+			atelier_take = not atelier_take
 	emp.refresh()
 
 
@@ -210,8 +217,15 @@ func _expediteur() -> String:
 
 func _atelier() -> String:
 	var r = main.rg
+	var took := 0
+	if atelier_take and main.coups != null:
+		while not main.coups.stolen.is_empty() and r.can_take():
+			var o: Dictionary = main.coups.stolen[0]
+			main.coups.stolen.remove_at(0)
+			r.take(o)
+			took += 1
 	if r.ready_cars.is_empty():
-		return ""
+		return ("le chef d'atelier récupère %d voiture(s) volée(s)" % took) if took > 0 else ""
 	if atelier_mode == "europe" and r.concession():
 		if r.ready_cars.size() < RG.SHIP_MAX:
 			return ""
@@ -278,6 +292,8 @@ func tab(c: VBoxContainer) -> void:
 				c.add_child(main._wrap("Les voitures repeintes ne restent pas au garage : il les vend à Gary dès qu'elles sont prêtes, ou, avec la concession, les embarque pour l'Europe par quatre.", 12, MUTED))
 				var r5 := _row(c)
 				_choice(r5, "Mode", atelier_mode, ["gary", "europe"], func(v): return "Vendre à Gary" if v == "gary" else "Exporter par 4 (concession)", "atelier")
+				var r6 := _row(c)
+				r6.add_child(main._btn(("✓ " if atelier_take else "") + "Récupérer aussi les voitures volées par tes hommes (Les affaires → Coups)", func(): set_opt("take", 0), 12))
 	if not log_lines.is_empty():
 		c.add_child(HSeparator.new())
 		c.add_child(main._lbl("Derniers comptes rendus", 16, GOLD))
@@ -287,7 +303,7 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"on": on, "dirty_keep": dirty_keep, "parrain_keep": parrain_keep, "sw_dirty": swiss_dirty, "sw_parrain": swiss_parrain,
-		"hangar_min": hangar_min, "dest": dest, "atelier": atelier_mode, "log": log_lines}
+		"hangar_min": hangar_min, "dest": dest, "atelier": atelier_mode, "take": atelier_take, "log": log_lines}
 
 
 func load_data(d: Dictionary) -> void:
@@ -306,6 +322,7 @@ func load_data(d: Dictionary) -> void:
 	if not EUR.DESTS.has(dest):
 		dest = "naples"
 	atelier_mode = String(d.get("atelier", "gary"))
+	atelier_take = bool(d.get("take", true))
 	log_lines = []
 	for l in d.get("log", []):
 		log_lines.append(String(l))

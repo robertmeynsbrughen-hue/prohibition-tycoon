@@ -1137,7 +1137,7 @@ func _build_impasse(walk: Material) -> void:
 
 # ------------------------------------------------------------------ le parc en face de la villa Bellavista
 const PARK_X0 := -108.0
-const PARK_X1 := -47.0
+const PARK_X1 := -50.6                 # s'arrête avant les façades basses et le kiosque à journaux
 const PARK_Z0 := 12.2
 const PARK_Z1 := 36.0
 
@@ -1184,7 +1184,7 @@ func _build_park() -> void:
 	sign_l.pixel_size = 0.008
 	# allées de gravier
 	P.box(g, Vector3(2.4, 0.07, 8.6), Vector3(-66.0, 0.006, PARK_Z0 + 4.3), gravel)               # entrée → allée principale
-	P.box(g, Vector3(54.0, 0.07, 2.0), Vector3(-77.0, 0.006, 20.0), gravel)                       # grande allée est-ouest
+	P.box(g, Vector3(52.0, 0.07, 2.0), Vector3(-78.0, 0.006, 20.0), gravel)                       # grande allée est-ouest
 	P.box(g, Vector3(2.0, 0.07, 14.6), Vector3(-61.0, 0.006, 27.3), gravel)                       # vers le ruisseau et la passerelle
 	P.box(g, Vector3(2.0, 0.07, 14.0), Vector3(-101.0, 0.006, 27.0), gravel)                      # vers le kiosque
 	# le lac : rives de sable, eau sombre, nénuphars, un ponton et une barque
@@ -1224,7 +1224,7 @@ func _build_park() -> void:
 		P.sphere(d, 0.09, Vector3(0.18, 0.14, 0), dk[2])
 		P.box(d, Vector3(0.09, 0.03, 0.05), Vector3(0.28, 0.13, 0), beak)
 	# le ruisseau qui descend vers le lac, et sa passerelle
-	var brook := [Vector2(-48.5, 33.0), Vector2(-54.0, 31.4), Vector2(-59.0, 32.6), Vector2(-64.0, 31.0), Vector2(-69.0, 31.8), Vector2(-73.5, 30.4)]
+	var brook := [Vector2(-51.6, 33.0), Vector2(-54.0, 31.4), Vector2(-59.0, 32.6), Vector2(-64.0, 31.0), Vector2(-69.0, 31.8), Vector2(-73.5, 30.4)]
 	for i in brook.size() - 1:
 		var a2: Vector2 = brook[i]
 		var b2: Vector2 = brook[i + 1]
@@ -1235,7 +1235,7 @@ func _build_park() -> void:
 		bank.rotation.y = ang
 		var flow := P.box(g, Vector3(L, 0.1, 1.3), Vector3(mid.x, 0.03, mid.y), water)
 		flow.rotation.y = ang
-	for rk in [Vector3(-48.8, 0.1, 33.9), Vector3(-49.6, 0.12, 32.1), Vector3(-55.0, 0.08, 32.4), Vector3(-66.0, 0.08, 30.2)]:
+	for rk in [Vector3(-52.0, 0.1, 33.9), Vector3(-52.6, 0.12, 32.1), Vector3(-55.0, 0.08, 32.4), Vector3(-66.0, 0.08, 30.2)]:
 		var rock := P.sphere(g, 0.35, rk, stone)
 		rock.scale = Vector3(1.3, 0.6, 1.0)
 	# passerelle en bois, en dos d'âne, avec garde-corps
@@ -1262,7 +1262,7 @@ func _build_park() -> void:
 	P.sphere(ks, 0.15, Vector3(0, 4.7, 0), P.metal(Color(0.85, 0.7, 0.3), 0.3))
 	# aires de pique-nique : table, deux bancs, et parfois une nappe à carreaux et un panier
 	var cloth := P.mat(Color(0.75, 0.15, 0.12), 0.9)
-	var spots := [[Vector3(-100.0, 0, 16.0), 0.2, true], [Vector3(-93.0, 0, 16.5), -0.3, false], [Vector3(-73.0, 0, 15.8), 0.1, true], [Vector3(-56.0, 0, 15.6), -0.15, false], [Vector3(-53.5, 0, 25.5), 0.4, true], [Vector3(-94.0, 0, 23.5), 1.4, false]]
+	var spots := [[Vector3(-100.0, 0, 16.0), 0.2, true], [Vector3(-93.0, 0, 16.5), -0.3, false], [Vector3(-73.0, 0, 15.8), 0.1, true], [Vector3(-57.5, 0, 15.6), -0.15, false], [Vector3(-55.0, 0, 27.5), 0.4, true], [Vector3(-94.0, 0, 23.5), 1.4, false]]
 	for s in spots:
 		var pt := Node3D.new()
 		pt.position = s[0]
@@ -1294,7 +1294,7 @@ func _build_park() -> void:
 	var willow := P.mat(Color(0.38, 0.52, 0.2), 0.95)
 	var fir := P.mat(Color(0.1, 0.26, 0.15), 0.95)
 	var trees := [[-105.0, 14.5, 0], [-104.5, 22.0, 0], [-106.0, 34.0, 3], [-97.0, 34.5, 0], [-90.0, 18.0, 0], [-81.0, 16.0, 0], [-77.0, 14.5, 3],
-		[-60.0, 14.3, 0], [-51.0, 14.5, 0], [-50.0, 20.5, 3], [-55.0, 21.8, 0], [-66.0, 24.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
+		[-60.0, 14.3, 0], [-54.5, 16.6, 0], [-54.0, 23.0, 3], [-55.0, 21.8, 0], [-66.0, 24.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
 		[-74.5, 25.5, 1], [-92.5, 24.8, 1], [-95.5, 33.0, 1], [-73.0, 33.8, 1], [-107.0, 27.0, 3], [-86.0, 15.0, 0], [-63.0, 20.0 + 15.0, 0]]
 	for tr in trees:
 		var tp := Vector3(float(tr[0]), 0, float(tr[1]))

@@ -324,6 +324,90 @@ static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3
 	return car
 
 
+# ================================================================== LE TAXI (type Checker, damier sur les flancs)
+
+static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Color, ad: bool) -> Node3D:
+	var car := Node3D.new()
+	car.position = p
+	car.rotation.y = rot_y
+	parent.add_child(car)
+	var body := metal(col, 0.3)
+	body.metallic = 0.35
+	var topm := metal(top, 0.3)
+	topm.metallic = 0.3
+	var black := mat(Color(0.03, 0.03, 0.03), 0.4)
+	var white := mat(Color(0.95, 0.94, 0.9), 0.5)
+	var chrome := metal(Color(0.86, 0.86, 0.83))
+	var glass := mat(Color(0.1, 0.14, 0.2), 0.04)
+	glass.metallic = 0.5
+	var wheels: Array = []
+	for wx in [1.38, -1.38]:
+		for wz in [-0.76, 0.76]:
+			wheel(car, Vector3(wx, 0.38, wz), 0.38, wheels)
+	# caisse basse, capot long et malle
+	box(car, Vector3(4.2, 0.52, 1.6), Vector3(0, 0.82, 0), body)
+	box(car, Vector3(1.35, 0.3, 1.46), Vector3(1.4, 1.2, 0), body)
+	box(car, Vector3(0.85, 0.28, 1.46), Vector3(-1.62, 1.17, 0), body)
+	# habitacle : montants, vitres teintées, pavillon
+	box(car, Vector3(2.15, 0.08, 1.5), Vector3(-0.3, 1.11, 0), body)
+	box(car, Vector3(2.05, 0.5, 1.4), Vector3(-0.3, 1.42, 0), glass)
+	for px in [0.72, -0.25, -1.3]:
+		box(car, Vector3(0.1, 0.5, 1.46), Vector3(px, 1.42, 0), topm)
+	var ws := box(car, Vector3(0.05, 0.52, 1.36), Vector3(0.8, 1.42, 0), glass)
+	ws.rotation.z = 0.35
+	box(car, Vector3(2.25, 0.1, 1.5), Vector3(-0.3, 1.72, 0), topm)
+	box(car, Vector3(2.05, 0.05, 1.4), Vector3(-0.3, 1.79, 0), topm)
+	# le damier sur les flancs
+	for side in [-1.0, 1.0]:
+		for i in 14:
+			for row in 2:
+				var m: Material = black if (i + row) % 2 == 0 else white
+				box(car, Vector3(0.2, 0.09, 0.02), Vector3(-1.3 + i * 0.2, 0.93 + row * 0.09, 0.805 * side), m)
+		# poignées de portes et marchepieds
+		for hx in [0.45, -0.55]:
+			box(car, Vector3(0.14, 0.03, 0.03), Vector3(hx, 1.06, 0.82 * side), chrome)
+		box(car, Vector3(1.9, 0.05, 0.22), Vector3(-0.05, 0.5, 0.88 * side), black)
+	for fx in [1.38, -1.38]:
+		for fz in [-0.76, 0.76]:
+			fender(car, Vector3(fx, 0.66, fz), 1.15, body)
+	front_end(car, 2.1, chrome)
+	box(car, Vector3(0.1, 0.12, 1.78), Vector3(-2.15, 0.62, 0), chrome)
+	for z in [-0.6, 0.6]:
+		box(car, Vector3(0.05, 0.12, 0.12), Vector3(-2.11, 1.0, z), emissive(Color(1, 0.12, 0.08), 1.6))
+	# le lumineux « TAXI » sur le pavillon
+	var lamp_x := 0.45 if ad else -0.3
+	box(car, Vector3(0.28, 0.2, 0.62), Vector3(lamp_x, 1.92, 0), emissive(Color(1.0, 0.88, 0.45), 1.5))
+	for side2 in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = "TAXI"
+		l.font_size = 30
+		l.pixel_size = 0.004
+		l.outline_size = 0
+		l.modulate = Color(0.12, 0.08, 0.02)
+		l.position = Vector3(lamp_x, 1.92, 0.32 * side2)
+		l.rotation.y = 0.0 if side2 > 0.0 else PI
+		car.add_child(l)
+	if ad:
+		# le panneau publicitaire « BAR CHEZ JOE », sur deux pieds chromés
+		for sx in [-0.95, 0.0]:
+			box(car, Vector3(0.04, 0.16, 0.04), Vector3(sx - 0.05, 1.89, 0), chrome)
+		box(car, Vector3(1.25, 0.36, 0.08), Vector3(-0.5, 2.15, 0), mat(Color(0.14, 0.05, 0.04), 0.5))
+		box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, 2.35, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))
+		box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, 1.95, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))
+		for side3 in [-1.0, 1.0]:
+			var a := Label3D.new()
+			a.text = "BAR CHEZ JOE"
+			a.font_size = 44
+			a.pixel_size = 0.0042
+			a.outline_size = 0
+			a.modulate = Color(1.0, 0.86, 0.45)
+			a.position = Vector3(-0.5, 2.15, 0.045 * side3)
+			a.rotation.y = 0.0 if side3 > 0.0 else PI
+			car.add_child(a)
+	car.set_meta("wheels", wheels)
+	return car
+
+
 static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_col := Color(0.16, 0.22, 0.16)) -> Node3D:
 	var glb := glb_car("truck", parent, p, rot_y, cab_col)
 	if glb != null:

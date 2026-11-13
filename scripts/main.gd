@@ -2829,32 +2829,11 @@ func _spawn_car() -> void:
 
 func _spawn_taxi() -> void:
 	var pos := Vector3(56.0, 0, 4.6)
-	var model := street_model()
-	var col := Color(0.95, 0.72, 0.08) if randf() < 0.75 else Color(0.08, 0.35, 0.18)   # jaune, ou vert et crème comme les Checker
-	var car: Node3D = street_car(model, level0, pos, PI, col)
-	# le lumineux « TAXI » sur le toit
-	var roof := Node3D.new()
-	roof.position = Vector3(0, 1.72, 0)
-	car.add_child(roof)
-	P.box(roof, Vector3(0.22, 0.14, 0.5), Vector3.ZERO, P.emissive(Color(1.0, 0.85, 0.4), 1.4))
-	var sign: Node3D = null
-	if "toit_taxi" in ads_active:
-		# le panneau publicitaire, lisible des deux côtés
-		sign = Node3D.new()
-		sign.position = Vector3(0, 0.22, 0)
-		roof.add_child(sign)
-		P.box(sign, Vector3(1.3, 0.34, 0.06), Vector3(0, 0.12, 0), P.mat(Color(0.12, 0.05, 0.04), 0.6))
-		P.box(sign, Vector3(1.36, 0.04, 0.08), Vector3(0, 0.3, 0), P.emissive(Color(1.0, 0.8, 0.35), 1.6))
-		for side in [-1.0, 1.0]:
-			var l := Label3D.new()
-			l.text = "BAR CHEZ JOE"
-			l.font_size = 40
-			l.pixel_size = 0.0045
-			l.outline_size = 0
-			l.modulate = Color(1.0, 0.85, 0.4)
-			l.position = Vector3(0, 0.12, 0.035 * side)
-			l.rotation.y = 0.0 if side > 0.0 else PI
-			sign.add_child(l)
+	# jaune comme à New York, ou vert et crème comme les Checker de Chicago
+	var yellow := randf() < 0.7
+	var col := Color(0.96, 0.74, 0.1) if yellow else Color(0.1, 0.36, 0.2)
+	var top := Color(0.96, 0.74, 0.1) if yellow else Color(0.92, 0.88, 0.74)
+	var car: Node3D = P.taxi(level0, pos, PI, col, top, "toit_taxi" in ads_active)
 	var stop := Vector3(3.2, 0, 3.0)
 	taxis.append({"node": car, "wp": [Vector3(14.0, 0, 4.6), stop, Vector3(-6.0, 0, 4.6), Vector3(-58.0, 0, 4.6)], "i": 0, "t": 0.0, "dropped": false})
 	if view_level == 0 and randf() < 0.5:

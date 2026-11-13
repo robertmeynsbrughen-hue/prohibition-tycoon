@@ -614,10 +614,11 @@ func _factory_rows(box: VBoxContainer, id: String) -> void:
 func rebuild() -> void:
 	if main.level0 == null:
 		return
-	for id in LOTS:
+	for lot_key in LOTS:
+		var id := String(lot_key)
 		var st := has(id)
 		var stage: int = int(main.rg.level) if id == "garage" and main.rg != null else 0
-		var facelift := id == "garage" and garage_stage != stage
+		var facelift: bool = id == "garage" and garage_stage != stage
 		if not facelift and built.has(id) and bool(built[id]) == st and nodes.has(id) and is_instance_valid(nodes[id]):
 			continue
 		if nodes.has(id) and is_instance_valid(nodes[id]):

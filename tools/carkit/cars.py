@@ -452,6 +452,39 @@ def ferrari250():
 def rollscloud():
     return fifties("rollscloud", front=2.6, tail=-2.6, xf=1.5, xr=-1.5, cab=(-1.05, 0.4), roof=1.58, belt=1.0, w=0.88, grille="large", panes=[(-0.85, -0.3), (-0.2, 0.25)], roof_mat="Carrosserie2", wrap=False, two_tone_side=False)
 
+# ------------------------------------------------------------------ collection 1940-1948 (entre la Talbot et la Jaguar)
+def continental41():
+    # Lincoln Continental : capot interminable, habitacle court, roue de secours sur la malle
+    return forties("continental41", xf=1.6, xr=-1.3, front=2.6, tail=-2.15, cab=(-0.95, 0.12), roof=1.43, belt=0.95, panes=[(-0.7, -0.05)],
+                   grille="lincoln", spare_back=True, hood_w=0.58, body_w=0.76)
+
+def towncountry46():
+    # Chrysler Town & Country : flancs en frêne verni encadré de bois clair, panneaux d'acajou
+    parts = forties("towncountry46", xf=1.45, xr=-1.4, front=2.35, tail=-2.3, cab=(-1.0, 0.35), roof=1.5, belt=0.98, panes=[(-0.8, -0.3), (-0.2, 0.15)],
+                    grille="mercury", fender_thick=0.34, body_w=0.8)
+    B = parts[0]
+    # deux panneaux par flanc, collés à la tôle (la caisse est plus large à l'arrière qu'aux portes avant)
+    for x0, x1, zw in ((-2.0, -0.55, 0.838), (-0.5, 0.6, 0.792)):
+        for s in (1.0, -1.0):
+            z = zw * s
+            box(B, "Bois", ((x0 + x1) / 2, 0.74, z), (x1 - x0, 0.36, 0.012))
+            for yy in (0.56, 0.92):
+                box(B, "Blanc", ((x0 + x1) / 2, yy, z * 1.004), (x1 - x0, 0.04, 0.012))
+            for xx in (x0, x1):
+                box(B, "Blanc", (xx, 0.74, z * 1.004), (0.04, 0.36, 0.012))
+    return parts
+
+def tucker48():
+    # Tucker 48 « Torpedo » : fastback bas et large, troisième phare au centre (« l'œil de cyclope »)
+    parts = fifties("tucker48", front=2.6, tail=-2.65, xf=1.55, xr=-1.5, cab=(-1.15, 0.3), roof=1.42, belt=0.9, w=0.93, grille="large",
+                    fastback=True, panes=[(-0.85, -0.3), (-0.2, 0.15)], roof_mat="Carrosserie", wrap=False)
+    B = parts[0]
+    cyl(B, "Chrome", (2.58, 0.8, 0), 0.12, 0.08, "x", 12)
+    cyl(B, "Optiques", (2.63, 0.8, 0), 0.1, 0.02, "x", 12)
+    for z in (0.62, -0.62):
+        box(B, "Noir", (-2.0, 1.02, z * 0.9), (0.5, 0.03, 0.012))     # ouïes du moteur arrière
+    return parts
+
 CARS = {
     "sedan": (sedan, {"Carrosserie": [0.03, 0.03, 0.035]}),
     "police_car": (police, {"Carrosserie": [0.02, 0.02, 0.025]}),
@@ -483,6 +516,9 @@ CARS = {
     "jaguarxk120": (jaguarxk120, {"Carrosserie": [0.75, 0.73, 0.68]}),
     "mercedes300sl": (mercedes300sl, {"Carrosserie": [0.55, 0.57, 0.6]}),
     "ferrari250": (ferrari250, {"Carrosserie": [0.5, 0.02, 0.02]}),
+    "continental41": (continental41, {"Carrosserie": [0.02, 0.03, 0.06]}),
+    "towncountry46": (towncountry46, {"Carrosserie": [0.12, 0.03, 0.03]}),
+    "tucker48": (tucker48, {"Carrosserie": [0.45, 0.05, 0.04]}),
     "rollscloud": (rollscloud, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.5, 0.48, 0.45]}),
 }
 if __name__ == "__main__":

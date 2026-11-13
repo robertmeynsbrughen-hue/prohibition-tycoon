@@ -109,6 +109,7 @@ var taxis: Array = []                # taxis qui déposent un client devant Joe'
 var taxi_acc := 0.0
 var car_news_seen: Array = []        # voitures déjà présentées dans la rubrique automobile du journal
 var car_news_init := false
+var mp_run := {}                     # patrouille de MP en cours (jeep ou motos, deux hommes)
 var econ_alerts: Array = []           # alertes de Bourse à publier dans l'encadré « Économie » du prochain journal
 var sandwich_man = null
 var annex_level := 0                # 0 = terrain à vendre, 1 = arrière-cour, 2 = maison close
@@ -2267,6 +2268,7 @@ func _process(delta: float) -> void:
 		_workers(delta * speed_mult)
 		_move_vehicles(delta * speed_mult)
 		_move_taxis(delta * speed_mult)
+		_mp_process(delta * speed_mult)
 		_patrol_process(delta * speed_mult)
 		_salon_process()
 		pol._runs_process()
@@ -2679,6 +2681,8 @@ func on_person_arrived(p) -> void:
 			p.state = "idle"
 		"pub":
 			p.go([Vector3(-p.position.x, 0, 1.6)])
+		"mp_back":
+			_mp_back(p)
 		"side_walk":
 			_side_walker_arrived(p)
 		"to_salon":
@@ -2857,19 +2861,120 @@ func _spawn_car() -> void:
 		play_sfx("engine", -14.0)
 
 func _spawn_mp_patrol() -> void:
-	# deux MP en casque blanc entrent, font le tour de la salle à la recherche de permissionnaires en retard, et repartent
+	# deux MP arrivent en jeep Willys ou chacun sur sa Harley-Davidson kaki, se garent devant Joe's,
+	# font le tour de la salle à la recherche de permissionnaires en retard, puis remontent et repartent
+	if not mp_run.is_empty():
+		return
+	var by_jeep := randf() < 0.5
+	var vehs: Array = []
+	var stops: Array = []
+	var mps: Array = []
+	if by_jeep:
+		vehs.append(P.jeep(level0, Vector3(56.0, 0, LANE_W), PI, Color(0.33, 0.35, 0.22)))
+		stops.append(-8.6)
+	else:
+		for k in 2:
+			vehs.append(P.harley(level0, Vector3(56.0 + k * 3.0, 0, LANE_W), PI))
+			stops.append(-7.4 - k * 2.2)
 	for i in 2:
 		var p = PERSON.new()
-		level0.add_child(p)
+		var v: Node3D = vehs[0] if by_jeep else vehs[i]
+		v.add_child(p)
 		p.setup(self, "mp", Color(0.36, 0.38, 0.24), Color(0.95, 0.95, 0.92), "casque_mp")
-		p.ctype = "ouvrier"
 		p.speed = 1.05
-		p.state = "leaving"
-		p.position = Vector3(-26.0 - i * 1.2, 0, STREET_Z + 0.2 + i * 0.5)
-		var path: Array[Vector3] = [Vector3(DOOR_X - 0.6, 0, STREET_Z), door_front, door_in, Vector3(-1.6 + i * 0.8, 0, -6.0), Vector3(-0.8 + i * 1.6, 0, -11.0), Vector3(1.4 - i * 0.6, 0, -7.0), door_in, door_front, Vector3(28.0 + i, 0, STREET_Z)]
-		p.go(path)
+		p.state = "mp_ride"
+		p.position = Vector3(-0.15, 0.05, 0.32 - i * 0.64) if by_jeep else Vector3(-0.25, 0.12, 0.0)
+		p.rotation.y = PI / 2.0
+		p.sit(true)
+		mps.append(p)
+	mp_run = {"vehs": vehs, "stops": stops, "mps": mps, "state": "in", "back": 0, "jeep": by_jeep}
+	if view_level == 0:
+		play_sfx("engine", -10.0)
+
+
+func _mp_process(dt: float) -> void:
+	if mp_run.is_empty() or dt <= 0.0:
+		return
+	var vehs: Array = mp_run["vehs"]
+	for v0 in vehs:
+		if not is_instance_valid(v0):
+			_mp_end()
+			return
+	match String(mp_run["state"]):
+		"in":
+			var done := true
+			for k in vehs.size():
+				var v: Node3D = vehs[k]
+				var sx: float = mp_run["stops"][k]
+				var before := v.position.x
+				v.position.x = move_toward(v.position.x, sx, maxf(1.2, absf(v.position.x - sx) * 0.9) * dt + 0.2 * dt)
+				if absf(v.position.x - sx) < 9.0:
+					v.position.z = move_toward(v.position.z, CURB_Z, 1.4 * dt)
+				P.spin_wheels(v, absf(v.position.x - before))
+				if absf(v.position.x - sx) > 0.05 or absf(v.position.z - CURB_Z) > 0.05:
+					done = false
+			if done:
+				_mp_dismount()
+		"out":
+			for v2 in vehs:
+				var b2: float = v2.position.x
+				v2.position.x -= 7.0 * dt
+				v2.position.z = move_toward(v2.position.z, LANE_W, 1.6 * dt)
+				P.spin_wheels(v2, absf(v2.position.x - b2))
+			if vehs[0].position.x < -60.0:
+				_mp_end()
+
+
+func _mp_dismount() -> void:
+	mp_run["state"] = "inside"
+	var by_jeep: bool = mp_run["jeep"]
+	var vehs: Array = mp_run["vehs"]
+	for i in mp_run["mps"].size():
+		var p = mp_run["mps"][i]
+		var v: Node3D = vehs[0] if by_jeep else vehs[i]
+		var spot := Vector3(v.position.x + (0.4 - i * 0.8 if by_jeep else 0.0), 0, STREET_Z + 0.4)
+		v.remove_child(p)
+		level0.add_child(p)
+		p.position = spot
+		p.rotation = Vector3.ZERO
+		p.sit(false)
+		p.state = "mp_back"
+		p.go([Vector3(DOOR_X - 0.6 + i * 0.4, 0, STREET_Z), door_front, door_in, Vector3(-1.6 + i * 0.8, 0, -6.0), Vector3(-0.8 + i * 1.6, 0, -11.0), Vector3(1.4 - i * 0.6, 0, -7.0), door_in, door_front, spot])
+		p.set_meta("mp_spot", i)
 		people.append(p)
-	show_banner("Deux MP en casque blanc font le tour de Joe's : ils cherchent des permissionnaires en retard et des déserteurs.")
+	show_banner("Deux MP en casque blanc entrent dans Joe's : ils cherchent des permissionnaires en retard et des déserteurs.")
+
+
+func _mp_back(p) -> void:
+	# un MP a fini sa ronde : il remonte en selle
+	people.erase(p)
+	var by_jeep: bool = mp_run.get("jeep", true)
+	var vehs: Array = mp_run.get("vehs", [])
+	var i := int(p.get_meta("mp_spot", 0))
+	if vehs.is_empty():
+		p.queue_free()
+		return
+	var v: Node3D = vehs[0] if by_jeep else vehs[mini(i, vehs.size() - 1)]
+	level0.remove_child(p)
+	v.add_child(p)
+	p.position = Vector3(-0.15, 0.05, 0.32 - i * 0.64) if by_jeep else Vector3(-0.25, 0.12, 0.0)
+	p.rotation.y = PI / 2.0
+	p.sit(true)
+	p.state = "mp_ride"
+	mp_run["back"] = int(mp_run["back"]) + 1
+	if int(mp_run["back"]) >= mp_run["mps"].size():
+		mp_run["state"] = "out"
+		if view_level == 0:
+			play_sfx("engine", -10.0)
+
+
+func _mp_end() -> void:
+	for v in mp_run.get("vehs", []):
+		if is_instance_valid(v):
+			v.queue_free()
+	for p in mp_run.get("mps", []):
+		people.erase(p)
+	mp_run = {}
 
 
 func _spawn_taxi() -> void:

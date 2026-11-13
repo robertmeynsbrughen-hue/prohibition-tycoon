@@ -666,13 +666,13 @@ func _gi_day(parts: Array) -> void:
 	if not gi_on():
 		return
 	_set_mod("Permissionnaires en ville", 1, {"clients": 1.12})
-	var r := randf()
-	if r < 0.15:
+	if randf() < 0.15:
 		var dmg := 60.0 * _era()
 		main.pay_dirty_first(dmg)
 		main.book("evenements", -dmg)
 		parts.append("bagarre entre marins et soldats au bar : %s de casse" % main._usd(dmg))
-	elif r < 0.35:
+	# la police militaire : un soir sur cinq, puis un soir sur trois à partir de 1944
+	if randf() < (0.33 if _d([1944, 1, 1]) else 0.2):
 		_set_mod("La police militaire patrouille", 1, {"heat": 0.5})
 		mp_pending = true
 		parts.append("ce soir, c'est la police militaire qui patrouille, pas les flics")

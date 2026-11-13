@@ -1089,6 +1089,56 @@ static func poker_corner(n: Node3D) -> void:
 	sg.pixel_size = 0.008
 
 
+static func harley(parent: Node3D, p: Vector3, rot_y: float, col := Color(0.33, 0.35, 0.22)) -> Node3D:
+	# Harley-Davidson WLA de l'armée : kaki, étoile blanche sur le réservoir, sacoches en cuir, phare rond
+	var bike := Node3D.new()
+	bike.position = p
+	bike.rotation.y = rot_y
+	parent.add_child(bike)
+	var khaki := mat(col, 0.8)
+	var black := mat(Color(0.04, 0.04, 0.04), 0.5)
+	var chrome := metal(Color(0.8, 0.8, 0.78))
+	var leather := mat(Color(0.3, 0.2, 0.1), 0.8)
+	var wheels: Array = []
+	for wx in [0.72, -0.72]:
+		wheel(bike, Vector3(wx, 0.34, 0), 0.34, wheels)
+		var fend := box(bike, Vector3(0.62, 0.05, 0.16), Vector3(wx, 0.72, 0), khaki)
+		fend.rotation.z = -0.15 if wx > 0.0 else 0.15
+	box(bike, Vector3(1.25, 0.07, 0.07), Vector3(0.0, 0.5, 0), black)
+	box(bike, Vector3(0.42, 0.34, 0.26), Vector3(0.0, 0.5, 0), mat(Color(0.18, 0.18, 0.17), 0.5))
+	for cz in [-0.08, 0.08]:
+		var cy := cyl(bike, 0.07, 0.3, Vector3(0.02 + cz, 0.75, 0), chrome)
+		cy.rotation.z = cz * 4.0
+	box(bike, Vector3(0.5, 0.2, 0.26), Vector3(0.18, 0.9, 0), khaki)
+	for side in [-1.0, 1.0]:
+		var st := Label3D.new()
+		st.text = "★"
+		st.font_size = 64
+		st.pixel_size = 0.0025
+		st.outline_size = 0
+		st.modulate = Color(0.95, 0.95, 0.92)
+		st.position = Vector3(0.18, 0.9, 0.132 * side)
+		st.rotation.y = 0.0 if side > 0.0 else PI
+		bike.add_child(st)
+	box(bike, Vector3(0.42, 0.08, 0.24), Vector3(-0.28, 0.86, 0), leather)
+	var fork := box(bike, Vector3(0.06, 0.62, 0.16), Vector3(0.62, 0.66, 0), chrome)
+	fork.rotation.z = 0.35
+	box(bike, Vector3(0.05, 0.05, 0.72), Vector3(0.52, 1.06, 0), black)
+	for hz in [-0.36, 0.36]:
+		box(bike, Vector3(0.1, 0.05, 0.05), Vector3(0.48, 1.06, hz), black)
+	var hl := cyl(bike, 0.09, 0.08, Vector3(0.7, 0.98, 0), chrome)
+	hl.rotation.z = PI / 2.0
+	var hg := cyl(bike, 0.07, 0.02, Vector3(0.745, 0.98, 0), emissive(Color(1.0, 0.92, 0.7), 1.2))
+	hg.rotation.z = PI / 2.0
+	for sz in [-0.2, 0.2]:
+		box(bike, Vector3(0.36, 0.28, 0.12), Vector3(-0.6, 0.66, sz), leather)
+	var ex := cyl(bike, 0.035, 0.9, Vector3(-0.3, 0.3, 0.16), chrome)
+	ex.rotation.z = PI / 2.0
+	box(bike, Vector3(0.05, 0.08, 0.1), Vector3(-1.0, 0.72, 0), emissive(Color(1, 0.12, 0.08), 1.2))
+	bike.set_meta("wheels", wheels)
+	return bike
+
+
 static func jeep(parent: Node3D, p: Vector3, rot_y: float, col: Color) -> Node3D:
 	var glb := glb_car("jeep", parent, p, rot_y, col)
 	if glb != null:

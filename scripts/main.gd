@@ -45,6 +45,7 @@ const STRIP := preload("res://scripts/strip.gd")
 const BOURSE := preload("res://scripts/bourse.gd")
 const MENACE := preload("res://scripts/menaces.gd")
 const SUCC := preload("res://scripts/succes.gd")
+const COMM := preload("res://scripts/commissariat.gd")
 const EUR := preload("res://scripts/europe.gd")
 const APG := preload("res://scripts/apres_guerre.gd")
 const PRES := preload("res://scripts/presidence.gd")
@@ -194,6 +195,7 @@ var strip                            # le grand chantier de Las Vegas (strip.gd)
 var bourse                           # Bourse et immobilier (bourse.gd)
 var menace                           # fisc, FBI et coalitions selon la fortune (menaces.gd)
 var succ                             # succès (succes.gd)
+var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
 var eur                              # colis pour l'Europe, compte suisse, or et manoir (europe.gd)
 var apg                              # l'Europe d'après-guerre (apres_guerre.gd)
 var pres                             # la présidence de la Commission (presidence.gd)
@@ -436,6 +438,9 @@ func _ready() -> void:
 	succ = SUCC.new()
 	add_child(succ)
 	succ.setup(self, empire)
+	comm = COMM.new()
+	add_child(comm)
+	comm.setup(self)
 	eur = EUR.new()
 	add_child(eur)
 	eur.setup(self, empire)
@@ -1367,8 +1372,8 @@ func _build_outskirts(cols: Array) -> void:
 	for i in 70:
 		var tx := rng.randf_range(-118.0, -47.0)
 		var tz := rng.randf_range(-62.0, -25.5)
-		if tx > -62.0 and tz > -31.5:
-			continue                         # pas sur la ruelle
+		if (tx > -62.0 and tz > -31.5) or (tx > -72.0 and tz > -58.0):
+			continue                         # pas sur la ruelle ni sur le terrain du commissariat
 		var s := rng.randf_range(0.9, 1.4)
 		var m: Material = greens[i % 3]
 		var tp := Vector3(tx, 0, tz)
@@ -3824,10 +3829,7 @@ func refresh_police_guards() -> void:
 		cop.rotation.y = 0.2
 		cop.set_weapon("revolver")
 		police_guards.append(cop)
-	# la voiture de patrouille reste garée dans le passage, devant la voiture du boss : le trottoir reste libre pour la police militaire et les taxis
-	var car := P.police_car(level0, BOSS_PARK + Vector3(0, 0, -7.6), BOSS_PARK_ROT)
-	if car != null:
-		police_guards.append(car)
+	# la voiture pie vient du commissariat de Maxwell Street et se gare dans le passage (commissariat.gd)
 
 
 func _police_raid() -> void:

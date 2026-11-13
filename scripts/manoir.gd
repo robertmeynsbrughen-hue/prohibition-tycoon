@@ -418,20 +418,7 @@ func _build_police_watch() -> void:
 		return
 	police_watch = Node3D.new()
 	main.level0.add_child(police_watch)
-	# sur le trottoir d'en face, entre deux réverbères, le capot tourné vers l'ouest
-	var at := Vector3(GATE.x, 0.15, 10.6)
-	var car: Node3D = P.glb_car("sedan", police_watch, at, PI, Color(0.03, 0.03, 0.035))
-	var lowpoly := car != null
-	if not lowpoly:
-		car = P.sedan(police_watch, at, Color(0.03, 0.03, 0.035), PI)
-	# gyrophare rouge posé sur le toit (aimanté : c'est une voiture banalisée)
-	var dome := P.sphere(car, 0.13, Vector3(-0.3, 1.9 if lowpoly else 2.04, 0), P.emissive(Color(1.0, 0.1, 0.05), 2.5), true)
-	var lt := P.light(car, Vector3(-0.3, 2.3, 0), 7.0, Color(1.0, 0.15, 0.1), 0.0)
-	var tw: Tween = police_watch.create_tween().set_loops()
-	tw.tween_property(lt, "light_energy", 2.2, 0.35)
-	tw.parallel().tween_property(dome, "scale", Vector3.ONE * 1.15, 0.35)
-	tw.tween_property(lt, "light_energy", 0.0, 0.35)
-	tw.parallel().tween_property(dome, "scale", Vector3.ONE * 0.85, 0.35)
+	# la berline banalisée arrive du commissariat de Maxwell Street (commissariat.gd)
 	# deux inspecteurs en civil : imperméable, chapeau mou, les yeux sur le portail
 	var coats := [Color(0.42, 0.36, 0.27), Color(0.3, 0.3, 0.32)]
 	for k in 2:

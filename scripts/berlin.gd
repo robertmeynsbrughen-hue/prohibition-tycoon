@@ -398,7 +398,7 @@ func tab(c: VBoxContainer) -> void:
 		b0.disabled = rm <= 0.0
 		r.add_child(b0)
 		# comment se procurer des Reichsmarks
-		c.add_child(main._wrap("Deux façons d'en avoir : changer des dollars au marché noir (≈ %d RM pour 1 $, 8 %% de risque de tomber sur la police de l'armée), ou envoyer des colis à Berlin payés en Reichsmarks." % int(rm_rate()), 12, MUTED))
+		c.add_child(main._wrap("Deux façons d'en avoir : changer des dollars au marché noir (≈ %d RM pour 1 $, 8 %% de risque de tomber sur la police de l'armée), ou envoyer des colis à Berlin ou à Brême payés en Reichsmarks." % int(rm_rate()), 12, MUTED))
 		var rb := _row(c)
 		for amt in [2000.0, 10000.0, 50000.0]:
 			var a: float = amt

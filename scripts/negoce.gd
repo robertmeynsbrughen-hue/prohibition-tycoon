@@ -186,7 +186,7 @@ func on_day() -> String:
 	for lr in lux_runs.duplicate():
 		if _day() >= int(lr["jour"]):
 			lux_runs.erase(lr)
-			if randf() < 0.05 * (0.4 if ship else 1.0):
+			if randf() < 0.05 * (0.4 if bool(lr.get("ship", ship)) else 1.0):
 				if main.bribes != null:
 					var val := 0.0
 					for g0 in lr["goods"]:
@@ -408,7 +408,12 @@ func lux_cost() -> float:
 	for g in lux_sel:
 		c += float(LUX[g]["achat"]) * int(lux_sel[g])
 		n += int(lux_sel[g])
-	return (c + (0.0 if ship else 60.0 * n)) * _em()
+	return (c + (0.0 if _ship_avail() else 60.0 * n)) * _em()
+
+
+## le cargo est à quai et disponible (il ne fait qu'un voyage à la fois)
+func _ship_avail() -> bool:
+	return ship and (main.eur == null or main.eur.ship_free())
 
 
 func order_lux() -> void:
@@ -417,7 +422,10 @@ func order_lux() -> void:
 		n += int(lux_sel[g])
 	if n <= 0 or _y() < 1945.6 or not _pay(lux_cost()):
 		return
-	lux_runs.append({"goods": lux_sel.duplicate(), "jour": _day() + (7 if ship else 6)})
+	var by_ship := _ship_avail()
+	lux_runs.append({"goods": lux_sel.duplicate(), "jour": _day() + (7 if by_ship else 6), "ship": by_ship})
+	if by_ship and main.eur != null:
+		main.eur.ship_back = _day() + 14             # traversée aller-retour
 	lux_sel = {}
 	main.show_banner("Commande passée au Havre : la marchandise traverse l'Atlantique.")
 	if emp.has_method("_show_missions"):
@@ -788,7 +796,7 @@ func load_data(d: Dictionary) -> void:
 			for g2 in lr["goods"]:
 				if LUX.has(String(g2)):
 					gd[String(g2)] = int(lr["goods"][g2])
-			lux_runs.append({"goods": gd, "jour": int(lr.get("jour", 0))})
+			lux_runs.append({"goods": gd, "jour": int(lr.get("jour", 0)), "ship": bool(lr.get("ship", false))})
 	auctions = []
 	for au in d.get("auctions", []):
 		if typeof(au) == TYPE_DICTIONARY:

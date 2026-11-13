@@ -30,7 +30,7 @@ func _process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 1.0
-	var want: bool = main.neg != null and bool(main.neg.ship)
+	var want: bool = main.neg != null and bool(main.neg.ship) and (main.eur == null or main.eur.ship_free())
 	if want != ship_shown or (want and (ship_node == null or not is_instance_valid(ship_node))):
 		if ship_node != null and is_instance_valid(ship_node):
 			ship_node.queue_free()

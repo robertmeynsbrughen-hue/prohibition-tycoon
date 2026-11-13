@@ -62,6 +62,8 @@ var exp_stock := {}             # marchandise -> lots en stock
 var exp_node: Node3D
 var exp_patrol: Array = []      # gardes qui patrouillent dedans
 var clipper := false           # le Boeing 314 Clipper de la famille (hydravion transatlantique)
+var clipper_back := 0          # le Clipper est en vol (aller et retour) jusqu'à ce jour
+var ship_back := 0             # le Santa Rosalia est en mer (aller et retour) jusqu'à ce jour
 var sel_route := "armee"
 const CLIPPER_CHF := 650000.0
 const CLIPPER_UPKEEP := 250.0      # équipage, carburant et hangar à Montreux, en CHF par jour
@@ -154,6 +156,10 @@ func mission_lines() -> Array:
 		for g in p["goods"]:
 			n += int(p["goods"][g])
 		out.append("Caisses pour %s · %d lot(s), ≈ %s · arrivée le jour %d" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], n, main._usd(float(p["valeur"])), int(p["jour"])])
+	if clipper and not clipper_free():
+		out.append("Le Clipper rentre au lac Michigan le jour %d" % clipper_back)
+	if not ship_free():
+		out.append("Le Santa Rosalia revient à quai le jour %d" % ship_back)
 	for s in ships:
 		out.append("Or de Suisse vers New York · %d kg%s · arrivée le jour %d" % [int(s["kg"]), " (douaniers payés)" if bool(s["bribe"]) else "", int(s["jour"])])
 	if on_vacation():
@@ -305,6 +311,19 @@ func routes() -> Array:
 	return r
 
 
+## les zones d'occupation en Allemagne paient en Reichsmarks (jusqu'à la réforme de juin 1948)
+func rm_dest(d: String) -> bool:
+	return d in ["berlin", "breme"]
+
+
+func clipper_free() -> bool:
+	return _day() >= clipper_back
+
+
+func ship_free() -> bool:
+	return _day() >= ship_back
+
+
 func _route() -> String:
 	var r := routes()
 	if r.has(sel_route):
@@ -348,6 +367,13 @@ func send() -> void:
 	var cargo := _route() == "cargo"
 	if lots <= 0 or not dest_open(sel_dest) or (not air and not cargo and not contact):
 		return
+	# un seul Clipper, un seul cargo : il faut attendre qu'ils soient rentrés
+	if air and not clipper_free():
+		main.show_banner("Le Clipper est encore en vol : il rentre au lac Michigan le jour %d." % clipper_back)
+		return
+	if cargo and not ship_free():
+		main.show_banner("Le Santa Rosalia est en mer : il revient à quai le jour %d." % ship_back)
+		return
 	for gc in sel_goods:
 		if GOODS.has(gc) and int(sel_goods[gc]) > 0 and bool(GOODS[gc].get("cargo", false)) and not cargo:
 			main.show_banner("%s ne rentrent que dans la cale d'un cargo : il faut le Santa Rosalia (onglet Négoce)." % String(GOODS[gc]["nom"]).split(" (")[0])
@@ -373,6 +399,11 @@ func send() -> void:
 		main.coups.cig_stock = int(main.coups.cig_stock) - take
 	_fill_crates()
 	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + (2 if air else (randi_range(5, 7) if cargo else randi_range(3, 5))), "valeur": parcel_value(), "mode": sel_mode, "air": air, "cargo": cargo})
+	var trip := int(parcels[-1]["jour"]) - _day()
+	if air:
+		clipper_back = _day() + trip * 2          # aller, déchargement, retour
+	elif cargo:
+		ship_back = _day() + trip * 2
 	sel_goods = {}
 	sent += 1
 	_refresh_missions()
@@ -416,9 +447,9 @@ func _arrive(p: Dictionary) -> String:
 		v *= 1.0 - float(d["cut"])
 		cut_txt = " (après la part de %s)" % d["cut_by"]
 	earned += v
-	if String(p["mode"]) == "rm" and String(p["dest"]) == "berlin" and main.berlin != null and not bool(main.berlin.reform_done):
+	if String(p["mode"]) == "rm" and rm_dest(String(p["dest"])) and main.berlin != null and not bool(main.berlin.reform_done):
 		main.berlin.add_rm(v)
-		main.show_banner("Colis vendu à Berlin : %d Reichsmarks de plus dans la valise. Attention à la réforme monétaire…" % int(v * 10.0))
+		main.show_banner("Colis vendu à %s : %d Reichsmarks de plus dans la valise. Attention à la réforme monétaire…" % [town, int(v * 10.0)])
 	elif String(p["mode"]) == "chf":
 		chf += v * rate()
 		main.show_banner("Colis vendu à %s%s : %s CHF versés sur ton compte à Zurich." % [town, cut_txt, _chf(v * rate())])
@@ -834,9 +865,11 @@ func tab_europe(c: VBoxContainer) -> void:
 			ba.disabled = not contact or not open_years()
 			rr.add_child(ba)
 			if clipper:
-				rr.add_child(main._btn(("✓ " if _route() == "clipper" else "") + "Le Clipper (2 jours, 300 $, 8 % de fouille)", func(): set_sel("route", "clipper"), 12))
+				var cl_txt := "Le Clipper (2 jours, 300 $, 8 % de fouille)" if clipper_free() else "Le Clipper — en vol, retour le jour %d" % clipper_back
+				rr.add_child(main._btn(("✓ " if _route() == "clipper" else "") + cl_txt, func(): set_sel("route", "clipper"), 12))
 			if _ship():
-				rr.add_child(main._btn(("✓ " if _route() == "cargo" else "") + "Le Santa Rosalia (5 à 7 jours, gratuit, fouilles ÷2)", func(): set_sel("route", "cargo"), 12))
+				var sh_txt := "Le Santa Rosalia (5 à 7 jours, gratuit, fouilles ÷2)" if ship_free() else "Le Santa Rosalia — en mer, retour le jour %d" % ship_back
+				rr.add_child(main._btn(("✓ " if _route() == "cargo" else "") + sh_txt, func(): set_sel("route", "cargo"), 12))
 		if not contact and not clipper and not _ship():
 			var b = main._btn("Acheter le sergent de l'intendance de Brooklyn · 2 500 $ sale", func(): recruit_contact(), 14)
 			b.disabled = main.dirty_cash() < 2500.0
@@ -876,8 +909,8 @@ func tab_europe(c: VBoxContainer) -> void:
 			rm.add_child(main._lbl("Paiement :", 13, CREAM))
 			rm.add_child(main._btn(("✓ " if sel_mode == "chf" else "") + "sur le compte suisse (CHF)", func(): set_sel("mode", "chf"), 12))
 			rm.add_child(main._btn(("✓ " if sel_mode == "usd" else "") + "en dollars liquides (sale, −8 %)", func(): set_sel("mode", "usd"), 12))
-			if sel_dest == "berlin":
-				rm.add_child(main._btn(("✓ " if sel_mode == "rm" else "") + "en Reichsmarks (Berlin, voir l'onglet Berlin)", func(): set_sel("mode", "rm"), 12))
+			if rm_dest(sel_dest) and main.berlin != null and not bool(main.berlin.reform_done):
+				rm.add_child(main._btn(("✓ " if sel_mode == "rm" else "") + "en Reichsmarks (zone américaine, voir l'onglet Berlin)", func(): set_sel("mode", "rm"), 12))
 			var lots := 0
 			for g3 in sel_goods:
 				if GOODS.has(g3):
@@ -885,12 +918,12 @@ func tab_europe(c: VBoxContainer) -> void:
 			var cost := parcel_cost() + bribe_cost() + route_fee(lots)
 			# la valeur s'affiche dans la monnaie du paiement choisi
 			var val_txt: String = main._usd(parcel_value())
-			if sel_mode == "rm" and sel_dest == "berlin":
+			if sel_mode == "rm" and rm_dest(sel_dest):
 				val_txt = "%d RM" % int(parcel_value() * 10.0)
 			elif sel_mode == "chf":
 				val_txt = _chf(parcel_value() * rate())
 			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), val_txt], func(): send(), 14)
-			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open())
+			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open()) or (_route() == "clipper" and not clipper_free()) or (_route() == "cargo" and not ship_free())
 			if sel_mode == "chf" and not swiss_open():
 				sb.tooltip_text = "Ouvre d'abord un compte en Suisse (onglet Suisse)."
 			c.add_child(sb)
@@ -1025,12 +1058,14 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route, "clipper_back": clipper_back, "ship_back": ship_back}
 
 
 func load_data(d: Dictionary) -> void:
 	contact = bool(d.get("contact", false))
 	camorra = bool(d.get("camorra", false))
+	clipper_back = int(d.get("clipper_back", 0))
+	ship_back = int(d.get("ship_back", 0))
 	parcels = []
 	for p in d.get("parcels", []):
 		if typeof(p) == TYPE_DICTIONARY and DESTS.has(String(p.get("dest", ""))):

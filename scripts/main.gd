@@ -55,6 +55,7 @@ const GAZ := preload("res://scripts/gazette.gd")
 const NEGOCE := preload("res://scripts/negoce.gd")
 const CHRON := preload("res://scripts/chroniques.gd")
 const FETES := preload("res://scripts/fetes.gd")
+const VGARAGE := preload("res://scripts/villa_garage.gd")
 const COM := preload("res://scripts/commerces.gd")
 const BRAND := preload("res://scripts/brand.gd")
 const CIV := preload("res://scripts/civic.gd")
@@ -196,6 +197,7 @@ var exports                          # exportations vers le Mexique, le Canada e
 var neg                              # négoce européen et pègre d'outre-Atlantique (negoce.gd)
 var chr                              # fêtes de famille, prison, Kefauver, Apalachin (chroniques.gd)
 var fet                              # San Gennaro, Saint-Patrick, Noël et trattoria (fetes.gd)
+var vg                               # garage de la villa de Montreux et sportives européennes (villa_garage.gd)
 var coups                            # vols de voitures, courses, braquages, juke-box, cigarettes, boxe (activites.gd)
 var s60                              # affaires et événements des années 60 (sixties.gd)
 var jrn                              # le journal et les vedettes du cabaret (journal.gd)
@@ -452,6 +454,9 @@ func _ready() -> void:
 	fet = FETES.new()
 	add_child(fet)
 	fet.setup(self, empire)
+	vg = VGARAGE.new()
+	add_child(vg)
+	vg.setup(self, empire)
 	com = COM.new()
 	add_child(com)
 	com.setup(self, empire)
@@ -2315,7 +2320,7 @@ func _advance_time(gdt: float) -> void:
 		var cp_txt: String = coups.on_day()
 		var q_txt: String = qrt.on_day()
 		update_veteran_sign()
-		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, berlin, exports, neg, chr, fet, succ]:
+		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, berlin, exports, neg, chr, fet, vg, succ]:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
@@ -7261,12 +7266,21 @@ const COLL_CARS := {"rolls": ["rolls_phantom", Color(0.05, 0.05, 0.06), Color(0.
 	"towncountry46": ["towncountry46", Color(0.22, 0.05, 0.05), NO_COL2],
 	"tucker48": ["tucker48", Color(0.62, 0.08, 0.06), NO_COL2],
 	"jaguar": ["jaguarxk120", Color(0.82, 0.8, 0.74), NO_COL2],
+	"ferrari166": ["ferrari166", Color(0.62, 0.03, 0.03), NO_COL2],
+	"astondb2": ["astondb2", Color(0.12, 0.26, 0.17), NO_COL2],
+	"bentleyrc": ["bentleyrc", Color(0.32, 0.34, 0.37), NO_COL2],
+	"cunninghamc3": ["cunninghamc3", Color(0.85, 0.85, 0.83), Color(0.1, 0.16, 0.45)],
+	"buickskylark": ["buickskylark", Color(0.65, 0.08, 0.08), NO_COL2],
 	"cadillac_ldo": ["eldorado53", Color(0.6, 0.04, 0.05), Color(0.92, 0.89, 0.8)],
 	"gullwing": ["mercedes300sl", Color(0.62, 0.64, 0.67), NO_COL2],
 	"silvercloud": ["rollscloud", Color(0.06, 0.06, 0.07), Color(0.55, 0.52, 0.48)],
 	"ferrari": ["ferrari250", Color(0.6, 0.03, 0.03), NO_COL2],
 	"cadillac59": ["cadillac59", Color(0.95, 0.95, 0.93), Color(0.95, 0.95, 0.93)],
 	"continental61": ["continental61", Color(0.02, 0.02, 0.025), NO_COL2]}
+
+
+func coll_car_spec(id: String) -> Array:
+	return COLL_CARS.get(id, [])
 
 
 func coll_car_ids() -> Array:
@@ -7759,7 +7773,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7905,7 +7919,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)

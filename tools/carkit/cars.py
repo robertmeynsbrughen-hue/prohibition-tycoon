@@ -485,6 +485,154 @@ def tucker48():
         box(B, "Noir", (-2.0, 1.02, z * 0.9), (0.5, 0.03, 0.012))     # ouïes du moteur arrière
     return parts
 
+# ------------------------------------------------------------------ garage de la villa (Montreux) et collection 1949-1953
+def kidney(B, x, yb, yt, half_gap=0.09, w=0.075, bars=3, tilt=0.0):
+    """Double calandre verticale BMW (les « haricots »), en deux parties de part et d'autre de l'axe."""
+    cy = (yb + yt) / 2; h = yt - yb
+    for s in (1, -1):
+        z = s * (half_gap + w)
+        box(B, "Chrome", (x, cy, z), (0.05, h + 0.05, 2 * w + 0.04), rz=tilt)
+        box(B, "Noir", (x + 0.015, cy, z), (0.05, h, 2 * w), rz=tilt)
+        for i in range(bars):
+            box(B, "Chrome", (x + 0.035, cy, z - w + 2 * w * (i + 0.5) / bars), (0.012, h, 0.012), rz=tilt)
+
+def kidney_wide(B, x, y, half_gap=0.06, w=0.22, h=0.1):
+    """Haricots BMW couchés (503, 507)."""
+    for s in (1, -1):
+        z = s * (half_gap + w)
+        box(B, "Chrome", (x, y, z), (0.05, h + 0.04, 2 * w + 0.03))
+        box(B, "Noir", (x + 0.015, y, z), (0.05, h, 2 * w))
+        for i in range(3):
+            box(B, "Chrome", (x + 0.035, y - h / 2 + h * (i + 0.5) / 3, z), (0.012, 0.012, 2 * w))
+
+def mercedes_grille(B, x, yb, yt, w, star_y):
+    """Calandre Mercedes haute, cadre chrome, barreaux verticaux et étoile sur le capot."""
+    grille_rect(B, x, yb, yt, w, 9)
+    box(B, "Chrome", (x + 0.02, yt + 0.05, 0), (0.08, 0.06, 2 * w + 0.08))
+    cyl(B, "Chrome", (x - 0.05, star_y, 0), 0.05, 0.015, "x", 12)
+    for a in range(3):
+        box(B, "Chrome", (x - 0.05, star_y + 0.04, 0), (0.01, 0.1, 0.012), rz=0.0)
+
+def bmw327():
+    # cabriolet BMW 327 (1937-1941) : long capot, haricots verticaux, bicolore, capote repliée, roues arrière carénées
+    B = Part("Carrosserie")
+    r = 0.34; xf, xr, tr = 1.35, -1.25, 0.64
+    body(B, [(-2.0, 0.55, 0.9, 0.48, 0.42, 0.45), (-1.7, 0.45, 0.98, 0.62, 0.55, 0.58), (-0.2, 0.44, 1.0, 0.64, 0.56, 0.6),
+             (0.2, 0.5, 1.0, 0.5, 0.42, 0.46), (1.8, 0.56, 0.95, 0.4, 0.32, 0.36), (2.05, 0.6, 0.9, 0.3, 0.24, 0.27)], e=4.0, step=0.3)
+    # bande de couleur claire le long de la caisse (bicolore), et ailes de la seconde couleur
+    for z in (0.6, -0.6):
+        box(B, "Carrosserie2", (-0.6, 0.78, z * 1.02), (2.4, 0.08, 0.012))
+    for z in (tr, -tr):
+        fender(B, xf, z, r, 0.4, front=0.6, rear=0.45, drop_f=0.18, drop_r=0.35, mat="Carrosserie2", ybase=0.44, thick=0.12)
+        fender(B, xr, z, r, 0.4, front=0.45, rear=0.6, drop_f=0.3, drop_r=0.2, mat="Carrosserie2", ybase=0.44, thick=0.12)
+        # jupes de roues arrière (roues partiellement carénées)
+        box(B, "Carrosserie2", (xr, 0.5, z * 1.0 + (0.21 if z > 0 else -0.21)), (0.78, 0.36, 0.02))
+        box(B, "Chrome", (xr, 0.32, z * 1.0 + (0.212 if z > 0 else -0.212)), (0.7, 0.025, 0.02))
+    # habitacle ouvert : pare-brise, sièges en cuir, capote repliée derrière les sièges
+    windshield(B, 0.15, 1.02, 1.38, 0.5, rz=0.18)
+    box(B, "Cuir", (-0.55, 0.98, 0), (0.85, 0.12, 1.0))
+    box(B, "Cuir", (-0.85, 1.15, 0), (0.14, 0.32, 1.0))
+    box(B, "Cuir", (-0.1, 1.12, 0.3), (0.14, 0.26, 0.38)); box(B, "Cuir", (-0.1, 1.12, -0.3), (0.14, 0.26, 0.38))
+    cyl(B, "Toile", (-1.15, 1.08, 0), 0.16, 1.12, "z", 10)
+    box(B, "Toile", (-1.28, 1.02, 0), (0.28, 0.14, 1.1))
+    cyl(B, "Noir", (0.35, 1.05, 0.0), 0.15, 0.03, "x", 12)                     # volant
+    # calandre en deux haricots verticaux, phares intégrés aux ailes
+    kidney(B, 2.08, 0.6, 0.98, half_gap=0.03, w=0.07, tilt=-0.08)
+    for z in (0.42, -0.42):
+        cyl(B, "Chrome", (1.88, 0.82, z), 0.11, 0.08, "x", 10)
+        cyl(B, "Optiques", (1.93, 0.82, z), 0.09, 0.02, "x", 10)
+    hood_louvers(B, 0.9, 6, 0.8, 0.41, h=0.1, step=0.1, mat="Chrome")
+    bumper(B, 2.3, 0.45, tr + 0.12, h=0.07)
+    bumper(B, -2.15, 0.48, tr + 0.08, h=0.07)
+    taillights(B, -2.02, 0.78, 0.36)
+    door_seams(B, [-0.35], 0.5, 0.98, 0.6, handles=True)
+    return [B] + wheels4(xf, xr, tr, r, style="disque", whitewall=True)
+
+def adenauer300():
+    parts = forties("adenauer300", xf=1.55, xr=-1.5, front=2.5, tail=-2.45, cab=(-1.15, 0.45), roof=1.66, belt=1.02, panes=[(-0.95, -0.4), (-0.3, 0.3)],
+                    grille="aucune", fender_thick=0.34, body_w=0.82, hood_w=0.6)
+    mercedes_grille(parts[0], 2.5, 0.52, 0.98, 0.24, 1.05)
+    return parts
+
+def bmw501():
+    parts = forties("bmw501", xf=1.45, xr=-1.4, front=2.35, tail=-2.4, cab=(-1.05, 0.4), roof=1.6, belt=1.0, panes=[(-0.85, -0.35), (-0.25, 0.25)],
+                    grille="aucune", fender_thick=0.36, body_w=0.82, hood_w=0.58)
+    kidney(parts[0], 2.36, 0.58, 0.92, half_gap=0.04, w=0.08)
+    return parts
+
+def bmw503():
+    parts = fifties("bmw503", front=2.35, tail=-2.4, xf=1.38, xr=-1.38, tr=0.7, cab=(-0.75, 0.35), roof=1.36, belt=0.86, w=0.87, grille="aucune",
+                    panes=[(-0.5, 0.15)], roof_mat="Carrosserie", wrap=False)
+    kidney_wide(parts[0], 2.37, 0.66, half_gap=0.05, w=0.2, h=0.09)
+    return parts
+
+def roadster(name, front, tail, xf, xr, tr, belt, w, r=0.34, grille="ovale", kidney_bmw=False, scoop=False, top_folded=True, porthole=False, louvers=0):
+    """Roadster à caisse ponton : pare-brise bas, sièges en cuir, capote repliée."""
+    B = Part("Carrosserie")
+    prof = [(tail, 0.42, belt - 0.06, w * 0.88), (tail + 0.45, 0.33, belt, w), (front - 0.45, 0.33, belt - 0.03, w), (front, 0.4, belt - 0.14, w * 0.9)]
+    slab(B, prof, [xf, xr], r, w, w * 0.92, w * 0.9, e=5.0, gap=0.08)
+    cab_f = xf - 0.85
+    windshield(B, cab_f, belt + 0.02, belt + 0.32, w * 0.75, rz=0.3)
+    box(B, "Cuir", (cab_f - 0.6, belt + 0.0, 0), (0.95, 0.1, w * 1.5))
+    for z in (w * 0.4, -w * 0.4):
+        box(B, "Cuir", (cab_f - 0.95, belt + 0.18, z), (0.14, 0.3, w * 0.6))
+    cyl(B, "Noir", (cab_f - 0.25, belt + 0.12, w * 0.4), 0.14, 0.03, "x", 12)
+    if top_folded:
+        cyl(B, "Toile", (cab_f - 1.2, belt + 0.06, 0), 0.13, w * 1.6, "z", 10)
+    gy = belt - 0.25
+    if kidney_bmw:
+        kidney_wide(B, front + 0.01, gy, half_gap=0.04, w=w * 0.28, h=0.09)
+    elif grille == "ovale":
+        ell(B, "Chrome", (front + 0.01, gy, 0), (0.05, 0.14, w * 0.38), 12, 6)
+        ell(B, "Noir", (front + 0.03, gy, 0), (0.04, 0.11, w * 0.33), 12, 6)
+    elif grille == "large":
+        grille_rect(B, front + 0.01, gy - 0.1, gy + 0.08, w * 0.7, 9)
+    for z in (w * 0.68, -w * 0.68):
+        cyl(B, "Chrome", (front - 0.05, belt - 0.12, z), 0.1, 0.06, "x", 10)
+        cyl(B, "Optiques", (front - 0.01, belt - 0.12, z), 0.085, 0.02, "x", 10)
+    for z in (w + 0.005, -w - 0.005):
+        box(B, "Chrome", ((front + tail) / 2 + 0.2, belt - 0.2, z), (front - tail - 1.3, 0.02, 0.012))
+        if porthole:
+            for k in range(3):
+                cyl(B, "Chrome", (xf - 0.2 - k * 0.18, belt - 0.08, z), 0.04, 0.01, "z", 8)
+        for i in range(louvers):
+            box(B, "Chrome", (xf - 0.05 + i * 0.08, belt - 0.3, z * 1.002), (0.04, 0.12, 0.012))
+    if scoop:
+        box(B, "Carrosserie", (front - 0.9, belt + 0.03, 0), (0.6, 0.07, 0.3))
+    bumper(B, front + 0.07, 0.42, w + 0.02, h=0.1, d=0.1)
+    bumper(B, tail - 0.07, 0.42, w + 0.02, h=0.1, d=0.1)
+    taillights(B, tail - 0.02, belt - 0.15, w * 0.7)
+    door_seams(B, [cab_f - 0.2], 0.45, belt - 0.02, w, handles=False)
+    return [B] + wheels4(xf, xr, tr, r, style="disque", whitewall=False)
+
+def bmw507():
+    return roadster("bmw507", 2.2, -2.15, 1.3, -1.25, 0.68, 0.86, 0.84, kidney_bmw=True, louvers=3)
+
+def ferrari166():
+    return roadster("ferrari166", 1.95, -1.9, 1.15, -1.1, 0.62, 0.84, 0.76, r=0.33, grille="ovale", top_folded=False)
+
+def buickskylark():
+    return roadster("buickskylark", 2.6, -2.6, 1.55, -1.5, 0.74, 0.9, 0.93, r=0.36, grille="large", porthole=True)
+
+def astondb2():
+    return fifties("astondb2", front=2.15, tail=-2.15, xf=1.3, xr=-1.25, tr=0.68, cab=(-0.7, 0.3), roof=1.32, belt=0.84, w=0.84, grille="ovale",
+                   fastback=True, panes=[(-0.45, 0.1)], roof_mat="Carrosserie", wrap=False)
+
+def bentleyrc():
+    parts = fifties("bentleyrc", front=2.55, tail=-2.55, xf=1.55, xr=-1.45, tr=0.72, cab=(-1.0, 0.4), roof=1.48, belt=0.98, w=0.88, grille="aucune",
+                    fastback=True, panes=[(-0.8, -0.3), (-0.2, 0.2)], roof_mat="Carrosserie", wrap=False)
+    B = parts[0]
+    box(B, "Chrome", (2.57, 0.72, 0), (0.08, 0.42, 0.42))
+    box(B, "Noir", (2.6, 0.72, 0), (0.04, 0.36, 0.36))
+    for i in range(8):
+        box(B, "Chrome", (2.62, 0.72, -0.16 + i * 0.045), (0.012, 0.34, 0.012))
+    cyl(B, "Chrome", (2.55, 0.98, 0), 0.03, 0.08, "y", 8)
+    return parts
+
+def cunninghamc3():
+    return fifties("cunninghamc3", front=2.3, tail=-2.3, xf=1.4, xr=-1.35, tr=0.7, cab=(-0.75, 0.35), roof=1.33, belt=0.86, w=0.86, grille="ovale",
+                   fastback=True, panes=[(-0.5, 0.15)], roof_mat="Carrosserie2", wrap=True)
+
 CARS = {
     "sedan": (sedan, {"Carrosserie": [0.03, 0.03, 0.035]}),
     "police_car": (police, {"Carrosserie": [0.02, 0.02, 0.025]}),
@@ -519,6 +667,16 @@ CARS = {
     "continental41": (continental41, {"Carrosserie": [0.02, 0.03, 0.06]}),
     "towncountry46": (towncountry46, {"Carrosserie": [0.12, 0.03, 0.03]}),
     "tucker48": (tucker48, {"Carrosserie": [0.45, 0.05, 0.04]}),
+    "bmw327": (bmw327, {"Carrosserie": [0.06, 0.08, 0.14], "Carrosserie2": [0.7, 0.66, 0.56]}),
+    "adenauer300": (adenauer300, {"Carrosserie": [0.01, 0.01, 0.012]}),
+    "bmw501": (bmw501, {"Carrosserie": [0.3, 0.3, 0.32]}),
+    "bmw503": (bmw503, {"Carrosserie": [0.55, 0.56, 0.58]}),
+    "bmw507": (bmw507, {"Carrosserie": [0.75, 0.73, 0.68]}),
+    "ferrari166": (ferrari166, {"Carrosserie": [0.5, 0.02, 0.02]}),
+    "astondb2": (astondb2, {"Carrosserie": [0.1, 0.22, 0.14]}),
+    "bentleyrc": (bentleyrc, {"Carrosserie": [0.3, 0.32, 0.35]}),
+    "cunninghamc3": (cunninghamc3, {"Carrosserie": [0.75, 0.75, 0.73], "Carrosserie2": [0.1, 0.15, 0.4]}),
+    "buickskylark": (buickskylark, {"Carrosserie": [0.6, 0.1, 0.1]}),
     "rollscloud": (rollscloud, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.5, 0.48, 0.45]}),
 }
 if __name__ == "__main__":

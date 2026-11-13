@@ -964,6 +964,8 @@ func tab_suisse(c: VBoxContainer) -> void:
 		var bm = main._btn("Acheter la villa · %s CHF" % _chf(MANOR_CHF), func(): buy_manor(), 14)
 		bm.disabled = chf < MANOR_CHF
 		c.add_child(bm)
+	if main.vg != null:
+		main.vg.tab(c)
 
 
 func _shipping() -> int:

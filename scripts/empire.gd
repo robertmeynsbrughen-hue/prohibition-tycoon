@@ -828,6 +828,8 @@ func _show_missions() -> void:
 		extra.append_array(main.neg.mission_lines())
 	if main.chr != null:
 		extra.append_array(main.chr.mission_lines())
+	if main.vg != null:
+		extra.append_array(main.vg.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
@@ -1478,6 +1480,8 @@ func parrain_score() -> int:
 		s += int(main.zur.prestige())
 	if main.neg != null:
 		s += int(main.neg.prestige())
+	if main.vg != null:
+		s += int(main.vg.prestige())
 	return s
 
 
@@ -1491,7 +1495,7 @@ func coll_bonus(key: String) -> float:
 func buy_collection(id: String) -> void:
 	var cd: Dictionary = E.COLLECTION[id]
 	var cost := float(cd["prix"]) * float(main.era_price_mult())
-	if collection.has(id) or parrain < cost or not era_ok(cd):
+	if collection.has(id) or parrain < cost or not era_ok(cd) or bool(cd.get("europe", false)):
 		return
 	parrain -= cost
 	collection.append(id)
@@ -1668,6 +1672,8 @@ func _tab_parrain(c: VBoxContainer) -> void:
 				r.add_child(_fixed(main._lbl("✓ dans ta collection", 13, GREEN), 170))
 			elif not era_ok(cd):
 				r.add_child(_fixed(main._lbl("🔒 en vente en %s" % era_text(cd), 13, MUTED), 170))
+			elif bool(cd.get("europe", false)):
+				r.add_child(_fixed(main._lbl("🇪🇺 s'achète en Europe" + (" (en route)" if main.vg != null and main.vg.shipping(id) else ""), 13, GOLD), 170))
 			else:
 				var cost := float(cd["prix"]) * float(main.era_price_mult())
 				var b2 = main._btn("Acheter · %s" % main._usd(cost), func(): buy_collection(iid), 13)

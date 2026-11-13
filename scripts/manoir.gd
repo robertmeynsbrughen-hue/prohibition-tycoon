@@ -361,6 +361,7 @@ var win_a := _glass_mat()           # fenêtres du soir (s'éteignent vers 1 h)
 var win_b := _glass_mat()           # fenêtres de la nuit (le Parrain veille tard)
 var party_day := -1                 # jour de la réception en cours
 var party_cd := 0
+var guests_had: Array = []          # invités d'honneur déjà reçus (juge, commissaire, maire, lieutenant)
 var party_nodes: Array = []
 var receptions := 0
 var _lt := 0.0
@@ -585,6 +586,8 @@ func throw_party(guest := "") -> void:
 		return
 	emp.parrain = float(emp.parrain) - party_price()
 	var gmsg := _guest_effect(guest)
+	if guest != "" and not guests_had.has(guest):
+		guests_had.append(guest)
 	party_cd = int(main.day) + 12
 	party_day = int(main.day)
 	receptions += 1
@@ -743,13 +746,16 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions}
+	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had}
 
 
 func load_data(d: Dictionary) -> void:
 	owned = bool(d.get("owned", false))
 	party_cd = int(d.get("party_cd", 0))
 	receptions = int(d.get("receptions", 0))
+	guests_had = []
+	for gk in d.get("invites", []):
+		guests_had.append(String(gk))
 	shown = []
 	for k in d.get("shown", []):
 		shown.append(String(k))

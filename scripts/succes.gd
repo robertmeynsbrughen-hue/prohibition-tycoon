@@ -3,6 +3,8 @@ extends Node
 ## si le module GodotSteam est présent (même identifiants, en majuscules).
 
 const E := preload("res://scripts/empire_data.gd")
+const VG := preload("res://scripts/villa_garage.gd")
+const DLG := preload("res://scripts/delegation.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
 const MUTED := Color(0.66, 0.6, 0.48)
@@ -36,6 +38,22 @@ const LIST := [
 	["bienfaiteur", "Un homme de cœur", "Atteindre +20 de respectabilité grâce à la charité."],
 	["mirage", "Le Mirage d'Or", "Ouvrir l'hôtel-casino de Las Vegas."],
 	["suisse", "Un chalet en Suisse", "Acheter la villa Belvédère, à Montreux."],
+	["montreux", "Les belles allemandes", "Réunir les six voitures du garage de Montreux."],
+	["rosey", "Le Rosey", "Envoyer l'héritier à l'Institut Le Rosey."],
+	["diplome", "Un gentleman suisse", "Voir l'héritier sortir diplômé du Rosey."],
+	["bellavista", "La villa Bellavista", "Acheter le manoir au bout de State Street."],
+	["gatsby", "Le Gatsby de Chicago", "Donner cinq réceptions à la villa Bellavista."],
+	["carnet", "Le carnet d'adresses", "Recevoir à la villa un juge, le commissaire, le maire et un lieutenant."],
+	["kowalski", "Chez Kowalski", "Acheter le garage de Maxwell Street."],
+	["hudson", "Concessionnaire agréé", "Ouvrir la concession Hudson."],
+	["plaques", "Plaques de l'Indiana", "Gagner 25 000 $ avec le garage de recel."],
+	["musee", "Le musée du Parrain", "Réunir dix pièces dans la collection du Parrain."],
+	["export", "Import-export", "Gagner 50 000 $ en exportant de la contrebande."],
+	["delegue", "Le patron délègue", "Confier toutes les tâches à tes hommes de confiance."],
+	["san_gennaro", "Viva San Gennaro !", "Financer trois fêtes de San Gennaro."],
+	["taxi", "Taxi !", "Faire la réclame de Joe's sur le toit des taxis."],
+	["cinquieme", "Je refuse de répondre", "Invoquer le Cinquième Amendement devant la commission Kefauver."],
+	["exil", "L'exil doré", "Fuir en Suisse pour échapper à la commission Kefauver."],
 	["proprio", "Propriétaire", "Posséder quatre immeubles."],
 	["wallstreet", "Le loup de LaSalle Street", "Réaliser 50 000 $ de plus-values."],
 	["fisc", "Le contribuable modèle", "Survivre à trois contrôles fiscaux."],
@@ -152,10 +170,42 @@ func check() -> void:
 		"annees60": y >= 1960,
 		"intouchable": y >= 1960 and int(emp.convictions) == 0,
 		"fin": y >= 1969,
+		"montreux": main.vg != null and _count_in(main.vg.owned, VG.CARS) >= VG.CARS.size(),
+		"rosey": main.zur != null and String(main.zur.rosey_state) in ["eleve", "diplome"],
+		"diplome": main.zur != null and String(main.zur.rosey_state) == "diplome",
+		"bellavista": main.mnr != null and bool(main.mnr.owned),
+		"gatsby": main.mnr != null and int(main.mnr.receptions) >= 5,
+		"carnet": main.mnr != null and main.mnr.guests_had.size() >= 4,
+		"kowalski": main.rg != null and int(main.rg.level) >= 1,
+		"hudson": main.rg != null and int(main.rg.level) >= 3,
+		"plaques": main.rg != null and float(main.rg.earned) >= 25000.0,
+		"musee": emp.collection.size() >= 10,
+		"export": main.exports != null and float(main.exports.earned) >= 50000.0,
+		"delegue": main.dlg != null and _count_true(main.dlg.on) >= DLG.JOBS.size(),
+		"san_gennaro": main.fet != null and int(main.fet.sg_funded) >= 3,
+		"taxi": "toit_taxi" in main.ads_active,
+		"cinquieme": main.chr != null and String(main.chr.kef) == "cinquieme",
+		"exil": main.chr != null and String(main.chr.kef) == "fuite",
 	}
 	for id in tests:
 		if bool(tests[id]):
 			unlock(String(id))
+
+
+func _count_in(arr: Array, d: Dictionary) -> int:
+	var n := 0
+	for k in arr:
+		if d.has(String(k)):
+			n += 1
+	return n
+
+
+func _count_true(d: Dictionary) -> int:
+	var n := 0
+	for k in d:
+		if bool(d[k]):
+			n += 1
+	return n
 
 
 func on_day() -> String:

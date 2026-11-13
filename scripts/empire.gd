@@ -2482,7 +2482,7 @@ func _start_driveby(r: String) -> void:
 	var win := def > 0.0 and randf() < def / (def + atk) * 1.1
 	if main.police_prot():
 		main.show_banner("Les deux agents postés devant Joe's dégainent leurs revolvers !")
-	var car := _rival_car(Vector3(-58, 0, 4.6), 0.0)
+	var car := _rival_car(Vector3(-112.0, 0, 4.6), 0.0)
 	scene = {"type": "driveby", "phase": "arrive", "t": 0.0, "rival": r, "win": win, "car": car, "stop": 6.0, "gunmen": [], "acc": 0.0, "acc2": 0.0}
 	main.show_banner("Une Ford noire remonte State Street à toute allure…")
 
@@ -2722,7 +2722,7 @@ func _ambush_result() -> void:
 		if cargo_node != null:
 			cargo_node.visible = false
 		truck.rotation.y = PI
-		t["end"] = -58.0
+		t["end"] = -112.0
 		t["state"] = "out"
 		var extra := ""
 		var es := men_at("escorte")
@@ -3087,7 +3087,7 @@ func send_heist(n: int) -> void:
 			our_dead.append(m)
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
-	var truck := P.truck(main.level0, Vector3(-58, 0, 7.0), 0.0, true, rc.darkened(0.5))
+	var truck := P.truck(main.level0, Vector3(-112.0, 0, 7.0), 0.0, true, rc.darkened(0.5))
 	var with_boss := offer_boss and not boss_unavailable() and main.cadillac != null
 	var car: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-78, 0, 4.6), 0.0)
 	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,

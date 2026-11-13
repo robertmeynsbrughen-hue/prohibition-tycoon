@@ -290,6 +290,7 @@ var areas1: Array = []
 
 const STREET_Z := 0.6
 const STREET_END := 46.0
+const WEST_END := -112.0                # State Street se prolonge vers l'ouest jusqu'au-delà de la villa Bellavista : les véhicules naissent et disparaissent là, hors de vue
 const DOOR_X := 0.0
 const CURB_Z := 2.2                   # voitures garées le long du trottoir de Joe's, deux roues sur le trottoir
 const TRUCK_Z := 3.95                 # camions de livraison : la file de droite, contre le trottoir de Joe's
@@ -650,6 +651,8 @@ func _build_street() -> void:
 	var bz := D.BACK_Z
 	road_mat = P.tmat(Color(0.135, 0.155, 0.18), "asphalte", 4.0)
 	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), road_mat)
+	# State Street continue vers l'ouest, devant la villa, jusqu'au bout de la ville
+	P.box(g, Vector3(-70.0 - WEST_END, 0.1, 13.0), Vector3((WEST_END - 70.0) / 2.0, -0.06, 5.5), road_mat)
 	walk_mat = P.tmat(Color(0.48, 0.45, 0.41), "dalle", 1.6)
 	# la ruelle est pavée de briques
 	P.box(g, Vector3(120, 0.02, 6.0), Vector3(0, 0.0, bz), P.tmat(Color(0.42, 0.26, 0.2), "pave", 1.2, 0.8))
@@ -660,8 +663,14 @@ func _build_street() -> void:
 	for s in _free_spans(-60.0, 60.0, cross_road):
 		var w: float = s[1] - s[0]
 		var mx: float = (s[0] + s[1]) / 2.0
+		if s[0] <= -60.0:
+			s[0] = WEST_END                  # trottoirs de State Street prolongés devant la villa
+		w = s[1] - s[0]
+		mx = (s[0] + s[1]) / 2.0
 		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 0.4), walk)
 		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 10.6), walk)
+		w = s[1] - maxf(s[0], -60.0)
+		mx = (s[1] + maxf(s[0], -60.0)) / 2.0
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz + 4.0), walk)
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz - 4.0), walk)
 	# trottoirs de Maxwell Street (coupés par State Street et la ruelle)
@@ -673,11 +682,11 @@ func _build_street() -> void:
 	# marquages au sol
 	var line := P.mat(Color(0.45, 0.42, 0.4), 0.3)
 	for z in [4.3, 5.7]:
-		P.box(g, Vector3(120, 0.03, 0.12), Vector3(0, 0.01, z), line)
+		P.box(g, Vector3(60.0 - WEST_END, 0.03, 0.12), Vector3((60.0 + WEST_END) / 2.0, 0.01, z), line)
 	var yellow := P.mat(Color(0.75, 0.68, 0.45))
-	for mx2 in range(-56, 60, 6):
+	for mx2 in range(int(WEST_END) + 4, 60, 6):
 		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx2, 0.01, 7.4), yellow)
-		if absf(mx2 - cx) > 4.0:
+		if absf(mx2 - cx) > 4.0 and mx2 >= -56:
 			P.box(g, Vector3(2.0, 0.02, 0.12), Vector3(mx2, 0.01, bz), yellow)
 	for mz2 in range(-52, 44, 6):
 		if (mz2 < 1 or mz2 > 10) and absf(mz2 - bz) > 4.0:
@@ -702,8 +711,8 @@ func _build_street() -> void:
 	# arrière-cours des immeubles de State Street
 	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0], [-32.5, cx - 5.0]]))   # derrière la verrerie : la salle de boxe
 	# réverbères
-	for lx in range(-78, 46, 6):
-		if absf(lx - cx) > 5.0:
+	for lx in range(int(WEST_END) + 4, 46, 6):
+		if absf(lx - cx) > 5.0 and absf(lx + 66.0) > 3.0:      # pas de réverbère devant le portail de la villa
 			_lamp(Vector3(lx, 0, 1.7))
 		if absf(lx + 3 - cx) > 5.0:
 			_lamp(Vector3(lx + 3, 0, 9.3))
@@ -2893,7 +2902,7 @@ func _spawn_car() -> void:
 	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
 	var r := randf()
 	var axis := "x"
-	var pos := Vector3(-55.0 * dir, 0, 7.0 if dir > 0.0 else LANE_W)
+	var pos := Vector3(WEST_END if dir > 0.0 else 55.0, 0, 7.0 if dir > 0.0 else LANE_W)
 	var rot := 0.0 if dir > 0.0 else PI
 	if street_closed:
 		r = 0.9                                       # seulement la ruelle
@@ -2977,7 +2986,7 @@ func _mp_process(dt: float) -> void:
 				v2.position.x -= 7.0 * dt
 				v2.position.z = move_toward(v2.position.z, LANE_W, 1.6 * dt)
 				P.spin_wheels(v2, absf(v2.position.x - b2))
-			if vehs[0].position.x < -60.0:
+			if vehs[0].position.x < WEST_END:
 				_mp_end()
 
 
@@ -3041,7 +3050,7 @@ func _spawn_taxi() -> void:
 	var top := Color(0.96, 0.74, 0.1) if yellow else Color(0.92, 0.88, 0.74)
 	var car: Node3D = P.taxi(level0, pos, PI, col, top, "toit_taxi" in ads_active)
 	var stop := Vector3(TAXI_STOP_X, 0, CURB_Z)
-	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, LANE_W), stop, Vector3(TAXI_STOP_X - 9.0, 0, LANE_W), Vector3(-58.0, 0, LANE_W)], "i": 0, "t": 0.0, "dropped": false})
+	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, LANE_W), stop, Vector3(TAXI_STOP_X - 9.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)], "i": 0, "t": 0.0, "dropped": false})
 	if view_level == 0 and randf() < 0.5:
 		play_sfx("horn", -14.0)
 
@@ -3106,7 +3115,8 @@ func _move_vehicles(dt: float) -> void:
 		else:
 			n.position.x += c["dir"] * d
 		P.spin_wheels(n, d)
-		if absf(n.position.x) > 58.0 or n.position.z > 48.0 or n.position.z < -58.0:
+		var west: float = WEST_END - 1.0 if n.position.z > 1.0 and n.position.z < 10.0 else -58.0
+		if n.position.x > 58.0 or n.position.x < west or n.position.z > 48.0 or n.position.z < -58.0:
 			n.queue_free()
 			cars.erase(c)
 	for t in trucks.duplicate():
@@ -3200,7 +3210,7 @@ func place_order() -> void:
 	pay_dirty(contra)
 	book("matieres", -tot)
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
-	var truck := P.truck(level0, Vector3(-55, 0, TRUCK_Z), 0.0, true)
+	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0}
 	trucks.append(td)
 	empire.maybe_ambush(td)
@@ -3263,7 +3273,7 @@ func _auto_restock_wh(force := false) -> void:
 		tot += item_price(k2) * int(order[k2])
 	money -= tot
 	book("matieres", -tot)
-	var truck := P.truck(level0, Vector3(-55, 0, TRUCK_Z), 0.0, true)
+	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
 	trucks.append(td)
 	empire.maybe_ambush(td)
@@ -3346,7 +3356,7 @@ func _shuttle_dispatch(force := false) -> void:
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
 	var truck := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
-	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": -58.0})
+	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END})
 	storage_dirty = true
 	if force:
 		show_banner("Le camion part de l'entrepôt avec %d bouteilles." % _sum_dict(cargo_load))
@@ -3849,7 +3859,7 @@ func _build_weather() -> void:
 	snow_cover = Node3D.new()
 	level0.add_child(snow_cover)
 	var sm := P.mat(Color(0.95, 0.96, 1.0, 0.75), 0.9)
-	for span in _free_spans(-60.0, 60.0, [[D.CROSS_X - 3.0, D.CROSS_X + 3.0]]):
+	for span in _free_spans(WEST_END, 60.0, [[D.CROSS_X - 3.0, D.CROSS_X + 3.0]]):
 		var width: float = span[1] - span[0]
 		var center: float = (span[0] + span[1]) / 2.0
 		for z in [0.4, 10.6]:
@@ -4564,7 +4574,7 @@ func _patrol_process(dt: float) -> void:
 	match patrol["state"]:
 		"pass":
 			car.position.x -= 6.0 * dt
-			if car.position.x < -58.0:
+			if car.position.x < WEST_END:
 				_patrol_end()
 				return
 		"stop":
@@ -4596,7 +4606,7 @@ func _patrol_process(dt: float) -> void:
 			car.position.x -= minf(8.0, 2.0 + patrol["t"] * 3.0) * dt
 			car.position.z = move_toward(car.position.z, LANE_W, 1.6 * dt)     # il reprend sa voie
 			patrol["t"] += dt
-			if car.position.x < -58.0:
+			if car.position.x < WEST_END:
 				_patrol_end()
 				return
 	P.spin_wheels(car, absf(car.position.x - before))

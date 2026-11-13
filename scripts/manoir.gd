@@ -166,12 +166,7 @@ func refresh_visuals() -> void:
 	var hedge := P.mat(Color(0.12, 0.3, 0.13), 0.95)
 	var lawn := P.mat(Color(0.2, 0.37, 0.17), 0.95)
 	var brick := P.tmat(Color(0.5, 0.28, 0.2), "brique", 1.0)
-	# ---- la rue prolongée jusqu'au domaine (chaussée et trottoirs au-delà du bout de State Street)
-	var road := P.mat(Color(0.17, 0.16, 0.16), 0.9)
-	var walk := P.mat(Color(0.48, 0.45, 0.41), 0.9)
-	P.box(node, Vector3(24.0, 0.1, 7.2), Vector3(-16.0, -0.06, 18.0), road)
-	P.box(node, Vector3(34.0, 0.2, 3.0), Vector3(-11.0, 0.05, 12.9), walk)
-	P.box(node, Vector3(34.0, 0.2, 3.0), Vector3(-11.0, 0.05, 23.1), walk)
+	# (la chaussée et les trottoirs devant le domaine sont tracés par main.gd : State Street va jusqu'à WEST_END)
 	# ---- le parc : pelouse, mur d'enceinte en pierre surmonté d'une grille aux pointes dorées
 	P.box(node, Vector3(42.0, 0.08, 22.0), Vector3(-6.0, 0.04, 0), lawn)
 	var fence_z := 11.0
@@ -398,12 +393,53 @@ func _process(delta: float) -> void:
 	win_b.emission_energy_multiplier = 1.4 * nf if late else 0.0
 	win_a.albedo_color = Color(0.95, 0.8, 0.5) if evening and nf > 0.2 else Color(0.12, 0.14, 0.2)
 	win_b.albedo_color = Color(0.95, 0.8, 0.5) if late and nf > 0.2 else Color(0.12, 0.14, 0.2)
+	# protection policière achetée : une voiture banalisée et deux inspecteurs en civil en face du portail
+	var want: bool = owned and main.police_prot()
+	var has: bool = police_watch != null and is_instance_valid(police_watch)
+	if want and not has:
+		_build_police_watch()
+	elif has and not want:
+		police_watch.queue_free()
+		police_watch = null
 	# la réception commence à 20 h : les invités arrivent en limousine
 	if party_day == int(main.day) and host_away() != "":
 		party_day = -1
 		_party_end()
 	if party_day == int(main.day) and h >= 20.0 and party_nodes.is_empty():
 		_party_arrivals()
+
+
+var police_watch: Node3D = null
+
+
+func _build_police_watch() -> void:
+	if main.level0 == null:
+		return
+	police_watch = Node3D.new()
+	main.level0.add_child(police_watch)
+	# sur le trottoir d'en face, entre deux réverbères, le capot tourné vers l'ouest
+	var at := Vector3(GATE.x, 0.15, 10.6)
+	var car: Node3D = P.glb_car("sedan", police_watch, at, PI, Color(0.03, 0.03, 0.035))
+	var lowpoly := car != null
+	if not lowpoly:
+		car = P.sedan(police_watch, at, Color(0.03, 0.03, 0.035), PI)
+	# gyrophare rouge posé sur le toit (aimanté : c'est une voiture banalisée)
+	var dome := P.sphere(car, 0.13, Vector3(-0.3, 1.9 if lowpoly else 2.04, 0), P.emissive(Color(1.0, 0.1, 0.05), 2.5), true)
+	var lt := P.light(car, Vector3(-0.3, 2.3, 0), 7.0, Color(1.0, 0.15, 0.1), 0.0)
+	var tw: Tween = police_watch.create_tween().set_loops()
+	tw.tween_property(lt, "light_energy", 2.2, 0.35)
+	tw.parallel().tween_property(dome, "scale", Vector3.ONE * 1.15, 0.35)
+	tw.tween_property(lt, "light_energy", 0.0, 0.35)
+	tw.parallel().tween_property(dome, "scale", Vector3.ONE * 0.85, 0.35)
+	# deux inspecteurs en civil : imperméable, chapeau mou, les yeux sur le portail
+	var coats := [Color(0.42, 0.36, 0.27), Color(0.3, 0.3, 0.32)]
+	for k in 2:
+		var cop = PERSON.new()
+		police_watch.add_child(cop)
+		cop.setup(main, "garde", coats[k], Color(0.15, 0.13, 0.11), "fedora")
+		cop.state = "idle"
+		cop.position = Vector3(GATE.x + 3.2 + k * 0.9, 0.15, 10.0 + k * 0.6)
+		cop.rotation.y = PI + (0.25 if k == 0 else -0.2)
 
 
 func _fence(p: Node3D, a: Vector3, b: Vector3, stone: Material, iron: Material, gold: Material) -> void:
@@ -504,12 +540,51 @@ func host_away() -> String:
 	return ""
 
 
-func throw_party() -> void:
-	if not owned or int(main.day) < party_cd or float(emp.parrain) < party_price() or host_away() != "":
+## l'invité d'honneur de la réception : chacun rapporte quelque chose
+const GUESTS := {
+	"juge": ["⚖ Un juge fédéral", "Il repart avec une montre en or : le dossier de l'agent Kane perd 25 points de preuves."],
+	"commissaire": ["🚓 Le commissaire du quartier", "Une semaine de protection policière offerte : pression à 0, deux agents à la porte de Joe's et une voiture banalisée devant la villa."],
+	"maire": ["🏛 Le maire", "Photographié au bras du Parrain : le dossier de chantage avance de 50 % (et un maire hostile redevient neutre)."],
+	"lieutenant": ["🎩 Ton lieutenant le plus ambitieux", "Un dîner en tête-à-tête et une conversation dans la bibliothèque : son ambition retombe à 0, sa loyauté monte au maximum."],
+}
+
+
+func ambitious_lt() -> String:
+	var best := ""
+	var amb := -1.0
+	for role in main.pol.lts:
+		var a := float(main.pol.lts[role].get("ambition", 0.0))
+		if a > amb:
+			amb = a
+			best = String(role)
+	return best
+
+
+func guest_block(g: String) -> String:
+	match g:
+		"juge":
+			if float(emp.evidence) <= 0.0:
+				return "Le dossier de Kane est vide."
+		"commissaire":
+			pass
+		"maire":
+			if main.civ == null:
+				return "Pas de maire."
+			if String(main.civ.relation) == "tenu":
+				return "Le maire est déjà tenu."
+		"lieutenant":
+			if ambitious_lt() == "":
+				return "Aucun lieutenant."
+	return ""
+
+
+func throw_party(guest := "") -> void:
+	if not owned or int(main.day) < party_cd or float(emp.parrain) < party_price() or host_away() != "" or (guest != "" and guest_block(guest) != ""):
 		if host_away() != "":
 			main.show_banner(host_away())
 		return
 	emp.parrain = float(emp.parrain) - party_price()
+	var gmsg := _guest_effect(guest)
 	party_cd = int(main.day) + 12
 	party_day = int(main.day)
 	receptions += 1
@@ -517,7 +592,7 @@ func throw_party() -> void:
 		main.pol.rel[r]["opinion"] = clampf(float(main.pol.rel[r]["opinion"]) + 6.0, -100.0, 100.0)
 	main.reputation = minf(1.5, float(main.reputation) + 0.03)
 	main.headline("SOIRÉE DE GALA À LA VILLA BELLAVISTA", "Des limousines jusqu'au bout de State Street, un orchestre dans la cour d'honneur et du champagne jusqu'à l'aube. On a reconnu un juge, deux échevins et la moitié du milieu de Chicago.")
-	main.show_banner("Réception ce soir à 20 h : les familles apprécient l'invitation (opinion +6).")
+	main.show_banner("Réception ce soir à 20 h : les familles apprécient l'invitation (opinion +6)." + gmsg)
 	if float(main.hour()) >= 20.0 or float(main.hour()) < 3.0:
 		_party_arrivals()
 	emp.refresh()
@@ -581,6 +656,30 @@ func _drop_guests(at: Vector3) -> void:
 		g.go(path)
 
 
+func _guest_effect(guest: String) -> String:
+	match guest:
+		"juge":
+			emp.evidence = maxf(0.0, float(emp.evidence) - 25.0)
+			return " Le juge est l'invité d'honneur : le dossier de Kane perd 25 points (%d / 100)." % int(emp.evidence)
+		"commissaire":
+			main.police_prot_until = maxi(int(main.police_prot_until), int(main.day)) + 7
+			main.heat = 0.0
+			main.refresh_police_guards()
+			return " Le commissaire est l'invité d'honneur : une semaine de protection policière offerte."
+		"maire":
+			main.civ.dossier = minf(100.0, float(main.civ.dossier) + 50.0)
+			if String(main.civ.relation) == "ennemi":
+				main.civ.relation = "neutre"
+			return " Le maire est l'invité d'honneur : les photos de la soirée valent de l'or (dossier %d %%)." % int(main.civ.dossier)
+		"lieutenant":
+			var role := ambitious_lt()
+			var l: Dictionary = main.pol.lts[role]
+			l["ambition"] = 0.0
+			l["loyaute"] = 100.0
+			return " %s a dîné en tête-à-tête avec le Parrain : il a compris le message. Ambition 0, loyauté 100." % String(l.get("nom", role))
+	return ""
+
+
 func _party_end() -> void:
 	for pn in party_nodes:
 		if is_instance_valid(pn):
@@ -602,13 +701,29 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🥂 Les réceptions", 17, GOLD))
 	c.add_child(main._wrap("Une soirée de gala : à 20 h, deux limousines noires se garent sur State Street et la limousine blanche de l'invité d'honneur entre dans la cour, un orchestre joue sur le perron, des guirlandes illuminent la cour. Toutes les familles apprécient l'invitation (opinion +6) et ta réputation monte un peu. Payée sur le compte du Parrain, une fois tous les 12 jours. Réceptions données : %d." % receptions, 12, MUTED))
-	var bp = main._btn("Donner une réception · %s" % main._usd(party_price()), func(): throw_party(), 13)
-	bp.disabled = int(main.day) < party_cd or float(emp.parrain) < party_price() or host_away() != ""
-	if host_away() != "":
-		bp.tooltip_text = host_away()
-	if int(main.day) < party_cd:
-		bp.tooltip_text = "Prochaine réception possible le jour %d." % party_cd
+	var why := host_away()
+	if why == "" and int(main.day) < party_cd:
+		why = "Prochaine réception possible le jour %d." % party_cd
+	elif why == "" and float(emp.parrain) < party_price():
+		why = "Pas assez d'argent sur le compte du Parrain."
+	if why != "":
+		c.add_child(main._lbl(why, 12, RED))
+	c.add_child(main._lbl("Choisis l'invité d'honneur (%s la soirée) :" % main._usd(party_price()), 13, CREAM))
+	var bp = main._btn("Réception mondaine, sans invité particulier", func(): throw_party(), 12)
+	bp.disabled = why != ""
 	c.add_child(bp)
+	for gk in GUESTS:
+		var g: String = gk
+		var block := guest_block(g)
+		var label := String(GUESTS[g][0])
+		if g == "lieutenant" and block == "":
+			var lt: Dictionary = main.pol.lts[ambitious_lt()]
+			label += " : %s (ambition %d)" % [String(lt.get("nom", "")), int(lt.get("ambition", 0))]
+		var gb = main._btn(label, func(): throw_party(g), 12)
+		gb.disabled = why != "" or block != ""
+		gb.tooltip_text = block if block != "" else String(GUESTS[g][1])
+		c.add_child(gb)
+		c.add_child(main._wrap("   " + String(GUESTS[g][1]), 11, MUTED))
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Les voitures de la cour (%d / %d)" % [shown.size(), SLOTS], 17, GOLD))
 	var list := choices()

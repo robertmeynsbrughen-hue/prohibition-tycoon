@@ -136,7 +136,7 @@ func buy_family_guard() -> void:
 
 func try_kidnap(r: String) -> bool:
 	# appelé lors d'une vendetta : la famille du boss peut être visée
-	if not married() or family_guard or kidnapped or randf() > 0.35:
+	if not married() or family_guard or kidnapped or randf() > 0.35 or (main.mnr != null and bool(main.mnr.owned)):
 		return false
 	kidnapped = true
 	var ransom := 2000.0 * _era()
@@ -513,6 +513,8 @@ func respect() -> int:
 		s += float(main.chr.respect_bonus())
 	if main.fet != null:
 		s += float(main.fet.respect_bonus())
+	if main.mnr != null:
+		s += float(main.mnr.respect_bonus())
 	if main.berlin != null:
 		s += float(main.berlin.respect_bonus())
 	if married():

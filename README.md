@@ -839,3 +839,7 @@ Quatre hommes de confiance, chacun payé à la journée et activé par un interr
 - **le consigliere** signe la meilleure offre de contrat de la marque dès qu'une place se libère, si les stocks suivent ;
 - **l'expéditeur** envoie automatiquement un colis depuis le hangar EU Export (seuil et destination réglables) ;
 - **le chef d'atelier** vend les voitures maquillées à Gary, ou les embarque pour l'Europe par quatre avec la concession.
+
+### Planque et villa Bellavista
+- **Planque derrière EU Export** (Les affaires → Voitures) : un hangar en tôle de 8 places. Les voitures maquillées y attendent leur export sous des bâches, gardées par un homme et un chien. Laissées à l'atelier, elles risquent chaque jour d'être repérées (2 % par voiture).
+- **Villa Bellavista** (`scripts/manoir.gd`, La famille → Villa Bellavista) : un manoir au bout de State Street, après la blanchisserie, acheté sur le compte du Parrain. Il a une grille en fer forgé, une fontaine, quatre gardes et un chien, et six voitures choisies par le joueur sont exposées dans la cour. Le Parrain part de chez lui chaque matin. Respectabilité +8, prestige +30, et plus d'enlèvement possible.

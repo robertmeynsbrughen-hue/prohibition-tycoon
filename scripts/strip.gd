@@ -49,6 +49,8 @@ var skim_on := false            # écrémage de la salle des comptes
 var ups: Array = []
 var today := 0.0
 var ev_cd := 0
+var permit := ""                # licence de jeu du comté de Clark : "" · "dossier" (instruction en cours) · "ok"
+var permit_day := 0             # fin de l'instruction officielle
 
 
 func setup(m, e) -> void:
@@ -85,6 +87,9 @@ func start_stage(dirty: bool) -> void:
 		return
 	if stage == 4 and star == "":
 		main.show_banner("Choisis d'abord la vedette de l'inauguration.")
+		return
+	if stage == 4 and permit != "ok":
+		main.show_banner("Pas d'inauguration sans licence de jeu du comté de Clark.")
 		return
 	var cost := stage_price()
 	if not _pay(cost, dirty):
@@ -173,6 +178,8 @@ func on_day() -> String:
 		today = g + dirty_part
 		_partner_check()
 		return "Mirage d'Or %s" % main._usd(today)
+	if permit == "dossier" and _day() >= permit_day:
+		_permit_verdict()
 	if not building:
 		return ""
 	if paused:
@@ -191,9 +198,71 @@ func on_day() -> String:
 			_grand_opening()
 		else:
 			main.show_banner("Mirage d'Or : « %s » est terminé. Étape suivante : %s." % [STAGES[stage - 1]["nom"], STAGES[stage]["nom"]])
+			if stage == 4 and permit != "ok":
+				_permit_dialog()
 		if main.c3d != null:
 			main.c3d.rebuild("vegas")
 	return ""
+
+
+# ------------------------------------------------------------------ la licence de jeu
+# avant l'inauguration, il faut la licence du comté de Clark : l'instruction officielle est longue et incertaine,
+# une enveloppe au maire de Las Vegas règle tout en une soirée… presque toujours.
+
+func bribe_price() -> float:
+	var p := 12000.0
+	if main.pol.has_contact("juge") or main.pol.has_contact("echevin"):
+		p *= 0.75
+	return snappedf(p, 500.0)
+
+
+func _permit_dialog() -> void:
+	if permit != "" or main.ui["dialog"].visible:
+		return
+	main._event_dialog("La licence de jeu", "Le Mirage d'Or est presque prêt, mais sans licence du comté de Clark, pas une roulette ne tournera. La commission promet d'« étudier le dossier »… dans trois semaines, et elle n'aime pas les noms qui finissent en -o.\n\nLe maire de Las Vegas, lui, dîne ce soir au Golden Nugget. Il paraît qu'il apprécie les enveloppes épaisses.", [
+		["Glisser une enveloppe au maire (%s sale, 90 %%)" % main._usd(bribe_price()), func(): bribe_mayor()],
+		["Déposer le dossier officiel (20 jours, 25 % de refus)", func(): file_permit()]])
+
+
+func file_permit() -> void:
+	if permit != "":
+		return
+	permit = "dossier"
+	permit_day = _day() + 20
+	main.show_banner("Le dossier de licence est déposé à la commission du comté de Clark : réponse dans 20 jours.")
+	emp.refresh()
+
+
+func bribe_mayor() -> void:
+	if permit == "ok":
+		return
+	var cost := bribe_price()
+	if main.dirty_cash() < cost:
+		main.show_banner("Pas assez d'argent sale pour l'enveloppe.")
+		if permit == "":
+			file_permit()
+		return
+	main.pay_dirty(cost)
+	main.book("corruption", -cost)
+	var risk := 0.1 * (0.5 if main.pol.has_contact("juge") else 1.0)
+	if randf() < risk:
+		emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
+		main.show_banner("Le maire a pris l'enveloppe… puis a eu peur d'un journaliste du Review-Journal. Licence toujours en attente, dossier fédéral +5.")
+		if permit == "":
+			file_permit()
+	else:
+		permit = "ok"
+		main.show_banner("Le maire de Las Vegas a signé la licence de jeu entre le dessert et le cigare. Le Mirage d'Or peut ouvrir.")
+	emp.refresh()
+
+
+func _permit_verdict() -> void:
+	if randf() < 0.25:
+		permit = ""
+		main.show_banner("La commission du comté de Clark refuse la licence de jeu du Mirage d'Or : « associations douteuses ». Il faut tout recommencer.")
+	else:
+		permit = "ok"
+		main.show_banner("La commission du comté de Clark accorde la licence de jeu au Mirage d'Or.")
 
 
 func _event() -> void:
@@ -390,6 +459,19 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(r0)
 	if not is_open() and not building:
 		if stage == 4:
+			# la licence de jeu
+			if permit == "ok":
+				c.add_child(main._lbl("✓ Licence de jeu du comté de Clark accordée.", 14, GREEN))
+			else:
+				c.add_child(main._lbl("🎲 Licence de jeu : " + ("dossier à l'étude, réponse le jour %d" % permit_day if permit == "dossier" else "pas encore demandée"), 14, RED))
+				var rp := HBoxContainer.new()
+				rp.add_theme_constant_override("separation", 6)
+				var bb = main._btn("Enveloppe au maire de Las Vegas · %s sale (90 %%)" % main._usd(bribe_price()), func(): bribe_mayor(), 12)
+				bb.disabled = main.dirty_cash() < bribe_price()
+				rp.add_child(bb)
+				if permit == "":
+					rp.add_child(main._btn("Déposer le dossier officiel (20 jours, 25 % de refus)", func(): file_permit(), 12))
+				c.add_child(rp)
 			c.add_child(main._lbl("Vedette de l'inauguration :", 14, GOLD))
 			var rs := HBoxContainer.new()
 			rs.add_theme_constant_override("separation", 6)
@@ -402,10 +484,10 @@ func tab(c: VBoxContainer) -> void:
 		r.add_theme_constant_override("separation", 8)
 		var cost := stage_price()
 		var b1 = main._btn("Lancer « %s » · argent propre %s" % [STAGES[stage]["nom"], main._usd(cost)], func(): start_stage(false), 13)
-		b1.disabled = main.money < cost or (stage == 4 and star == "")
+		b1.disabled = main.money < cost or (stage == 4 and (star == "" or permit != "ok"))
 		r.add_child(b1)
 		var b2 = main._btn("· argent sale %s" % main._usd(cost), func(): start_stage(true), 13)
-		b2.disabled = main.dirty_cash() < cost or (stage == 4 and star == "")
+		b2.disabled = main.dirty_cash() < cost or (stage == 4 and (star == "" or permit != "ok"))
 		r.add_child(b2)
 		c.add_child(r)
 	if is_open():
@@ -438,7 +520,7 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"stage": stage, "building": building, "stage_end": stage_end, "paused": paused, "overrun": overrun, "invested": invested, "skimmed": skimmed,
-		"partner": partner_alive, "star": star, "skim_on": skim_on, "ups": ups, "ev_cd": ev_cd}
+		"partner": partner_alive, "star": star, "skim_on": skim_on, "ups": ups, "ev_cd": ev_cd, "permit": permit, "permit_day": permit_day}
 
 
 func load_data(d: Dictionary) -> void:
@@ -457,3 +539,6 @@ func load_data(d: Dictionary) -> void:
 		if UPGRADES.has(String(u)):
 			ups.append(String(u))
 	ev_cd = int(d.get("ev_cd", 0))
+	# anciennes sauvegardes : un chantier déjà à l'inauguration (ou ouvert) garde sa licence
+	permit = String(d.get("permit", "ok" if (stage >= 4 and building) or stage >= 5 else ""))
+	permit_day = int(d.get("permit_day", 0))

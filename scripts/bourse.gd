@@ -36,6 +36,7 @@ var props := {}                 # immeuble -> prix d'achat
 var tips := {}                  # action -> {jusqu, drift}
 var pump := {}                  # action -> {jusqu, krach}
 var crashes: Array = []         # krachs déjà passés
+var alert_cd := {}              # action -> jour avant lequel on ne republie pas d'alerte
 var gains := 0.0                # plus-values réalisées
 var today := 0.0
 
@@ -134,6 +135,7 @@ func on_day() -> String:
 		h.append(price[s])
 		while h.size() > 30:
 			h.pop_front()
+	_stock_alerts()
 	today = 0.0
 	# dividendes (tous les 10 jours) et loyers (chaque jour), en argent propre déclaré
 	if _day() % 10 == 0:
@@ -147,6 +149,57 @@ func on_day() -> String:
 		if main.com != null:
 			main.com.declare(today)
 	return ("loyers et dividendes %s" % main._usd(today)) if today > 0.0 else ""
+
+
+# ------------------------------------------------------------------ alertes dans le journal
+
+## une « Une » quand une société dont on détient des actions s'envole ou s'effondre
+## (±10 % en un jour, ou ±25 % en cinq jours), au plus une fois tous les 8 jours par société
+func _stock_alerts() -> void:
+	var ups: Array = []
+	var downs: Array = []
+	for s in held:
+		if _day() < int(alert_cd.get(s, 0)):
+			continue
+		var h: Array = hist[s]
+		if h.size() < 2:
+			continue
+		var p := float(h[h.size() - 1])
+		var d1 := p / float(h[h.size() - 2]) - 1.0
+		var d5 := (p / float(h[h.size() - 6]) - 1.0) if h.size() >= 6 else 0.0
+		var ch := d1 if absf(d1) >= 0.10 else (d5 if absf(d5) >= 0.25 else 0.0)
+		if ch == 0.0:
+			continue
+		alert_cd[s] = _day() + 8
+		var n := int(held[s]["n"])
+		var line := "%s : %+d %% (%s l'action). Tes %d actions valent %s." % [STOCKS[s]["nom"], int(round(ch * 100.0)), main._usd(p), n, main._usd(p * n)]
+		if ch > 0.0:
+			ups.append(line)
+		else:
+			downs.append(line)
+	if ups.is_empty() and downs.is_empty():
+		return
+	var titre := ""
+	if downs.is_empty():
+		titre = "WALL STREET : %s S'ENVOLE" % String(STOCKS[_first(ups)]["nom"]).to_upper() if ups.size() == 1 else "WALL STREET : TES VALEURS S'ENVOLENT"
+	elif ups.is_empty():
+		titre = "WALL STREET : %s S'EFFONDRE" % String(STOCKS[_first(downs)]["nom"]).to_upper() if downs.size() == 1 else "WALL STREET : TES VALEURS S'EFFONDRENT"
+	else:
+		titre = "JOURNÉE AGITÉE À WALL STREET"
+	var txt: Array = []
+	if not ups.is_empty():
+		txt.append("En hausse : " + " ".join(ups))
+	if not downs.is_empty():
+		txt.append("En baisse : " + " ".join(downs))
+	main.headline(titre, "\n".join(txt))
+
+
+func _first(lines: Array) -> String:
+	# retrouve l'action citée en tête de la première ligne
+	for s in STOCKS:
+		if String(lines[0]).begins_with(String(STOCKS[s]["nom"])):
+			return s
+	return STOCKS.keys()[0]
 
 
 # ------------------------------------------------------------------ actions
@@ -379,7 +432,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "gains": gains}
+	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "gains": gains, "alert_cd": alert_cd}
 
 
 func load_data(d: Dictionary) -> void:
@@ -407,6 +460,11 @@ func load_data(d: Dictionary) -> void:
 				props[String(p)] = float(pp[p])
 	tips = d.get("tips", {}) if typeof(d.get("tips", {})) == TYPE_DICTIONARY else {}
 	pump = d.get("pump", {}) if typeof(d.get("pump", {})) == TYPE_DICTIONARY else {}
+	alert_cd = {}
+	var ac = d.get("alert_cd", {})
+	if typeof(ac) == TYPE_DICTIONARY:
+		for k in ac:
+			alert_cd[String(k)] = int(ac[k])
 	crashes = []
 	for cy in d.get("crashes", []):
 		crashes.append(int(cy))

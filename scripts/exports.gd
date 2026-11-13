@@ -142,6 +142,20 @@ func mission_lines() -> Array:
 	return out
 
 
+func _seize(s: Dictionary) -> void:
+	emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+	main.show_banner("La cargaison pour %s a été saisie à la frontière." % String(DESTS[s["dest"]]["nom"]).split(" (")[0])
+
+
+func _deliver(s: Dictionary) -> float:
+	var g := float(s["valeur"]) * randf_range(0.85, 1.15)
+	main.money += g
+	main.book("contrebande", g)
+	emp.dirty_income(g)
+	earned += g
+	return g
+
+
 func on_day() -> String:
 	var out: Array = []
 	for s in sends.duplicate():
@@ -150,15 +164,12 @@ func on_day() -> String:
 			var d: Dictionary = DESTS[s["dest"]]
 			var risk := float(d["risque"]) * (0.4 if bool(s["mordida"]) else 1.0)
 			if randf() < risk:
-				emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
-				main.show_banner("La cargaison pour %s a été saisie à la frontière." % String(d["nom"]).split(" (")[0])
+				if main.bribes != null:
+					main.bribes.customs("la frontière (%s)" % String(d["nom"]).split(" (")[0], float(s["valeur"]), _deliver.bind(s), _seize.bind(s))
+				else:
+					_seize(s)
 				continue
-			var g := float(s["valeur"]) * randf_range(0.85, 1.15)
-			main.money += g
-			main.book("contrebande", g)
-			emp.dirty_income(g)
-			earned += g
-			out.append("export %s" % main._usd(g))
+			out.append("export %s" % main._usd(_deliver(s)))
 	if not out.is_empty():
 		emp._show_missions()
 	return ", ".join(out)

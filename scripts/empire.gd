@@ -443,6 +443,49 @@ func _find_man(id: int) -> Dictionary:
 	return {}
 
 
+# ---- pots-de-vin : le greffier qui égare le dossier, le médecin qui ne signale rien
+func clerk_cost(m: Dictionary) -> float:
+	return main.bribes.price(bail_cost(m) / float(main.era_price_mult()) * 2.0, "procureur")
+
+
+func bribe_clerk(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty() or m["poste"] != "prison" or main.bribes == null:
+		return
+	main.bribes.attempt(clerk_cost(m), "procureur", _clerk_ok.bind(id), func(): refresh())
+
+
+func _clerk_ok(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty():
+		return
+	m["poste"] = "libre"
+	m["loyaute"] = minf(100.0, float(m["loyaute"]) + 10.0)
+	evidence = maxf(0.0, evidence - 2.0)
+	main.show_banner("Le greffier a « égaré » le dossier de %s : il sort sans casier, et les fédéraux perdent une pièce (dossier −2)." % m["nom"])
+	_show_missions()
+
+
+func doctor_cost() -> float:
+	return main.bribes.price(40.0)
+
+
+func bribe_doctor(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty() or m["poste"] != "hopital" or main.bribes == null:
+		return
+	main.bribes.attempt(doctor_cost(), "", _doctor_ok.bind(id), func(): refresh())
+
+
+func _doctor_ok(id: int) -> void:
+	var m := _find_man(id)
+	if m.is_empty():
+		return
+	m["jusqu"] = mini(int(m.get("jusqu", 0)), int(main.day) + 1)
+	main.show_banner("Un médecin discret soigne %s dans une clinique privée, sans rapport de police : il sort demain." % m["nom"])
+	_show_missions()
+
+
 func pay_bail(id: int) -> void:
 	var m := _find_man(id)
 	if m.is_empty() or m["poste"] != "prison":
@@ -4452,7 +4495,14 @@ func _tab_men(c: VBoxContainer) -> void:
 		r.add_child(fb)
 		c.add_child(r)
 		if m["poste"] == "hopital":
-			c.add_child(main._lbl("        À l'hôpital du comté jusqu'au jour %d (soins : %s par jour)." % [int(m.get("jusqu", 0)), main._usd(5.0 * float(main.era_price_mult()))], 13, Color(0.6, 0.8, 1.0)))
+			var hr := HBoxContainer.new()
+			hr.add_theme_constant_override("separation", 8)
+			hr.add_child(main._lbl("        À l'hôpital du comté jusqu'au jour %d (soins : %s par jour)." % [int(m.get("jusqu", 0)), main._usd(5.0 * float(main.era_price_mult()))], 13, Color(0.6, 0.8, 1.0)))
+			if main.bribes != null and int(m.get("jusqu", 0)) > int(main.day) + 1:
+				var db = main._btn("Médecin discret · %s sale (sortie demain)" % main._usd(doctor_cost()), func(): bribe_doctor(mid), 12)
+				db.disabled = main.dirty_cash() < doctor_cost()
+				hr.add_child(db)
+			c.add_child(hr)
 		elif m["poste"] == "prison":
 			var pr := HBoxContainer.new()
 			pr.add_theme_constant_override("separation", 8)
@@ -4465,6 +4515,11 @@ func _tab_men(c: VBoxContainer) -> void:
 			var lb2 = main._btn("Envoyer l'avocat · %s (%d %%)" % [main._usd(lw), int(lawyer_chance() * 100)], func(): send_lawyer(mid), 12)
 			lb2.disabled = main.money < lw
 			pr.add_child(lb2)
+			if main.bribes != null:
+				var ck := clerk_cost(m)
+				var gb = main._btn("Greffier · %s sale (sans casier, dossier −2)" % main._usd(ck), func(): bribe_clerk(mid), 12)
+				gb.disabled = main.dirty_cash() < ck
+				pr.add_child(gb)
 			c.add_child(pr)
 		var r3 := HBoxContainer.new()
 		r3.add_theme_constant_override("separation", 10)

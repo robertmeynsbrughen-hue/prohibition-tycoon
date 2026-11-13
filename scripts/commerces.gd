@@ -220,17 +220,31 @@ func _taxes_day() -> String:
 		if randf() < chance:
 			audits += 1
 			var fine := hidden * 3.0 + 200.0
-			main.money -= fine
-			main.book("impots", -fine)
-			emp.evidence = minf(100.0, float(emp.evidence) + 10.0)
-			main.headline("CONTRÔLE FISCAL CHEZ JOE'S", "Des inspecteurs du Trésor ont saisi les registres des commerces de State Street. Amende : %s. L'agent Kane se frotte les mains." % main._usd(fine))
-			last_tax = "Contrôle fiscal ! Amende de %s, preuves +10." % main._usd(fine)
-			txt = "contrôle fiscal −%s" % main._usd(fine)
+			if main.bribes != null:
+				main.bribes.offer("Le contrôle fiscal arrangé", "Deux inspecteurs du Trésor épluchent les registres des commerces de State Street. Le plus âgé, à six mois de la retraite, pourrait conclure que « tout est en ordre ». Sinon, l'amende sera de %s." % main._usd(fine),
+					snappedf(fine * 0.35, 5.0), "fisc", _audit_closed, _audit_fine.bind(fine), "Payer l'amende (%s, preuves +10)" % main._usd(fine), "Acheter l'inspecteur")
+				txt = "contrôle fiscal"
+			else:
+				_audit_fine(fine)
+				txt = "contrôle fiscal −%s" % main._usd(fine)
 		else:
 			last_tax = "Impôts payés : %s au lieu de %s (double comptabilité). Preuves en hausse." % [main._usd(paid), main._usd(due)]
 			txt = "impôts %s" % main._usd(paid)
 	week_income = 0.0
 	return txt
+
+
+func _audit_closed() -> void:
+	last_tax = "Contrôle fiscal classé sans suite : l'inspecteur a été « convaincu »."
+	main.show_banner("Le contrôle fiscal est classé sans suite.")
+
+
+func _audit_fine(fine: float) -> void:
+	main.money -= fine
+	main.book("impots", -fine)
+	emp.evidence = minf(100.0, float(emp.evidence) + 10.0)
+	main.headline("CONTRÔLE FISCAL CHEZ JOE'S", "Des inspecteurs du Trésor ont saisi les registres des commerces de State Street. Amende : %s. L'agent Kane se frotte les mains." % main._usd(fine))
+	last_tax = "Contrôle fiscal ! Amende de %s, preuves +10." % main._usd(fine)
 
 
 # ------------------------------------------------------------------ camions des usines (un par usine, à tour de rôle)

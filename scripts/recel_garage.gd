@@ -233,20 +233,12 @@ func on_day() -> String:
 			if main.neg != null:
 				risk *= float(main.neg.risk_mult(String(v["dest"])))
 			if randf() < risk:
-				emp.evidence = minf(100.0, float(emp.evidence) + 4.0)
-				main.show_banner("Les douaniers de %s ont relevé les vrais numéros de châssis : %d voiture(s) saisie(s)." % [DESTS[v["dest"]]["nom"], v["cars"].size()])
+				if main.bribes != null:
+					main.bribes.customs("%s" % DESTS[v["dest"]]["nom"], _voyage_value(v), _voyage_sold.bind(v), _voyage_seized.bind(v))
+				else:
+					_voyage_seized(v)
 				continue
-			var g := 0.0
-			for c in v["cars"]:
-				g += float(c["prime"]) * 2.4 * float(DESTS[v["dest"]]["mult"]) * randf_range(0.9, 1.1)
-			var e = main.eur
-			if e != null and bool(e.account):
-				e.chf = float(e.chf) + g * float(e.rate())
-				earned += g
-				main.show_banner("%d voiture(s) américaine(s) vendue(s) à %s : %s CHF versés à Zurich." % [v["cars"].size(), DESTS[v["dest"]]["nom"], e._chf(g * float(e.rate()))])
-			else:
-				_gain(g)
-				main.show_banner("%d voiture(s) américaine(s) vendue(s) à %s : +%s." % [v["cars"].size(), DESTS[v["dest"]]["nom"], main._usd(g)])
+			_voyage_sold(v)
 			out.append("voitures vendues à %s" % DESTS[v["dest"]]["nom"])
 	for im in imports.duplicate():
 		if _day() >= int(im["jour"]):
@@ -265,6 +257,44 @@ func on_day() -> String:
 		out.append("%s vendue en concession %s" % [IMPORTS[id]["nom"], main._usd(sv)])
 	refresh_visuals()
 	return ", ".join(out)
+
+
+func _chassis_ok(r: Dictionary) -> void:
+	main.show_banner("L'inspecteur a déchiré sa page de carnet. La %s reste au garage." % r["nom"])
+
+
+func _chassis_seized(r: Dictionary) -> void:
+	if not ready_cars.has(r):
+		return
+	ready_cars.erase(r)
+	sel.clear()
+	emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
+	main.show_banner("Un inspecteur de la police d'État a relevé le vrai numéro de châssis de la %s, au garage Kowalski : voiture saisie, dossier +3." % r["nom"])
+	refresh_visuals()
+
+
+func _voyage_value(v: Dictionary) -> float:
+	var g := 0.0
+	for c in v["cars"]:
+		g += float(c["prime"]) * 2.4 * float(DESTS[v["dest"]]["mult"])
+	return g
+
+
+func _voyage_seized(v: Dictionary) -> void:
+	emp.evidence = minf(100.0, float(emp.evidence) + 4.0)
+	main.show_banner("Les douaniers de %s ont relevé les vrais numéros de châssis : %d voiture(s) saisie(s)." % [DESTS[v["dest"]]["nom"], v["cars"].size()])
+
+
+func _voyage_sold(v: Dictionary) -> void:
+	var g := _voyage_value(v) * randf_range(0.9, 1.1)
+	var e = main.eur
+	if e != null and bool(e.account):
+		e.chf = float(e.chf) + g * float(e.rate())
+		earned += g
+		main.show_banner("%d voiture(s) américaine(s) vendue(s) à %s : %s CHF versés à Zurich." % [v["cars"].size(), DESTS[v["dest"]]["nom"], e._chf(g * float(e.rate()))])
+	else:
+		_gain(g)
+		main.show_banner("%d voiture(s) américaine(s) vendue(s) à %s : +%s." % [v["cars"].size(), DESTS[v["dest"]]["nom"], main._usd(g)])
 
 
 func mission_lines() -> Array:
@@ -621,10 +651,11 @@ func _atelier_risk() -> String:
 	# une voiture maquillée qui traîne à l'atelier finit par attirer l'attention
 	for r in ready_cars.duplicate():
 		if String(r.get("lieu", "atelier")) == "atelier" and randf() < ATELIER_RISK:
-			ready_cars.erase(r)
-			sel.clear()
-			emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
-			main.show_banner("Un inspecteur de la police d'État a relevé le vrai numéro de châssis de la %s, au garage Kowalski : voiture saisie, dossier +3." % r["nom"])
+			if main.bribes != null:
+				main.bribes.offer("Le numéro de châssis", "Un inspecteur de la police d'État s'attarde au garage Kowalski, devant la %s. Il a relevé le vrai numéro de châssis… et il a des enfants à nourrir." % r["nom"],
+					snappedf(maxf(60.0, float(r["prime"]) * 0.5), 5.0), "sergent", _chassis_ok.bind(r), _chassis_seized.bind(r), "Le laisser saisir la voiture (dossier +3)", "Lui faire oublier le numéro")
+				return "un inspecteur au garage"
+			_chassis_seized(r)
 			return "%s saisie au garage" % r["nom"]
 	return ""
 

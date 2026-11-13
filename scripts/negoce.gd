@@ -187,12 +187,15 @@ func on_day() -> String:
 		if _day() >= int(lr["jour"]):
 			lux_runs.erase(lr)
 			if randf() < 0.05 * (0.4 if ship else 1.0):
-				emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
-				main.show_banner("Les douaniers du port de New York ont saisi ta cargaison de luxe européen.")
+				if main.bribes != null:
+					var val := 0.0
+					for g0 in lr["goods"]:
+						val += float(LUX[g0]["vente"]) * _em() * int(lr["goods"][g0])
+					main.bribes.customs("du port de New York", val, _lux_in.bind(lr), _lux_seized)
+				else:
+					_lux_seized()
 			else:
-				for g in lr["goods"]:
-					lux[g] = int(lux.get(g, 0)) + int(lr["goods"][g])
-				main.show_banner("Parfums, champagne et scotch arrivent d'Europe : la cave de Joe's et le Salon Rouge sont servis.")
+				_lux_in(lr)
 	var lg := 0.0
 	for g2 in lux:
 		if int(lux[g2]) > 0:
@@ -720,6 +723,17 @@ func tab_pegre(c: VBoxContainer) -> void:
 
 
 # ================================================================== SAUVEGARDE
+
+func _lux_seized() -> void:
+	emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+	main.show_banner("Les douaniers du port de New York ont saisi ta cargaison de luxe européen.")
+
+
+func _lux_in(lr: Dictionary) -> void:
+	for g in lr["goods"]:
+		lux[g] = int(lux.get(g, 0)) + int(lr["goods"][g])
+	main.show_banner("Parfums, champagne et scotch arrivent d'Europe : la cave de Joe's et le Salon Rouge sont servis.")
+
 
 func save_data() -> Dictionary:
 	return {"rep": rep, "offers": offers, "contracts": contracts, "offer_cd": offer_cd, "auto_buy": auto_buy, "pay_chf": pay_chf,

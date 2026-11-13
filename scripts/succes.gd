@@ -54,6 +54,7 @@ const LIST := [
 	["taxi", "Taxi !", "Faire la réclame de Joe's sur le toit des taxis."],
 	["cinquieme", "Je refuse de répondre", "Invoquer le Cinquième Amendement devant la commission Kefauver."],
 	["exil", "L'exil doré", "Fuir en Suisse pour échapper à la commission Kefauver."],
+	["enveloppes", "Tout s'achète", "Glisser vingt enveloppes (pots-de-vin acceptés)."],
 	["proprio", "Propriétaire", "Posséder quatre immeubles."],
 	["wallstreet", "Le loup de LaSalle Street", "Réaliser 50 000 $ de plus-values."],
 	["fisc", "Le contribuable modèle", "Survivre à trois contrôles fiscaux."],
@@ -186,6 +187,7 @@ func check() -> void:
 		"taxi": "toit_taxi" in main.ads_active,
 		"cinquieme": main.chr != null and String(main.chr.kef) == "cinquieme",
 		"exil": main.chr != null and String(main.chr.kef) == "fuite",
+		"enveloppes": main.bribes != null and int(main.bribes.paid) >= 20,
 	}
 	for id in tests:
 		if bool(tests[id]):

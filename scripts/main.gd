@@ -10008,8 +10008,10 @@ func _update_ui(delta: float) -> void:
 		ui["juke_btn"].tooltip_text = "Sur la platine : " + audio.track_name() + "\nClique pour changer de disque."
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
-	ui["money"].text = _usd(money)
+	# vert : l'argent propre seul (la caisse totale moins l'argent sale), rouge : l'argent sale
+	ui["money"].text = _usd(money - dirty_cash())
 	ui["money_dirty"].text = _usd(dirty_cash())
+	ui["money"].tooltip_text = "Argent propre : achats légaux (commerces, immobilier, voitures, avocats…).\nCaisse totale (propre + sale) : %s" % _usd(money)
 	var need: int = empire.xp_need()
 	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", (("  · en prison encore %s" if empire.boss_in_prison() else "  · au lit encore %s") % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need

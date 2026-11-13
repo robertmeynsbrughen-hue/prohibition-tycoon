@@ -810,3 +810,12 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - De temps en temps, un taxi (jaune, ou vert et crème) dépose un client devant Joe's. Il y en a plus souvent le soir, avec les pourboires aux chauffeurs ou avec la nouvelle pub.
 - Nouvelle publicité « Panneaux BAR CHEZ JOE sur les taxis » (après la Prohibition) : un panneau sur le toit, des taxis plus fréquents, et leurs clients entrent à coup sûr. Elle n'ajoute pas d'autre bonus d'affluence.
 - Joe's et le Salon Rouge reprennent automatiquement des cigarettes au hangar EU Export.
+
+### Garage de la villa (Montreux) et nouvelles voitures (`scripts/villa_garage.gd`)
+- Le garage s'affiche dans l'onglet Suisse, sous la villa. Il est réservé au propriétaire de la villa, les achats se font en CHF et chaque voiture ne s'achète qu'une fois. Les voitures restent à Montreux et donnent du prestige.
+  - Le catalogue : BMW 327 Cabriolet (d'occasion, dès 1937), Mercedes 300 « Adenauer » (1951), BMW 501 (1952), Mercedes 300 SL (1954), BMW 503 (1956), BMW 507 (fin 1956).
+  - Les prix sont des valeurs d'équilibrage.
+- Sportives européennes de 1949-1952 (Ferrari 166 MM, Aston Martin DB2, Bentley R-Type Continental) : achetées en CHF en Europe, puis expédiées dans la collection de Chicago (12 jours en cargo, 3 jours avec le Clipper).
+- Nouvelles voitures américaines dans la collection de Chicago : Lincoln Continental 1941, Chrysler Town & Country 1946, Tucker 48, Cunningham C-3 (1952) et Buick Skylark (1953).
+- 13 nouveaux modèles générés par `tools/carkit/cars.py`.
+- Journal : rubrique « Salon de l'automobile », avec une photo (rendu 3D figé) et le prix de chaque nouvelle voiture mise en vente.

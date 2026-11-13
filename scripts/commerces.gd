@@ -617,7 +617,7 @@ func rebuild() -> void:
 	for lot_key in LOTS:
 		var id := String(lot_key)
 		var st := has(id)
-		var stage: int = int(main.rg.level) if id == "garage" and main.rg != null else 0
+		var stage := 0
 		var facelift: bool = id == "garage" and garage_stage != stage
 		if not facelift and built.has(id) and bool(built[id]) == st and nodes.has(id) and is_instance_valid(nodes[id]):
 			continue
@@ -656,7 +656,7 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 			_details(n, id, x, w, h, fz)
 		main._click_area(n, Vector3(x, 1.5, fz - 0.5), Vector3(w, 3.0, 1.6), func(): main.open_office("commerces"))
 		return n
-	var recel_level: int = int(main.rg.level) if id == "garage" and main.rg != null else 0
+	var recel_level := 0                  # l'atelier Kowalski a son propre bâtiment sur Maxwell Street (recel_garage.gd)
 	if id == "garage":
 		STREET_ART.garage(n, w, h, depth, recel_level, main.window_lit_mat, main.window_dark_mat)
 		main._click_area(n, Vector3(0, 1.5, -0.5), Vector3(w, 3.0, 1.6), func():

@@ -15,7 +15,7 @@ const MUTED := Color(0.66, 0.6, 0.48)
 const GREEN := Color(0.55, 0.9, 0.5)
 const RED := Color(1.0, 0.45, 0.35)
 
-const NAME := "Garage Kowalski, Archer Avenue"
+const NAME := "Garage Kowalski, Maxwell Street"
 const BRAND := "HUDSON"
 const LEVELS := [
 	{"nom": "L'atelier de maquillage", "prix": 15000.0, "places": 2, "info": "Un garage de quartier sur Archer Avenue : deux voitures volées à la fois, repeintes et replaquées en trois jours."},
@@ -50,6 +50,7 @@ var earned := 0.0
 func setup(m, e) -> void:
 	main = m
 	emp = e
+	call_deferred("refresh_visuals")
 
 
 func _day() -> int:
@@ -101,11 +102,10 @@ func upgrade() -> void:
 	if not _pay(cost):
 		return
 	level += 1
-	if main.com != null:
-		main.com.rebuild()
+	refresh_visuals()
 	main.show_banner("%s : %s." % [NAME, LEVELS[level - 1]["nom"]])
 	if concession():
-		main.headline("UNE CONCESSION %s OUVRE SUR ARCHER AVENUE" % BRAND, "Un hall vitré, des voitures neuves sous les projecteurs et un patron souriant. Les voisins se demandent d'où sortent les voitures d'occasion du fond de la cour.")
+		main.headline("UNE CONCESSION %s OUVRE SUR MAXWELL STREET" % BRAND, "Un hall vitré, des voitures neuves sous les projecteurs et un patron souriant. Les voisins se demandent d'où sortent les voitures d'occasion du fond de la cour.")
 	emp.refresh()
 
 
@@ -118,7 +118,9 @@ func take(o: Dictionary) -> bool:
 	if not can_take():
 		return false
 	shop.append({"model": String(o.get("model", "sedan")), "nom": String(o.get("nom", "voiture")), "prime": float(o.get("prime", 600.0)), "jour": _day() + MAKEUP_DAYS})
+	drive_in.append(shop[-1])
 	main.show_banner("La %s entre à l'atelier : décapage, peinture neuve, numéros de châssis limés et plaques de l'Indiana. Prête dans %d jours." % [o.get("nom", "voiture"), MAKEUP_DAYS])
+	refresh_visuals()
 	emp.refresh()
 	return true
 
@@ -152,6 +154,7 @@ func sell_local(i: int) -> void:
 	var v := float(o["prime"]) * 1.3
 	_gain(v)
 	main.show_banner("La %s, méconnaissable, part chez un revendeur de Gary : +%s." % [o["nom"], main._usd(v)])
+	refresh_visuals()
 	emp.refresh()
 
 
@@ -189,6 +192,7 @@ func ship() -> void:
 	main.show_banner("%d voiture(s) maquillée(s) embarquent à Brooklyn pour %s%s. Arrivée dans %d jours." % [cars.size(), DESTS[dest]["nom"], " dans la cale du Santa Rosalia" if ship_fee() == 0.0 else "", SEA_DAYS])
 	if emp.has_method("_show_missions"):
 		emp._show_missions()
+	refresh_visuals()
 	emp.refresh()
 
 
@@ -254,6 +258,7 @@ func on_day() -> String:
 			main.com.declare(sv)
 		earned += sv
 		out.append("%s vendue en concession %s" % [IMPORTS[id]["nom"], main._usd(sv)])
+	refresh_visuals()
 	return ", ".join(out)
 
 
@@ -268,128 +273,180 @@ func mission_lines() -> Array:
 	return out
 
 
-# ================================================================== LE DÉCOR 3D DE L'ATELIER
+# ================================================================== LE BÂTIMENT DANS LA RUE
+# Sur Maxwell Street, côté ouest, au sud de State Street (en face du hangar EU Export) :
+# l'atelier vu par sa verrière, les voitures en apprêt sous le papier de masquage, le peintre au pistolet,
+# la cabine de peinture et le pont élévateur (niveau 2), puis le hall d'exposition Hudson (niveau 3).
 
-func _scene(c: VBoxContainer) -> void:
-	var svc := SubViewportContainer.new()
-	svc.custom_minimum_size = Vector2(700, 300)
-	svc.stretch = true
-	c.add_child(svc)
-	var vp := SubViewport.new()
-	vp.own_world_3d = true
-	vp.size = Vector2i(700, 300)
-	vp.msaa_3d = Viewport.MSAA_4X
-	svc.add_child(vp)
-	var env := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.06, 0.05, 0.05)
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.45, 0.42, 0.38)
-	e.ambient_light_energy = 0.55
-	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.environment = e
-	vp.add_child(env)
-	var g := Node3D.new()
-	vp.add_child(g)
+const POS := Vector3(-27.0, 0, 27.0)
+const BAYS := [-4.8, -1.6, 1.6, 4.8]
+var node: Node3D
+var drive_in: Array = []            # voitures qui viennent d'entrer : elles arrivent par Maxwell Street
+
+
+func refresh_visuals() -> void:
+	if main.level0 == null:
+		return
+	if node != null and is_instance_valid(node):
+		node.queue_free()
+	node = Node3D.new()
+	node.position = POS
+	main.level0.add_child(node)
+	var brick := P.tmat(Color(0.47, 0.27, 0.2), "brique", 2.0)
+	var dark := P.mat(Color(0.12, 0.1, 0.09), 0.8)
 	var conc := P.mat(Color(0.42, 0.41, 0.39), 0.95)
-	var brick := P.tmat(Color(0.5, 0.27, 0.2), "brique", 2.0)
 	var wood := P.mat(Color(0.4, 0.27, 0.15), 0.8)
 	var steel := P.metal(Color(0.45, 0.47, 0.5), 0.4)
-	# sol en béton taché d'huile, murs de briques, poutres de charpente
-	P.box(g, Vector3(14, 0.1, 9), Vector3(0, -0.05, 0), conc)
-	for i in 7:
-		var st := P.cyl(g, randf_range(0.25, 0.6), 0.01, Vector3(randf_range(-5, 5), 0.005, randf_range(-3, 3)), P.mat(Color(0.12, 0.11, 0.1, 0.8), 0.2))
-		st.scale = Vector3(1.0, 1.0, randf_range(0.5, 1.0))
-	P.box(g, Vector3(14, 4.2, 0.3), Vector3(0, 2.1, -4.5), brick)
-	P.box(g, Vector3(0.3, 4.2, 9), Vector3(-7, 2.1, 0), brick)
-	for bx in [-4.5, -1.5, 1.5, 4.5]:
-		P.box(g, Vector3(0.25, 0.3, 9), Vector3(bx, 4.1, 0), wood)
-	# établi, panneau d'outils, pneus empilés, bidons d'huile
-	P.box(g, Vector3(3.0, 0.1, 0.8), Vector3(-4.5, 0.95, -3.9), wood)
-	for lx in [-5.9, -3.1]:
-		P.box(g, Vector3(0.1, 0.95, 0.7), Vector3(lx, 0.47, -3.9), wood)
-	P.box(g, Vector3(3.0, 1.2, 0.05), Vector3(-4.5, 2.0, -4.32), P.mat(Color(0.55, 0.45, 0.3), 0.9))
-	for k in 9:
-		var tool := P.box(g, Vector3(0.05, randf_range(0.25, 0.5), 0.04), Vector3(-5.7 + k * 0.3, 2.0 + randf_range(-0.2, 0.2), -4.28), steel)
-		tool.rotation.z = randf_range(-0.4, 0.4)
+	# murs : façade (x = +5) tournée vers Maxwell Street, avec la grande porte roulante
+	P.box(node, Vector3(10.0, 0.1, 14.0), Vector3(0, 0.05, 0), conc)
+	P.box(node, Vector3(10.0, 5.0, 0.4), Vector3(0, 2.5, -7.0), brick)
+	P.box(node, Vector3(10.0, 5.0, 0.4), Vector3(0, 2.5, 7.0), brick)
+	P.box(node, Vector3(0.4, 5.0, 14.4), Vector3(-5.0, 2.5, 0), brick)
+	if level == 0:
+		# à vendre : façade murée de planches
+		P.box(node, Vector3(0.4, 5.0, 14.4), Vector3(5.0, 2.5, 0), brick)
+		for i in 4:
+			var pl := P.box(node, Vector3(0.06, 0.3, 6.5), Vector3(5.25, 0.8 + i * 0.55, 0), wood)
+			pl.rotation.x = 0.05 if i % 2 == 0 else -0.04
+		P.box(node, Vector3(0.06, 1.0, 3.2), Vector3(5.3, 3.6, 0), P.mat(Color(0.88, 0.84, 0.72), 0.9))
+		var fs := P.label(node, "À VENDRE\nGARAGE · %s" % main._usd(float(LEVELS[0]["prix"]) * _era()), Vector3(5.36, 3.6, 0), 30, Color(0.55, 0.12, 0.08))
+		fs.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		fs.rotation.y = PI / 2.0
+		fs.outline_size = 0
+		P.box(node, Vector3(10.4, 0.25, 14.4), Vector3(0, 5.1, 0), dark)
+		main._click_area(node, Vector3(5.2, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
+		return
+	P.box(node, Vector3(0.4, 5.0, 3.6), Vector3(5.0, 2.5, -5.4), brick)
+	P.box(node, Vector3(0.4, 5.0, 3.6), Vector3(5.0, 2.5, 5.4), brick)
+	P.box(node, Vector3(0.4, 1.4, 7.2), Vector3(5.0, 4.3, 0), brick)
+	P.box(node, Vector3(0.25, 0.7, 7.0), Vector3(5.05, 3.4, 0), P.metal(Color(0.38, 0.4, 0.42), 0.45))   # rideau roulant relevé
+	# bureau vitré du patron, dans le coin
+	P.box(node, Vector3(0.06, 1.4, 1.6), Vector3(5.22, 1.9, -5.4), main.window_lit_mat)
+	# verrière : on voit l'atelier d'en haut, comme le hangar d'en face
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.7, 0.8, 0.9, 0.12)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(node, Vector3(10.4, 0.1, 14.4), Vector3(0, 5.05, 0), glass)
+	for i in 5:
+		P.box(node, Vector3(10.4, 0.15, 0.15), Vector3(0, 5.1, -6.0 + i * 3.0), dark)
+	# l'enseigne au-dessus de la porte
+	var dealer := concession()
+	P.box(node, Vector3(0.15, 0.9, 7.6), Vector3(5.3, 4.45, 0), P.mat(Color(0.1, 0.17, 0.19) if dealer else Color(0.22, 0.12, 0.08), 0.6))
+	var sg := P.label(node, "GARAGE KOWALSKI" + (" · " + BRAND if dealer else ""), Vector3(5.4, 4.55, 0), 46, Color(1.0, 0.84, 0.55))
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg.rotation.y = PI / 2.0
+	var sg2 := P.label(node, "CARROSSERIE · PEINTURE · RÉPARATIONS", Vector3(5.4, 4.15, 0), 22, Color(0.85, 0.82, 0.75))
+	sg2.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg2.rotation.y = PI / 2.0
+	P.light(node, Vector3(6.0, 4.8, 0), 6.0, Color(1.0, 0.85, 0.6), 1.0)
+	# l'intérieur : établi et panneau d'outils, pneus, bidons, plaques de l'Indiana, lampes
+	P.box(node, Vector3(0.8, 0.1, 3.0), Vector3(-4.3, 0.95, 0), wood)
+	P.box(node, Vector3(0.05, 1.2, 3.0), Vector3(-4.75, 2.0, 0), P.mat(Color(0.55, 0.45, 0.3), 0.9))
+	for k in 8:
+		var tool := P.box(node, Vector3(0.04, 0.3 + (k % 3) * 0.08, 0.05), Vector3(-4.7, 2.0, -1.2 + k * 0.33), steel)
+		tool.rotation.x = (k % 3 - 1) * 0.3
 	for k2 in 4:
-		var tire := P.cyl(g, 0.36, 0.2, Vector3(-6.3, 0.1 + k2 * 0.21, -1.5), P.mat(Color(0.04, 0.04, 0.04), 0.9))
-		tire.rotation.x = 0.0
-	for k3 in 3:
-		P.cyl(g, 0.22, 0.6, Vector3(-6.2 + k3 * 0.5, 0.3, 2.8), P.mat([Color(0.6, 0.12, 0.08), Color(0.15, 0.3, 0.55), Color(0.65, 0.55, 0.12)][k3], 0.6))
-	# les plaques d'immatriculation de l'Indiana, en pile sur l'établi
-	for k4 in 4:
-		P.box(g, Vector3(0.3, 0.02, 0.15), Vector3(-4.0 + k4 * 0.05, 1.01 + k4 * 0.02, -3.8), P.mat(Color(0.85, 0.75, 0.2), 0.5))
-	# lampes suspendues
-	for lx2 in [-3.5, 0.5, 4.0]:
-		P.cyl(g, 0.02, 1.0, Vector3(lx2, 3.5, 0.2), steel)
-		P.cyl(g, 0.35, 0.2, Vector3(lx2, 2.95, 0.2), P.mat(Color(0.2, 0.3, 0.22), 0.5), 0.08)
-		P.sphere(g, 0.1, Vector3(lx2, 2.85, 0.2), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
-		P.light(g, Vector3(lx2, 2.6, 0.2), 7.0, Color(1.0, 0.85, 0.6), 1.6)
-	# la cabine de peinture et le pont élévateur
+		P.box(node, Vector3(0.15, 0.02, 0.3), Vector3(-4.2 + k2 * 0.02, 1.01 + k2 * 0.02, 0.8), P.mat(Color(0.85, 0.75, 0.2), 0.5))
+	for k3 in 4:
+		P.cyl(node, 0.36, 0.2, Vector3(-4.3, 0.1 + k3 * 0.21, 5.9), P.mat(Color(0.04, 0.04, 0.04), 0.9))
+	for k4 in 3:
+		P.cyl(node, 0.22, 0.6, Vector3(-4.3 + k4 * 0.5, 0.3, -6.3), P.mat([Color(0.6, 0.12, 0.08), Color(0.15, 0.3, 0.55), Color(0.65, 0.55, 0.12)][k4], 0.6))
+	for lz in [-4.0, 0.0, 4.0]:
+		P.sphere(node, 0.1, Vector3(0.5, 4.3, lz), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+		P.light(node, Vector3(0.5, 4.0, lz), 7.0, Color(1.0, 0.85, 0.6), 1.2)
+	# niveau 2 : pont élévateur (première travée) et cabine de peinture (dernière travée)
 	if level >= 2:
-		var booth := P.mat(Color(0.85, 0.85, 0.8, 0.25), 0.3)
+		for px in [-1.2, 2.4]:
+			for pz in [BAYS[0] - 1.1, BAYS[0] + 1.1]:
+				P.box(node, Vector3(0.15, 1.3, 0.15), Vector3(px, 0.65, pz), P.mat(Color(0.75, 0.55, 0.1), 0.5))
+		var booth := P.mat(Color(0.85, 0.85, 0.8, 0.22), 0.3)
 		booth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		P.box(g, Vector3(0.05, 2.6, 3.0), Vector3(1.6, 1.3, -2.6), booth)
-		P.box(g, Vector3(3.2, 2.6, 0.05), Vector3(3.2, 1.3, -1.1), booth)
-		P.box(g, Vector3(3.2, 0.1, 3.0), Vector3(3.2, 2.6, -2.6), steel)
-		P.cyl(g, 0.4, 0.15, Vector3(3.2, 2.7, -3.0), steel)
-		for px in [-1.6, -0.2]:
-			for pz in [1.3, 2.7]:
-				P.box(g, Vector3(0.15, 1.1, 0.15), Vector3(px, 0.55, pz), P.mat(Color(0.75, 0.55, 0.1), 0.5))
-	# le hall d'exposition de la concession, à droite derrière une vitrine
-	if concession():
-		var glass := P.mat(Color(0.6, 0.75, 0.85, 0.2), 0.05)
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		P.box(g, Vector3(0.05, 3.2, 5.0), Vector3(5.6, 1.6, 1.5), glass)
-		P.box(g, Vector3(2.8, 0.06, 5.0), Vector3(6.6, 0.03, 1.5), P.mat(Color(0.85, 0.85, 0.82), 0.15))
-		var sign := Label3D.new()
-		sign.text = BRAND + "\nCONCESSIONNAIRE"
-		sign.font_size = 64
-		sign.pixel_size = 0.006
-		sign.modulate = Color(2.4, 0.5, 0.4)
-		sign.position = Vector3(3.5, 3.6, -4.3)
-		g.add_child(sign)
-		P.glb_car("hudson51", g, Vector3(6.6, 0, 1.5), -0.6, Color(0.1, 0.3, 0.45), Color(0.85, 0.82, 0.72))
-		P.light(g, Vector3(6.6, 3.0, 1.5), 6.0, Color(1.0, 0.95, 0.85), 2.0)
-	else:
-		var sign2 := Label3D.new()
-		sign2.text = "GARAGE · RÉPARATIONS"
-		sign2.font_size = 56
-		sign2.pixel_size = 0.006
-		sign2.modulate = Color(1.0, 0.85, 0.45)
-		sign2.position = Vector3(0, 3.6, -4.3)
-		g.add_child(sign2)
-	# les voitures en maquillage : apprêt gris, papier de masquage sur les vitres, sans plaques
-	var spots := [Vector3(-3.3, 0, 0.6), Vector3(-0.9, 0, 2.0), Vector3(3.2, 0, -2.6), Vector3(0.9, 0, -1.6)]
+		for bz in [BAYS[3] - 1.45, 6.75]:
+			P.box(node, Vector3(5.6, 3.0, 0.05), Vector3(0.6, 1.5, bz), booth)
+		P.box(node, Vector3(5.6, 0.1, 2.9), Vector3(0.6, 3.0, BAYS[3]), steel)
+		P.cyl(node, 0.4, 0.5, Vector3(0.6, 5.3, BAYS[3]), steel)
+	# les voitures : en apprêt gris et papier de masquage pendant le maquillage, puis repeintes
+	var cols := [Color(0.08, 0.1, 0.18), Color(0.4, 0.08, 0.06), Color(0.1, 0.25, 0.15), Color(0.85, 0.82, 0.72)]
 	var n := 0
+	var painter_bay := -1
 	for s in shop:
-		if n >= spots.size():
+		if n >= BAYS.size():
 			break
-		var car = P.glb_car(String(s["model"]), g, spots[n], 0.3 - n * 0.2, Color(0.55, 0.56, 0.55), P.NO_COL2)
+		var lift := level >= 2 and n == 0
+		var car = P.glb_car(String(s["model"]), node, Vector3(0.6, 1.0 if lift else 0.0, BAYS[n]), 0.0, Color(0.55, 0.56, 0.55), P.NO_COL2)
 		if car != null:
-			var paper := P.box(car, Vector3(1.4, 0.35, 1.5), Vector3(-0.3, 1.35, 0), P.mat(Color(0.9, 0.86, 0.72), 0.95))
-			paper.scale = Vector3(1.0, 1.0, 1.0)
+			P.box(car, Vector3(1.4, 0.35, 1.5), Vector3(-0.3, 1.35, 0), P.mat(Color(0.9, 0.86, 0.72), 0.95))
+			_maybe_drive_in(car, s)
+		if painter_bay < 0 and not lift:
+			painter_bay = n
 		n += 1
-	for r in ready_cars:
-		if n >= spots.size():
+	for i in ready_cars.size():
+		if n >= BAYS.size():
 			break
-		P.glb_car(String(r["model"]), g, spots[n], 0.3 - n * 0.2, [Color(0.08, 0.1, 0.18), Color(0.4, 0.08, 0.06), Color(0.1, 0.25, 0.15), Color(0.85, 0.82, 0.72)][n % 4], P.NO_COL2)
+		var r: Dictionary = ready_cars[i]
+		P.glb_car(String(r["model"]), node, Vector3(0.6, 0.0, BAYS[n]), 0.0, cols[i % cols.size()], P.NO_COL2)
 		n += 1
-	# le peintre au pistolet
-	if not shop.is_empty():
-		var painter = PERSON.new()
-		g.add_child(painter)
-		painter.setup(main, "passant", Color(0.75, 0.72, 0.62), Color(0.2, 0.2, 0.2), "cap")
-		painter.position = spots[0] + Vector3(1.4, 0, 1.1)
-		painter.rotation.y = -2.2
-		painter.set_process(false)
-	var cam := Camera3D.new()
-	cam.fov = 42.0
-	cam.position = Vector3(5.5, 5.2, 8.5)
-	vp.add_child(cam)
-	cam.look_at(Vector3(-0.5, 0.6, -0.5), Vector3.UP)
+	# le peintre au pistolet, dans un nuage de peinture
+	if painter_bay >= 0:
+		var pt = PERSON.new()
+		node.add_child(pt)
+		pt.setup(main, "passant", Color(0.78, 0.75, 0.66), Color(0.25, 0.25, 0.25), "cap")
+		pt.position = Vector3(-2.3, 0, BAYS[painter_bay] + 0.4)
+		pt.rotation.y = PI / 2.0
+		pt.state = "idle"
+		var mist := P.mat(Color(0.75, 0.75, 0.78, 0.25), 0.9)
+		mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		var cloud := P.sphere(node, 0.6, Vector3(-1.3, 1.2, BAYS[painter_bay] + 0.3), mist)
+		var tw := cloud.create_tween().set_loops()
+		tw.tween_property(cloud, "scale", Vector3(1.3, 1.1, 1.3), 1.2)
+		tw.tween_property(cloud, "scale", Vector3(0.8, 0.8, 0.8), 1.2)
+	# un mécanicien devant la porte
+	var mech = PERSON.new()
+	node.add_child(mech)
+	mech.setup(main, "passant", Color(0.2, 0.25, 0.4), Color(0.2, 0.25, 0.4), "cap")
+	mech.position = Vector3(5.8, 0, 2.6)
+	mech.rotation.y = PI / 2.0
+	mech.state = "idle"
+	# niveau 3 : le hall d'exposition vitré, accolé au sud, avec une Hudson neuve sous les projecteurs
+	if dealer:
+		var hall := Node3D.new()
+		hall.position = Vector3(0, 0, 11.0)
+		node.add_child(hall)
+		var gl := StandardMaterial3D.new()
+		gl.albedo_color = Color(0.6, 0.75, 0.85, 0.18)
+		gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		P.box(hall, Vector3(10.0, 0.08, 7.6), Vector3(0, 0.04, 0), P.mat(Color(0.85, 0.85, 0.82), 0.15))
+		P.box(hall, Vector3(0.08, 3.6, 7.6), Vector3(5.0, 1.8, 0), gl)
+		P.box(hall, Vector3(10.0, 3.6, 0.08), Vector3(0, 1.8, 3.8), gl)
+		P.box(hall, Vector3(0.4, 3.6, 7.6), Vector3(-5.0, 1.8, 0), brick)
+		P.box(hall, Vector3(10.4, 0.3, 8.0), Vector3(0, 3.7, 0), P.metal(Color(0.7, 0.72, 0.7), 0.3))
+		for fx in [5.0, 0.0, -5.0]:
+			P.box(hall, Vector3(0.12, 3.6, 0.12), Vector3(fx, 1.8, 3.8), P.metal(Color(0.75, 0.76, 0.72), 0.3))
+		var ns := P.label(hall, BRAND + "\nCONCESSIONNAIRE", Vector3(5.2, 4.4, 0), 56, Color(2.4, 0.5, 0.4))
+		ns.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		ns.rotation.y = PI / 2.0
+		P.glb_car("hudson51", hall, Vector3(0.5, 0.08, -1.2), -0.5, Color(0.1, 0.3, 0.45), Color(0.85, 0.82, 0.72))
+		var show := showroom.size()
+		if show > 0:
+			var im: Dictionary = IMPORTS.get(String(showroom[0]), {})
+			if not im.is_empty():
+				P.glb_car(String(im["model"]), hall, Vector3(-1.5, 0.08, 1.8), 0.4, im["col"], P.NO_COL2)
+		P.light(hall, Vector3(0.5, 3.2, 0), 8.0, Color(1.0, 0.95, 0.85), 1.8)
+	main._click_area(node, Vector3(5.2, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
+
+
+func _maybe_drive_in(car: Node3D, s: Dictionary) -> void:
+	# une voiture qui vient d'être volée arrive par Maxwell Street, tourne et entre dans l'atelier
+	if not drive_in.has(s):
+		return
+	drive_in.erase(s)
+	var target: Vector3 = car.position
+	car.position = Vector3(10.5, 0, -14.0)
+	car.rotation.y = -PI / 2.0                     # descend Maxwell Street depuis State Street
+	var tw := car.create_tween()
+	tw.tween_property(car, "position", Vector3(10.5, 0, target.z), 2.5)
+	tw.tween_property(car, "rotation:y", 0.0, 0.6)  # se met face à la rue…
+	tw.tween_property(car, "position", target, 2.0).set_ease(Tween.EASE_OUT)   # … et entre en marche arrière
 
 
 # ================================================================== L'ONGLET
@@ -414,7 +471,6 @@ func tab(c: VBoxContainer) -> void:
 	if level == 0:
 		return
 	c.add_child(main._lbl("Niveau : %s · %d place(s) à l'atelier" % [LEVELS[level - 1]["nom"], places()], 14, GREEN))
-	_scene(c)
 	# entrées à l'atelier
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("À l'atelier (%d / %d)" % [shop.size(), places()], 16, GOLD))
@@ -542,3 +598,4 @@ func load_data(d: Dictionary) -> void:
 	for sr in d.get("showroom", []):
 		if IMPORTS.has(String(sr)):
 			showroom.append(String(sr))
+	refresh_visuals()

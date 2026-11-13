@@ -549,7 +549,7 @@ func _launder_row(box: VBoxContainer, id: String) -> void:
 	sb.value = float(fl_amount.get(id, 0.0))
 	sb.prefix = "$"
 	sb.custom_minimum_size = Vector2(130, 0)
-	sb.value_changed.connect(set_launder.bind(id))
+	sb.value_changed.connect(func(v: float): set_launder(id, v))     # (bind ajoutait l'id APRÈS la valeur : rien n'était enregistré)
 	r.add_child(sb)
 	r.add_child(main._lbl("(max %s · frais 12 %% · au maximum, un peu de preuves pour Kane)" % main._usd(factory_launder_cap(id)), 12, MUTED))
 

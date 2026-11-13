@@ -323,7 +323,32 @@ func _build_sg() -> void:
 	for x2 in _xs([-15.0, -11.0, -7.0, -3.0, 2.0, 6.5, 11.0, 15.0]):
 		_stall(x2, STALLS[i % STALLS.size()], i)
 		i += 1
-	P.label(layer, "FESTA DI SAN GENNARO", Vector3(1.0, 6.3, 5.5), 60, Color(1.0, 0.85, 0.4))
+	_banner(6.0, "FESTA DI SAN GENNARO")
+
+
+# une banderole de toile tendue en travers de la rue, sous la guirlande d'une arche, aux couleurs de l'Italie
+func _banner(x: float, txt: String) -> void:
+	var cloth := P.mat(Color(0.95, 0.92, 0.84), 0.9)
+	P.box(layer, Vector3(0.04, 0.72, 4.8), Vector3(x, 4.25, 5.5), cloth)
+	for s in 3:
+		var c: Color = [Color(0.1, 0.5, 0.2), Color(0.95, 0.94, 0.9), Color(0.75, 0.12, 0.12)][s]
+		P.box(layer, Vector3(0.05, 0.08, 1.6), Vector3(x, 4.65, 3.9 + s * 1.6), P.mat(c, 0.9))
+		P.box(layer, Vector3(0.05, 0.08, 1.6), Vector3(x, 3.85, 3.9 + s * 1.6), P.mat(c, 0.9))
+	# les cordes qui la relient aux poteaux de l'arche
+	var rope := P.mat(Color(0.3, 0.25, 0.2), 0.9)
+	for z in [1.95, 9.05]:
+		var r := P.box(layer, Vector3(0.02, 0.02, 1.2), Vector3(x, 4.5, z + (0.6 if z < 5.0 else -0.6)), rope)
+		r.rotation.x = 0.35 if z < 5.0 else -0.35
+	for side in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = txt
+		l.font_size = 52
+		l.pixel_size = 0.006
+		l.outline_size = 0
+		l.modulate = Color(0.55, 0.08, 0.06)
+		l.position = Vector3(x + 0.025 * side, 4.25, 5.5)
+		l.rotation.y = PI / 2.0 if side > 0.0 else -PI / 2.0
+		layer.add_child(l)
 
 
 func _stall(x: float, nm: String, i: int) -> void:

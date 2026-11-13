@@ -2811,11 +2811,25 @@ func _remove(p) -> void:
 
 # ================================================================== VÉHICULES, LIVRAISONS, NAVETTE
 
+func civilian_traffic_color() -> Color:
+	var palette: Array[Color] = [
+		Color(0.06, 0.06, 0.07), Color(0.26, 0.08, 0.06),
+		Color(0.10, 0.20, 0.12), Color(0.10, 0.13, 0.24),
+		Color(0.38, 0.30, 0.21), Color(0.26, 0.28, 0.27),
+	]
+	if _after(1950, 1, 1):
+		palette.append_array([
+			Color(0.58, 0.13, 0.10), Color(0.14, 0.42, 0.48),
+			Color(0.87, 0.82, 0.68), Color(0.26, 0.34, 0.57),
+			Color(0.47, 0.58, 0.40),
+		])
+	return palette.pick_random()
+
+
 func _spawn_car() -> void:
 	if street_closed and randf() < 0.75:
 		return                                        # rue fermée : presque plus personne ne passe
 	var dir := 1.0 if randf() < 0.5 else -1.0
-	var cols := [Color(0.06, 0.06, 0.06), Color(0.06, 0.06, 0.06), Color(0.3, 0.08, 0.06), Color(0.1, 0.2, 0.12), Color(0.1, 0.12, 0.25), Color(0.4, 0.35, 0.25)]
 	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
 	var r := randf()
 	var axis := "x"
@@ -2830,20 +2844,17 @@ func _spawn_car() -> void:
 		pos = Vector3(D.CROSS_X + (-1.5 if dir > 0.0 else 1.5), 0, -56.0 if dir > 0.0 else 46.0)
 		rot = -PI / 2.0 if dir > 0.0 else PI / 2.0
 	var c: Node3D
-	var rc: Color = cols[randi() % cols.size()]
+	var rc: Color = civilian_traffic_color()
 	if randf() < 0.2:
-		c = P.truck(level0, pos, rot, randf() < 0.5)
+		c = P.truck(level0, pos, rot, randf() < 0.5, rc)
 	else:
 		# les modèles suivent l'époque : les nouveautés arrivent, les vieilles voitures disparaissent peu à peu
-		if _after(1950, 1, 1):
-			rc = [Color(0.06, 0.06, 0.06), Color(0.55, 0.12, 0.1), Color(0.1, 0.35, 0.45), Color(0.85, 0.82, 0.7), Color(0.2, 0.3, 0.55), Color(0.4, 0.55, 0.4)][randi() % 6]
 		c = street_car(street_model(), level0, pos, rot, rc)
 	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
 	if randf() < 0.05 and view_level == 0:
 		play_sfx("horn", -12.0)
 	elif randf() < 0.35 and view_level == 0:
 		play_sfx("engine", -14.0)
-
 
 func _spawn_mp_patrol() -> void:
 	# deux MP en casque blanc entrent, font le tour de la salle à la recherche de permissionnaires en retard, et repartent

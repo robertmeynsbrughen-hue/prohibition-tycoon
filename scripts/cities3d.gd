@@ -521,21 +521,34 @@ func _newyork(g: Node3D, x0: float) -> void:
 
 
 func _traffic(g: Node3D, x0: float, c: String) -> void:
-	var cols := [Color(0.05, 0.05, 0.06), Color(0.25, 0.08, 0.06), Color(0.1, 0.18, 0.12), Color(0.85, 0.7, 0.1)]
 	for i in 4:
 		var dir := 1.0 if i % 2 == 0 else -1.0
 		var z := 4.3 if dir > 0.0 else 6.8
-		var col: Color = cols[i % cols.size()]
-		if c == "newyork" and i == 3:
-			col = Color(0.95, 0.75, 0.1)          # un taxi jaune
-		# les voitures suivent l'époque (mêmes modèles que dans la rue de Joe's)
-		if main._after(1950, 1, 1) and not (c == "newyork" and i == 3):
-			col = [Color(0.85, 0.3, 0.35), Color(0.3, 0.75, 0.7), Color(0.95, 0.85, 0.5), Color(0.4, 0.55, 0.85)][i % 4]
-		var car: Node3D = main.street_car(main.street_model(), g, Vector3(x0 - 55.0 * dir, 0, z), 0.0 if dir > 0.0 else PI, col)
-		var tw := car.create_tween().set_loops()
+		var slot := Node3D.new()
+		slot.position = Vector3(x0 - 55.0 * dir, 0, z)
+		g.add_child(slot)
+		var taxi := c == "newyork" and i == 3
+		_spawn_traffic_vehicle(slot, dir, taxi)
+		var tw := slot.create_tween().set_loops()
 		tw.tween_interval(i * 3.5)
-		tw.tween_property(car, "position:x", x0 + 55.0 * dir, randf_range(10.0, 15.0))
-		tw.tween_callback(func(): car.position.x = x0 - 55.0 * dir)
+		tw.tween_property(slot, "position:x", x0 + 55.0 * dir, randf_range(10.0, 15.0))
+		tw.tween_callback(func():
+			slot.get_child(0).queue_free()
+			slot.position.x = x0 - 55.0 * dir
+			_spawn_traffic_vehicle(slot, dir, taxi)
+		)
+
+
+func _spawn_traffic_vehicle(slot: Node3D, dir: float, taxi: bool) -> void:
+	var rot := 0.0 if dir > 0.0 else PI
+	var color: Color = main.civilian_traffic_color()
+	if taxi:
+		var yellow := Color(0.95, 0.75, 0.10)
+		P.taxi(slot, Vector3.ZERO, rot, yellow, yellow, false)
+	elif randf() < 0.20:
+		P.truck(slot, Vector3.ZERO, rot, randf() < 0.5, color)
+	else:
+		main.street_car(main.street_model(), slot, Vector3.ZERO, rot, color)
 
 
 # ================================================================== NOUVELLES VILLES

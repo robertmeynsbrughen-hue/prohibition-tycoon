@@ -1,5 +1,4 @@
 import sys, math, numpy as np
-sys.path.insert(0, '/tmp/carkit')
 from kit import *
 
 def glass_cabin(xb, xf, pillars, roof_mat="Carrosserie"):
@@ -509,9 +508,16 @@ def mercedes_grille(B, x, yb, yt, w, star_y):
     """Calandre Mercedes haute, cadre chrome, barreaux verticaux et étoile sur le capot."""
     grille_rect(B, x, yb, yt, w, 9)
     box(B, "Chrome", (x + 0.02, yt + 0.05, 0), (0.08, 0.06, 2 * w + 0.08))
-    cyl(B, "Chrome", (x - 0.05, star_y, 0), 0.05, 0.015, "x", 12)
+    for a in range(12):
+        t, u = a * math.tau / 12, (a + 1) * math.tau / 12
+        def rim(angle, radius):
+            return (x + 0.01, star_y + radius * math.sin(angle), radius * math.cos(angle))
+        B.quad("Chrome", rim(t, 0.05), rim(u, 0.05), rim(u, 0.042), rim(t, 0.042))
     for a in range(3):
-        box(B, "Chrome", (x - 0.05, star_y + 0.04, 0), (0.01, 0.1, 0.012), rz=0.0)
+        angle = math.pi / 2 + a * 2 * math.pi / 3
+        tip = (x + 0.01, star_y + 0.049 * math.sin(angle), 0.049 * math.cos(angle))
+        B.tri("Chrome", (x + 0.01, star_y - 0.006, -0.006), tip,
+              (x + 0.01, star_y + 0.006, 0.006))
 
 def bmw327():
     # cabriolet BMW 327 (1937-1941) : long capot, haricots verticaux, bicolore, capote repliée, roues arrière carénées
@@ -680,9 +686,19 @@ CARS = {
     "rollscloud": (rollscloud, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.5, 0.48, 0.45]}),
 }
 if __name__ == "__main__":
-    import os
-    os.makedirs('/tmp/carkit/out', exist_ok=True)
-    for k in (sys.argv[1:] or CARS):
-        fn, ov = CARS[k]
-        export_glb('/tmp/carkit/out/%s.glb' % k, fn(), ov)
-        print('ok', k, end='; ')
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description="Generate the Godot vehicle GLBs.")
+    parser.add_argument("--output", type=Path,
+                        default=Path(__file__).resolve().parents[2] / "assets/models/cars")
+    parser.add_argument("models", nargs="*", metavar="MODEL")
+    args = parser.parse_args()
+    unknown = set(args.models) - CARS.keys()
+    if unknown:
+        parser.error("Unknown models: " + ", ".join(sorted(unknown)))
+    args.output.mkdir(parents=True, exist_ok=True)
+    for name in args.models or CARS:
+        build, materials = CARS[name]
+        export_glb(args.output / (name + ".glb"), build(), materials)
+        print(name)

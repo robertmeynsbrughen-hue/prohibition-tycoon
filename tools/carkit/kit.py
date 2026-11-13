@@ -184,7 +184,22 @@ def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chro
     """Roue séparée (nœud pivot au moyeu) : pneu, jante, rayons ou enjoliveur."""
     w = Part(name, (xc, r, zc))
     side = 1 if zc > 0 else -1
-    cyl(w, "Caoutchouc", (0, 0, 0), r, width, "z", n)
+    # A faceted shoulder breaks the silhouette at each sidewall.
+    shoulder = width * 0.18
+    rings = [(r * 0.89, -width / 2), (r, -width / 2 + shoulder),
+             (r, width / 2 - shoulder), (r * 0.89, width / 2)]
+    profiles = [[(radius * math.cos(2 * math.pi * i / n),
+                  radius * math.sin(2 * math.pi * i / n), z)
+                 for i in range(n)] for radius, z in rings]
+    for inner, outer in zip(profiles, profiles[1:]):
+        for i in range(n):
+            j = (i + 1) % n
+            w.quad("Caoutchouc", inner[i], inner[j], outer[j], outer[i])
+    for profile, (_, z) in zip((profiles[0], profiles[-1]), (rings[0], rings[-1])):
+        for i in range(n):
+            j = (i + 1) % n
+            a, b = (profile[j], profile[i]) if z < 0 else (profile[i], profile[j])
+            w.tri("Caoutchouc", (0, 0, z), a, b)
     if whitewall:
         cyl(w, "Flanc blanc", (0, 0, side * (width / 2 + 0.001)), r * 0.86, 0.004, "z", n)
         cyl(w, "Caoutchouc", (0, 0, side * (width / 2 + 0.002)), r * 0.68, 0.004, "z", n)
@@ -193,7 +208,7 @@ def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chro
         cyl(w, "Noir", (0, 0, side * 0.02), r * 0.62, width + 0.012, "z", n)
         for k in range(10):
             a = math.pi * k / 10
-            box(w, "Chrome", (0, 0, side * (width / 2 - 0.01)), (r * 1.22, 0.012, 0.012), rz=a)
+            box(w, "Chrome", (0, 0, side * (width / 2 + 0.012)), (r * 1.22, 0.012, 0.012), rz=a)
         cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.01)), r * 0.16, 0.06, "z", 8)
     elif style == "disque":
         cyl(w, hub, (0, 0, side * 0.012), r * 0.66, width + 0.012, "z", n)
@@ -271,13 +286,22 @@ def export_glb(path, parts, mat_override=None):
                 V += [a, b, c]; N += [nrm, nrm, nrm]
             if not V:
                 continue
-            # double face : on ajoute la face retournée (les modèles sont vus sous tous les angles)
-            V2 = V; N2 = N                 # matières « doubleSided » : pas besoin de dupliquer les faces
-            Va = np.array(V2, np.float32); Na = np.array(N2, np.float32)
+            # Weld coplanar vertices while preserving hard normals between facets.
+            packed = np.round(np.concatenate((V, N), axis=1), 6).astype("<f4")
+            vertices, indices = np.unique(packed, axis=0, return_inverse=True)
+            Va = vertices[:, :3].copy(); Na = vertices[:, 3:].copy()
+            Na /= np.linalg.norm(Na, axis=1, keepdims=True)
             pv = add_view(Va.tobytes(), 34962); nv = add_view(Na.tobytes(), 34962)
             accessors.append({"bufferView": pv, "componentType": 5126, "count": len(Va), "type": "VEC3", "min": Va.min(0).tolist(), "max": Va.max(0).tolist()})
             accessors.append({"bufferView": nv, "componentType": 5126, "count": len(Na), "type": "VEC3"})
-            prims.append({"attributes": {"POSITION": len(accessors) - 2, "NORMAL": len(accessors) - 1}, "material": used.index(m)})
+            pos, normal = len(accessors) - 2, len(accessors) - 1
+            wide = len(vertices) > 65536
+            elements = indices.astype("<u4" if wide else "<u2")
+            iv = add_view(elements.tobytes(), 34963)
+            accessors.append({"bufferView": iv, "componentType": 5125 if wide else 5123,
+                              "count": len(elements), "type": "SCALAR"})
+            prims.append({"attributes": {"POSITION": pos, "NORMAL": normal},
+                          "indices": len(accessors) - 1, "material": used.index(m)})
         if not prims:
             continue
         meshes.append({"name": p.name, "primitives": prims})
@@ -291,6 +315,8 @@ def export_glb(path, parts, mat_override=None):
         if em:
             md["emissiveFactor"] = em
         materials.append(md)
+    while len(bin_) % 4:
+        bin_.append(0)
     gj = {"asset": {"version": "2.0", "generator": "Prohibition Tycoon carkit"}, "scene": 0, "scenes": [{"nodes": [len(nodes) - 1]}],
           "nodes": nodes, "meshes": meshes, "materials": materials, "accessors": accessors, "bufferViews": bufferViews,
           "buffers": [{"byteLength": len(bin_)}]}

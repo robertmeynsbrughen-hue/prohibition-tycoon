@@ -3815,7 +3815,7 @@ func _visible() -> bool:
 const FAM_CATS := [
 	["bord", "★ Bord", [["bord", "Tableau de bord"]]],
 	["joes", "Joe's", [["j_stock", "Achats & stocks"], ["o_production", "Production"], ["j_equipe", "Personnel & cabaret"], ["j_salle", "Salle & publicité"], ["o_batiments", "Bâtiments"], ["o_bars", "Bars & speakeasys"]]],
-	["famille", "La famille", [["carte", "Carte (M)"], ["f_hommes", "Hommes & armurerie"], ["f_orga", "Organigramme & lieutenants"], ["f_parrain", "Le Parrain (K)"], ["f_comm", "Famille & Commission"], ["succes", "Succès"]]],
+	["famille", "La famille", [["carte", "Carte (M)"], ["f_hommes", "Hommes & armurerie"], ["f_orga", "Organigramme & lieutenants"], ["f_parrain", "Le Parrain (K)"], ["f_comm", "Famille & Commission"], ["delegation", "Délégation"], ["succes", "Succès"]]],
 	["affaires_cat", "Les affaires", [["coups", "Coups"], ["a_contre", "Contrebande & trafics"], ["annees40", "Marché noir de guerre"], ["armes", "Armes"], ["a_voit", "Voitures"]]],
 	["legal", "L'empire légal", [["o_commerces", "Commerces & usines"], ["l_quartier", "Quartier & fêtes"], ["bourse", "Bourse & immobilier"], ["strip", "Las Vegas"], ["o_marque", "Marque"], ["l_blanchi", "Blanchiment & façades"], ["o_finances", "Comptes"]]],
 	["outremer", "Outre-mer", [["m_transat", "Commerce transatlantique"], ["m_suisse", "Suisse"], ["allemagne", "Allemagne"], ["m_italie", "Italie & Sicile"]]],
@@ -3981,6 +3981,8 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 	match t:
 		"bord":
 			_tab_dashboard(c)
+		"delegation":
+			main.dlg.tab(c)
 		"carte":
 			_tab_map(c)
 		"hommes":

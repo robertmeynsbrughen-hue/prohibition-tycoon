@@ -832,3 +832,10 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - Le **Tableau de bord** (bouton « ★ Bord ») affiche l'argent propre, sale, en CHF et sur le compte du Parrain, le dossier, la pression, une liste « À faire » avec des boutons « Y aller », et les missions en cours.
 - **Pastilles ●n** sur les onglets quand une action attend : voiture volée, voitures maquillées prêtes, offres de clients, points de compétence, baptême ou mariage.
 - Les anciens noms d'onglets (clics dans le décor, boutons, dialogues) sont redirigés automatiquement vers leur nouvel emplacement.
+
+### Délégation (`scripts/delegation.gd`, La famille → Délégation)
+Quatre hommes de confiance, chacun payé à la journée et activé par un interrupteur :
+- **le comptable** envoie chaque matin à Zurich ce qui dépasse le seuil réglé (argent sale par valise, compte du Parrain par virement) ;
+- **le consigliere** signe la meilleure offre de contrat de la marque dès qu'une place se libère, si les stocks suivent ;
+- **l'expéditeur** envoie automatiquement un colis depuis le hangar EU Export (seuil et destination réglables) ;
+- **le chef d'atelier** vend les voitures maquillées à Gary, ou les embarque pour l'Europe par quatre avec la concession.

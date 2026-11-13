@@ -195,6 +195,8 @@ const ADS := {
 				"info": "Des gamins soufflent l'adresse aux passants, un homme-sandwich arpente le trottoir. Efficace, mais voyant."},
 	"taxis":   {"nom": "Pourboires aux chauffeurs de taxi", "cout": 5.0,  "bonus": 0.25, "chic": 0.40, "heat": 1.0, "legal": false,
 				"info": "Les taxis déposent leurs clients chez Joe's. Idéal pour attirer les gens chics."},
+	"toit_taxi": {"nom": "Panneaux « BAR CHEZ JOE » sur les taxis", "cout": 6.0, "bonus": 0.0, "chic": 0.0, "heat": 0.0, "legal": true,
+				"info": "Un panneau lumineux sur le toit des taxis de la ville : ils passent plus souvent devant Joe's, et chaque client qu'ils déposent entre à coup sûr (après la fin de la Prohibition)."},
 	"journal": {"nom": "Annonce dans le Crieur de Chicago", "cout": 8.0,  "bonus": 0.50, "chic": 0.10, "heat": 0.0, "legal": true,
 				"info": "Une belle annonce dans le journal (après la fin de la Prohibition)."},
 	"radio":   {"nom": "Réclame à la radio",                "cout": 15.0, "bonus": 0.80, "chic": 0.20, "heat": 0.0, "legal": true,

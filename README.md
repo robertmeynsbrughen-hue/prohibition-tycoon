@@ -805,3 +805,8 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - **Saint-Patrick** : banderoles vertes en travers de la rue et défilé à payer (opinion des Irlandais, pression −5). Aucun bonus d'affluence en plus de celui qui existe déjà.
 - **Noël** : la tournée des enveloppes (pression −15) et les dindes pour le quartier (respectabilité). Aucun bonus d'affluence en plus.
 - **Trattoria Mamma Rosa (Investissements)** : QG à l'abri des micros (dossier −0,25 par jour), façade de blanchiment, sit-downs avec les lieutenants ou les autres familles, et le micro du FBI à débusquer.
+
+### Taxis
+- De temps en temps, un taxi (jaune, ou vert et crème) dépose un client devant Joe's. Il y en a plus souvent le soir, avec les pourboires aux chauffeurs ou avec la nouvelle pub.
+- Nouvelle publicité « Panneaux BAR CHEZ JOE sur les taxis » (après la Prohibition) : un panneau sur le toit, des taxis plus fréquents, et leurs clients entrent à coup sûr. Elle n'ajoute pas d'autre bonus d'affluence.
+- Joe's et le Salon Rouge reprennent automatiquement des cigarettes au hangar EU Export.

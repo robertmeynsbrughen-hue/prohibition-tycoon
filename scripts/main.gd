@@ -103,6 +103,8 @@ var deco_t := 0.0
 var fw_acc := 0.0
 var paused_speed := 1.0
 var ads_active: Array = []
+var taxis: Array = []                # taxis qui déposent un client devant Joe's : {node, wp, i, t, sign}
+var taxi_acc := 0.0
 var sandwich_man = null
 var annex_level := 0                # 0 = terrain à vendre, 1 = arrière-cour, 2 = maison close
 var annex_node: Node3D
@@ -2250,6 +2252,7 @@ func _process(delta: float) -> void:
 		_production(gdt)
 		_workers(delta * speed_mult)
 		_move_vehicles(delta * speed_mult)
+		_move_taxis(delta * speed_mult)
 		_patrol_process(delta * speed_mult)
 		_salon_process()
 		pol._runs_process()
@@ -2486,6 +2489,18 @@ func _spawn(gdt: float) -> void:
 	if car_acc >= 1.0:
 		car_acc = 0.0
 		_spawn_car()
+	# de temps en temps, un taxi dépose un client devant Joe's (plus souvent avec les pourboires ou les panneaux de toit)
+	if bar_open() and not street_closed:
+		var tr := 0.012 * (1.6 if h >= 18.0 or h < 2.0 else 1.0)
+		if "taxis" in ads_active:
+			tr *= 1.6
+		if "toit_taxi" in ads_active:
+			tr *= 2.5
+		taxi_acc += gdt * tr
+		if taxi_acc >= 1.0:
+			taxi_acc = 0.0
+			if taxis.size() < 2:
+				_spawn_taxi()
 
 
 func _client_mix() -> Dictionary:
@@ -2613,7 +2628,7 @@ func on_person_arrived(p) -> void:
 			if not p.checked_door:
 				p.checked_door = true
 				var s := _free_seat()
-				if s != "" and randf() < entry_chance(p.ctype, p.pref):
+				if s != "" and ((p.has_meta("taxi_ad") and bar_open()) or randf() < entry_chance(p.ctype, p.pref)):
 					seats[s]["taken"] = p
 					p.seat = s
 					p.state = "to_seat"
@@ -2810,6 +2825,91 @@ func _spawn_car() -> void:
 		play_sfx("horn", -12.0)
 	elif randf() < 0.35 and view_level == 0:
 		play_sfx("engine", -14.0)
+
+
+func _spawn_taxi() -> void:
+	var pos := Vector3(56.0, 0, 4.6)
+	var model := street_model()
+	var col := Color(0.95, 0.72, 0.08) if randf() < 0.75 else Color(0.08, 0.35, 0.18)   # jaune, ou vert et crème comme les Checker
+	var car: Node3D = street_car(model, level0, pos, PI, col)
+	# le lumineux « TAXI » sur le toit
+	var roof := Node3D.new()
+	roof.position = Vector3(0, 1.72, 0)
+	car.add_child(roof)
+	P.box(roof, Vector3(0.22, 0.14, 0.5), Vector3.ZERO, P.emissive(Color(1.0, 0.85, 0.4), 1.4))
+	var sign: Node3D = null
+	if "toit_taxi" in ads_active:
+		# le panneau publicitaire, lisible des deux côtés
+		sign = Node3D.new()
+		sign.position = Vector3(0, 0.22, 0)
+		roof.add_child(sign)
+		P.box(sign, Vector3(1.3, 0.34, 0.06), Vector3(0, 0.12, 0), P.mat(Color(0.12, 0.05, 0.04), 0.6))
+		P.box(sign, Vector3(1.36, 0.04, 0.08), Vector3(0, 0.3, 0), P.emissive(Color(1.0, 0.8, 0.35), 1.6))
+		for side in [-1.0, 1.0]:
+			var l := Label3D.new()
+			l.text = "BAR CHEZ JOE"
+			l.font_size = 40
+			l.pixel_size = 0.0045
+			l.outline_size = 0
+			l.modulate = Color(1.0, 0.85, 0.4)
+			l.position = Vector3(0, 0.12, 0.035 * side)
+			l.rotation.y = 0.0 if side > 0.0 else PI
+			sign.add_child(l)
+	var stop := Vector3(3.2, 0, 3.0)
+	taxis.append({"node": car, "wp": [Vector3(14.0, 0, 4.6), stop, Vector3(-6.0, 0, 4.6), Vector3(-58.0, 0, 4.6)], "i": 0, "t": 0.0, "dropped": false})
+	if view_level == 0 and randf() < 0.5:
+		play_sfx("horn", -14.0)
+
+
+func _drop_taxi_client(car: Node3D) -> void:
+	var ct := "chic" if randf() < 0.45 else _pick_ctype()
+	var cd: Dictionary = D.CLIENTS[ct]
+	var p = PERSON.new()
+	level0.add_child(p)
+	var coats: Array = cd["coats"]
+	p.setup(self, "passant", coats[randi() % coats.size()], cd["hat_col"], cd["hat"])
+	p.ctype = ct
+	p.pref = _pick_pref(ct)
+	if "toit_taxi" in ads_active:
+		p.set_meta("taxi_ad", true)
+	p.position = Vector3(car.position.x - 0.4, 0, 1.9)
+	p.exit_point = Vector3(-STREET_END, 0, STREET_Z)
+	p.go([Vector3(DOOR_X, 0, STREET_Z)])
+	people.append(p)
+
+
+func _move_taxis(dt: float) -> void:
+	for tx in taxis.duplicate():
+		var car: Node3D = tx["node"]
+		if car == null or not is_instance_valid(car):
+			taxis.erase(tx)
+			continue
+		if float(tx["t"]) > 0.0:
+			tx["t"] = float(tx["t"]) - dt                  # arrêté le long du trottoir, le temps de payer la course
+			continue
+		var wp: Array = tx["wp"]
+		var i := int(tx["i"])
+		if i >= wp.size():
+			car.queue_free()
+			taxis.erase(tx)
+			continue
+		var tgt: Vector3 = wp[i]
+		var to := tgt - car.position
+		to.y = 0.0
+		var dist := to.length()
+		var step := 7.5 * dt * (0.5 if i == 1 else 1.0)
+		if dist <= step:
+			car.position = tgt
+			tx["i"] = i + 1
+			if i == 1 and not bool(tx["dropped"]):
+				tx["dropped"] = true
+				tx["t"] = 2.2
+				_drop_taxi_client(car)
+			continue
+		var dir := to / dist
+		car.position += dir * step
+		car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
+		P.spin_wheels(car, step)
 
 
 func _move_vehicles(dt: float) -> void:

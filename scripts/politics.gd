@@ -441,13 +441,16 @@ func _prison_lts_day() -> void:
 		return
 	var worst := ""
 	var worst_v := -999.0
+	# l'avocat messager et la caisse gelée (chroniques.gd) calment les ambitions
+	var cm: float = float(main.chr.calm_mult()) if main.chr != null else 1.0
+	var sm: float = float(main.chr.skim_mult()) if main.chr != null else 1.0
 	for role in lts.keys():
 		var l: Dictionary = lts[role]
-		l["ambition"] = minf(100.0, float(l["ambition"]) + 3.0)
-		l["loyaute"] = maxf(0.0, float(l["loyaute"]) - (0.5 if role == "consigliere" else 1.5))
+		l["ambition"] = minf(100.0, float(l["ambition"]) + 3.0 * cm)
+		l["loyaute"] = maxf(0.0, float(l["loyaute"]) - (0.5 if role == "consigliere" else 1.5) * cm)
 		var greed := float(l["ambition"]) - float(l["loyaute"])
-		if greed > 10.0 and main.money > 0.0:
-			var skim := maxf(0.0, main.money) * clampf(greed / 1000.0, 0.01, 0.06)
+		if greed > 10.0 and main.money > 0.0 and sm > 0.0:
+			var skim := maxf(0.0, main.money) * clampf(greed / 1000.0, 0.01, 0.06) * sm
 			main.pay_dirty_first(skim)
 			l["magot"] = float(l.get("magot", 0.0)) + skim
 		if greed > worst_v:

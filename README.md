@@ -793,3 +793,9 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - **Élections italiennes de 1948** : financer la Démocratie chrétienne rapporte des services siciliens (escorte des envois, zips offerts, témoin qui oublie) et rend les zips disponibles dès 1948.
 - **Syndicats de dockers** de Marseille et de Naples : fouilles divisées par 2,5 et plus de part prélevée par le milieu local.
 - **Société écran du plan Marshall** : deux chantiers de plus (le Pirée, Kaprun) et l'option de gonfler les factures (+50 %, risque de scandale 1 sur 3).
+
+### Fêtes, prison & audiences (`scripts/chroniques.gd`, onglet Boss → Fêtes, prison & audiences)
+- **Mariages et baptêmes** : les familles en paix apportent des enveloppes (et leur opinion monte). On peut inviter un ennemi pour négocier une trêve. Le FBI photographie les plaques, sauf si le parking est gardé.
+- **Diriger depuis la prison** : un avocat messager (ambition et vols des lieutenants divisés par 2, ordres plus rapides et jamais interceptés), une cellule de luxe (petit racket, délais réduits) et des ordres du parloir (calmer les lieutenants, geler la caisse, enveloppes aux hommes, embaucher un détenu libéré).
+- **Commission Kefauver (mai 1950)** : témoigner et mentir, invoquer le 5e amendement, ou fuir 4 mois à la villa en Suisse.
+- **Apalachin (novembre 1957)** : y aller, envoyer le consigliere ou décliner. Descente de police dans 70 % des cas.

@@ -509,6 +509,8 @@ func respect() -> int:
 		s += float(main.zur.respect_bonus())
 	if main.neg != null:
 		s += float(main.neg.respect_bonus())
+	if main.chr != null:
+		s += float(main.chr.respect_bonus())
 	if main.berlin != null:
 		s += float(main.berlin.respect_bonus())
 	if married():
@@ -840,7 +842,7 @@ func load_data(d: Dictionary) -> void:
 	kids = []
 	for k in d.get("kids", []):
 		if typeof(k) == TYPE_DICTIONARY and k.has("nom"):
-			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true)), "rancoeur": float(k.get("rancoeur", 0.0))})
+			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true)), "rancoeur": float(k.get("rancoeur", 0.0)), "baptise": bool(k.get("baptise", false)), "marie": bool(k.get("marie", false)), "bapt_note": bool(k.get("bapt_note", false))})
 	family_guard = bool(d.get("guard", false))
 	next_birth = int(d.get("next_birth", 0))
 	commission = String(d.get("commission", ""))

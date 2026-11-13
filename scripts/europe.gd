@@ -175,6 +175,15 @@ func _boss_scene() -> void:
 	main.refresh_boss_figure()
 
 
+## fuite précipitée à la villa (la commission Kefauver) : gratuite, mais sans retour possible avant la date
+func flee(days: int) -> void:
+	vac_until = _day() + days
+	vac_ev = float(emp.evidence)
+	vac_drop = 0.0
+	_refresh_missions()
+	_boss_scene()
+
+
 func _vacation_day() -> void:
 	if vac_ev < 0.0:
 		return

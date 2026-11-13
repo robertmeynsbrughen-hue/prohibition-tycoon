@@ -826,6 +826,8 @@ func _show_missions() -> void:
 		extra.append_array(main.exports.mission_lines())
 	if main.neg != null:
 		extra.append_array(main.neg.mission_lines())
+	if main.chr != null:
+		extra.append_array(main.chr.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
@@ -3792,7 +3794,7 @@ func _visible() -> bool:
 const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
-	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
+	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["chroniques", "Fêtes, prison & audiences"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
 	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["europe_cat", "Europe", [["suisse", "Suisse : compte, or, Clipper & villa"], ["zurich", "Suisse : fortune & placements"], ["allemagne", "Allemagne : Berlin"], ["italie", "Italie & Méditerranée"], ["negoce", "Négoce : clients, cargo, montres & luxe"], ["pegre_eu", "Sicile, dockers & Marshall"], ["europe", "Colis & EU Export"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["armes", "Trafic d'armes"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
@@ -3904,6 +3906,8 @@ func refresh() -> void:
 			main.apg.tab(c)
 		"zurich":
 			main.zur.tab(c)
+		"chroniques":
+			main.chr.tab(c)
 		"negoce":
 			main.neg.tab_negoce(c)
 		"pegre_eu":

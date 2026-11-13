@@ -107,6 +107,8 @@ var paused_speed := 1.0
 var ads_active: Array = []
 var taxis: Array = []                # taxis qui déposent un client devant Joe's : {node, wp, i, t, sign}
 var taxi_acc := 0.0
+var car_news_seen: Array = []        # voitures déjà présentées dans la rubrique automobile du journal
+var car_news_init := false
 var econ_alerts: Array = []           # alertes de Bourse à publier dans l'encadré « Économie » du prochain journal
 var sandwich_man = null
 var annex_level := 0                # 0 = terrain à vendre, 1 = arrière-cour, 2 = maison close
@@ -3832,6 +3834,9 @@ func _build_newspaper() -> void:
 	main_col.add_child(ui["np_title"])
 	ui["np_text"] = _wrap("", 16, ink, 640)
 	main_col.add_child(ui["np_text"])
+	ui["np_car"] = VBoxContainer.new()
+	ui["np_car"].add_theme_constant_override("separation", 4)
+	main_col.add_child(ui["np_car"])
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_col.add_child(sp)
@@ -3923,6 +3928,7 @@ func _np_fill(e: Dictionary) -> void:
 			econ.add_child(_wrap("Tu ne possèdes aucune action pour l'instant.", 12, ink, 270))
 		if repealed():
 			econ.add_child(_wrap("Le dollar tient bon, les banques prêtent, et les affaires reprennent dans le Loop.", 11, ink, 270))
+	_np_car_news(ink)
 	# les brèves
 	var br: HBoxContainer = ui["np_briefs"]
 	for ch2 in br.get_children():
@@ -3934,6 +3940,98 @@ func _np_fill(e: Dictionary) -> void:
 		br.add_child(col)
 		col.add_child(_wrap(String(b["t"]).to_upper(), 13, ink, 200))
 		col.add_child(_wrap(String(b["x"]), 11, ink, 200))
+
+
+## les voitures en vente : collection de Chicago, garage de Montreux, sportives à acheter en Europe
+func _car_releases() -> Array:
+	var out: Array = []
+	for id in ED.COLLECTION:
+		var cd: Dictionary = ED.COLLECTION[id]
+		if String(cd["cat"]) != "voiture" or not cd.has("annee") or not ED.era_ok(cd, cal_date()):
+			continue
+		var price := ""
+		if bool(cd.get("europe", false)):
+			var ex: Dictionary = VGARAGE.EXPORT.get(id, {})
+			price = "%s CHF, à acheter en Europe (onglet Suisse, garage de la villa)" % eur._chf(float(ex.get("chf", 0.0)) + VGARAGE.SHIP_CHF)
+		else:
+			price = "%s, sur le compte du Parrain" % _usd(float(cd["prix"]) * era_price_mult())
+		out.append({"id": id, "nom": String(cd["nom"]), "info": String(cd["info"]), "prix": price, "spec": coll_car_spec(id)})
+	if vg != null:
+		for id2 in VGARAGE.CARS:
+			var vd: Dictionary = VGARAGE.CARS[id2]
+			if not ED.era_ok(vd, cal_date()):
+				continue
+			out.append({"id": "mtx_" + id2, "nom": String(vd["nom"]), "info": String(vd["info"]), "prix": "%s CHF, au garage de la villa de Montreux" % eur._chf(float(vd["chf"])), "spec": [vd["model"], vd["col"], vd["col2"]]})
+	return out
+
+
+func _np_car_news(ink: Color) -> void:
+	var box: VBoxContainer = ui["np_car"]
+	for ch in box.get_children():
+		ch.queue_free()
+	var rel := _car_releases()
+	if not car_news_init:
+		# première fois (ou ancienne sauvegarde) : ce qui est déjà en vente n'est pas une nouveauté
+		car_news_init = true
+		for r0 in rel:
+			car_news_seen.append(String(r0["id"]))
+		return
+	var pick: Dictionary = {}
+	for r in rel:
+		if not car_news_seen.has(String(r["id"])):
+			pick = r
+			break
+	if pick.is_empty():
+		return
+	car_news_seen.append(String(pick["id"]))
+	box.add_child(_np_rule(ink, 1))
+	var t1 := _lbl("SALON DE L'AUTOMOBILE", 15, ink)
+	box.add_child(t1)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	# la « photo » : un rendu 3D figé du modèle, en noir et blanc légèrement sépia
+	var svc := SubViewportContainer.new()
+	svc.custom_minimum_size = Vector2(230, 125)
+	svc.stretch = true
+	svc.modulate = Color(0.95, 0.9, 0.78)
+	row.add_child(svc)
+	var vp := SubViewport.new()
+	vp.own_world_3d = true
+	vp.size = Vector2i(230, 125)
+	vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(vp)
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.78, 0.75, 0.68)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.7, 0.68, 0.62)
+	e.ambient_light_energy = 0.8
+	e.adjustment_enabled = true
+	e.adjustment_saturation = 0.15
+	env.environment = e
+	vp.add_child(env)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-45, 30, 0)
+	key.light_energy = 1.2
+	vp.add_child(key)
+	P.cyl(vp, 4.0, 0.04, Vector3(0, -0.03, 0), P.mat(Color(0.55, 0.53, 0.5), 0.95))
+	var spec: Array = pick["spec"]
+	if not spec.is_empty():
+		var c = P.glb_car(String(spec[0]), vp, Vector3.ZERO, -0.5, spec[1], spec[2])
+		if c == null:
+			P.cadillac(vp, Vector3.ZERO, -0.5, spec[1])
+	var cam := Camera3D.new()
+	cam.fov = 32.0
+	cam.position = Vector3(5.6, 2.0, 5.0)
+	vp.add_child(cam)
+	cam.look_at(Vector3(0, 0.7, 0), Vector3.UP)
+	var tv := VBoxContainer.new()
+	row.add_child(tv)
+	tv.add_child(_wrap("Aujourd'hui, présentation de la nouvelle %s." % String(pick["nom"]), 15, ink, 390))
+	tv.add_child(_wrap(String(pick["info"]), 12, ink, 390))
+	tv.add_child(_wrap("Prix : %s." % String(pick["prix"]), 13, Color(0.45, 0.08, 0.06), 390))
 
 
 func _newspaper(e: Dictionary) -> void:
@@ -7773,7 +7871,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -7859,6 +7957,10 @@ func load_game() -> bool:
 	if casino and casino_tables.is_empty():
 		casino_tables = ["roulette"]
 	daily_news_on = bool(d.get("news_on", true))
+	car_news_seen = []
+	car_news_init = d.has("car_news")
+	for cn in d.get("car_news", []):
+		car_news_seen.append(String(cn))
 	advisor_on = bool(d.get("advisor_on", true))
 	bar_ext = bool(d.get("bar_ext", false))
 	etage = bool(d.get("etage", false))

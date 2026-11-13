@@ -465,6 +465,16 @@ func _runs_day(parts: Array) -> void:
 			var g := float(run["cargaison"]) * (1.0 + float(rd[2])) * randf_range(0.9, 1.1)
 			_dirty_gain(g, "contrebande")
 			parts.append("cigarettes livrées (%s) %s" % [rd[0], main._usd(g)])
+	# réassort depuis le hangar EU Export (les convois de l'armée détournés y finissent) : un lot = 50 cartouches
+	var eu = main.eur
+	if eu != null and bool(eu.exp_wh):
+		var need := 14 if main.annex_level >= 2 else 8
+		while cig_stock < need and int(eu.exp_stock.get("cigarettes", 0)) > 0:
+			eu.exp_stock["cigarettes"] = int(eu.exp_stock["cigarettes"]) - 1
+			if cig_value <= 0.0:
+				cig_value = 30.0 * _era()
+			cig_stock += 50
+			eu._fill_crates()
 	# vente au détail : le bar de Joe's et les hôtesses du Salon Rouge
 	if cig_stock > 0:
 		var n_bar := mini(cig_stock, 8)

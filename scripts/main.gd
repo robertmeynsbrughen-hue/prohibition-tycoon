@@ -9472,7 +9472,8 @@ func _update_ui(delta: float) -> void:
 	var stock_txt := "   ".join(stock_parts)
 	if coups != null and (int(coups.cig_stock) > 0 or warehouse_owned):
 		var cv := float(coups.cig_value)
-		stock_txt += "\nCigarettes : %d cartouches · %s pièce%s" % [int(coups.cig_stock), _usd(cv), (" (Salon Rouge %s)" % _usd(cv * 1.5)) if annex_level >= 2 else ""]
+		var eu_lots: int = int(eur.exp_stock.get("cigarettes", 0)) if eur != null and bool(eur.exp_wh) else 0
+		stock_txt += "\nCigarettes : %d cartouches · %s pièce%s%s" % [int(coups.cig_stock), _usd(cv), (" (Salon Rouge %s)" % _usd(cv * 1.5)) if annex_level >= 2 else "", (" · réserve EU Export : %d" % (eu_lots * 50)) if eu_lots > 0 else ""]
 	ui["stock"].text = stock_txt
 	ui["g_sat"].value = satisfaction * 100.0
 	ui["g_rep"].value = clampf(reputation * 100.0 / 1.5, 0.0, 100.0)

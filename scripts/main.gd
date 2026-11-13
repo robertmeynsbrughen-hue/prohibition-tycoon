@@ -720,6 +720,9 @@ func _build_street() -> void:
 		_lamp(Vector3(lx2, 0, bz + 3.4))
 	for lz in [-12.0, 20.0, -42.0]:
 		_lamp(Vector3(cx + 3.4, 0, lz))
+	# devant la concession Hudson (côté ouest de Maxwell Street), qui était plongée dans le noir
+	for lz3 in [23.0, 29.5]:
+		_lamp(Vector3(cx - 3.4, 0, lz3))
 	# plaques de rues
 	_street_sign(Vector3(cx + 3.6, 0, -0.6), "STATE ST. ↔\n↕ MAXWELL ST.")
 	_street_sign(Vector3(cx + 3.6, 0, bz + 3.6), "RUELLE O'LEARY ↔\n↕ MAXWELL ST.")

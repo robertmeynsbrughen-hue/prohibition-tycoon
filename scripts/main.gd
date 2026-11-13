@@ -7948,8 +7948,7 @@ func _wh_overflow() -> void:
 		return
 	storage_dirty = true
 	_float_text(Vector3(WH_X, 4.5, -7.0), "Surplus vendu +%s" % _usd(total), Color(0.6, 1.0, 0.5))
-	if ui.has("office") and ui["office"].visible:
-		_refresh_office()
+	_refresh_office()
 
 
 func set_wh_max(sp: String, d: int) -> void:
@@ -8581,6 +8580,7 @@ func _build_ui() -> void:
 	ui["city_btn"] = _btn("Villes ▸", func(): c3d.cycle(), 15)
 	ui["city_btn"].visible = false
 	hb.add_child(VSeparator.new())
+	hb.add_child(_btn("★ Bord", func(): empire.toggle("bord"), 15))
 	hb.add_child(_btn("Bureau", func(): open_office(office_tab), 15))
 	ui["build_btn"] = _btn("Construction (B)", toggle_build, 15)
 	ui["build_btn"].toggle_mode = true
@@ -9245,14 +9245,11 @@ func _office_cat(tab: String) -> Array:
 
 
 func open_office(tab: String) -> void:
+	# l'ancien Bureau fait maintenant partie du grand menu (domaines Joe's et L'empire légal)
 	if build_on:
 		toggle_build()
-	var cat := _office_cat(tab)
 	office_tab = tab
-	office_last[cat[0]] = tab
-	ui["office"].visible = true
-	_office_tabs()
-	_refresh_office()
+	empire.open("o_" + tab)
 
 
 func _office_main(cid: String) -> void:
@@ -9303,12 +9300,13 @@ func _wrap(text: String, size: int, col: Color, w := 930.0) -> Label:
 
 
 func _refresh_office() -> void:
-	if not ui.has("office") or not ui["office"].visible:
-		return
-	var box: VBoxContainer = ui["office_content"]
-	for c in box.get_children():
-		c.queue_free()
-	match office_tab:
+	if empire != null and empire._visible() and empire.uses_office():
+		empire.refresh()
+
+
+func render_office(tab: String, box: VBoxContainer) -> void:
+	office_tab = tab
+	match tab:
 		"catalogue":
 			_office_catalogue(box)
 		"quartier":
@@ -9335,7 +9333,6 @@ func _refresh_office() -> void:
 			brand.tab(box)
 		"bars":
 			_office_bars(box)
-	_decorate(box)
 
 
 func _office_catalogue(box: VBoxContainer) -> void:
@@ -10056,7 +10053,7 @@ func _update_ui(delta: float) -> void:
 		banner_t -= delta
 		ui["banner"].modulate.a = clampf(banner_t, 0.0, 1.0)
 	_office_refresh_t -= delta
-	if _office_refresh_t <= 0.0 and ui["office"].visible and office_tab == "production":
+	if _office_refresh_t <= 0.0 and empire != null and empire._visible() and empire.tab == "o_production":
 		_office_refresh_t = 1.0
 		_refresh_office()
 

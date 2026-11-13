@@ -138,7 +138,7 @@ func add_xp(kind: String, mult := 1.0) -> void:
 		main.show_banner("Le boss passe au niveau %d ! +1 point de compétence (Famille → Boss, touche K)." % level)
 		main.play_sfx("cash")
 		_log("Le boss passe au niveau %d." % level)
-		if _visible() and tab == "boss":
+		if _visible() and tab == "f_parrain":
 			refresh()
 
 
@@ -815,6 +815,14 @@ func _resolve_mission(ms: Dictionary) -> void:
 	update_guards()
 	_show_missions()
 	refresh()
+
+
+func mission_lines_all() -> Array:
+	var extra: Array = pol.run_lines() if pol != null else []
+	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg]:
+		if mod != null:
+			extra.append_array(mod.mission_lines())
+	return extra
 
 
 func _show_missions() -> void:
@@ -2937,7 +2945,7 @@ func _process(delta: float) -> void:
 		if _miss_t <= 0.0:
 			_miss_t = 0.5
 			_show_missions()
-	if _visible() and tab == "contrebande" and not pol.runs.is_empty():
+	if _visible() and tab == "a_contre" and not pol.runs.is_empty():
 		_map_t -= delta
 		if _map_t <= 0.0:
 			_map_t = 1.0
@@ -3803,15 +3811,67 @@ func _visible() -> bool:
 	return ui.has("win") and ui["win"].visible
 
 
+# un seul grand menu, rangé par domaines (ce que le joueur veut faire) ; les onglets « o_… » viennent de l'ancien Bureau
 const FAM_CATS := [
-	["carte", "Carte (M)", [["carte", "Carte"]]],
-	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
-	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["chroniques", "Fêtes, prison & audiences"], ["fetes", "Fêtes du quartier"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
-	["investir", "Investissements", [["trattoria", "Trattoria Mamma Rosa (QG)"], ["recel_garage", "Garage de recel & concession"], ["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
-	["europe_cat", "Europe", [["suisse", "Suisse : compte, or, Clipper & villa"], ["zurich", "Suisse : fortune & placements"], ["allemagne", "Allemagne : Berlin"], ["italie", "Italie & Méditerranée"], ["negoce", "Négoce : clients, cargo, montres & luxe"], ["pegre_eu", "Sicile, dockers & Marshall"], ["europe", "Colis & EU Export"]]],
-	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["armes", "Trafic d'armes"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
-	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
+	["bord", "★ Bord", [["bord", "Tableau de bord"]]],
+	["joes", "Joe's", [["j_stock", "Achats & stocks"], ["o_production", "Production"], ["j_equipe", "Personnel & cabaret"], ["j_salle", "Salle & publicité"], ["o_batiments", "Bâtiments"], ["o_bars", "Bars & speakeasys"]]],
+	["famille", "La famille", [["carte", "Carte (M)"], ["f_hommes", "Hommes & armurerie"], ["f_orga", "Organigramme & lieutenants"], ["f_parrain", "Le Parrain (K)"], ["f_comm", "Famille & Commission"], ["succes", "Succès"]]],
+	["affaires_cat", "Les affaires", [["coups", "Coups"], ["a_contre", "Contrebande & trafics"], ["annees40", "Marché noir de guerre"], ["armes", "Armes"], ["a_voit", "Voitures"]]],
+	["legal", "L'empire légal", [["o_commerces", "Commerces & usines"], ["l_quartier", "Quartier & fêtes"], ["bourse", "Bourse & immobilier"], ["strip", "Las Vegas"], ["o_marque", "Marque"], ["l_blanchi", "Blanchiment & façades"], ["o_finances", "Comptes"]]],
+	["outremer", "Outre-mer", [["m_transat", "Commerce transatlantique"], ["m_suisse", "Suisse"], ["allemagne", "Allemagne"], ["m_italie", "Italie & Sicile"]]],
+	["loi", "La loi", [["menaces", "Fédéraux & fisc"], ["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
+# onglets regroupés : chaque partie garde son contenu d'origine, sous un intertitre
+const PARTS := {
+	"j_stock": [["o_catalogue", "Catalogue du fournisseur"], ["o_stocks", "Stocks"]],
+	"j_equipe": [["o_personnel", "Personnel"], ["o_cabaret", "Cabaret"]],
+	"j_salle": [["o_decor", "Décoration"], ["o_pub", "Publicité"]],
+	"f_hommes": [["hommes", "Hommes de main"], ["marche", "Armurerie (marché noir)"]],
+	"f_orga": [["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"]],
+	"f_parrain": [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["chroniques", "Fêtes, prison & audiences"]],
+	"f_comm": [["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"]],
+	"a_contre": [["contrebande", "Contrebande"], ["trafics", "Trafics"]],
+	"a_voit": [["garage", "Garage de la famille"], ["recel_garage", "Garage de recel & concession"]],
+	"l_quartier": [["o_quartier", "Quartier & charité"], ["fetes", "Fêtes du quartier"]],
+	"l_blanchi": [["finances", "Argent sale & fédéraux"], ["affaires", "Affaires (après 1933)"], ["trattoria", "Trattoria Mamma Rosa (QG)"]],
+	"m_transat": [["europe", "Colis & EU Export"], ["negoce", "Négoce : clients, cargo, montres & luxe"]],
+	"m_suisse": [["suisse", "Compte, or, Clipper & villa"], ["zurich", "Fortune & placements"]],
+	"m_italie": [["italie", "Italie & Méditerranée"], ["pegre_eu", "Sicile, dockers & Marshall"]],
+}
+const ALIAS_EXTRA := {"berlin": "allemagne", "apres": "m_italie"}
+
+
+## l'ancien nom d'un onglet (ou d'un onglet du Bureau, préfixé « o_ ») -> l'onglet du nouveau menu qui le contient
+func resolve(t: String) -> String:
+	if ALIAS_EXTRA.has(t):
+		return ALIAS_EXTRA[t]
+	for c in FAM_CATS:
+		for st in c[2]:
+			if st[0] == t:
+				return t
+	for k in PARTS:
+		for pt in PARTS[k]:
+			if pt[0] == t:
+				return k
+	return t
+
+
+## pastilles : nombre de choses qui attendent le joueur, par onglet
+func badges() -> Dictionary:
+	var b := {}
+	if main.coups != null and not main.coups.stolen.is_empty():
+		b["coups"] = main.coups.stolen.size()
+	if main.rg != null and not main.rg.ready.is_empty():
+		b["a_voit"] = main.rg.ready.size()
+	if main.neg != null and not main.neg.offers.is_empty():
+		b["m_transat"] = main.neg.offers.size()
+	if points > 0:
+		b["f_parrain"] = points
+	if main.chr != null and main.dyn != null and main.dyn.married() and not main.chr.feast_targets().is_empty():
+		b["f_comm"] = main.chr.feast_targets().size()
+	return b
+
+
 var fam_last := {}
 
 
@@ -3835,19 +3895,27 @@ func _fam_tabs() -> void:
 	var mrow: HBoxContainer = ui["fam_main"]
 	for ch in mrow.get_children():
 		ch.queue_free()
+	var bd := badges()
 	var mains := []
 	for c in FAM_CATS:
-		mains.append([c[0], c[1]])
+		var n := 0
+		for st in c[2]:
+			n += int(bd.get(st[0], 0))
+		mains.append([c[0], String(c[1]) + (" ●%d" % n if n > 0 else "")])
 	main._tab_strip(mrow, mains, String(cat[0]), _fam_main, "MainTab", 17)
 	var srow: HBoxContainer = ui["fam_sub"]
 	for ch2 in srow.get_children():
 		ch2.queue_free()
 	srow.visible = (cat[2] as Array).size() > 1
-	main._tab_strip(srow, cat[2], tab, open, "SubTab", 14)
+	var subs := []
+	for st2 in cat[2]:
+		var n2 := int(bd.get(st2[0], 0))
+		subs.append([st2[0], String(st2[1]) + (" ●%d" % n2 if n2 > 0 else "")])
+	main._tab_strip(srow, subs, tab, open, "SubTab", 14)
 
 
 func open(t: String) -> void:
-	tab = t
+	tab = resolve(t)
 	ui["win"].visible = true
 	main.close_office()
 	refresh()
@@ -3859,7 +3927,7 @@ func close() -> void:
 
 
 func toggle(t: String) -> void:
-	if _visible() and tab == t:
+	if _visible() and tab == resolve(t):
 		close()
 	else:
 		open(t)
@@ -3882,7 +3950,37 @@ func refresh() -> void:
 	var c: VBoxContainer = ui["content"]
 	for ch in c.get_children():
 		ch.queue_free()
-	match tab:
+	if PARTS.has(tab):
+		var first := true
+		for pt in PARTS[tab]:
+			if not first:
+				c.add_child(HSeparator.new())
+			first = false
+			var hd: Label = main._lbl("◆ " + String(pt[1]), 22, GOLD)
+			c.add_child(hd)
+			_render_one(String(pt[0]), c)
+	else:
+		_render_one(tab, c)
+	main._decorate(c)
+
+
+## le contenu d'un onglet d'origine (famille, ou bureau si le nom commence par « o_ »)
+func uses_office() -> bool:
+	if tab.begins_with("o_"):
+		return true
+	for pt in PARTS.get(tab, []):
+		if String(pt[0]).begins_with("o_"):
+			return true
+	return false
+
+
+func _render_one(t: String, c: VBoxContainer) -> void:
+	if t.begins_with("o_"):
+		main.render_office(t.substr(2), c)
+		return
+	match t:
+		"bord":
+			_tab_dashboard(c)
 		"carte":
 			_tab_map(c)
 		"hommes":
@@ -3954,7 +4052,6 @@ func refresh() -> void:
 			_tab_garage(c)
 		"finances":
 			_tab_finances(c)
-	main._decorate(c)
 
 
 func _sb(bg: Color, border: Color, bw := 2) -> StyleBoxFlat:
@@ -4711,3 +4808,82 @@ func _cycle_bars() -> void:
 func _visit(k: String) -> void:
 	close()
 	main.focus_speakeasy(k)
+
+
+# ================================================================== LE TABLEAU DE BORD
+
+func _card(parent: Control, title: String, value: String, sub: String, col: Color) -> void:
+	var pc := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.17, 0.13, 0.09)
+	sb.border_color = Color(0.32, 0.25, 0.16)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.set_content_margin_all(10)
+	pc.add_theme_stylebox_override("panel", sb)
+	pc.custom_minimum_size = Vector2(270, 0)
+	parent.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	pc.add_child(v)
+	v.add_child(main._lbl(title, 15, GOLD))
+	v.add_child(main._lbl(value, 24, col))
+	v.add_child(main._lbl(sub, 12, MUTED))
+
+
+func _tab_dashboard(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("Tableau de bord", 22, GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	c.add_child(grid)
+	var dirty_v: float = float(main.dirty_cash())
+	var clean_v: float = float(main.money) - dirty_v
+	var net := 0.0
+	if not main.finance_hist.is_empty():
+		net = float(main.finance_hist[-1].get("net", 0.0))
+	_card(grid, "Argent propre", main._usd(clean_v), "dernière journée : %s%s" % ["+" if net >= 0.0 else "", main._usd(net)], GREEN)
+	_card(grid, "Argent sale", main._usd(dirty_v), "blanchiment : %s/jour" % main._usd(launder_capacity()), Color(1.0, 0.7, 0.36))
+	if main.eur != null and bool(main.eur.account):
+		_card(grid, "Compte suisse", "%s CHF" % main.eur._chf(float(main.eur.chf)), "≈ %s" % main._usd(float(main.eur.chf) / float(main.eur.rate())), Color(0.91, 0.64, 0.82))
+	_card(grid, "Compte du Parrain", main._usd(parrain), "collection : %d objet(s)" % collection.size(), CREAM)
+	_card(grid, "Dossier fédéral", "%d / 100" % int(evidence), "Kane actif" if fed_active else "pas d'enquête fédérale", RED if evidence > 60.0 else (Color(1.0, 0.7, 0.36) if evidence > 25.0 else GREEN))
+	_card(grid, "Pression policière", "%d / 100" % int(main.heat), "réputation %d %%" % int(float(main.reputation) * 100.0), RED if main.heat > 60.0 else GREEN)
+	_card(grid, "La famille", "%d hommes" % men.size(), "%d quartiers · %d ville(s)" % [owned(false).size(), cities_open.size()], CREAM)
+	if main.dyn != null:
+		_card(grid, "Respectabilité", "%d / 100" % int(main.dyn.respect()), "boss niveau %d" % level, CREAM)
+	# à faire
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("À faire", 18, GOLD))
+	var todo: Array = []
+	var bd := badges()
+	var names := {}
+	for cat in FAM_CATS:
+		for st in cat[2]:
+			names[st[0]] = [cat[1], st[1]]
+	for k in bd:
+		todo.append([k, "%d chose(s) t'attendent dans %s → %s" % [int(bd[k]), names[k][0], names[k][1]]])
+	if int(heir_points) > 0:
+		todo.append(["f_parrain", "%d point(s) de formation d'héritier non utilisés" % int(heir_points)])
+	if main.eur != null and bool(main.eur.exp_wh) and int(main.eur.exp_total()) >= 40 and main.eur.parcels.is_empty():
+		todo.append(["m_transat", "Le hangar EU Export contient %d lots : un colis pour l'Europe ?" % int(main.eur.exp_total())])
+	if parrain > 50000.0 and main.vg != null:
+		todo.append(["f_parrain", "%s dorment sur le compte du Parrain" % main._usd(parrain)])
+	if todo.is_empty():
+		c.add_child(main._lbl("Rien d'urgent.", 13, MUTED))
+	for td in todo:
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		c.add_child(r)
+		r.add_child(main._lbl("• " + String(td[1]), 14, CREAM))
+		var go: String = td[0]
+		r.add_child(main._btn("Y aller", func(): open(go), 12))
+	# missions
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("Missions en cours", 18, GOLD))
+	var ml := mission_lines_all()
+	if ml.is_empty():
+		c.add_child(main._lbl("Aucune.", 13, MUTED))
+	for l in ml:
+		c.add_child(main._lbl("· " + String(l), 13, CREAM))

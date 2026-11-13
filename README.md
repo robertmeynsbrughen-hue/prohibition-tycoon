@@ -826,3 +826,9 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
   - Maquillage en 3 jours. Les voitures volées viennent des coups ou des voleurs du quartier, puis sont revendues à Gary (prime × 1,3).
   - Amélioration 1 : cabine de peinture et pont élévateur, 4 places.
   - Amélioration 2 : concession Hudson avec hall vitré. Elle permet d'exporter vers Naples ou Marseille (4 voitures par traversée, 7 jours, prime × 2,4, payé en CHF), d'importer des voitures européennes par la Suisse (vendues une par jour en argent propre) et d'acheter les sportives de collection européennes sans la villa. Elle blanchit 600 $ par jour.
+
+### Refonte des menus
+- Le Bureau et la fenêtre Famille ne forment plus qu'un seul menu, organisé en 7 domaines : ★ Bord, Joe's, La famille, Les affaires, L'empire légal, Outre-mer, La loi. On passe de 48 à 33 onglets : les onglets voisins sont regroupés sur une même page, avec un intertitre pour chaque partie.
+- Le **Tableau de bord** (bouton « ★ Bord ») affiche l'argent propre, sale, en CHF et sur le compte du Parrain, le dossier, la pression, une liste « À faire » avec des boutons « Y aller », et les missions en cours.
+- **Pastilles ●n** sur les onglets quand une action attend : voiture volée, voitures maquillées prêtes, offres de clients, points de compétence, baptême ou mariage.
+- Les anciens noms d'onglets (clics dans le décor, boutons, dialogues) sont redirigés automatiquement vers leur nouvel emplacement.

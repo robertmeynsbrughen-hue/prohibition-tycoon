@@ -3861,8 +3861,8 @@ func badges() -> Dictionary:
 	var b := {}
 	if main.coups != null and not main.coups.stolen.is_empty():
 		b["coups"] = main.coups.stolen.size()
-	if main.rg != null and not main.rg.ready.is_empty():
-		b["a_voit"] = main.rg.ready.size()
+	if main.rg != null and not main.rg.ready_cars.is_empty():
+		b["a_voit"] = main.rg.ready_cars.size()
 	if main.neg != null and not main.neg.offers.is_empty():
 		b["m_transat"] = main.neg.offers.size()
 	if points > 0:

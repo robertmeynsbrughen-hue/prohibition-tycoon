@@ -219,8 +219,13 @@ func on_day() -> String:
 	for s in shop.duplicate():
 		if _day() >= int(s["jour"]):
 			shop.erase(s)
-			ready_cars.append({"model": s["model"], "nom": s["nom"], "prime": s["prime"]})
+			ready_cars.append({"model": s["model"], "nom": s["nom"], "prime": s["prime"], "lieu": "atelier"})
 			out.append("%s maquillée" % s["nom"])
+	if _stash() > 0:
+		out.append("voitures maquillées rangées dans la planque")
+	var rk := _atelier_risk()
+	if rk != "":
+		out.append(rk)
 	for v in voyages.duplicate():
 		if _day() >= int(v["jour"]):
 			voyages.erase(v)
@@ -296,6 +301,7 @@ func _lbl3(parent: Node, text: String, pos: Vector3, size: int, col: Color, ry :
 func refresh_visuals() -> void:
 	if main.level0 == null:
 		return
+	refresh_hangar()
 	if node != null and is_instance_valid(node):
 		node.queue_free()
 	node = Node3D.new()
@@ -387,6 +393,8 @@ func refresh_visuals() -> void:
 		if n >= BAYS.size():
 			break
 		var r: Dictionary = ready_cars[i]
+		if String(r.get("lieu", "atelier")) == "hangar":
+			continue
 		P.glb_car(String(r["model"]), node, Vector3(0.6, 0.0, BAYS[n]), 0.0, cols[i % cols.size()], P.NO_COL2)
 		n += 1
 	# le peintre au pistolet, dans un nuage de peinture
@@ -542,6 +550,137 @@ func _maybe_drive_in(car: Node3D, s: Dictionary) -> void:
 	tw.tween_property(car, "position", target, 2.0).set_ease(Tween.EASE_OUT)   # … et entre en marche arrière
 
 
+# ================================================================== LA PLANQUE DERRIÈRE LE HANGAR EU EXPORT
+# Un petit hangar en tôle ondulée, caché derrière « EU Export Limited Inc. » : les voitures maquillées y attendent
+# leur traversée sous des bâches, au lieu de rester dans l'atelier où un policier curieux peut relever un numéro.
+
+const HANGAR_PRICE := 12000.0
+const HANGAR_CAP := 8
+const HANGAR_POS := Vector3(3.2, 0, 27.0)
+const ATELIER_RISK := 0.02           # par voiture maquillée laissée à l'atelier, et par jour
+var hangar := false
+var hangar_node: Node3D
+
+
+func hangar_ok() -> bool:
+	return main.eur != null and bool(main.eur.exp_wh)
+
+
+func in_hangar() -> int:
+	var n := 0
+	for r in ready_cars:
+		if String(r.get("lieu", "atelier")) == "hangar":
+			n += 1
+	return n
+
+
+func buy_hangar() -> void:
+	if hangar or level == 0 or not hangar_ok() or not _pay(HANGAR_PRICE * _era()):
+		return
+	hangar = true
+	_stash()
+	main.show_banner("Un hangar en tôle, derrière EU Export : les voitures maquillées y dorment sous des bâches en attendant le bateau.")
+	refresh_visuals()
+	emp.refresh()
+
+
+func _stash() -> int:
+	# les voitures prêtes passent de l'atelier à la planque tant qu'il reste de la place
+	if not hangar:
+		return 0
+	var moved := 0
+	for r in ready_cars:
+		if String(r.get("lieu", "atelier")) != "hangar" and in_hangar() < HANGAR_CAP:
+			r["lieu"] = "hangar"
+			moved += 1
+	return moved
+
+
+func _atelier_risk() -> String:
+	# une voiture maquillée qui traîne à l'atelier finit par attirer l'attention
+	for r in ready_cars.duplicate():
+		if String(r.get("lieu", "atelier")) == "atelier" and randf() < ATELIER_RISK:
+			ready_cars.erase(r)
+			sel.clear()
+			emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
+			main.show_banner("Un inspecteur de la police d'État a relevé le vrai numéro de châssis de la %s, au garage Kowalski : voiture saisie, dossier +3." % r["nom"])
+			return "%s saisie au garage" % r["nom"]
+	return ""
+
+
+func refresh_hangar() -> void:
+	if hangar_node != null and is_instance_valid(hangar_node):
+		hangar_node.queue_free()
+	hangar_node = null
+	if not hangar or main.level0 == null:
+		return
+	var g := Node3D.new()
+	g.position = HANGAR_POS
+	main.level0.add_child(g)
+	hangar_node = g
+	var tin := P.metal(Color(0.5, 0.52, 0.5), 0.6)
+	var tin_dark := P.metal(Color(0.36, 0.38, 0.37), 0.6)
+	var rust := P.mat(Color(0.45, 0.25, 0.14), 0.9)
+	P.box(g, Vector3(8.0, 0.1, 10.0), Vector3(0, 0.05, 0), P.mat(Color(0.38, 0.37, 0.35), 0.95))
+	# en coupe : murs hauts au fond (nord, est), murets côté caméra ; tôle ondulée en lames
+	for i in 20:
+		P.box(g, Vector3(0.38, 3.2, 0.06), Vector3(-3.8 + i * 0.4, 1.6, -5.0), tin if i % 2 == 0 else tin_dark)
+	for j in 25:
+		P.box(g, Vector3(0.06, 3.2, 0.38), Vector3(4.0, 1.6, -4.8 + j * 0.4), tin if j % 2 == 0 else tin_dark)
+	P.box(g, Vector3(8.0, 0.8, 0.06), Vector3(0, 0.4, 5.0), tin_dark)
+	P.box(g, Vector3(0.06, 0.8, 10.0), Vector3(-4.0, 0.4, 0), tin_dark)
+	# l'ossature en arc (le toit est retiré pour la vue en coupe), quelques plaques de rouille
+	for rz in [-4.0, -1.3, 1.3, 4.0]:
+		for k in 6:
+			var a0 := PI * k / 6.0
+			var a1 := PI * (k + 1) / 6.0
+			var p0 := Vector3(-4.0 * cos(a0), 3.2 + 1.6 * sin(a0), rz)
+			var p1 := Vector3(-4.0 * cos(a1), 3.2 + 1.6 * sin(a1), rz)
+			var rib := P.box(g, Vector3(p0.distance_to(p1), 0.1, 0.1), (p0 + p1) / 2.0, P.mat(Color(0.2, 0.2, 0.2), 0.6))
+			rib.rotation.z = atan2(p1.y - p0.y, p1.x - p0.x)
+	for rp in [Vector3(-2.0, 2.2, -4.96), Vector3(3.96, 1.1, 2.0)]:
+		P.box(g, Vector3(0.9, 0.6, 0.02) if rp.z < -4.0 else Vector3(0.02, 0.6, 0.9), rp, rust)
+	# la porte coulissante côté EU Export (ouest), et un panneau « PRIVÉ »
+	P.box(g, Vector3(0.08, 2.6, 3.0), Vector3(-4.1, 1.3, -2.8), tin)
+	var sg := P.label(g, "PROPRIÉTÉ PRIVÉE\nDÉFENSE D'ENTRER", Vector3(-4.2, 1.6, 2.5), 26, Color(0.85, 0.2, 0.15))
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg.rotation.y = -PI / 2.0
+	sg.outline_size = 0
+	P.light(g, Vector3(0, 3.6, 0), 9.0, Color(1.0, 0.85, 0.6), 1.0)
+	P.sphere(g, 0.1, Vector3(0, 3.9, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+	# les voitures, sous des bâches vert armée (on devine les roues et un bout de chrome)
+	var spots := [Vector3(-1.9, 0, -3.6), Vector3(1.9, 0, -3.6), Vector3(-1.9, 0, -1.2), Vector3(1.9, 0, -1.2), Vector3(-1.9, 0, 1.2), Vector3(1.9, 0, 1.2), Vector3(-1.9, 0, 3.6), Vector3(1.9, 0, 3.6)]
+	var tarp := P.mat(Color(0.27, 0.31, 0.2), 0.95)
+	var n := 0
+	for r in ready_cars:
+		if String(r.get("lieu", "atelier")) != "hangar" or n >= spots.size():
+			continue
+		var car = P.glb_car(String(r["model"]), g, spots[n], 0.0, Color(0.1, 0.1, 0.12), P.NO_COL2)
+		if car != null:
+			car.scale = Vector3(0.82, 1.0, 0.95)          # rangées serrées
+			P.box(car, Vector3(3.8, 0.85, 1.75), Vector3(-0.1, 1.05, 0), tarp)
+			P.box(car, Vector3(3.0, 0.3, 1.5), Vector3(-0.3, 1.55, 0), tarp)
+		n += 1
+	# un gardien et son chien
+	var gd = PERSON.new()
+	g.add_child(gd)
+	gd.setup(main, "gangster", Color(0.25, 0.22, 0.18), Color(0.15, 0.12, 0.1), "cap")
+	gd.state = "idle"
+	gd.position = Vector3(-3.3, 0, 4.2)
+	gd.rotation.y = 0.6
+	gd.set_weapon("pompe")
+	var dog := Node3D.new()
+	dog.position = Vector3(-2.6, 0, 4.4)
+	g.add_child(dog)
+	var fur := P.mat(Color(0.18, 0.13, 0.08), 0.9)
+	P.box(dog, Vector3(0.55, 0.22, 0.2), Vector3(0, 0.35, 0), fur)
+	P.box(dog, Vector3(0.18, 0.18, 0.16), Vector3(0.33, 0.48, 0), fur)
+	for lx in [-0.2, 0.2]:
+		for lz in [-0.07, 0.07]:
+			P.box(dog, Vector3(0.05, 0.25, 0.05), Vector3(lx, 0.13, lz), fur)
+	main._click_area(g, Vector3(0, 1.5, 0), Vector3(8.0, 3.0, 10.0), func(): emp.open("recel_garage"))
+
+
 # ================================================================== L'ONGLET
 
 func _row(c: Control) -> HBoxContainer:
@@ -582,11 +721,22 @@ func tab(c: VBoxContainer) -> void:
 			rt.add_child(bs)
 	# voitures prêtes
 	c.add_child(main._lbl("Prêtes, repeintes et replaquées (%d)" % ready_cars.size(), 16, GOLD))
+	# la planque derrière le hangar EU Export
+	if hangar:
+		c.add_child(main._wrap("🛡 Planque derrière EU Export : %d / %d voitures sous bâche, à l'abri. Celles qui restent à l'atelier risquent chaque jour d'être repérées (%d %%)." % [in_hangar(), HANGAR_CAP, int(ATELIER_RISK * 100)], 12, MUTED))
+	else:
+		c.add_child(main._wrap("Une voiture maquillée qui traîne à l'atelier risque chaque jour d'être repérée par un inspecteur (%d %% par voiture). Un petit hangar en tôle caché derrière EU Export les mettrait à l'abri (%d places) en attendant leur export." % [int(ATELIER_RISK * 100), HANGAR_CAP], 12, MUTED))
+		var bh = main._btn("Construire la planque derrière EU Export · %s" % main._usd(HANGAR_PRICE * _era()), func(): buy_hangar(), 13)
+		bh.disabled = not hangar_ok() or float(main.money) < HANGAR_PRICE * _era()
+		if not hangar_ok():
+			bh.tooltip_text = "Il faut d'abord le hangar EU Export (Outre-mer → Commerce transatlantique)."
+		c.add_child(bh)
 	for j in ready_cars.size():
 		var jj: int = j
 		var o2: Dictionary = ready_cars[j]
 		var r := _row(c)
-		r.add_child(main._fixed(main._lbl("🚗 %s" % o2["nom"], 13, CREAM), 260))
+		var at_h := String(o2.get("lieu", "atelier")) == "hangar"
+		r.add_child(main._fixed(main._lbl(("🛡 %s · planque" if at_h else "🚗 %s · atelier") % o2["nom"], 13, CREAM if at_h else Color(1.0, 0.75, 0.5)), 300))
 		r.add_child(main._btn("Vendre à Gary · %s" % main._usd(float(o2["prime"]) * 1.3), func(): sell_local(jj), 12))
 		if concession():
 			r.add_child(main._btn(("✓ " if sel.has(j) else "") + "Pour l'Europe", func(): toggle_sel(jj), 12))
@@ -657,7 +807,7 @@ func _from_coups(i: int) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"level": level, "shop": shop, "ready": ready_cars, "dest": dest, "voyages": voyages, "imports": imports, "showroom": showroom, "thief_cd": thief_cd, "earned": earned}
+	return {"level": level, "shop": shop, "ready": ready_cars, "dest": dest, "voyages": voyages, "imports": imports, "showroom": showroom, "thief_cd": thief_cd, "earned": earned, "hangar": hangar}
 
 
 func load_data(d: Dictionary) -> void:
@@ -666,6 +816,7 @@ func load_data(d: Dictionary) -> void:
 	if not DESTS.has(dest):
 		dest = "naples"
 	thief_cd = int(d.get("thief_cd", 0))
+	hangar = bool(d.get("hangar", false))
 	earned = float(d.get("earned", 0.0))
 	shop = []
 	for s in d.get("shop", []):
@@ -674,7 +825,7 @@ func load_data(d: Dictionary) -> void:
 	ready_cars = []
 	for r in d.get("ready", []):
 		if typeof(r) == TYPE_DICTIONARY:
-			ready_cars.append({"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0))})
+			ready_cars.append({"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0)), "lieu": String(r.get("lieu", "atelier"))})
 	voyages = []
 	for v in d.get("voyages", []):
 		if typeof(v) == TYPE_DICTIONARY and DESTS.has(String(v.get("dest", ""))):

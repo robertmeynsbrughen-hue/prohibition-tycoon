@@ -107,12 +107,103 @@ func _build() -> void:
 		P.box(b, Vector3(3.6, 0.5, 1.3), Vector3(0, 0.15, 0), P.mat(Color(0.85, 0.82, 0.72), 0.7))
 		P.box(b, Vector3(3.2, 0.1, 1.1), Vector3(0, 0.42, 0), wood)
 		P.box(b, Vector3(0.9, 0.8, 0.9), Vector3(-0.6, 0.8, 0), P.mat(Color(0.2, 0.35, 0.45), 0.7))
+	_build_parking(g)
+	_build_sheds(g)
 	# le bout de State Street et de la ruelle : barrières rayées face à l'eau
 	var red := P.mat(Color(0.75, 0.12, 0.1), 0.6)
 	var white := P.mat(Color(0.9, 0.88, 0.82), 0.6)
 	for bar in [[5.5, 6.0], [-28.0, 4.0]]:
 		for k3 in 6:
 			P.box(g, Vector3(0.12, 0.25, float(bar[1]) / 6.0), Vector3(QUAY_X - 2.6, 0.95, float(bar[0]) - float(bar[1]) / 2.0 + (k3 + 0.5) * float(bar[1]) / 6.0), red if k3 % 2 == 0 else white)
+
+
+# ------------------------------------------------------------------ le parking municipal, entre State Street et la ruelle
+
+func _build_parking(g: Node3D) -> void:
+	var x0 := 47.6
+	var x1 := 63.4
+	var z0 := -24.4
+	var z1 := -2.6
+	var cx := (x0 + x1) / 2.0
+	var cz := (z0 + z1) / 2.0
+	var asphalt := P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0)
+	var white := P.mat(Color(0.85, 0.85, 0.8), 0.6)
+	var brick := P.tmat(Color(0.5, 0.28, 0.21), "brique", 1.0)
+	P.box(g, Vector3(x1 - x0, 0.03, z1 - z0), Vector3(cx, 0.015, cz), asphalt)
+	# muret de brique tout autour, ouvert sur State Street pour l'entrée
+	P.box(g, Vector3(0.3, 0.7, z1 - z0), Vector3(x0, 0.35, cz), brick)
+	P.box(g, Vector3(0.3, 0.7, z1 - z0), Vector3(x1, 0.35, cz), brick)
+	P.box(g, Vector3(x1 - x0, 0.7, 0.3), Vector3(cx, 0.35, z0), brick)
+	P.box(g, Vector3(57.0 - x0, 0.7, 0.3), Vector3((x0 + 57.0) / 2.0, 0.35, z1), brick)
+	# deux rangées de places, une allée au milieu
+	var rows := [-8.6, -18.4]
+	for rz in rows:
+		for k in 7:
+			P.box(g, Vector3(0.1, 0.02, 4.6), Vector3(49.0 + k * 2.4, 0.035, rz), white)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1931
+	var cols := [Color(0.08, 0.08, 0.1), Color(0.4, 0.08, 0.06), Color(0.12, 0.22, 0.14), Color(0.13, 0.18, 0.33), Color(0.7, 0.66, 0.55), Color(0.32, 0.33, 0.35)]
+	for ri in rows.size():
+		for k2 in 6:
+			if rng.randf() < 0.3:
+				continue
+			var pos := Vector3(50.2 + k2 * 2.4, 0, float(rows[ri]))
+			# capot vers l'allée centrale
+			P.sedan(g, pos, cols[rng.randi() % cols.size()], -PI / 2.0 if ri == 0 else PI / 2.0)
+	# l'entrée : guérite, barrière levante, panneau, et le gardien
+	var booth := Vector3(61.2, 0, -4.2)
+	P.box(g, Vector3(1.8, 2.3, 1.8), booth + Vector3(0, 1.15, 0), P.mat(Color(0.88, 0.85, 0.76), 0.8))
+	P.box(g, Vector3(2.2, 0.18, 2.2), booth + Vector3(0, 2.4, 0), P.mat(Color(0.12, 0.25, 0.18), 0.7))
+	P.box(g, Vector3(1.3, 0.8, 0.05), booth + Vector3(0, 1.5, 0.92), main.window_lit_mat)
+	P.box(g, Vector3(0.05, 0.8, 1.2), booth + Vector3(-0.92, 1.5, 0), main.window_lit_mat)
+	P.light(g, booth + Vector3(0, 2.2, 1.4), 5.0, Color(1.0, 0.88, 0.65), 0.8)
+	P.box(g, Vector3(0.35, 1.0, 0.35), Vector3(59.6, 0.5, -3.2), P.mat(Color(0.3, 0.3, 0.32), 0.6))
+	for k3 in 6:
+		P.box(g, Vector3(0.5, 0.1, 0.1), Vector3(59.1 - k3 * 0.5, 0.95, -3.2), P.mat(Color(0.75, 0.12, 0.1) if k3 % 2 == 0 else Color(0.92, 0.9, 0.85), 0.6))
+	P.box(g, Vector3(0.1, 2.8, 0.1), Vector3(62.6, 1.4, -2.9), P.mat(Color(0.1, 0.1, 0.1), 0.5))
+	P.box(g, Vector3(1.9, 0.9, 0.06), Vector3(62.6, 2.8, -2.86), P.mat(Color(0.1, 0.18, 0.36), 0.6))
+	var sl := P.label(g, "PARKING MUNICIPAL\n25¢ L'HEURE", Vector3(62.6, 2.8, -2.8), 22, Color(0.95, 0.93, 0.85))
+	sl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sl.pixel_size = 0.006
+	var gd = PERSON.new()
+	g.add_child(gd)
+	gd.setup(main, "garde", Color(0.16, 0.2, 0.3), Color(0.12, 0.14, 0.22), "cap")
+	gd.state = "idle"
+	gd.position = booth + Vector3(-1.4, 0, 1.0)
+	gd.rotation.y = 0.3
+	main._lamp(Vector3(55.0, 0, -13.5))
+
+
+# ------------------------------------------------------------------ les entrepôts bas du port, de l'autre côté de la ruelle
+
+func _build_sheds(g: Node3D) -> void:
+	var front := -33.2
+	var sheds := [[47.6, 55.2, "ENTREPÔT FRIGORIFIQUE", Color(0.56, 0.54, 0.5)], [56.0, 63.4, "DOCK 7 · STOCKAGE", Color(0.48, 0.32, 0.24)]]
+	for s in sheds:
+		var a: float = s[0]
+		var b: float = s[1]
+		var w := b - a
+		var cx := (a + b) / 2.0
+		var h := 4.6
+		var d := 13.0
+		var col: Color = s[3]
+		P.box(g, Vector3(w, h, d), Vector3(cx, h / 2.0, front - d / 2.0), P.tmat(col, "brique", 1.0))
+		P.box(g, Vector3(w + 0.3, 0.3, d + 0.3), Vector3(cx, h + 0.15, front - d / 2.0), P.mat(col.darkened(0.4), 0.8))
+		# deux portes de chargement à rideau, un quai surélevé
+		for dx in [-w * 0.25, w * 0.25]:
+			P.box(g, Vector3(2.4, 2.8, 0.06), Vector3(cx + dx, 1.6, front + 0.03), P.metal(Color(0.38, 0.4, 0.42), 0.5))
+			for k in 7:
+				P.box(g, Vector3(2.4, 0.04, 0.08), Vector3(cx + dx, 0.4 + k * 0.4, front + 0.07), P.mat(Color(0.25, 0.26, 0.28), 0.6))
+		P.box(g, Vector3(w - 0.4, 0.4, 1.0), Vector3(cx, 0.2, front + 0.5), P.mat(Color(0.5, 0.48, 0.44), 0.95))
+		P.box(g, Vector3(w * 0.8, 0.6, 0.08), Vector3(cx, h - 0.6, front + 0.05), P.mat(Color(0.12, 0.12, 0.13), 0.6))
+		var l := P.label(g, String(s[2]), Vector3(cx, h - 0.6, front + 0.11), 30, Color(0.92, 0.88, 0.75))
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.pixel_size = 0.0065
+		P.light(g, Vector3(cx, h - 1.2, front + 1.2), 6.0, Color(1.0, 0.85, 0.6), 0.7)
+	# palettes et caisses devant les quais
+	var wood := P.mat(Color(0.45, 0.33, 0.2), 0.85)
+	for c in [Vector3(50.0, 0.55, -31.6), Vector3(51.1, 0.55, -31.4), Vector3(60.5, 0.55, -31.7)]:
+		P.box(g, Vector3(1.0, 1.0, 1.0), c, wood)
 
 
 func _build_ship() -> void:

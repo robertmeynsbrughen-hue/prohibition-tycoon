@@ -277,7 +277,9 @@ var areas1: Array = []
 const STREET_Z := 0.6
 const STREET_END := 46.0
 const DOOR_X := 0.0
-const CURB_Z := 2.55                  # voitures garées le long du trottoir de Joe's (la voie roule en z = 4,6)
+const CURB_Z := 2.2                   # voitures garées le long du trottoir de Joe's, deux roues sur le trottoir
+const TRUCK_Z := 3.95                 # camions de livraison : la file de droite, contre le trottoir de Joe's
+const LANE_W := 5.4                   # circulation vers l'ouest (vers l'est : z = 7,0)
 const PATROL_STOP_X := 7.0            # la voiture de patrouille, devant la vitrine de droite
 const TAXI_STOP_X := -2.0             # le taxi, devant la vitrine de gauche
 const WH_X := 17.0                  # centre de l'entrepôt (décalé de 3 m en 1943 pour la place de parking du boss)
@@ -2805,7 +2807,7 @@ func _spawn_car() -> void:
 	# 60 % sur State Street, 25 % sur Maxwell Street, 15 % dans la ruelle
 	var r := randf()
 	var axis := "x"
-	var pos := Vector3(-55.0 * dir, 0, 7.0 if dir > 0.0 else 4.6)
+	var pos := Vector3(-55.0 * dir, 0, 7.0 if dir > 0.0 else LANE_W)
 	var rot := 0.0 if dir > 0.0 else PI
 	if street_closed:
 		r = 0.9                                       # seulement la ruelle
@@ -2832,14 +2834,14 @@ func _spawn_car() -> void:
 
 
 func _spawn_taxi() -> void:
-	var pos := Vector3(56.0, 0, 4.6)
+	var pos := Vector3(56.0, 0, LANE_W)
 	# jaune comme à New York, ou vert et crème comme les Checker de Chicago
 	var yellow := randf() < 0.7
 	var col := Color(0.96, 0.74, 0.1) if yellow else Color(0.1, 0.36, 0.2)
 	var top := Color(0.96, 0.74, 0.1) if yellow else Color(0.92, 0.88, 0.74)
 	var car: Node3D = P.taxi(level0, pos, PI, col, top, "toit_taxi" in ads_active)
 	var stop := Vector3(TAXI_STOP_X, 0, CURB_Z)
-	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, 4.6), stop, Vector3(TAXI_STOP_X - 9.0, 0, 4.6), Vector3(-58.0, 0, 4.6)], "i": 0, "t": 0.0, "dropped": false})
+	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, LANE_W), stop, Vector3(TAXI_STOP_X - 9.0, 0, LANE_W), Vector3(-58.0, 0, LANE_W)], "i": 0, "t": 0.0, "dropped": false})
 	if view_level == 0 and randf() < 0.5:
 		play_sfx("horn", -14.0)
 
@@ -2998,7 +3000,7 @@ func place_order() -> void:
 	pay_dirty(contra)
 	book("matieres", -tot)
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
-	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
+	var truck := P.truck(level0, Vector3(-55, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0}
 	trucks.append(td)
 	empire.maybe_ambush(td)
@@ -3061,7 +3063,7 @@ func _auto_restock_wh(force := false) -> void:
 		tot += item_price(k2) * int(order[k2])
 	money -= tot
 	book("matieres", -tot)
-	var truck := P.truck(level0, Vector3(-55, 0, 4.6), 0.0, true)
+	var truck := P.truck(level0, Vector3(-55, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
 	trucks.append(td)
 	empire.maybe_ambush(td)
@@ -3143,7 +3145,7 @@ func _shuttle_dispatch(force := false) -> void:
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
-	var truck := P.truck(level0, Vector3(WH_X, 0, 4.6), PI, true, Color(0.35, 0.1, 0.08))
+	var truck := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
 	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": -58.0})
 	storage_dirty = true
 	if force:
@@ -3155,7 +3157,7 @@ func _shuttle_dispatch(force := false) -> void:
 
 func dispatch_speak_truck(k: String, bottles: int, load := {}) -> void:
 	var x0 := WH_X + 1.0 if warehouse_owned else 3.0
-	var truck := P.truck(level0, Vector3(x0, 0, 4.6), 0.0, true, Color(0.2, 0.25, 0.35))
+	var truck := P.truck(level0, Vector3(x0, 0, TRUCK_Z), 0.0, true, Color(0.2, 0.25, 0.35))
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0}
 	trucks.append(td)
 	empire.maybe_ambush(td, 22.0, 45.0)
@@ -3176,7 +3178,7 @@ func _speak_truck_arrived(t: Dictionary) -> void:
 	if speak_sites.has(k):
 		var s: Dictionary = speak_sites[k]
 		var sx: float = s["x"]
-		var arr := P.truck(level0, Vector3(sx - 50.0, 0, 4.6), 0.0, true, Color(0.2, 0.25, 0.35))
+		var arr := P.truck(level0, Vector3(sx - 50.0, 0, TRUCK_Z), 0.0, true, Color(0.2, 0.25, 0.35))
 		s["delivery"] = {"node": arr, "state": "in", "t": 0.0}
 
 
@@ -4216,7 +4218,7 @@ func _hourly() -> void:
 	if stops:
 		# répit après une visite : plus court quand la pression est forte
 		patrol_cooldown = game_min + 60.0 * lerpf(30.0, 8.0, clampf(heat / 100.0, 0.0, 1.0))
-	var car := P.police_car(level0, Vector3(58, 0, 4.6), PI)
+	var car := P.police_car(level0, Vector3(58, 0, LANE_W), PI)
 	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 
 
@@ -4271,7 +4273,7 @@ func _patrol_process(dt: float) -> void:
 				_patrol_cop_done()
 		"leave":
 			car.position.x -= minf(8.0, 2.0 + patrol["t"] * 3.0) * dt
-			car.position.z = move_toward(car.position.z, 4.6, 1.6 * dt)     # il reprend sa voie
+			car.position.z = move_toward(car.position.z, LANE_W, 1.6 * dt)     # il reprend sa voie
 			patrol["t"] += dt
 			if car.position.x < -58.0:
 				_patrol_end()

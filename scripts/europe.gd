@@ -259,12 +259,35 @@ func bribe_cost() -> float:
 	return snappedf(parcel_value() * float(BRIBES[sel_bribe][0]), 5.0)
 
 
+func _ship() -> bool:
+	return main.neg != null and bool(main.neg.ship)
+
+
+func routes() -> Array:
+	var r: Array = []
+	if contact and open_years():
+		r.append("armee")
+	if clipper:
+		r.append("clipper")
+	if _ship():
+		r.append("cargo")
+	return r
+
+
 func _route() -> String:
-	if not clipper:
-		return "armee"
-	if not contact or not open_years():
-		return "clipper"
-	return sel_route
+	var r := routes()
+	if r.has(sel_route):
+		return sel_route
+	return String(r[0]) if not r.is_empty() else "armee"
+
+
+func route_fee(lots: int) -> float:
+	match _route():
+		"clipper":
+			return 300.0
+		"cargo":
+			return 0.0
+	return 50.0 * lots
 
 
 func set_sel(what: String, v) -> void:
@@ -291,9 +314,10 @@ func send() -> void:
 		if GOODS.has(g):
 			lots += int(sel_goods[g])
 	var air := _route() == "clipper"
-	if lots <= 0 or not dest_open(sel_dest) or (not air and not contact):
+	var cargo := _route() == "cargo"
+	if lots <= 0 or not dest_open(sel_dest) or (not air and not cargo and not contact):
 		return
-	var cost := parcel_cost() + bribe_cost() + (300.0 if air else 50.0 * lots)     # le carburant du Clipper, ou la part du sergent
+	var cost := parcel_cost() + bribe_cost() + route_fee(lots)     # le carburant du Clipper, ou la part du sergent
 	if main.dirty_cash() < cost:
 		main.show_banner("Il faut %s d'argent sale pour ce colis." % main._usd(cost))
 		return
@@ -313,11 +337,13 @@ func send() -> void:
 		var take: int = mini(int(main.coups.cig_stock), int(left["cigarettes"]) * 50)
 		main.coups.cig_stock = int(main.coups.cig_stock) - take
 	_fill_crates()
-	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + (2 if air else randi_range(3, 5)), "valeur": parcel_value(), "mode": sel_mode, "air": air})
+	parcels.append({"dest": sel_dest, "goods": goods, "bribe": sel_bribe, "jour": _day() + (2 if air else (randi_range(5, 7) if cargo else randi_range(3, 5))), "valeur": parcel_value(), "mode": sel_mode, "air": air, "cargo": cargo})
 	sel_goods = {}
 	sent += 1
 	_refresh_missions()
-	if air:
+	if cargo:
+		main.show_banner("Les caisses embarquent à Brooklyn à bord du Santa Rosalia pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
+	elif air:
 		main.show_banner("Le Clipper décolle du lac Michigan, la soute pleine, vers %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
 	else:
 		main.show_banner("Le colis embarque à Brooklyn dans un convoi pour %s." % String(DESTS[parcels[-1]["dest"]]["nom"]).split(" (")[0])
@@ -332,21 +358,26 @@ func _arrive(p: Dictionary) -> String:
 	if not by_air and _ydec() < 1944.5 and randf() < 0.06:
 		main.show_banner("Le convoi pour %s a été torpillé par un sous-marin allemand au large des Açores. Ton colis est par le fond." % town)
 		return ""
+	var by_ship := bool(p.get("cargo", false))
 	var risk := 0.08 if by_air else float(d["mp"])         # en hydravion, seuls les douaniers du port d'arrivée regardent
+	if by_ship:
+		risk = float(d["mp"]) * 0.5                          # un cargo civil : les douaniers, pas la police militaire
+	if main.neg != null:
+		risk *= float(main.neg.risk_mult(String(p["dest"])))
 	if goods.has("penicilline"):
 		risk += float(GOODS["penicilline"]["risque"])
 	risk *= float(BRIBE_CUT[int(p["bribe"])])
 	if randf() < risk:
 		emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
 		var txt := ("Les douaniers de %s ont fouillé la soute du Clipper : tout est saisi." % town) if by_air else ("La police militaire a ouvert ton colis sur les quais de %s : tout est saisi." % town)
-		if not by_air and randf() < 0.2:
+		if not by_air and not by_ship and randf() < 0.2:
 			contact = false
 			txt += " Le sergent Kowalski est arrêté par la CID : il faudra trouver un autre contact."
 		main.show_banner(txt)
 		return ""
 	var v := float(p["valeur"]) * randf_range(0.85, 1.15)
 	var cut_txt := ""
-	if float(d["cut"]) > 0.0 and not (p["dest"] == "naples" and camorra):
+	if float(d["cut"]) > 0.0 and not (p["dest"] == "naples" and camorra) and not (main.neg != null and main.neg.no_cut(String(p["dest"]))):
 		v *= 1.0 - float(d["cut"])
 		cut_txt = " (après la part de %s)" % d["cut_by"]
 	earned += v
@@ -746,14 +777,17 @@ func tab_europe(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("L'Europe libérée meurt de faim et paie tout au marché noir… mais pas encore, ou plus : ce trafic existe de fin 1943 à 1949.", 13, MUTED))
 	else:
 		c.add_child(main._wrap("Tes caisses voyagent dans les convois militaires, étiquetées « matériel médical ». À l'arrivée, cigarettes, bas nylon, café, sucre et pénicilline valent une fortune. La police militaire ouvre les caisses : glisse des billets dedans. À Naples, la Camorra prélève sa part. Après 1947, les marges fondent (aujourd'hui : ×%.2f)." % market_mult(), 12, MUTED))
-		if clipper:
+		if clipper or _ship():
 			var rr := _row(c)
 			rr.add_child(main._lbl("Transport :", 14, CREAM))
 			var ba = main._btn(("✓ " if _route() == "armee" else "") + "Convois de l'armée", func(): set_sel("route", "armee"), 12)
 			ba.disabled = not contact or not open_years()
 			rr.add_child(ba)
-			rr.add_child(main._btn(("✓ " if _route() == "clipper" else "") + "Le Clipper (2 jours, 300 $, 8 % de fouille)", func(): set_sel("route", "clipper"), 12))
-		if not contact and not clipper:
+			if clipper:
+				rr.add_child(main._btn(("✓ " if _route() == "clipper" else "") + "Le Clipper (2 jours, 300 $, 8 % de fouille)", func(): set_sel("route", "clipper"), 12))
+			if _ship():
+				rr.add_child(main._btn(("✓ " if _route() == "cargo" else "") + "Le Santa Rosalia (5 à 7 jours, gratuit, fouilles ÷2)", func(): set_sel("route", "cargo"), 12))
+		if not contact and not clipper and not _ship():
 			var b = main._btn("Acheter le sergent de l'intendance de Brooklyn · 2 500 $ sale", func(): recruit_contact(), 14)
 			b.disabled = main.dirty_cash() < 2500.0
 			c.add_child(b)
@@ -797,7 +831,7 @@ func tab_europe(c: VBoxContainer) -> void:
 			for g3 in sel_goods:
 				if GOODS.has(g3):
 					lots += int(sel_goods[g3])
-			var cost := parcel_cost() + bribe_cost() + (300.0 if _route() == "clipper" else 50.0 * lots)
+			var cost := parcel_cost() + bribe_cost() + route_fee(lots)
 			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), main._usd(parcel_value())], func(): send(), 14)
 			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open())
 			if sel_mode == "chf" and not swiss_open():

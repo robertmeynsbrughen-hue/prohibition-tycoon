@@ -782,3 +782,14 @@ Un hydravion transatlantique à 650 000 CHF, avec 250 CHF d'entretien par jour.
 ### Exportations de contrebande (menu Contrebande)
 - `scripts/exports.gd` : cigarettes, bas nylon (1940) et pénicilline (1945) vers Ciudad Juárez, Veracruz (depuis La Nouvelle-Orléans), Windsor (depuis Detroit) et La Havane. Les marchandises sont prises d'abord dans le hangar EU Export puis dans les cartouches de l'entrepôt, sinon achetées en gros. Il y a un délai de livraison, un risque de saisie et une option mordida. Les envois s'affichent dans les missions en cours.
 - Convois de l'armée détournés : quand le hangar EU Export est acheté et qu'il reste de la place, le chargement (cigarettes, sucre, café, nylon, parfois pénicilline) y est stocké en lots, prêt à partir pour l'Europe ou le Mexique. Sinon il est vendu au marché noir comme avant.
+
+### Négoce européen et pègre d'outre-Atlantique (`scripts/negoce.gd`)
+Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » et « Sicile, dockers & Marshall ».
+- **Clients réguliers** (dès mi-1945, avec le hangar EU Export) : des grossistes de Naples, Marseille, Brême et Berlin passent des contrats de livraison hebdomadaire. Une réputation sur 100 fixe les prix. Option pour acheter automatiquement les lots manquants (+20 %). Deux livraisons manquées et le client part.
+- **Cargo Liberty Ship « Santa Rosalia »** (dès 1946) : c'est une nouvelle route pour les colis (gratuite, fouilles divisées par 2, plus besoin du sergent). Il livre les clients sans frais et transporte le luxe et les montres. Il peut être confisqué.
+- **Montres suisses** (dès 1946) : achetées en CHF à Genève et revendues à New York. Trois routes : valise, Clipper ou cargo.
+- **Luxe européen** : parfums, champagne et scotch vendus chaque jour dans les bars (prestige +5 tant qu'il en reste).
+- **Enchères à Genève** (dès 1947) : revente des tableaux de la collection en argent propre. On peut placer un enchérisseur complice pour blanchir. Une toile douteuse a 40 % de risques d'être reconnue.
+- **Élections italiennes de 1948** : financer la Démocratie chrétienne rapporte des services siciliens (escorte des envois, zips offerts, témoin qui oublie) et rend les zips disponibles dès 1948.
+- **Syndicats de dockers** de Marseille et de Naples : fouilles divisées par 2,5 et plus de part prélevée par le milieu local.
+- **Société écran du plan Marshall** : deux chantiers de plus (le Pirée, Kaprun) et l'option de gonfler les factures (+50 %, risque de scandale 1 sur 3).

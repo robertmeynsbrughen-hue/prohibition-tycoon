@@ -18,6 +18,8 @@ const MARSHALL := {
 	"autostrada": {"nom": "Tronçon d'autoroute Milan-Bergame", "pot": 7000.0, "gain": 45000.0, "jours": 18, "de": 1949},
 	"marseille": {"nom": "Logements ouvriers à Marseille", "pot": 5000.0, "gain": 32000.0, "jours": 14, "de": 1949},
 	"ruhr":      {"nom": "Aciéries de la Ruhr (équipement)", "pot": 9000.0, "gain": 60000.0, "jours": 20, "de": 1950},
+	"piree":     {"nom": "Port du Pirée (Grèce)", "pot": 6000.0, "gain": 38000.0, "jours": 15, "de": 1948, "front": true},
+	"kaprun":    {"nom": "Barrage de Kaprun (Autriche)", "pot": 10000.0, "gain": 70000.0, "jours": 22, "de": 1950, "front": true},
 }
 const ART := {
 	"hollandais": {"nom": "Nature morte hollandaise du XVIIe siècle", "chf": 60000.0, "prestige": 8},
@@ -151,16 +153,18 @@ func on_day() -> String:
 		if _day() >= int(dl["jour"]):
 			deals.erase(dl)
 			var md: Dictionary = MARSHALL[dl["id"]]
-			if randf() < 0.12:
-				emp.evidence = minf(100.0, float(emp.evidence) + 8.0)
+			var gonfle := bool(dl.get("gonfle", false))
+			var gain := float(md["gain"]) * (1.5 if gonfle else 1.0)
+			if randf() < (0.33 if gonfle else 0.12):
+				emp.evidence = minf(100.0, float(emp.evidence) + (12.0 if gonfle else 8.0))
 				main.headline("SCANDALE DU PLAN MARSHALL", "Une commission d'enquête du Congrès révèle des factures gonflées sur le chantier « %s ». Une société de Chicago est citée." % md["nom"])
-				main.money += float(md["gain"]) * 0.4
+				gain = 0.0 if gonfle else float(md["gain"]) * 0.4
 			else:
-				main.money += float(md["gain"])
-				main.show_banner("Chantier « %s » livré : %s encaissés, en règle." % [md["nom"], main._usd(float(md["gain"]))])
-			main.book("europe", float(md["gain"]))
-			if main.com != null:
-				main.com.declare(float(md["gain"]))
+				main.show_banner("Chantier « %s » livré : %s encaissés%s." % [md["nom"], main._usd(gain), ", factures gonflées comprises" if gonfle else ", en règle"])
+			main.money += gain
+			main.book("europe", gain)
+			if main.com != null and gain > 0.0:
+				main.com.declare(gain)
 			deals_done.append(String(dl["id"]))
 	# l'import d'huile d'olive : une façade qui blanchit
 	if olive:
@@ -261,11 +265,25 @@ func buy_juke() -> void:
 
 func bid(id: String) -> void:
 	var md: Dictionary = MARSHALL[id]
+	if bool(md.get("front", false)) and not _front():
+		return
 	if deals_done.has(id) or _has_deal(id) or not _pay_dirty(float(md["pot"])):
 		return
-	deals.append({"id": id, "jour": _day() + int(md["jours"])})
+	deals.append({"id": id, "jour": _day() + int(md["jours"]), "gonfle": main.neg != null and bool(main.neg.surfact) and _front()})
 	main.show_banner("Enveloppe remise à un fonctionnaire de Rome : ton entreprise remporte « %s »." % md["nom"])
 	emp.refresh()
+
+
+func _front() -> bool:
+	return main.neg != null and bool(main.neg.front)
+
+
+func _zips_year() -> float:
+	return 1948.3 if main.neg != null and main.neg.sicily() else 1955.0
+
+
+func _zips_ok() -> bool:
+	return (exile == "ami" or (main.neg != null and main.neg.sicily())) and _y() >= _zips_year()
 
 
 func _has_deal(id: String) -> bool:
@@ -332,7 +350,7 @@ func _heroin_defy() -> void:
 # ================================================================== LES ZIPS, LE PRÊT SUISSE, L'ART
 
 func zips() -> void:
-	if exile != "ami" or _y() < 1955.0 or _day() < zips_cd or not _pay_dirty(1500.0):
+	if not _zips_ok() or _day() < zips_cd or not _pay_dirty(1500.0):
 		return
 	zips_cd = _day() + 20
 	var names := ["Turiddu", "Calogero", "Gaetano", "Saro", "Nino", "Vincenzo", "Totò", "Ignazio"]
@@ -366,7 +384,7 @@ func loan_back(usd: float) -> void:
 
 func buy_art(id: String) -> void:
 	var e = _eur()
-	if e == null or art.has(id) or _y() < 1946.0 or float(e.chf) < float(ART[id]["chf"]):
+	if e == null or art.has(id) or _y() < 1946.0 or float(e.chf) < float(ART[id]["chf"]) or (main.neg != null and (main.neg.sold_art.has(id) or main.neg.in_auction(id))):
 		return
 	e.chf = float(e.chf) - float(ART[id]["chf"])
 	art[id] = "douteux" if randf() < 0.25 else "ok"
@@ -444,6 +462,8 @@ func tab(c: VBoxContainer) -> void:
 			r2.add_child(main._lbl("en chantier", 12, GOLD))
 		elif y < float(md["de"]) or y >= 1953.0:
 			r2.add_child(main._lbl("de %d à 1952" % int(md["de"]), 12, MUTED))
+		elif bool(md.get("front", false)) and not _front():
+			r2.add_child(main._lbl("il faut la société écran (onglet Sicile, dockers & Marshall)", 11, MUTED))
 		else:
 			var bb = main._btn("Enveloppe · %s sale" % main._usd(float(md["pot"])), func(): bid(ii), 12)
 			bb.disabled = main.dirty_cash() < float(md["pot"])
@@ -470,11 +490,11 @@ func tab(c: VBoxContainer) -> void:
 			_:
 				c.add_child(main._lbl("Tu as coupé la filière.", 13, MUTED))
 	# zips
-	_sec(c, "🇮🇹 Les « zips » siciliens (dès 1955)", "Par ton ami de Naples, de jeunes Siciliens arrivent par trois : bons combattants (6 à 8), d'une loyauté absolue (85 à 95), et muets comme des tombes.")
+	_sec(c, "🇮🇹 Les « zips » siciliens (dès 1955, dès 1948 si la Sicile te doit un service)", "Par ton ami de Naples, ou par Palerme si tu as financé les élections de 1948, de jeunes Siciliens arrivent par trois : bons combattants (6 à 8), d'une loyauté absolue (85 à 95), et muets comme des tombes.")
 	var bz = main._btn("Faire venir trois zips · 1 500 $ sale", func(): zips(), 13)
-	bz.disabled = exile != "ami" or y < 1955.0 or _day() < zips_cd or main.dirty_cash() < 1500.0
-	if exile != "ami":
-		bz.tooltip_text = "Il faut être ami avec le parrain exilé à Naples."
+	bz.disabled = not _zips_ok() or _day() < zips_cd or main.dirty_cash() < 1500.0
+	if not _zips_ok():
+		bz.tooltip_text = "Il faut être ami avec le parrain exilé à Naples (dès 1955), ou avoir financé les élections italiennes de 1948."
 	c.add_child(bz)
 	# prêt suisse
 	_sec(c, "🏦 Le prêt suisse (dès 1955)", "Ta banque de Zurich « prête » ton propre argent à tes sociétés américaines : il rentre en dollars propres et déclarables, pour 3 %% de frais. Au-delà de 100 000 $, le fisc peut s'intéresser à ces prêts jamais remboursés. Déjà prêté : %s." % main._usd(loans))
@@ -494,7 +514,9 @@ func tab(c: VBoxContainer) -> void:
 		var r4 := _row(c)
 		r4.add_child(main._fixed(main._lbl(("✓ " if art.has(a) else "") + String(ART[a]["nom"]), 13, GREEN if art.has(a) else CREAM), 380))
 		r4.add_child(main._fixed(main._lbl("prestige +%d" % int(ART[a]["prestige"]), 12, MUTED), 100))
-		if not art.has(a):
+		if main.neg != null and (main.neg.sold_art.has(a) or main.neg.in_auction(a)):
+			r4.add_child(main._lbl("vendu à Genève", 12, MUTED))
+		elif not art.has(a):
 			var ba = main._btn("%s CHF" % (e._chf(float(ART[a]["chf"])) if e != null else str(int(ART[a]["chf"]))), func(): buy_art(aa), 12)
 			ba.disabled = not swiss or float(e.chf) < float(ART[a]["chf"])
 			r4.add_child(ba)
@@ -515,7 +537,7 @@ func load_data(d: Dictionary) -> void:
 	deals = []
 	for dl in d.get("deals", []):
 		if typeof(dl) == TYPE_DICTIONARY and MARSHALL.has(String(dl.get("id", ""))):
-			deals.append({"id": String(dl["id"]), "jour": int(dl.get("jour", 0))})
+			deals.append({"id": String(dl["id"]), "jour": int(dl.get("jour", 0)), "gonfle": bool(dl.get("gonfle", false))})
 	deals_done = []
 	for id in d.get("deals_done", []):
 		deals_done.append(String(id))

@@ -2860,12 +2860,12 @@ func _spawn_car() -> void:
 	elif randf() < 0.35 and view_level == 0:
 		play_sfx("engine", -14.0)
 
-func _spawn_mp_patrol() -> void:
+func _spawn_mp_patrol(mode := "") -> void:
 	# deux MP arrivent en jeep Willys ou chacun sur sa Harley-Davidson kaki, se garent devant Joe's,
 	# font le tour de la salle à la recherche de permissionnaires en retard, puis remontent et repartent
 	if not mp_run.is_empty():
 		return
-	var by_jeep := randf() < 0.5
+	var by_jeep := (randf() < 0.5) if mode == "" else mode == "jeep"
 	var vehs: Array = []
 	var stops: Array = []
 	var mps: Array = []
@@ -8885,6 +8885,14 @@ func _build_dev_menu() -> void:
 	v.add_child(_btn("Mettre la rue et le bar à la mode de l'année (sans travaux)", func(): reno.force_now(), 12))
 	v.add_child(_btn("Annuler l'exclusion de la Commission (redevenir membre)", _dev_unexclude, 12))
 	v.add_child(_btn("Diagnostic : pourquoi personne ne vient ?", _dev_diag, 12))
+	# --- faire venir tout de suite des visiteurs (pour tester les animations)
+	var hv := HBoxContainer.new()
+	hv.add_theme_constant_override("separation", 4)
+	hv.add_child(_lbl("Faire venir :", 13, CREAM))
+	hv.add_child(_btn("MP en jeep", func(): _dev_mp("jeep"), 12))
+	hv.add_child(_btn("MP à moto", func(): _dev_mp("moto"), 12))
+	hv.add_child(_btn("Taxi", func(): _dev_taxi(), 12))
+	v.add_child(hv)
 	v.add_child(HSeparator.new())
 	# --- argent
 	v.add_child(_lbl("Argent", 14, GOLD))
@@ -8928,6 +8936,22 @@ func _build_dev_menu() -> void:
 	h4.add_child(_btn("Donner", _dev_give, 13))
 	v.add_child(h4)
 	v.add_child(_btn("+5 de chaque arme dans l'armurerie", _dev_armory, 12))
+
+
+func _dev_mp(mode: String) -> void:
+	if not mp_run.is_empty():
+		show_banner("Une patrouille de MP est déjà en route.")
+		return
+	_spawn_mp_patrol(mode)
+	show_banner("Dev : une patrouille de MP arrive %s." % ("en jeep" if mode == "jeep" else "à moto"))
+
+
+func _dev_taxi() -> void:
+	if taxis.size() >= 2:
+		show_banner("Deux taxis sont déjà dans la rue.")
+		return
+	_spawn_taxi()
+	show_banner("Dev : un taxi arrive devant Joe's.")
 
 
 func _toggle_dev() -> void:

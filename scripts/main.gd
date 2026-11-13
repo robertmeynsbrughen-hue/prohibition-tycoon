@@ -4018,10 +4018,12 @@ func _np_car_news(ink: Color) -> void:
 	vp.add_child(key)
 	P.cyl(vp, 4.0, 0.04, Vector3(0, -0.03, 0), P.mat(Color(0.55, 0.53, 0.5), 0.95))
 	var spec: Array = pick["spec"]
+	var stage := Node3D.new()
+	vp.add_child(stage)
 	if not spec.is_empty():
-		var c = P.glb_car(String(spec[0]), vp, Vector3.ZERO, -0.5, spec[1], spec[2])
+		var c = P.glb_car(String(spec[0]), stage, Vector3.ZERO, -0.5, spec[1], spec[2])
 		if c == null:
-			P.cadillac(vp, Vector3.ZERO, -0.5, spec[1])
+			P.cadillac(stage, Vector3.ZERO, -0.5, spec[1])
 	var cam := Camera3D.new()
 	cam.fov = 32.0
 	cam.position = Vector3(5.6, 2.0, 5.0)

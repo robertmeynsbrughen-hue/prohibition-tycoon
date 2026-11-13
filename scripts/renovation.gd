@@ -74,7 +74,7 @@ func _done_title(e: int) -> String:
 func _done_text(e: int) -> String:
 	match e:
 		40:
-			return "Une grande enseigne verticale au néon, des murs crème, du linoléum et une radio pour suivre les nouvelles du front. Dans la rue, drapeaux étoilés et affiches des bons de guerre."
+			return "Une grande enseigne verticale au néon, des murs bordeaux, un parquet sombre et une radio pour suivre les nouvelles du front. Dans la rue, drapeaux étoilés et affiches des bons de guerre."
 		50:
 			return "Néon rose géant, comptoir en formica rouge cerclé de chrome, carrelage en damier et télévision au-dessus du bar. La rue s'est couverte de néons et de réverbères modernes."
 		60:
@@ -228,18 +228,23 @@ func _restyle_bar() -> void:
 			neon.position = Vector3(0, 3.6, -0.9)
 			if board != null:
 				board.visible = true
-			P.box(layer, Vector3(0.9, 3.4, 0.25), Vector3(-5.2, 4.3, -0.55), P.mat(Color(0.08, 0.05, 0.04)))
-			var tubing := P.emissive(Color(1.0, 0.29, 0.20), 1.7)
-			for sx in [-5.6, -4.8]:
-				P.box(layer, Vector3(0.035, 3.27, 0.035), Vector3(sx, 4.3, -0.404), tubing)
-			for sy in [2.67, 5.93]:
-				P.box(layer, Vector3(0.81, 0.035, 0.035), Vector3(-5.2, sy, -0.404), tubing)
+			var shell := P.metal(Color(0.53, 0.23, 0.11), 0.42)
+			var backing := P.mat(Color(0.20, 0.034, 0.041), 0.48)
+			P.box(layer, Vector3(1.35, 3.98, 0.24), Vector3(-5.2, 4.35, -0.56), shell)
+			P.box(layer, Vector3(1.23, 3.81, 0.13), Vector3(-5.2, 4.35, -0.39), backing)
+			for dy in [-2.00, 2.00]:
+				P.box(layer, Vector3(0.94, 0.25, 0.27), Vector3(-5.2, 4.35 + dy, -0.52), shell)
+			var tubing := P.emissive(Color(1.0, 0.20, 0.12), 1.7)
+			for sx in [-5.72, -4.68]:
+				P.box(layer, Vector3(0.047, 3.68, 0.045), Vector3(sx, 4.35, -0.30), tubing)
+			for sy in [2.52, 6.18]:
+				P.box(layer, Vector3(1.08, 0.047, 0.045), Vector3(-5.2, sy, -0.30), tubing)
 			var v := Label3D.new()
 			v.text = "J\nO\nE\n'\nS"
 			v.font_size = 90
 			v.pixel_size = 0.006
 			v.line_spacing = -18.0
-			v.position = Vector3(-5.2, 4.3, -0.4)
+			v.position = Vector3(-5.2, 4.35, -0.28)
 			v.modulate = Color(2.6, 0.4, 0.35)
 			layer.add_child(v)
 			main.neon_signs.append(v)
@@ -299,11 +304,11 @@ func base_mat(slot: String):
 		40:
 			match slot:
 				"murs":
-					return P.tmat(Color(0.74, 0.68, 0.52), "papier", 1.2)
+					return P.tmat(Color(0.47, 0.13, 0.12), "papier", 1.2)
 				"sol":
-					return P.mat(Color(0.42, 0.3, 0.24), 0.45)
+					return P.tmat(Color(0.45, 0.25, 0.14), "planche", 1.6, 0.49)
 				"comptoir":
-					return [P.tmat(Color(0.32, 0.18, 0.09), "planche", 0.8, 0.4), P.metal(Color(0.7, 0.72, 0.74), 0.25)]
+					return [P.tmat(Color(0.32, 0.18, 0.09), "planche", 0.8, 0.4), P.metal(Color(0.57, 0.39, 0.24), 0.33)]
 		50, 60:
 			match slot:
 				"murs":

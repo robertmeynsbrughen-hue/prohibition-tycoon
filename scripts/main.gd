@@ -7,6 +7,7 @@ extends Node3D
 const PERSON := preload("res://scripts/person.gd")
 const D := preload("res://scripts/data.gd")
 const P := preload("res://scripts/props.gd")
+const STREET_ART := preload("res://scripts/state_street_art.gd")
 const EMPIRE := preload("res://scripts/empire.gd")
 const FILM_SHADER := """
 shader_type canvas_item;
@@ -267,6 +268,7 @@ var street_signs: Array = []
 var street_awnings: Array = []
 var street_posters: Array = []
 var lamp_heads: Array = []
+var street_lamp_glass := P.emissive(Color(1.0, 0.78, 0.46), 0.08)
 var joe_board: MeshInstance3D
 var joe_neon: Label3D
 var reno
@@ -837,10 +839,10 @@ func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> vo
 	# toit : cheminées, château d'eau
 	var roof := h + 0.325
 	_art_snow_roof(g, Vector3(cx, roof, front_z - depth / 2.0), w, depth)
-	var limestone := _deco_mat("pierre_claire")
-	P.box(g, Vector3(w + 0.2, 0.17, 0.18), Vector3(cx, h - 0.18, front_z + 0.08), limestone)
-	for edge in [-1.0, 1.0]:
-		P.box(g, Vector3(0.22, h - 0.3, 0.15), Vector3(cx + edge * (w / 2.0 - 0.16), h / 2.0, front_z + 0.06), limestone)
+	var exterior := Node3D.new()
+	exterior.position = Vector3(cx, 0, front_z)
+	g.add_child(exterior)
+	STREET_ART.lot_frame(exterior, w, h, depth, false)
 	for i in randi_range(1, 2):
 		var chx := cx + randf_range(-w * 0.4, w * 0.4)
 		var chz := front_z - randf_range(2.0, 8.0)
@@ -928,8 +930,9 @@ func _water_tower(p: Vector3) -> void:
 	P.cyl(level0, 1.0, 0.7, p + Vector3(0, 3.8, 0), m, 0.05)
 
 
-func _smoke(p: Vector3) -> void:
-	smoke_count += 1
+func _smoke(p: Vector3, parent: Node3D = null) -> void:
+	if parent == null:
+		smoke_count += 1
 	var pt := GPUParticles3D.new()
 	pt.amount = 24
 	pt.lifetime = 5.0
@@ -973,7 +976,8 @@ func _smoke(p: Vector3) -> void:
 	qm.albedo_texture = gt2
 	q.material = qm
 	pt.draw_pass_1 = q
-	level0.add_child(pt)
+	var emitter_parent := parent if parent != null else level0
+	emitter_parent.add_child(pt)
 
 
 func _street_props() -> void:
@@ -1070,8 +1074,18 @@ func _steam(p: Vector3) -> void:
 
 
 func _lamp(p: Vector3) -> void:
-	P.cyl(level0, 0.07, 4.2, p + Vector3(0, 2.1, 0), P.mat(Color(0.08, 0.08, 0.08), 0.4))
-	var head := P.cyl(level0, 0.22, 0.4, p + Vector3(0, 4.3, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+	var iron := _deco_mat("fer")
+	P.cyl(level0, 0.17, 0.42, p + Vector3(0, 0.21, 0), iron, 0.12)
+	P.cyl(level0, 0.082, 4.06, p + Vector3(0, 2.1, 0), iron, 0.054)
+	var head := Node3D.new()
+	head.position = p + Vector3(0, 4.30, 0)
+	level0.add_child(head)
+	P.cyl(head, 0.19, 0.10, Vector3(0, -0.20, 0), iron, 0.22)
+	P.cyl(head, 0.22, 0.37, Vector3.ZERO, street_lamp_glass, 0.26)
+	P.cyl(head, 0.31, 0.20, Vector3(0, 0.24, 0), iron, 0.064)
+	for i in 4:
+		var theta := i * TAU / 4.0
+		P.cyl(head, 0.024, 0.42, Vector3(cos(theta) * 0.238, 0, sin(theta) * 0.238), iron)
 	lamp_heads.append({"node": head, "pos": p})
 	var l := P.light(level0, p + Vector3(0, 4.0, 0), 8.0, Color(1.0, 0.8, 0.5), 0.0)
 	lamps.append(l)
@@ -1141,13 +1155,7 @@ func _build_bar() -> void:
 	P.box(g, Vector3(0.06, 0.9, 2.6), Vector3(4.15, 0.45, -5.3), P.mat(Color(0.2, 0.12, 0.06)))
 	P.label(g, "▼ Sous-sol", Vector3(4.9, 1.4, -5.3), 36, Color(0.9, 0.8, 0.5))
 	_click_area(g, Vector3(4.9, 0.6, -5.3), Vector3(1.6, 1.4, 2.8), func(): set_level(1))
-	# Pilastres et filet en laiton sur les murs en coupe.
-	var limestone := _deco_mat("pierre_claire")
-	var brass := P.metal(Color(0.68, 0.47, 0.23), 0.44)
-	for px in [-5.9, 5.9]:
-		P.box(g, Vector3(0.24, 0.84, 0.28), Vector3(px, 0.42, -0.98), limestone)
-	P.box(g, Vector3(11.75, 0.12, 0.18), Vector3(0, 3.85, -12.82), limestone)
-	P.box(g, Vector3(7.0, 0.04, 0.06), Vector3(-2, 0.95, -10.12), brass)
+	STREET_ART.joes(g, window_lit_mat, window_dark_mat)
 	# enseigne néon
 	joe_board = P.box(g, Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), P.mat(Color(0.05, 0.03, 0.03)))
 	var neon := Label3D.new()
@@ -1301,10 +1309,7 @@ func _build_site() -> void:
 		if brand != null and String(brand.brand_name) != "":
 			wsign = "%s\nBRASSERIE · DISTILLERIE" % String(brand.brand_name).to_upper()
 		P.warehouse(site_node, wh_ext, wsign)
-		var masonry := _deco_mat("pierre_claire")
-		for px in [-4.9, 4.9]:
-			P.box(site_node, Vector3(0.25, 5.8, 0.18), Vector3(px, 2.9, -5.72), masonry)
-		P.box(site_node, Vector3(10.45, 0.2, 0.55), Vector3(0, 6.0, -6.0), masonry)
+		STREET_ART.distillery(site_node, wh_ext, window_lit_mat, window_dark_mat)
 		_art_snow_roof(site_node, Vector3(0, 6.1, -6.0), 10.35, 0.48)
 		if wh_ext:
 			_art_snow_roof(site_node, Vector3(0, 6.0, -14.0), 10.3, 0.35)
@@ -2452,12 +2457,12 @@ func _day_night() -> void:
 	moon.light_energy = n * 0.25 if view_level == 0 else 0.0
 	# contre-jour froid à l'opposé du soleil : les faces à l'ombre gardent du relief
 	fill_light.rotation = Vector3(-0.5, sun.rotation.y + PI, 0)
-	fill_light.light_energy = (lerpf(0.22, 0.1, n) if view_level == 0 else 0.0)
+	fill_light.light_energy = (lerpf(0.22, 0.18, n) if view_level == 0 else 0.0)
 	# la pluie mouille les pavés : ils brillent et reflètent les néons
 	var wet := weather == "pluie" and view_level == 0
 	env.ssr_enabled = wet and String(options.get("qualite", "haute")) == "haute"
 	if road_mat != null:
-		road_mat.roughness = 0.32 if wet else 0.9
+		road_mat.roughness = 0.22 if wet else 0.9
 	if walk_mat != null:
 		walk_mat.roughness = 0.45 if wet else 0.9
 	# les néons rayonnent davantage la nuit
@@ -2470,16 +2475,17 @@ func _day_night() -> void:
 		env.adjustment_saturation = 0.88
 	else:
 		env.background_color = Color(0.55, 0.68, 0.85).lerp(Color(0.03, 0.04, 0.09), n)
-		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.25, 0.3, 0.5), n)
-		env.ambient_light_energy = lerpf(0.55, 0.3, n)
+		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.40, 0.44, 0.58), n)
+		env.ambient_light_energy = lerpf(0.55, 0.37, n)
 		# temps gris : image un peu plus sombre et terne, sans voile
 		var grey := weather != "clair"
 		if weather == "neige":
-			env.ambient_light_energy = lerpf(0.70, 0.34, n)
+			env.ambient_light_energy = lerpf(0.70, 0.40, n)
 		env.adjustment_brightness = lerpf(1.04, 0.94, n) if weather == "neige" else (0.94 if grey else 1.0)
 		env.adjustment_saturation = 0.79 if grey else 0.91
 		env.adjustment_contrast = 1.12 if grey else 1.06
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
+	street_lamp_glass.emission_energy_multiplier = lerpf(0.08, 2.8, n)
 	for l in lamps.duplicate():
 		if not is_instance_valid(l):
 			lamps.erase(l)
@@ -4289,6 +4295,8 @@ func _build_annex() -> void:
 		salon_sign = P.salon(annex_node, salon_up.has("aile"), salon_up)
 		_salon_people()
 		var stop := 9.9 if salon_up.has("aile") else 6.6
+		STREET_ART.salon(annex_node, stop, window_lit_mat)
+		_art_snow_roof(annex_node, Vector3(0, stop + 0.94, -4.35), 3.3, 0.33)
 		_click_area(annex_node, Vector3(0, stop / 2.0, -2), Vector3(11.6, stop, 5), func(): open_office("personnel"))
 		var extras := []
 		if salon_up.has("champagne"):
@@ -5346,7 +5354,6 @@ func _build_title() -> void:
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	p.custom_minimum_size = Vector2(560, 0)
-	layer.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
@@ -5470,7 +5477,6 @@ func _build_options() -> void:
 	p.grow_vertical = Control.GROW_DIRECTION_BOTH
 	p.custom_minimum_size = Vector2(480, 0)
 	p.visible = false
-	layer.add_child(p)
 	ui["options"] = p
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
@@ -6274,7 +6280,7 @@ func _build_glass() -> void:
 	glass_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass_mat.roughness = 0.05
 	glass_mat.metallic = 0.3
-	var frame := P.mat(Color(0.18, 0.1, 0.05), 0.6)
+	var frame := P.metal(Color(0.26, 0.18, 0.12), 0.48)
 	glass_panes = []
 	for side in [-1.0, 1.0]:
 		for i in 3:
@@ -6283,6 +6289,7 @@ func _build_glass() -> void:
 			glass_panes.append({"node": pane, "broken": false, "x": cx, "bits": []})
 			P.box(level0, Vector3(0.07, 2.2, 0.08), Vector3(cx + side * 0.81, 1.68, -1.0), frame)
 		P.box(level0, Vector3(5.1, 0.09, 0.1), Vector3(side * 2.9, 2.8, -1.0), frame)
+		P.box(level0, Vector3(5.1, 0.052, 0.1), Vector3(side * 2.9, 2.13, -1.0), frame)
 		P.box(level0, Vector3(5.1, 0.06, 0.1), Vector3(side * 2.9, 0.62, -1.0), frame)
 	# lettres peintes sur la vitrine
 	for e in [[-2.9, "BAR · BILLARD"], [2.9, "SODAS · CAFÉ"]]:

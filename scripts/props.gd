@@ -531,9 +531,14 @@ static func table4(n: Node3D) -> void:
 
 
 static func banquette(n: Node3D) -> void:
-	var leather := mat(Color(0.45, 0.08, 0.07), 0.45)
-	box(n, Vector3(2.8, 0.45, 0.55), Vector3(0, 0.22, -0.2), leather)
+	var leather := mat(Color(0.44, 0.054, 0.082), 0.46)
+	var welt := mat(Color(0.53, 0.12, 0.13), 0.44)
+	var wood := mat(Color(0.15, 0.07, 0.046), 0.51)
+	box(n, Vector3(2.8, 0.18, 0.55), Vector3(0, 0.09, -0.2), wood)
+	box(n, Vector3(2.8, 0.27, 0.55), Vector3(0, 0.31, -0.2), leather)
 	box(n, Vector3(2.8, 0.75, 0.15), Vector3(0, 0.75, -0.42), leather)
+	for i in 8:
+		box(n, Vector3(0.038, 0.68, 0.034), Vector3(-1.21 + i * 0.345, 0.76, -0.335), welt)
 	box(n, Vector3(2.2, 0.06, 0.55), Vector3(0, 0.78, 0.25), mat(Color(0.28, 0.16, 0.08), 0.45))
 	box(n, Vector3(0.1, 0.78, 0.1), Vector3(0, 0.39, 0.25), mat(Color(0.15, 0.1, 0.05)))
 
@@ -585,10 +590,14 @@ static func jukebox(n: Node3D) -> void:
 
 static func alambic(n: Node3D) -> MeshInstance3D:
 	# retourne le foyer (pour l'allumer quand l'alambic chauffe)
-	var copper := metal(Color(0.78, 0.45, 0.25))
+	var copper := metal(Color(0.84, 0.49, 0.25), 0.32)
+	var brass := metal(Color(0.68, 0.47, 0.25), 0.46)
 	box(n, Vector3(1.1, 0.5, 1.1), Vector3(-0.3, 0.25, 0), mat(Color(0.2, 0.18, 0.16)))
 	var fire := box(n, Vector3(0.5, 0.25, 0.05), Vector3(-0.3, 0.22, 0.56), emissive(Color(1, 0.45, 0.1), 0.0))
 	cyl(n, 0.5, 0.9, Vector3(-0.3, 0.95, 0), copper)
+	for y in [0.59, 1.36]:
+		cyl(n, 0.515, 0.075, Vector3(-0.3, y, 0), brass)
+	cyl(n, 0.125, 0.08, Vector3(-0.3, 1.92, 0), brass)
 	sphere(n, 0.5, Vector3(-0.3, 1.4, 0), copper, true)
 	cyl(n, 0.08, 0.6, Vector3(-0.3, 2.05, 0), copper)
 	var pipe := cyl(n, 0.06, 1.2, Vector3(0.25, 2.2, 0), copper)
@@ -934,7 +943,7 @@ static func salon(n: Node3D, aile := false, up: Array = []) -> Label3D:
 		box(n, Vector3(11.0, 0.1, 0.13), Vector3(0, y - 0.25, 0.33), carpet)
 		box(n, Vector3(11.0, 0.07, 0.1), Vector3(0, y + 0.95, 0.3), wood)
 		for bi in 28:
-			box(n, Vector3(0.05, 0.9, 0.05), Vector3(-5.3 + bi * 0.39, y + 0.45, 0.3), wood)
+			box(n, Vector3(0.052, 0.9, 0.05), Vector3(-5.3 + bi * 0.39, y + 0.45, 0.3), brass)
 		# galerie : tapis rouge et appliques
 		box(n, Vector3(10.6, 0.02, 0.9), Vector3(0, y + 0.01, -0.3), carpet)
 		# chambres : cloisons basses côté galerie (on voit les lits), portes
@@ -2846,4 +2855,3 @@ static func bugatti_atlantic_simple(parent: Node3D, p: Vector3, rot_y: float, co
 	n.rotation_degrees = Vector3(0, 0, 90)
 	car.set_meta("wheels", wheels)
 	return car
-

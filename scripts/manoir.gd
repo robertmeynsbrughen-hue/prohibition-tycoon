@@ -399,6 +399,9 @@ func _process(delta: float) -> void:
 	win_a.albedo_color = Color(0.95, 0.8, 0.5) if evening and nf > 0.2 else Color(0.12, 0.14, 0.2)
 	win_b.albedo_color = Color(0.95, 0.8, 0.5) if late and nf > 0.2 else Color(0.12, 0.14, 0.2)
 	# la réception commence à 20 h : les invités arrivent en limousine
+	if party_day == int(main.day) and host_away() != "":
+		party_day = -1
+		_party_end()
 	if party_day == int(main.day) and h >= 20.0 and party_nodes.is_empty():
 		_party_arrivals()
 
@@ -490,8 +493,21 @@ func party_price() -> float:
 	return 4000.0 * _era()
 
 
+## le Parrain doit être là pour recevoir : pas de réception s'il est en Suisse, en prison ou en attente de procès
+func host_away() -> String:
+	if main.eur != null and main.eur.on_vacation():
+		return "Le Parrain est en Suisse : pas de réception sans le maître de maison."
+	if emp.boss_in_prison():
+		return "Le Parrain est en prison : pas de réception."
+	if not emp.trial.is_empty():
+		return "Le Parrain attend son procès : une réception ferait mauvais effet."
+	return ""
+
+
 func throw_party() -> void:
-	if not owned or int(main.day) < party_cd or float(emp.parrain) < party_price():
+	if not owned or int(main.day) < party_cd or float(emp.parrain) < party_price() or host_away() != "":
+		if host_away() != "":
+			main.show_banner(host_away())
 		return
 	emp.parrain = float(emp.parrain) - party_price()
 	party_cd = int(main.day) + 12
@@ -525,16 +541,26 @@ func _party_arrivals() -> void:
 		mus.setup(main, "passant", Color(0.05, 0.05, 0.06), Color(0.05, 0.05, 0.06), "none")
 		mus.position = Vector3(mx, 1.0, -2.2)
 		mus.state = "idle"
-	# trois limousines arrivent l'une après l'autre et déposent les invités devant la fontaine
-	for i in 3:
-		var limo: Node3D = P.cadillac(main.level0, Vector3(62.0 + i * 12.0, 0, 5.4), PI, Color(0.02, 0.02, 0.025))
+	# deux limousines noires se garent le long du trottoir de State Street, entre les réverbères ;
+	# la limousine blanche de l'invité d'honneur entre dans la cour et s'arrête à côté de la fontaine
+	var curb := [Vector3(-75.0, 0, 2.4), Vector3(-57.0, 0, 2.4)]
+	for i in 2:
+		var limo: Node3D = P.cadillac(main.level0, Vector3(70.0 + i * 14.0, 0, 5.4), PI, Color(0.02, 0.02, 0.025))
 		party_nodes.append(limo)
-		var stop := CENTER + Vector3(-3.0 + i * 3.0, 0, 7.6)
+		var stop: Vector3 = curb[i]
 		var tw := limo.create_tween()
-		tw.tween_property(limo, "position", Vector3(GATE.x, 0, 5.4), (62.0 + i * 12.0 - GATE.x) / 14.0)
-		tw.tween_property(limo, "rotation:y", PI / 2.0, 0.5)
-		tw.tween_property(limo, "position", stop, 2.5)
-		tw.tween_callback(_drop_guests.bind(stop))
+		tw.tween_property(limo, "position", Vector3(stop.x + 3.0, 0, 5.4), (70.0 + i * 14.0 - stop.x) / 14.0)
+		tw.tween_property(limo, "position", stop, 1.5)
+		tw.tween_callback(_drop_guests.bind(stop + Vector3(0, 0, -1.2)))
+	var white: Node3D = P.cadillac(main.level0, Vector3(100.0, 0, 5.4), PI, Color(0.93, 0.91, 0.86))
+	party_nodes.append(white)
+	var tw2 := white.create_tween()
+	tw2.tween_property(white, "position", Vector3(GATE.x, 0, 5.4), (100.0 - GATE.x) / 14.0)
+	tw2.tween_property(white, "rotation:y", PI / 2.0, 0.5)
+	tw2.tween_property(white, "position", CENTER + Vector3(0, 0, 9.0), 1.5)
+	tw2.tween_property(white, "position", CENTER + Vector3(-5.0, 0, 8.0), 1.0)
+	tw2.tween_property(white, "position", CENTER + Vector3(-5.0, 0, 4.5), 1.6)
+	tw2.tween_callback(_drop_guests.bind(CENTER + Vector3(-3.6, 0, 3.0)))
 
 
 func _drop_guests(at: Vector3) -> void:
@@ -544,10 +570,15 @@ func _drop_guests(at: Vector3) -> void:
 		party_nodes.append(g)
 		var chic := k == 0
 		g.setup(main, "passant", Color(0.7, 0.05, 0.12) if not chic else Color(0.04, 0.04, 0.05), Color(0.05, 0.05, 0.05), "fedora" if chic else "bun")
-		g.position = at + Vector3(0.8, 0, 1.2 + k * 0.5)
+		g.position = at + Vector3(0.6 * k, 0, 0)
 		g.state = "idle"
 		g.speed = 1.0
-		g.go([CENTER + Vector3(-0.5 + k, 0, 2.5), CENTER + Vector3(-0.3 + k * 0.6, 0, 0.6)])
+		var path: Array = []
+		if at.z > CENTER.z + 10.0:
+			# depuis le trottoir : par le portail, puis l'allée
+			path = [Vector3(GATE.x - 0.5 + k, 0, GATE.z + 1.0), Vector3(GATE.x - 0.5 + k, 0, GATE.z - 2.0), CENTER + Vector3(-3.0 + k * 6.0, 0, 7.5)]
+		path.append_array([CENTER + Vector3(-1.2 + k * 2.4, 0, 1.6), CENTER + Vector3(-0.3 + k * 0.6, 0, 0.6)])
+		g.go(path)
 
 
 func _party_end() -> void:
@@ -570,9 +601,11 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("✓ Le Parrain vit à la villa. Chaque matin il en part pour Joe's, et il y rentre vers 23 h.", 15, GREEN))
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🥂 Les réceptions", 17, GOLD))
-	c.add_child(main._wrap("Une soirée de gala : à 20 h, trois limousines déposent les invités, un orchestre joue sur le perron, des guirlandes illuminent la cour. Toutes les familles apprécient l'invitation (opinion +6) et ta réputation monte un peu. Payée sur le compte du Parrain, une fois tous les 12 jours. Réceptions données : %d." % receptions, 12, MUTED))
+	c.add_child(main._wrap("Une soirée de gala : à 20 h, deux limousines noires se garent sur State Street et la limousine blanche de l'invité d'honneur entre dans la cour, un orchestre joue sur le perron, des guirlandes illuminent la cour. Toutes les familles apprécient l'invitation (opinion +6) et ta réputation monte un peu. Payée sur le compte du Parrain, une fois tous les 12 jours. Réceptions données : %d." % receptions, 12, MUTED))
 	var bp = main._btn("Donner une réception · %s" % main._usd(party_price()), func(): throw_party(), 13)
-	bp.disabled = int(main.day) < party_cd or float(emp.parrain) < party_price()
+	bp.disabled = int(main.day) < party_cd or float(emp.parrain) < party_price() or host_away() != ""
+	if host_away() != "":
+		bp.tooltip_text = host_away()
 	if int(main.day) < party_cd:
 		bp.tooltip_text = "Prochaine réception possible le jour %d." % party_cd
 	c.add_child(bp)

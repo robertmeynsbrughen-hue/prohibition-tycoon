@@ -7818,10 +7818,31 @@ func _office_cabaret(box: VBoxContainer) -> void:
 
 # ================================================================== GARAGE MALONE (au bout de State Street)
 
+var malone_node: Node3D
+var malone_lot := false
+
+
+## appelé par recel_garage.gd : quand la concession Hudson ouvre, le garage Malone devient un parc d'occasions à ciel ouvert
+func refresh_malone() -> void:
+	var want: bool = rg != null and rg.concession()
+	if want == malone_lot and malone_node != null and is_instance_valid(malone_node):
+		return
+	if malone_node != null and is_instance_valid(malone_node):
+		malone_node.queue_free()
+	_build_garage()
+	if com != null:
+		com.rebuild()
+
+
 func _build_garage() -> void:
 	var n := Node3D.new()
 	level0.add_child(n)
+	malone_node = n
+	malone_lot = rg != null and rg.concession()
 	var cx := 41.6
+	if malone_lot:
+		_build_used_lot(n, cx)
+		return
 	P.box(n, Vector3(10.6, 5.0, 10), Vector3(cx, 2.5, -6.2), P.tmat(Color(0.5, 0.4, 0.32), "brique"))
 	P.box(n, Vector3(10.9, 0.35, 10.3), Vector3(cx, 5.15, -6.2), P.mat(Color(0.3, 0.24, 0.2)))
 	P.box(n, Vector3(4.2, 3.3, 0.08), Vector3(cx - 1.8, 1.65, -1.17), P.mat(Color(0.06, 0.06, 0.07)))
@@ -7838,6 +7859,42 @@ func _build_garage() -> void:
 	n.add_child(sgn)
 	shop_neons.append({"label": sgn, "col": Color(2.2, 1.8, 0.8), "flick": false})
 	# pompe à essence d'époque
+	P.cyl(n, 0.22, 1.9, Vector3(cx + 4.6, 0.95, 0.3), P.mat(Color(0.75, 0.1, 0.08), 0.5))
+	P.sphere(n, 0.24, Vector3(cx + 4.6, 2.1, 0.3), P.emissive(Color(1, 0.95, 0.85), 1.2))
+	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))
+
+
+func _build_used_lot(n: Node3D, cx: float) -> void:
+	# « MALONE · OCCASIONS » : un terrain en gravier, des fanions, une cabane-bureau et quelques voitures étiquetées
+	var gravel := P.mat(Color(0.5, 0.47, 0.42), 0.95)
+	P.box(n, Vector3(10.6, 0.05, 10.0), Vector3(cx, 0.025, -6.2), gravel)
+	var pole := P.mat(Color(0.85, 0.83, 0.78), 0.6)
+	for px in [cx - 5.0, cx + 5.0]:
+		P.box(n, Vector3(0.15, 4.6, 0.15), Vector3(px, 2.3, -1.6), pole)
+	P.box(n, Vector3(10.2, 1.0, 0.1), Vector3(cx, 4.2, -1.6), P.mat(Color(0.08, 0.15, 0.25)))
+	var sgn := P.label(n, "MALONE · VOITURES D'OCCASION", Vector3(cx, 4.2, -1.53), 56, Color(0.95, 0.85, 0.55))
+	sgn.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sgn.pixel_size = 0.006
+	shop_neons.append({"label": sgn, "col": Color(2.2, 1.8, 0.8), "flick": false})
+	# guirlande de fanions
+	var fcols := [Color(0.8, 0.12, 0.1), Color(0.95, 0.9, 0.85), Color(0.12, 0.25, 0.6), Color(0.95, 0.75, 0.15)]
+	for k in 20:
+		var fx := cx - 4.8 + k * 0.5
+		var fy := 3.4 - 0.5 * sin(PI * k / 19.0)
+		var fl := P.box(n, Vector3(0.3, 0.32, 0.02), Vector3(fx, fy, -1.6), P.mat(fcols[k % 4], 0.8))
+		fl.rotation.z = PI / 4.0
+	# la cabane-bureau du vendeur, au fond
+	P.box(n, Vector3(3.2, 2.5, 2.4), Vector3(cx + 3.2, 1.25, -9.6), P.mat(Color(0.86, 0.82, 0.7), 0.8))
+	P.box(n, Vector3(3.5, 0.2, 2.7), Vector3(cx + 3.2, 2.6, -9.6), P.mat(Color(0.35, 0.18, 0.12), 0.8))
+	P.box(n, Vector3(1.4, 0.9, 0.05), Vector3(cx + 2.8, 1.5, -8.38), window_lit_mat)
+	# trois voitures en vente, une étiquette de prix sur le pare-brise
+	var cars := [[Vector3(cx - 3.2, 0, -4.6), Color(0.55, 0.12, 0.1), "$295"], [Vector3(cx + 0.2, 0, -4.6), Color(0.15, 0.3, 0.45), "$340"], [Vector3(cx - 3.2, 0, -9.0), Color(0.75, 0.72, 0.6), "$210"]]
+	for c in cars:
+		var car := P.sedan(n, c[0], c[1], PI / 2.0)
+		var tag := P.label(n, String(c[2]), Vector3(c[0].x, 2.0, c[0].z + 1.6), 40, Color(1.0, 0.95, 0.4))
+		tag.pixel_size = 0.006
+		car.set_meta("vente", true)
+	# la vieille pompe à essence reste
 	P.cyl(n, 0.22, 1.9, Vector3(cx + 4.6, 0.95, 0.3), P.mat(Color(0.75, 0.1, 0.08), 0.5))
 	P.sphere(n, 0.24, Vector3(cx + 4.6, 2.1, 0.3), P.emissive(Color(1, 0.95, 0.85), 1.2))
 	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))

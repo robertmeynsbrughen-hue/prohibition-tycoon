@@ -302,6 +302,7 @@ func refresh_visuals() -> void:
 	if main.level0 == null:
 		return
 	refresh_hangar()
+	main.refresh_malone()
 	if node != null and is_instance_valid(node):
 		node.queue_free()
 	node = Node3D.new()

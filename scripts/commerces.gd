@@ -611,13 +611,51 @@ func _factory_rows(box: VBoxContainer, id: String) -> void:
 
 # ------------------------------------------------------------------ les bâtiments dans la rue
 
+func _service_station(n: Node3D, w: float, depth: float) -> void:
+	# une fois la concession Hudson ouverte sur Maxwell Street, le vieux garage laisse place à une
+	# station-service basse : un auvent sur deux pompes, une petite boutique au fond, on voit le parking derrière
+	var conc := P.mat(Color(0.55, 0.54, 0.5), 0.95)
+	var white := P.mat(Color(0.92, 0.9, 0.84), 0.6)
+	var teal := P.mat(Color(0.08, 0.3, 0.32), 0.5)
+	var red := P.mat(Color(0.78, 0.1, 0.08), 0.5)
+	P.box(n, Vector3(w, 0.05, depth), Vector3(0, 0.025, -depth / 2.0), conc)
+	# la boutique, basse, au fond du terrain
+	P.box(n, Vector3(w - 2.0, 2.6, 2.6), Vector3(0, 1.3, -depth + 1.4), white)
+	P.box(n, Vector3(w - 1.8, 0.3, 2.8), Vector3(0, 2.75, -depth + 1.4), teal)
+	P.box(n, Vector3(w * 0.45, 1.2, 0.05), Vector3(-0.6, 1.2, -depth + 2.72), main.window_lit_mat)
+	P.box(n, Vector3(0.9, 2.0, 0.05), Vector3(w * 0.3, 1.0, -depth + 2.72), P.mat(Color(0.2, 0.13, 0.08), 0.7))
+	# l'auvent sur ses deux poteaux, et les pompes à globe
+	for px in [-w * 0.32, w * 0.32]:
+		P.box(n, Vector3(0.22, 3.4, 0.22), Vector3(px, 1.7, -3.2), white)
+	P.box(n, Vector3(w - 0.6, 0.25, 3.4), Vector3(0, 3.5, -3.2), teal)
+	P.box(n, Vector3(w - 0.5, 0.12, 3.5), Vector3(0, 3.68, -3.2), white)
+	var s := P.label(n, "HUDSON · SERVICE", Vector3(0, 3.5, -1.48), 40, Color(1.0, 0.95, 0.85))
+	s.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	s.no_depth_test = false
+	s.pixel_size = 0.005
+	main.shop_neons.append({"label": s, "col": Color(2.0, 2.2, 2.4), "flick": false})
+	P.box(n, Vector3(2.4, 0.2, 0.9), Vector3(0, 0.1, -3.2), conc)
+	for px2 in [-0.75, 0.75]:
+		P.box(n, Vector3(0.45, 1.5, 0.4), Vector3(px2, 0.95, -3.2), red)
+		P.sphere(n, 0.2, Vector3(px2, 1.95, -3.2), P.emissive(Color(1.0, 0.95, 0.85), 1.4))
+	P.light(n, Vector3(0, 3.2, -3.2), 6.0, Color(1.0, 0.92, 0.8), 0.9)
+	# le panneau rond sur son mât, au coin du trottoir
+	P.cyl(n, 0.07, 4.2, Vector3(w / 2.0 - 0.4, 2.1, -0.4), P.mat(Color(0.1, 0.1, 0.1), 0.5))
+	var disc := P.cyl(n, 0.65, 0.1, Vector3(w / 2.0 - 0.4, 4.4, -0.4), red)
+	disc.rotation.x = PI / 2.0
+	var g2 := P.label(n, "ESSENCE", Vector3(w / 2.0 - 0.4, 4.4, -0.33), 30, Color(1, 1, 1))
+	g2.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	g2.pixel_size = 0.005
+	main._click_area(n, Vector3(0, 1.5, -1.0), Vector3(w, 3.0, 2.0), func(): main.open_office("commerces"))
+
+
 func rebuild() -> void:
 	if main.level0 == null:
 		return
 	for lot_key in LOTS:
 		var id := String(lot_key)
 		var st := has(id)
-		var stage := 0
+		var stage := 1 if (main.rg != null and main.rg.concession()) else 0     # concession ouverte : station-service
 		var facelift: bool = id == "garage" and garage_stage != stage
 		if not facelift and built.has(id) and bool(built[id]) == st and nodes.has(id) and is_instance_valid(nodes[id]):
 			continue
@@ -645,6 +683,9 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 	var x := 0.0
 	var fz := 0.0
 	var col: Color = lk["col"]
+	if id == "garage" and main.rg != null and main.rg.concession():
+		_service_station(n, w, depth)
+		return n
 	P.box(n, Vector3(w, h, depth), Vector3(x, h / 2.0, fz - depth / 2.0), P.tmat(col.lightened(0.15), "brique"))
 	P.box(n, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(x, h + 0.15, fz - depth / 2.0), P.mat(col.darkened(0.35)))
 	main._art_snow_roof(n, Vector3(0, h + 0.325, -depth / 2.0), w, depth)

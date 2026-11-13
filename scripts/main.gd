@@ -3510,7 +3510,7 @@ func refresh_police_guards() -> void:
 		cop.set_weapon("revolver")
 		police_guards.append(cop)
 	# la voiture de patrouille reste garée dans le passage, devant la voiture du boss : le trottoir reste libre pour la police militaire et les taxis
-	var car := P.police_car(level0, BOSS_PARK + Vector3(0, 0, -5.6), BOSS_PARK_ROT)
+	var car := P.police_car(level0, BOSS_PARK + Vector3(0, 0, -7.6), BOSS_PARK_ROT)
 	if car != null:
 		police_guards.append(car)
 

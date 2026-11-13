@@ -883,7 +883,13 @@ func tab_europe(c: VBoxContainer) -> void:
 				if GOODS.has(g3):
 					lots += int(sel_goods[g3])
 			var cost := parcel_cost() + bribe_cost() + route_fee(lots)
-			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), main._usd(parcel_value())], func(): send(), 14)
+			# la valeur s'affiche dans la monnaie du paiement choisi
+			var val_txt: String = main._usd(parcel_value())
+			if sel_mode == "rm" and sel_dest == "berlin":
+				val_txt = "%d RM" % int(parcel_value() * 10.0)
+			elif sel_mode == "chf":
+				val_txt = _chf(parcel_value() * rate())
+			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), val_txt], func(): send(), 14)
 			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open())
 			if sel_mode == "chf" and not swiss_open():
 				sb.tooltip_text = "Ouvre d'abord un compte en Suisse (onglet Suisse)."

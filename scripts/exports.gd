@@ -32,13 +32,13 @@ var cuba_runs: Array = []       # {id, jour, valeur} : vedettes cubaines payées
 var cuba_cd := 0
 var cuba_earned := 0.0
 
-## après la révolution, Cuba vit sous perfusion soviétique : le rouble y achète tout.
+## après la révolution, Cuba vit sous perfusion soviétique : le rouble transférable (monnaie du bloc de l'Est) y achète tout.
 ## Depuis l'embargo de février 1962, cigares et rhum cubains sont de la contrebande aux États-Unis.
 const CUBA_ON := 1962.1
 const CUBA_GOODS := {
-	"cigares": {"nom": "Cigares de La Havane (Partagás, H. Upmann)", "rub": 2000.0, "vente": 6200.0},
-	"rhum":    {"nom": "Rhum cubain (Havana Club)", "rub": 1300.0, "vente": 3400.0},
-	"sucre":   {"nom": "Sucre de canne (pour les alambics de Floride)", "rub": 800.0, "vente": 1900.0},
+	"cigares": {"nom": "Cigares de La Havane (Partagás, H. Upmann)", "rub": 2000.0, "vente": 4650.0},
+	"rhum":    {"nom": "Rhum cubain (Havana Club)", "rub": 1300.0, "vente": 2550.0},
+	"sucre":   {"nom": "Sucre de canne (pour les alambics de Floride)", "rub": 800.0, "vente": 1425.0},
 }
 
 
@@ -250,13 +250,13 @@ func buy_cuba(id: String) -> void:
 	cuba_cd = _day() + 3
 	var val := float(CUBA_GOODS[id]["vente"]) * float(main.era_price_mult())
 	cuba_runs.append({"id": id, "jour": _day() + 5, "valeur": val})
-	main.show_banner("Payé en roubles sur les quais de La Havane : une vedette part de nuit vers les Keys de Floride.")
+	main.show_banner("Payé en roubles transférables sur les quais de La Havane : une vedette part de nuit vers les Keys de Floride.")
 	emp._show_missions()
 	emp.refresh()
 
 
 func _cuba_arrive(r: Dictionary) -> String:
-	if randf() < 0.1:
+	if randf() < 0.125:
 		emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
 		main.show_banner("Les garde-côtes ont arraisonné la vedette au large de Key West : %s jetés par-dessus bord." % String(CUBA_GOODS[r["id"]]["nom"]).split(" (")[0].to_lower())
 		return ""
@@ -271,14 +271,14 @@ func _cuba_arrive(r: Dictionary) -> String:
 
 func cuba_tab(c: VBoxContainer) -> void:
 	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("🇨🇺 La filière cubaine, payée en roubles (dès 1962)", 20, GOLD))
-	c.add_child(main._wrap("Depuis la révolution, Cuba vit de l'aide soviétique et l'embargo américain fait des cigares et du rhum cubains une contrebande recherchée. Les roubles gagnés à Berlin-Est (onglet Berlin, passages après le Mur) y achètent tout. Une vedette tous les 3 jours, 5 jours jusqu'aux Keys de Floride, les garde-côtes en arraisonnent une sur dix. Déjà rapporté : %s." % main._usd(cuba_earned), 12, MUTED))
+	c.add_child(main._lbl("🇨🇺 La filière cubaine, payée en roubles transférables (dès 1962)", 20, GOLD))
+	c.add_child(main._wrap("Depuis la révolution, Cuba vit de l'aide soviétique et l'embargo américain fait des cigares et du rhum cubains une contrebande recherchée. Le rouble transférable, la monnaie des échanges entre pays de l'Est, y achète tout : tu en obtiens à Berlin (onglet Berlin, passages après le Mur). Une vedette tous les 3 jours, 5 jours jusqu'aux Keys de Floride, les garde-côtes en arraisonnent une sur huit. Déjà rapporté : %s." % main._usd(cuba_earned), 12, MUTED))
 	if not cuba_on():
 		c.add_child(main._lbl("🔒 À partir de l'embargo, en février 1962.", 13, MUTED))
 		return
 	var b = main.berlin
 	var have := float(b.rub) if b != null else 0.0
-	c.add_child(main._lbl("Roubles disponibles : %d ₽" % int(have), 15, GOLD))
+	c.add_child(main._lbl("Roubles transférables disponibles : %d ₽" % int(have), 15, GOLD))
 	for id in CUBA_GOODS:
 		var ii: String = id
 		var gd: Dictionary = CUBA_GOODS[id]

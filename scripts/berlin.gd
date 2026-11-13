@@ -26,7 +26,7 @@ const BORDER_GOODS := {
 var main
 var emp
 var rm := 0.0                   # Reichsmarks accumulés au marché noir
-var rub := 0.0                  # roubles gagnés à l'Est après le Mur (dépensés à Cuba, exports.gd)
+var rub := 0.0                  # roubles transférables gagnés à l'Est après le Mur (dépensés à Cuba, exports.gd)
 var pay_rub := false            # se faire payer en roubles les passages vers l'Est
 var dm := 0.0                   # Deutsche Marks après la réforme
 var props: Array = []           # biens achetés à Berlin
@@ -234,7 +234,7 @@ func fly_airlift() -> void:
 # ================================================================== LE RIDEAU DE FER
 
 func rub_on() -> bool:
-	return _y() >= 1961.62                  # le Mur : la RDA paie en roubles venus de Moscou
+	return _y() >= 1961.62                  # le Mur : les Ostmarks se changent en roubles transférables à Karlshorst
 
 
 func border_on() -> bool:
@@ -262,10 +262,10 @@ func border_run(id: String) -> void:
 	var g := float(gd["gain"]) * randf_range(0.85, 1.2)
 	stats["frontiere"] = int(stats["frontiere"]) + 1
 	if pay_rub and rub_on():
-		# l'Est paie mieux en roubles qu'en dollars introuvables : +20 %, au cours officiel de 0,90 rouble pour 1 $
+		# payé en Ostmarks, qu'un officier soviétique de Karlshorst change en roubles transférables (+20 %, 0,90 pour 1 $)
 		var r := g * 1.2 * 0.9
 		rub += r
-		main.show_banner("%s passés à l'Est : %d roubles. Ils ne valent rien en Amérique… mais à La Havane, si." % [gd["nom"].split(" (")[0], int(r)])
+		main.show_banner("%s passés à l'Est, payés en Ostmarks : un officier soviétique de Karlshorst les change en %d roubles transférables. Inutiles en Amérique… mais à La Havane, si." % [gd["nom"].split(" (")[0], int(r)])
 		emp.refresh()
 		return
 	_gain(g)
@@ -479,8 +479,8 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._btn(("✓ " if bribe_vopo else "") + "Payer un garde-frontière (300 $ par passage)", func(): toggle("vopo"), 12))
 		if rub_on():
 			var rr := _row(c)
-			rr.add_child(main._btn(("✓ " if pay_rub else "") + "Se faire payer en roubles (+20 %, utilisables à Cuba)", func(): toggle("rub"), 12))
-			rr.add_child(main._lbl("Roubles : %d ₽" % int(rub), 14, GOLD))
+			rr.add_child(main._btn(("✓ " if pay_rub else "") + "Payé en Ostmarks, changés en roubles transférables par un officier soviétique (+20 %, utilisables à Cuba)", func(): toggle("rub"), 12))
+			rr.add_child(main._lbl("Roubles transférables : %d ₽" % int(rub), 14, GOLD))
 	# secrets
 	_sec(c, "🕵 Le commerce des secrets (dès 1950)", "De temps en temps, ton réseau tombe sur de vrais documents : à toi de choisir l'acheteur. Et depuis Zurich, un ancien faussaire de l'Abwehr fabrique de faux dossiers (30 000 CHF) pour égarer la CIA ou le KGB. Un faux sur quatre est démasqué. Ventes : CIA %d · KGB %d." % [int(stats["cia"]), int(stats["kgb"])])
 	if traitor_until > _day():

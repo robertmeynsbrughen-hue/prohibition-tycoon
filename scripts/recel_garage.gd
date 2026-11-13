@@ -274,14 +274,23 @@ func mission_lines() -> Array:
 
 
 # ================================================================== LE BÂTIMENT DANS LA RUE
-# Sur Maxwell Street, côté ouest, au sud de State Street (en face du hangar EU Export) :
-# l'atelier vu par sa verrière, les voitures en apprêt sous le papier de masquage, le peintre au pistolet,
-# la cabine de peinture et le pont élévateur (niveau 2), puis le hall d'exposition Hudson (niveau 3).
+# Sur Maxwell Street, côté ouest, au sud du club de boxe : l'atelier vu en coupe comme le bar (pas de toit,
+# murs bas côté caméra), les voitures en apprêt sous le papier de masquage, le peintre au pistolet,
+# la cabine de peinture et le pont élévateur (niveau 2), puis le hall d'exposition Hudson (niveau 3), à l'ouest.
 
-const POS := Vector3(-27.0, 0, 27.0)
-const BAYS := [-4.8, -1.6, 1.6, 4.8]
+const POS := Vector3(-27.0, 0, 39.0)
+const BAYS := [-3.9, -1.3, 1.3, 3.9]
 var node: Node3D
 var drive_in: Array = []            # voitures qui viennent d'entrer : elles arrivent par Maxwell Street
+
+
+func _lbl3(parent: Node, text: String, pos: Vector3, size: int, col: Color, ry := PI / 2.0, px := 0.006) -> Label3D:
+	var l := P.label(parent, text, pos, size, col)
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.no_depth_test = false
+	l.rotation.y = ry
+	l.pixel_size = px
+	return l
 
 
 func refresh_visuals() -> void:
@@ -297,80 +306,74 @@ func refresh_visuals() -> void:
 	var conc := P.mat(Color(0.42, 0.41, 0.39), 0.95)
 	var wood := P.mat(Color(0.4, 0.27, 0.15), 0.8)
 	var steel := P.metal(Color(0.45, 0.47, 0.5), 0.4)
-	# murs : façade (x = +5) tournée vers Maxwell Street, avec la grande porte roulante
-	P.box(node, Vector3(10.0, 0.1, 14.0), Vector3(0, 0.05, 0), conc)
-	P.box(node, Vector3(10.0, 5.0, 0.4), Vector3(0, 2.5, -7.0), brick)
-	P.box(node, Vector3(10.0, 5.0, 0.4), Vector3(0, 2.5, 7.0), brick)
-	P.box(node, Vector3(0.4, 5.0, 14.4), Vector3(-5.0, 2.5, 0), brick)
+	var stone := P.mat(Color(0.7, 0.67, 0.6), 0.85)
+	# le terrain : 9 m sur Maxwell Street (x = +4.5), 11 m de profondeur le long de la rue (z de -5.5 à 5.5)
+	P.box(node, Vector3(9.0, 0.1, 11.0), Vector3(0, 0.05, 0), conc)
 	if level == 0:
-		# à vendre : façade murée de planches
-		P.box(node, Vector3(0.4, 5.0, 14.4), Vector3(5.0, 2.5, 0), brick)
+		# à vendre : un vieux garage fermé, façade murée de planches
+		P.box(node, Vector3(9.0, 4.6, 11.0), Vector3(0, 2.3, 0), brick)
+		P.box(node, Vector3(9.3, 0.25, 11.3), Vector3(0, 4.7, 0), dark)
 		for i in 4:
-			var pl := P.box(node, Vector3(0.06, 0.3, 6.5), Vector3(5.25, 0.8 + i * 0.55, 0), wood)
+			var pl := P.box(node, Vector3(0.06, 0.3, 5.5), Vector3(4.55, 0.8 + i * 0.55, 0), wood)
 			pl.rotation.x = 0.05 if i % 2 == 0 else -0.04
-		P.box(node, Vector3(0.06, 1.0, 3.2), Vector3(5.3, 3.6, 0), P.mat(Color(0.88, 0.84, 0.72), 0.9))
-		var fs := P.label(node, "À VENDRE\nGARAGE · %s" % main._usd(float(LEVELS[0]["prix"]) * _era()), Vector3(5.36, 3.6, 0), 30, Color(0.55, 0.12, 0.08))
-		fs.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-		fs.rotation.y = PI / 2.0
+		P.box(node, Vector3(0.06, 1.0, 3.2), Vector3(4.6, 3.5, 0), P.mat(Color(0.88, 0.84, 0.72), 0.9))
+		var fs: Label3D = _lbl3(node, "À VENDRE\nGARAGE · %s" % main._usd(float(LEVELS[0]["prix"]) * _era()), Vector3(4.65, 3.5, 0), 30, Color(0.55, 0.12, 0.08), PI / 2.0, 0.0045)
 		fs.outline_size = 0
-		P.box(node, Vector3(10.4, 0.25, 14.4), Vector3(0, 5.1, 0), dark)
-		main._click_area(node, Vector3(5.2, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
+		main._click_area(node, Vector3(4.6, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
 		return
-	P.box(node, Vector3(0.4, 5.0, 3.6), Vector3(5.0, 2.5, -5.4), brick)
-	P.box(node, Vector3(0.4, 5.0, 3.6), Vector3(5.0, 2.5, 5.4), brick)
-	P.box(node, Vector3(0.4, 1.4, 7.2), Vector3(5.0, 4.3, 0), brick)
-	P.box(node, Vector3(0.25, 0.7, 7.0), Vector3(5.05, 3.4, 0), P.metal(Color(0.38, 0.4, 0.42), 0.45))   # rideau roulant relevé
-	# bureau vitré du patron, dans le coin
-	P.box(node, Vector3(0.06, 1.4, 1.6), Vector3(5.22, 1.9, -5.4), main.window_lit_mat)
-	# verrière : on voit l'atelier d'en haut, comme le hangar d'en face
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.7, 0.8, 0.9, 0.12)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	P.box(node, Vector3(10.4, 0.1, 14.4), Vector3(0, 5.05, 0), glass)
-	for i in 5:
-		P.box(node, Vector3(10.4, 0.15, 0.15), Vector3(0, 5.1, -6.0 + i * 3.0), dark)
-	# l'enseigne au-dessus de la porte
+	# ---- l'atelier en coupe : murs hauts au nord et à l'ouest, murets côté sud (caméra), façade ouverte sur la rue
+	P.box(node, Vector3(9.0, 4.6, 0.35), Vector3(0, 2.3, -5.5), brick)
+	P.box(node, Vector3(0.35, 4.6, 11.0), Vector3(-4.5, 2.3, 0), brick)
+	P.box(node, Vector3(9.0, 0.9, 0.35), Vector3(0, 0.45, 5.5), brick)
+	P.box(node, Vector3(9.1, 0.12, 0.45), Vector3(0, 0.95, 5.5), stone)
+	# façade sur Maxwell Street : deux piliers, la grande porte roulante relevée, l'enseigne
+	for pz in [-4.9, 4.9]:
+		P.box(node, Vector3(0.45, 4.6, 1.2), Vector3(4.5, 2.3, pz), brick)
+	P.box(node, Vector3(0.45, 0.9, 11.0), Vector3(4.5, 4.15, 0), brick)
+	P.box(node, Vector3(0.3, 0.55, 8.6), Vector3(4.45, 3.45, 0), P.metal(Color(0.38, 0.4, 0.42), 0.45))   # rideau roulant relevé
 	var dealer := concession()
-	P.box(node, Vector3(0.15, 0.9, 7.6), Vector3(5.3, 4.45, 0), P.mat(Color(0.1, 0.17, 0.19) if dealer else Color(0.22, 0.12, 0.08), 0.6))
-	var sg := P.label(node, "GARAGE KOWALSKI" + (" · " + BRAND if dealer else ""), Vector3(5.4, 4.55, 0), 46, Color(1.0, 0.84, 0.55))
-	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	sg.rotation.y = PI / 2.0
-	var sg2 := P.label(node, "CARROSSERIE · PEINTURE · RÉPARATIONS", Vector3(5.4, 4.15, 0), 22, Color(0.85, 0.82, 0.75))
-	sg2.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	sg2.rotation.y = PI / 2.0
-	P.light(node, Vector3(6.0, 4.8, 0), 6.0, Color(1.0, 0.85, 0.6), 1.0)
-	# l'intérieur : établi et panneau d'outils, pneus, bidons, plaques de l'Indiana, lampes
-	P.box(node, Vector3(0.8, 0.1, 3.0), Vector3(-4.3, 0.95, 0), wood)
-	P.box(node, Vector3(0.05, 1.2, 3.0), Vector3(-4.75, 2.0, 0), P.mat(Color(0.55, 0.45, 0.3), 0.9))
+	P.box(node, Vector3(0.12, 0.8, 7.4), Vector3(4.78, 4.15, 0), P.mat(Color(0.1, 0.17, 0.19) if dealer else Color(0.22, 0.12, 0.08), 0.6))
+	_lbl3(node, "GARAGE KOWALSKI", Vector3(4.86, 4.28, 0), 46, Color(1.0, 0.84, 0.55))
+	_lbl3(node, "CARROSSERIE · PEINTURE · RÉPARATIONS", Vector3(4.86, 3.95, 0), 20, Color(0.85, 0.82, 0.75), PI / 2.0, 0.005)
+	P.light(node, Vector3(5.6, 4.4, 0), 6.0, Color(1.0, 0.85, 0.6), 1.0)
+	# l'intérieur : établi et panneau d'outils contre le mur ouest, pneus, bidons, plaques de l'Indiana, lampes
+	P.box(node, Vector3(0.8, 0.1, 3.0), Vector3(-3.8, 0.95, 0), wood)
+	for lz in [-1.4, 1.4]:
+		P.box(node, Vector3(0.7, 0.95, 0.1), Vector3(-3.8, 0.47, lz), wood)
+	P.box(node, Vector3(0.05, 1.2, 3.0), Vector3(-4.28, 2.0, 0), P.mat(Color(0.55, 0.45, 0.3), 0.9))
 	for k in 8:
-		var tool := P.box(node, Vector3(0.04, 0.3 + (k % 3) * 0.08, 0.05), Vector3(-4.7, 2.0, -1.2 + k * 0.33), steel)
+		var tool := P.box(node, Vector3(0.04, 0.3 + (k % 3) * 0.08, 0.05), Vector3(-4.22, 2.0, -1.2 + k * 0.33), steel)
 		tool.rotation.x = (k % 3 - 1) * 0.3
 	for k2 in 4:
-		P.box(node, Vector3(0.15, 0.02, 0.3), Vector3(-4.2 + k2 * 0.02, 1.01 + k2 * 0.02, 0.8), P.mat(Color(0.85, 0.75, 0.2), 0.5))
+		P.box(node, Vector3(0.15, 0.02, 0.3), Vector3(-3.7 + k2 * 0.02, 1.01 + k2 * 0.02, 0.8), P.mat(Color(0.85, 0.75, 0.2), 0.5))
 	for k3 in 4:
-		P.cyl(node, 0.36, 0.2, Vector3(-4.3, 0.1 + k3 * 0.21, 5.9), P.mat(Color(0.04, 0.04, 0.04), 0.9))
+		P.cyl(node, 0.36, 0.2, Vector3(-3.9, 0.1 + k3 * 0.21, -4.9), P.mat(Color(0.04, 0.04, 0.04), 0.9))
 	for k4 in 3:
-		P.cyl(node, 0.22, 0.6, Vector3(-4.3 + k4 * 0.5, 0.3, -6.3), P.mat([Color(0.6, 0.12, 0.08), Color(0.15, 0.3, 0.55), Color(0.65, 0.55, 0.12)][k4], 0.6))
-	for lz in [-4.0, 0.0, 4.0]:
-		P.sphere(node, 0.1, Vector3(0.5, 4.3, lz), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
-		P.light(node, Vector3(0.5, 4.0, lz), 7.0, Color(1.0, 0.85, 0.6), 1.2)
+		P.cyl(node, 0.22, 0.6, Vector3(-3.9, 0.3, 4.6 - k4 * 0.5), P.mat([Color(0.6, 0.12, 0.08), Color(0.15, 0.3, 0.55), Color(0.65, 0.55, 0.12)][k4], 0.6))
+	# poutres et lampes suspendues
+	for bz in [-2.6, 0.0, 2.6]:
+		P.box(node, Vector3(9.0, 0.22, 0.2), Vector3(0, 4.45, bz), dark)
+	for lz2 in [-2.6, 0.0, 2.6]:
+		P.cyl(node, 0.02, 0.8, Vector3(0.4, 4.0, lz2), steel)
+		P.cyl(node, 0.32, 0.18, Vector3(0.4, 3.55, lz2), P.mat(Color(0.2, 0.3, 0.22), 0.5), 0.07)
+		P.sphere(node, 0.09, Vector3(0.4, 3.45, lz2), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
+		P.light(node, Vector3(0.4, 3.2, lz2), 6.5, Color(1.0, 0.85, 0.6), 1.2)
 	# niveau 2 : pont élévateur (première travée) et cabine de peinture (dernière travée)
 	if level >= 2:
-		for px in [-1.2, 2.4]:
-			for pz in [BAYS[0] - 1.1, BAYS[0] + 1.1]:
-				P.box(node, Vector3(0.15, 1.3, 0.15), Vector3(px, 0.65, pz), P.mat(Color(0.75, 0.55, 0.1), 0.5))
+		for px in [-1.0, 2.2]:
+			for pz2 in [BAYS[0] - 0.95, BAYS[0] + 0.95]:
+				P.box(node, Vector3(0.15, 1.3, 0.15), Vector3(px, 0.65, pz2), P.mat(Color(0.75, 0.55, 0.1), 0.5))
 		var booth := P.mat(Color(0.85, 0.85, 0.8, 0.22), 0.3)
 		booth.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		for bz in [BAYS[3] - 1.45, 6.75]:
-			P.box(node, Vector3(5.6, 3.0, 0.05), Vector3(0.6, 1.5, bz), booth)
-		P.box(node, Vector3(5.6, 0.1, 2.9), Vector3(0.6, 3.0, BAYS[3]), steel)
-		P.cyl(node, 0.4, 0.5, Vector3(0.6, 5.3, BAYS[3]), steel)
+		P.box(node, Vector3(5.4, 2.8, 0.05), Vector3(0.6, 1.4, BAYS[3] - 1.25), booth)
+		P.box(node, Vector3(5.4, 0.1, 2.4), Vector3(0.6, 2.8, BAYS[3]), steel)
+		P.cyl(node, 0.35, 1.6, Vector3(0.6, 3.6, BAYS[3]), steel)
 	# les voitures : en apprêt gris et papier de masquage pendant le maquillage, puis repeintes
 	var cols := [Color(0.08, 0.1, 0.18), Color(0.4, 0.08, 0.06), Color(0.1, 0.25, 0.15), Color(0.85, 0.82, 0.72)]
 	var n := 0
 	var painter_bay := -1
 	for s in shop:
-		if n >= BAYS.size():
+		if n >= mini(BAYS.size(), places()):
 			break
 		var lift := level >= 2 and n == 0
 		var car = P.glb_car(String(s["model"]), node, Vector3(0.6, 1.0 if lift else 0.0, BAYS[n]), 0.0, Color(0.55, 0.56, 0.55), P.NO_COL2)
@@ -391,48 +394,138 @@ func refresh_visuals() -> void:
 		var pt = PERSON.new()
 		node.add_child(pt)
 		pt.setup(main, "passant", Color(0.78, 0.75, 0.66), Color(0.25, 0.25, 0.25), "cap")
-		pt.position = Vector3(-2.3, 0, BAYS[painter_bay] + 0.4)
+		pt.position = Vector3(-2.2, 0, BAYS[painter_bay] + 0.3)
 		pt.rotation.y = PI / 2.0
 		pt.state = "idle"
 		var mist := P.mat(Color(0.75, 0.75, 0.78, 0.25), 0.9)
 		mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var cloud := P.sphere(node, 0.6, Vector3(-1.3, 1.2, BAYS[painter_bay] + 0.3), mist)
+		var cloud := P.sphere(node, 0.55, Vector3(-1.3, 1.2, BAYS[painter_bay] + 0.3), mist)
 		var tw := cloud.create_tween().set_loops()
 		tw.tween_property(cloud, "scale", Vector3(1.3, 1.1, 1.3), 1.2)
 		tw.tween_property(cloud, "scale", Vector3(0.8, 0.8, 0.8), 1.2)
-	# un mécanicien devant la porte
 	var mech = PERSON.new()
 	node.add_child(mech)
 	mech.setup(main, "passant", Color(0.2, 0.25, 0.4), Color(0.2, 0.25, 0.4), "cap")
-	mech.position = Vector3(5.8, 0, 2.6)
+	mech.position = Vector3(5.3, 0, 3.0)
 	mech.rotation.y = PI / 2.0
 	mech.state = "idle"
-	# niveau 3 : le hall d'exposition vitré, accolé au sud, avec une Hudson neuve sous les projecteurs
 	if dealer:
-		var hall := Node3D.new()
-		hall.position = Vector3(0, 0, 11.0)
-		node.add_child(hall)
-		var gl := StandardMaterial3D.new()
-		gl.albedo_color = Color(0.6, 0.75, 0.85, 0.18)
-		gl.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		P.box(hall, Vector3(10.0, 0.08, 7.6), Vector3(0, 0.04, 0), P.mat(Color(0.85, 0.85, 0.82), 0.15))
-		P.box(hall, Vector3(0.08, 3.6, 7.6), Vector3(5.0, 1.8, 0), gl)
-		P.box(hall, Vector3(10.0, 3.6, 0.08), Vector3(0, 1.8, 3.8), gl)
-		P.box(hall, Vector3(0.4, 3.6, 7.6), Vector3(-5.0, 1.8, 0), brick)
-		P.box(hall, Vector3(10.4, 0.3, 8.0), Vector3(0, 3.7, 0), P.metal(Color(0.7, 0.72, 0.7), 0.3))
-		for fx in [5.0, 0.0, -5.0]:
-			P.box(hall, Vector3(0.12, 3.6, 0.12), Vector3(fx, 1.8, 3.8), P.metal(Color(0.75, 0.76, 0.72), 0.3))
-		var ns := P.label(hall, BRAND + "\nCONCESSIONNAIRE", Vector3(5.2, 4.4, 0), 56, Color(2.4, 0.5, 0.4))
-		ns.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-		ns.rotation.y = PI / 2.0
-		P.glb_car("hudson51", hall, Vector3(0.5, 0.08, -1.2), -0.5, Color(0.1, 0.3, 0.45), Color(0.85, 0.82, 0.72))
-		var show := showroom.size()
-		if show > 0:
-			var im: Dictionary = IMPORTS.get(String(showroom[0]), {})
-			if not im.is_empty():
-				P.glb_car(String(im["model"]), hall, Vector3(-1.5, 0.08, 1.8), 0.4, im["col"], P.NO_COL2)
-		P.light(hall, Vector3(0.5, 3.2, 0), 8.0, Color(1.0, 0.95, 0.85), 1.8)
-	main._click_area(node, Vector3(5.2, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
+		_showroom()
+	main._click_area(node, Vector3(4.6, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
+
+
+# ---- niveau 3 : le hall d'exposition, accolé à l'ouest de l'atelier, vitré côté sud, en coupe lui aussi
+func _showroom() -> void:
+	var h := Node3D.new()
+	h.position = Vector3(-9.4, 0, 0)
+	node.add_child(h)
+	var marble_w := P.mat(Color(0.92, 0.9, 0.86), 0.12)
+	var marble_b := P.mat(Color(0.08, 0.08, 0.09), 0.12)
+	var chrome := P.metal(Color(0.85, 0.86, 0.84), 0.15)
+	var brass := P.metal(Color(0.85, 0.68, 0.3), 0.25)
+	var cream := P.mat(Color(0.86, 0.8, 0.68), 0.8)
+	var velvet := P.mat(Color(0.55, 0.06, 0.08), 0.8)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.65, 0.8, 0.9, 0.16)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.05
+	# sol en damier de marbre noir et blanc
+	for ix in 9:
+		for iz in 11:
+			P.box(h, Vector3(1.0, 0.06, 1.0), Vector3(-4.0 + ix, 0.04, -5.0 + iz), marble_w if (ix + iz) % 2 == 0 else marble_b)
+	# murs : fond (nord) et ouest crème à pilastres, vitrine sur toute la façade sud, montants chromés
+	P.box(h, Vector3(9.0, 4.6, 0.3), Vector3(0, 2.3, -5.5), cream)
+	P.box(h, Vector3(0.3, 4.6, 11.0), Vector3(-4.5, 2.3, 0), cream)
+	for px in [-3.0, -1.0, 1.0, 3.0]:
+		P.box(h, Vector3(0.35, 4.6, 0.12), Vector3(px, 2.3, -5.3), P.mat(Color(0.75, 0.68, 0.55), 0.6))
+	P.box(h, Vector3(9.0, 3.6, 0.05), Vector3(0, 1.8, 5.5), glass)
+	for gx in [-4.4, -2.2, 0.0, 2.2, 4.4]:
+		P.box(h, Vector3(0.1, 3.6, 0.1), Vector3(gx, 1.8, 5.5), chrome)
+	P.box(h, Vector3(9.0, 0.12, 0.14), Vector3(0, 3.62, 5.5), chrome)
+	P.box(h, Vector3(9.0, 0.35, 0.3), Vector3(0, 0.18, 5.5), marble_b)
+	# l'emblème Hudson sur le mur du fond, dans un cadre doré
+	P.box(h, Vector3(3.4, 1.4, 0.08), Vector3(0, 3.3, -5.3), P.mat(Color(0.08, 0.14, 0.22), 0.4))
+	P.box(h, Vector3(3.6, 1.6, 0.05), Vector3(0, 3.3, -5.33), brass)
+	_lbl3(h, "HUDSON", Vector3(0, 3.45, -5.24), 90, Color(1.0, 0.85, 0.5), 0.0)
+	_lbl3(h, "Concessionnaire agréé · Kowalski & Fils", Vector3(0, 2.95, -5.24), 24, Color(0.9, 0.88, 0.8), 0.0, 0.005)
+	# la vedette sur un plateau tournant, une deuxième Hudson et la voiture importée en vitrine
+	var turn := Node3D.new()
+	turn.position = Vector3(0.0, 0, -1.6)
+	h.add_child(turn)
+	P.cyl(turn, 2.6, 0.18, Vector3(0, 0.12, 0), chrome)
+	P.cyl(turn, 2.4, 0.04, Vector3(0, 0.23, 0), P.mat(Color(0.15, 0.15, 0.17), 0.3))
+	P.glb_car("hudson51", turn, Vector3(0, 0.25, 0), 0.0, Color(0.55, 0.06, 0.06), Color(0.9, 0.87, 0.78))
+	var tw := turn.create_tween().set_loops()
+	tw.tween_property(turn, "rotation:y", TAU, 14.0).from(0.0)
+	P.glb_car("hudson51", h, Vector3(-1.2, 0.07, 3.2), 0.35, Color(0.08, 0.22, 0.38), Color(0.88, 0.85, 0.76))
+	if not showroom.is_empty():
+		var im: Dictionary = IMPORTS.get(String(showroom[0]), {})
+		if not im.is_empty():
+			P.glb_car(String(im["model"]), h, Vector3(2.6, 0.07, 3.4), -0.4, im["col"], P.NO_COL2)
+	# cordons de velours sur poteaux dorés autour du plateau
+	for a in 8:
+		var ang := a * TAU / 8.0
+		var pp := Vector3(cos(ang) * 3.1, 0, -1.6 + sin(ang) * 3.1)
+		P.cyl(h, 0.04, 0.9, pp + Vector3(0, 0.45, 0), brass)
+		P.sphere(h, 0.07, pp + Vector3(0, 0.92, 0), brass)
+		var nx := Vector3(cos(ang + TAU / 8.0) * 3.1, 0, -1.6 + sin(ang + TAU / 8.0) * 3.1)
+		var mid := (pp + nx) / 2.0
+		var rope := P.box(h, Vector3(0.04, 0.04, pp.distance_to(nx)), mid + Vector3(0, 0.75, 0), velvet)
+		var dv := nx - pp
+		rope.rotation.y = atan2(dv.x, dv.z)
+	# lustres
+	for cz in [-1.6, 2.6]:
+		P.cyl(h, 0.02, 0.9, Vector3(0, 4.15, cz), brass)
+		P.sphere(h, 0.28, Vector3(0, 3.6, cz), P.emissive(Color(1.0, 0.92, 0.75), 2.2))
+		for k in 6:
+			var ka := k * TAU / 6.0
+			P.sphere(h, 0.06, Vector3(cos(ka) * 0.45, 3.5, cz + sin(ka) * 0.45), P.emissive(Color(1.0, 0.9, 0.7), 2.5))
+		P.light(h, Vector3(0, 3.2, cz), 9.0, Color(1.0, 0.94, 0.82), 2.2)
+	# le bureau du vendeur, deux fauteuils, des palmiers en pot
+	P.box(h, Vector3(1.6, 0.8, 0.8), Vector3(-3.3, 0.45, -3.9), P.mat(Color(0.3, 0.16, 0.08), 0.35))
+	P.box(h, Vector3(1.7, 0.05, 0.9), Vector3(-3.3, 0.87, -3.9), P.mat(Color(0.12, 0.08, 0.05), 0.2))
+	for fz in [-2.7, -2.0]:
+		P.box(h, Vector3(0.6, 0.5, 0.6), Vector3(-3.6 + (fz + 2.7) * 1.2, 0.3, fz + 0.4), velvet)
+	var seller = PERSON.new()
+	h.add_child(seller)
+	seller.setup(main, "passant", Color(0.82, 0.8, 0.74), Color(0.85, 0.82, 0.74), "fedora")
+	seller.position = Vector3(-3.3, 0.07, -4.6)
+	seller.state = "idle"
+	for pz in [-4.8, 4.6]:
+		for px2 in [-3.9, 3.9]:
+			if pz < 0.0 and px2 < 0.0:
+				continue
+			P.cyl(h, 0.3, 0.55, Vector3(px2, 0.35, pz), P.mat(Color(0.75, 0.4, 0.2), 0.6))
+			for f in 5:
+				var leaf := P.box(h, Vector3(0.12, 0.9, 0.04), Vector3(px2, 1.0, pz), P.mat(Color(0.15, 0.4, 0.15), 0.8))
+				leaf.rotation = Vector3(0.6 * cos(f * 1.25), f * 1.25, 0.6 * sin(f * 1.25))
+	# fanions aux couleurs de la marque tendus au-dessus de la vitrine
+	for k2 in 12:
+		var fc: Color = [Color(0.7, 0.1, 0.1), Color(0.92, 0.9, 0.85), Color(0.1, 0.25, 0.55)][k2 % 3]
+		var fl := P.box(h, Vector3(0.3, 0.35, 0.02), Vector3(-4.2 + k2 * 0.76, 3.9, 5.7), P.mat(fc, 0.8))
+		fl.rotation.z = PI / 4.0
+	# la grande enseigne lumineuse sur le toit-terrasse, et le pylône au coin de la rue
+	P.box(h, Vector3(7.0, 1.3, 0.2), Vector3(0, 5.3, 5.2), P.mat(Color(0.06, 0.1, 0.16), 0.5))
+	P.box(h, Vector3(7.2, 0.08, 0.25), Vector3(0, 5.98, 5.2), chrome)
+	var big := _lbl3(h, "HUDSON", Vector3(0, 5.35, 5.32), 110, Color(2.6, 0.55, 0.45), 0.0, 0.0085)
+	main.shop_neons.append({"label": big, "col": Color(2.6, 0.55, 0.45), "flick": false})
+	for sx in [-3.2, 3.2]:
+		P.box(h, Vector3(0.15, 1.4, 0.15), Vector3(sx, 4.3, 5.2), steel_mat())
+	P.light(h, Vector3(0, 5.3, 6.4), 7.0, Color(1.0, 0.45, 0.35), 1.6)
+	# pylône au coin de Maxwell Street (devant la façade de l'atelier)
+	var py := Node3D.new()
+	py.position = Vector3(9.4 + 5.6, 0, 5.6)
+	h.add_child(py)
+	P.box(py, Vector3(0.5, 6.0, 0.5), Vector3(0, 3.0, 0), P.mat(Color(0.08, 0.12, 0.2), 0.4))
+	P.box(py, Vector3(0.12, 2.6, 1.6), Vector3(0, 5.0, 0), P.mat(Color(0.08, 0.12, 0.2), 0.4))
+	for sd in [-1.0, 1.0]:
+		var vl := _lbl3(py, "H\nU\nD\nS\nO\nN", Vector3(0.07 * sd, 5.0, 0), 44, Color(2.4, 0.9, 0.5), PI / 2.0 if sd > 0.0 else -PI / 2.0, 0.006)
+		main.shop_neons.append({"label": vl, "col": Color(2.4, 0.9, 0.5), "flick": false})
+	P.sphere(py, 0.22, Vector3(0, 6.5, 0), P.emissive(Color(1.0, 0.85, 0.5), 3.0))
+
+
+func steel_mat() -> StandardMaterial3D:
+	return P.metal(Color(0.45, 0.47, 0.5), 0.4)
 
 
 func _maybe_drive_in(car: Node3D, s: Dictionary) -> void:
@@ -441,10 +534,10 @@ func _maybe_drive_in(car: Node3D, s: Dictionary) -> void:
 		return
 	drive_in.erase(s)
 	var target: Vector3 = car.position
-	car.position = Vector3(10.5, 0, -14.0)
+	car.position = Vector3(10.0, 0, -13.0)
 	car.rotation.y = -PI / 2.0                     # descend Maxwell Street depuis State Street
 	var tw := car.create_tween()
-	tw.tween_property(car, "position", Vector3(10.5, 0, target.z), 2.5)
+	tw.tween_property(car, "position", Vector3(10.0, 0, target.z), 2.5)
 	tw.tween_property(car, "rotation:y", 0.0, 0.6)  # se met face à la rue…
 	tw.tween_property(car, "position", target, 2.0).set_ease(Tween.EASE_OUT)   # … et entre en marche arrière
 

@@ -51,6 +51,7 @@ const ZUR := preload("res://scripts/zurich.gd")
 const ARMES := preload("res://scripts/armes.gd")
 const BERLIN := preload("res://scripts/berlin.gd")
 const EXPORTS := preload("res://scripts/exports.gd")
+const GAZ := preload("res://scripts/gazette.gd")
 const NEGOCE := preload("res://scripts/negoce.gd")
 const CHRON := preload("res://scripts/chroniques.gd")
 const FETES := preload("res://scripts/fetes.gd")
@@ -3776,6 +3777,7 @@ func _firework(center: Vector3) -> void:
 # ------------------------------------------------------------------ la une du journal
 
 func _build_newspaper() -> void:
+	# mise en page : le gros titre (l'événement qui touche le bar), un encadré « Économie » à droite, des brèves en bas
 	var layer := CanvasLayer.new()
 	layer.layer = 5
 	add_child(layer)
@@ -3784,42 +3786,138 @@ func _build_newspaper() -> void:
 	sb.bg_color = Color(0.93, 0.89, 0.78)
 	sb.border_color = Color(0.1, 0.08, 0.06)
 	sb.set_border_width_all(3)
-	sb.set_content_margin_all(26)
+	sb.set_content_margin_all(22)
 	paper.add_theme_stylebox_override("panel", sb)
 	paper.anchor_left = 0.5
 	paper.anchor_right = 0.5
 	paper.anchor_top = 0.5
 	paper.anchor_bottom = 0.5
-	paper.offset_left = -360
-	paper.offset_right = 360
-	paper.offset_top = -250
-	paper.offset_bottom = 250
-	paper.rotation_degrees = -1.5
+	paper.offset_left = -500
+	paper.offset_right = 500
+	paper.offset_top = -330
+	paper.offset_bottom = 330
+	paper.rotation_degrees = -1.0
 	paper.visible = false
 	layer.add_child(paper)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 6)
 	paper.add_child(v)
 	var ink := Color(0.1, 0.08, 0.06)
-	var mast := _lbl("LE CRIEUR DE CHICAGO", 38, ink)
+	var mast := _lbl("LE CRIEUR DE CHICAGO", 42, ink)
 	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(mast)
 	ui["np_date"] = _lbl("", 14, ink)
 	ui["np_date"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ui["np_date"])
-	v.add_child(HSeparator.new())
-	ui["np_title"] = _wrap("", 30, ink, 660)
+	v.add_child(_np_rule(ink, 3))
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 18)
+	cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(cols)
+	# colonne principale
+	var main_col := VBoxContainer.new()
+	main_col.add_theme_constant_override("separation", 8)
+	main_col.custom_minimum_size = Vector2(640, 0)
+	cols.add_child(main_col)
+	ui["np_title"] = _wrap("", 32, ink, 640)
 	ui["np_title"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(ui["np_title"])
-	ui["np_text"] = _wrap("", 17, ink, 660)
-	v.add_child(ui["np_text"])
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(spacer)
+	main_col.add_child(ui["np_title"])
+	ui["np_text"] = _wrap("", 16, ink, 640)
+	main_col.add_child(ui["np_text"])
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	main_col.add_child(sp)
+	main_col.add_child(_np_rule(ink, 1))
+	ui["np_briefs"] = HBoxContainer.new()
+	ui["np_briefs"].add_theme_constant_override("separation", 16)
+	main_col.add_child(ui["np_briefs"])
+	# encadré économie
+	var box := PanelContainer.new()
+	var bsb := StyleBoxFlat.new()
+	bsb.bg_color = Color(0.89, 0.85, 0.73)
+	bsb.border_color = ink
+	bsb.set_border_width_all(2)
+	bsb.set_content_margin_all(10)
+	box.add_theme_stylebox_override("panel", bsb)
+	box.custom_minimum_size = Vector2(290, 0)
+	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	cols.add_child(box)
+	ui["np_econ"] = VBoxContainer.new()
+	ui["np_econ"].add_theme_constant_override("separation", 3)
+	box.add_child(ui["np_econ"])
 	var ok := _btn("Continuer", _close_newspaper, 18)
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ok)
 	ui["paper"] = paper
+
+
+func _np_rule(ink: Color, h: int) -> ColorRect:
+	var r := ColorRect.new()
+	r.color = ink
+	r.custom_minimum_size = Vector2(0, h)
+	return r
+
+
+func _np_fill(e: Dictionary) -> void:
+	var ink := Color(0.1, 0.08, 0.06)
+	var up := Color(0.12, 0.42, 0.15)
+	var down := Color(0.62, 0.1, 0.08)
+	# l'encadré « Économie » : les cours du jour à Wall Street
+	var econ: VBoxContainer = ui["np_econ"]
+	for ch in econ.get_children():
+		ch.queue_free()
+	var t1 := _lbl("ÉCONOMIE", 20, ink)
+	t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	econ.add_child(t1)
+	var t2 := _lbl("Les cours de Wall Street", 12, ink)
+	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	econ.add_child(t2)
+	econ.add_child(_np_rule(ink, 1))
+	var yr := int(e["date"][0])
+	if bourse != null:
+		var mine := 0.0
+		for s in BOURSE.STOCKS:
+			if yr < int(BOURSE.STOCKS[s].get("annee", 0)):
+				continue
+			var h: Array = bourse.hist.get(s, [])
+			var p := float(bourse.price.get(s, 0.0))
+			var ch := (p / float(h[h.size() - 2]) - 1.0) if h.size() >= 2 and float(h[h.size() - 2]) > 0.0 else 0.0
+			var held: bool = bourse.held.has(s)
+			if held:
+				mine += float(bourse.held[s]["n"]) * p
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 4)
+			econ.add_child(row)
+			var nm := _lbl(("★ " if held else "") + String(BOURSE.STOCKS[s]["nom"]), 12, ink)
+			nm.custom_minimum_size = Vector2(150, 0)
+			nm.clip_text = true
+			row.add_child(nm)
+			var pl := _lbl(_usd(p), 12, ink)
+			pl.custom_minimum_size = Vector2(62, 0)
+			pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(pl)
+			var cl := _lbl("%s %+.1f %%" % ["▲" if ch >= 0.0 else "▼", ch * 100.0], 12, up if ch >= 0.0 else down)
+			cl.custom_minimum_size = Vector2(60, 0)
+			cl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(cl)
+		econ.add_child(_np_rule(ink, 1))
+		if mine > 0.0:
+			econ.add_child(_wrap("★ tes valeurs · portefeuille : %s" % _usd(mine), 12, ink, 270))
+		else:
+			econ.add_child(_wrap("Tu ne possèdes aucune action pour l'instant.", 12, ink, 270))
+		if repealed():
+			econ.add_child(_wrap("Le dollar tient bon, les banques prêtent, et les affaires reprennent dans le Loop.", 11, ink, 270))
+	# les brèves
+	var br: HBoxContainer = ui["np_briefs"]
+	for ch2 in br.get_children():
+		ch2.queue_free()
+	for b in GAZ.pick(yr, 3):
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		col.custom_minimum_size = Vector2(200, 0)
+		br.add_child(col)
+		col.add_child(_wrap(String(b["t"]).to_upper(), 13, ink, 200))
+		col.add_child(_wrap(String(b["x"]), 11, ink, 200))
 
 
 func _newspaper(e: Dictionary) -> void:
@@ -3829,6 +3927,7 @@ func _newspaper(e: Dictionary) -> void:
 	ui["np_date"].text = "%s · %d %s %d · 2 CENTS" % [e.get("edition", "ÉDITION SPÉCIALE"), dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
 	ui["np_title"].text = e["titre"]
 	ui["np_text"].text = e["texte"]
+	_np_fill(e)
 	ui["paper"].visible = true
 	if speed_mult > 0.0:
 		paused_speed = speed_mult

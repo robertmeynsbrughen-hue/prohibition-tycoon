@@ -3509,8 +3509,8 @@ func refresh_police_guards() -> void:
 		cop.rotation.y = 0.2
 		cop.set_weapon("revolver")
 		police_guards.append(cop)
-	# la voiture de patrouille reste garée au coin de Maxwell Street pendant la protection
-	var car := P.police_car(level0, Vector3(D.CROSS_X + 7.0, 0, 2.9), PI)
+	# la voiture de patrouille reste garée dans le passage, devant la voiture du boss : le trottoir reste libre pour la police militaire et les taxis
+	var car := P.police_car(level0, BOSS_PARK + Vector3(0, 0, -5.6), BOSS_PARK_ROT)
 	if car != null:
 		police_guards.append(car)
 

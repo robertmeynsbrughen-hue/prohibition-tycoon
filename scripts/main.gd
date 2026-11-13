@@ -673,12 +673,16 @@ func _build_street() -> void:
 		mx = (s[1] + maxf(s[0], -60.0)) / 2.0
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz + 4.0), walk)
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz - 4.0), walk)
-	# trottoirs de Maxwell Street (coupés par State Street et la ruelle)
+	# trottoirs de Maxwell Street (coupés par State Street et la ruelle ; côté est, par l'impasse du hangar)
 	for s in _free_spans(-55.0, 45.0, [[1.9, 9.1], [bz - 3.0, bz + 3.0]]):
 		var l: float = s[1] - s[0]
 		var mz: float = (s[0] + s[1]) / 2.0
 		P.box(g, Vector3(2.0, 0.2, l), Vector3(cx - 4.0, 0.05, mz), walk)
+	for s in _free_spans(-55.0, 45.0, [[1.9, 9.1], [bz - 3.0, bz + 3.0], [IMPASSE_Z - 2.3, IMPASSE_Z + 2.3]]):
+		var l: float = s[1] - s[0]
+		var mz: float = (s[0] + s[1]) / 2.0
 		P.box(g, Vector3(2.0, 0.2, l), Vector3(cx + 4.0, 0.05, mz), walk)
+	_build_impasse(walk)
 	# marquages au sol
 	var line := P.mat(Color(0.45, 0.42, 0.4), 0.3)
 	for z in [4.3, 5.7]:
@@ -1094,6 +1098,41 @@ func _steam(p: Vector3) -> void:
 	q.material = qm
 	pt.draw_pass_1 = q
 	level0.add_child(pt)
+
+
+# ------------------------------------------------------------------ l'impasse Kowalski
+# en face du garage Kowalski, elle longe EU Export et s'arrête devant la planque aux voitures maquillées
+const IMPASSE_Z := 36.3
+const IMPASSE_END := 9.6
+
+
+func _build_impasse(walk: Material) -> void:
+	var g := level0
+	var x0 := D.CROSS_X + 5.0
+	# trottoir nord (le long d'EU Export), coupé devant la planque, et trottoir sud jusqu'au fond
+	P.box(g, Vector3(-1.9 - x0, 0.2, 1.0), Vector3((x0 - 1.9) / 2.0, 0.05, IMPASSE_Z - 2.8), walk)
+	P.box(g, Vector3(IMPASSE_END - x0, 0.2, 1.6), Vector3((x0 + IMPASSE_END) / 2.0, 0.05, IMPASSE_Z + 3.1), walk)
+	# parvis bétonné devant la porte de la planque
+	P.box(g, Vector3(10.2, 0.04, 2.3), Vector3(3.2, 0.0, 33.15), P.mat(Color(0.45, 0.44, 0.41), 0.95))
+	# le cul-de-sac : un mur de briques, une barrière rayée, des poubelles et le panneau
+	var brick := P.tmat(Color(0.42, 0.25, 0.19), "brique", 1.5)
+	P.box(g, Vector3(0.4, 2.4, 7.8), Vector3(IMPASSE_END + 0.2, 1.2, IMPASSE_Z), brick)
+	var red := P.mat(Color(0.75, 0.12, 0.1), 0.6)
+	var white := P.mat(Color(0.9, 0.88, 0.82), 0.6)
+	for k in 6:
+		P.box(g, Vector3(0.12, 0.25, 0.7), Vector3(IMPASSE_END - 0.4, 0.85, IMPASSE_Z - 1.75 + k * 0.7), red if k % 2 == 0 else white)
+	for pz in [IMPASSE_Z - 2.1, IMPASSE_Z + 2.1]:
+		P.box(g, Vector3(0.12, 1.0, 0.12), Vector3(IMPASSE_END - 0.4, 0.5, pz), white)
+	var can := P.metal(Color(0.4, 0.42, 0.4), 0.5)
+	for cz in [IMPASSE_Z + 3.4, IMPASSE_Z + 3.4 - 0.75]:
+		P.cyl(g, 0.3, 0.8, Vector3(IMPASSE_END - 0.8, 0.55, cz), can)
+	var sgn := P.label(g, "IMPASSE KOWALSKI\nVOIE SANS ISSUE", Vector3(D.CROSS_X + 3.6, 2.6, IMPASSE_Z + 2.6), 26, Color(0.95, 0.92, 0.85))
+	sgn.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sgn.pixel_size = 0.006
+	P.box(g, Vector3(0.08, 2.7, 0.08), Vector3(D.CROSS_X + 3.6, 1.35, IMPASSE_Z + 2.7), P.mat(Color(0.1, 0.1, 0.1), 0.5))
+	P.box(g, Vector3(1.9, 0.5, 0.05), Vector3(D.CROSS_X + 3.6, 2.6, IMPASSE_Z + 2.57), P.mat(Color(0.12, 0.25, 0.18), 0.6))
+	_lamp(Vector3(-5.0, 0, IMPASSE_Z + 3.4))
+	_lamp(Vector3(5.5, 0, IMPASSE_Z + 3.4))
 
 
 # ------------------------------------------------------------------ le parc en face de la villa Bellavista

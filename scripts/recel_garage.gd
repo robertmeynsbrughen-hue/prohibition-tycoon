@@ -328,7 +328,9 @@ func refresh_visuals() -> void:
 		main._click_area(node, Vector3(4.6, 2.0, 0), Vector3(1.0, 4.0, 10.0), func(): emp.open("recel_garage"))
 		return
 	# ---- l'atelier en coupe : murs hauts au nord et à l'ouest, murets côté sud (caméra), façade ouverte sur la rue
-	P.box(node, Vector3(9.0, 4.6, 0.35), Vector3(0, 2.3, -5.5), brick)
+	var brick_t := P.mat(Color(0.47, 0.27, 0.2, 0.18), 0.85)        # mur nord transparent : on voit la concession derrière
+	brick_t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(node, Vector3(9.0, 4.6, 0.35), Vector3(0, 2.3, -5.5), brick_t)
 	P.box(node, Vector3(0.35, 4.6, 11.0), Vector3(-4.5, 2.3, 0), brick)
 	P.box(node, Vector3(9.0, 0.9, 0.35), Vector3(0, 0.45, 5.5), brick)
 	P.box(node, Vector3(9.1, 0.12, 0.45), Vector3(0, 0.95, 5.5), stone)
@@ -375,7 +377,6 @@ func refresh_visuals() -> void:
 		P.box(node, Vector3(5.4, 0.1, 2.4), Vector3(0.6, 2.8, BAYS[3]), steel)
 		P.cyl(node, 0.35, 1.6, Vector3(0.6, 3.6, BAYS[3]), steel)
 	# les voitures : en apprêt gris et papier de masquage pendant le maquillage, puis repeintes
-	var cols := [Color(0.08, 0.1, 0.18), Color(0.4, 0.08, 0.06), Color(0.1, 0.25, 0.15), Color(0.85, 0.82, 0.72)]
 	var n := 0
 	var painter_bay := -1
 	for s in shop:
@@ -395,7 +396,7 @@ func refresh_visuals() -> void:
 		var r: Dictionary = ready_cars[i]
 		if String(r.get("lieu", "atelier")) == "hangar":
 			continue
-		P.glb_car(String(r["model"]), node, Vector3(0.6, 0.0, BAYS[n]), 0.0, cols[i % cols.size()], P.NO_COL2)
+		P.glb_car(String(r["model"]), node, Vector3(0.6, 0.0, BAYS[n]), 0.0, car_color(r), P.NO_COL2)
 		n += 1
 	# le peintre au pistolet, dans un nuage de peinture
 	if painter_bay >= 0:
@@ -573,7 +574,7 @@ func _maybe_drive_in(car: Node3D, s: Dictionary) -> void:
 # leur traversée sous des bâches, au lieu de rester dans l'atelier où un policier curieux peut relever un numéro.
 
 const HANGAR_PRICE := 12000.0
-const HANGAR_CAP := 8
+const HANGAR_CAP := 4
 const HANGAR_POS := Vector3(3.2, 0, 27.0)
 const ATELIER_RISK := 0.02           # par voiture maquillée laissée à l'atelier, et par jour
 var hangar := false
@@ -610,6 +611,7 @@ func _stash() -> int:
 	for r in ready_cars:
 		if String(r.get("lieu", "atelier")) != "hangar" and in_hangar() < HANGAR_CAP:
 			r["lieu"] = "hangar"
+			to_hangar.append(r)
 			moved += 1
 	return moved
 
@@ -639,56 +641,55 @@ func refresh_hangar() -> void:
 	var tin := P.metal(Color(0.5, 0.52, 0.5), 0.6)
 	var tin_dark := P.metal(Color(0.36, 0.38, 0.37), 0.6)
 	var rust := P.mat(Color(0.45, 0.25, 0.14), 0.9)
-	P.box(g, Vector3(8.0, 0.1, 10.0), Vector3(0, 0.05, 0), P.mat(Color(0.38, 0.37, 0.35), 0.95))
-	# en coupe : murs hauts au fond (nord, est), murets côté caméra ; tôle ondulée en lames
-	for i in 20:
-		P.box(g, Vector3(0.38, 3.2, 0.06), Vector3(-3.8 + i * 0.4, 1.6, -5.0), tin if i % 2 == 0 else tin_dark)
+	P.box(g, Vector3(10.0, 0.1, 10.0), Vector3(0, 0.05, 0), P.mat(Color(0.38, 0.37, 0.35), 0.95))
+	# en coupe : murs hauts au fond (nord) et à l'ouest (contre EU Export), muret côté est ;
+	# la façade sud, sur l'impasse, est grande ouverte
+	for i in 25:
+		P.box(g, Vector3(0.38, 3.2, 0.06), Vector3(-4.8 + i * 0.4, 1.6, -5.0), tin if i % 2 == 0 else tin_dark)
 	for j in 25:
-		P.box(g, Vector3(0.06, 3.2, 0.38), Vector3(4.0, 1.6, -4.8 + j * 0.4), tin if j % 2 == 0 else tin_dark)
-	P.box(g, Vector3(8.0, 0.8, 0.06), Vector3(0, 0.4, 5.0), tin_dark)
-	P.box(g, Vector3(0.06, 0.8, 10.0), Vector3(-4.0, 0.4, 0), tin_dark)
+		P.box(g, Vector3(0.06, 3.2, 0.38), Vector3(-5.0, 1.6, -4.8 + j * 0.4), tin if j % 2 == 0 else tin_dark)
+	P.box(g, Vector3(0.06, 0.8, 10.0), Vector3(5.0, 0.4, 0), tin_dark)
+	for px in [-4.9, 4.9]:
+		P.box(g, Vector3(0.25, 3.2, 0.25), Vector3(px, 1.6, 5.0), tin_dark)
 	# l'ossature en arc (le toit est retiré pour la vue en coupe), quelques plaques de rouille
 	for rz in [-4.0, -1.3, 1.3, 4.0]:
 		for k in 6:
 			var a0 := PI * k / 6.0
 			var a1 := PI * (k + 1) / 6.0
-			var p0 := Vector3(-4.0 * cos(a0), 3.2 + 1.6 * sin(a0), rz)
-			var p1 := Vector3(-4.0 * cos(a1), 3.2 + 1.6 * sin(a1), rz)
+			var p0 := Vector3(-5.0 * cos(a0), 3.2 + 1.8 * sin(a0), rz)
+			var p1 := Vector3(-5.0 * cos(a1), 3.2 + 1.8 * sin(a1), rz)
 			var rib := P.box(g, Vector3(p0.distance_to(p1), 0.1, 0.1), (p0 + p1) / 2.0, P.mat(Color(0.2, 0.2, 0.2), 0.6))
 			rib.rotation.z = atan2(p1.y - p0.y, p1.x - p0.x)
-	for rp in [Vector3(-2.0, 2.2, -4.96), Vector3(3.96, 1.1, 2.0)]:
+	for rp in [Vector3(-2.0, 2.2, -4.96), Vector3(-4.96, 1.1, 2.0)]:
 		P.box(g, Vector3(0.9, 0.6, 0.02) if rp.z < -4.0 else Vector3(0.02, 0.6, 0.9), rp, rust)
-	# la porte coulissante côté EU Export (ouest), et un panneau « PRIVÉ »
-	P.box(g, Vector3(0.08, 2.6, 3.0), Vector3(-4.1, 1.3, -2.8), tin)
-	var sg := P.label(g, "PROPRIÉTÉ PRIVÉE\nDÉFENSE D'ENTRER", Vector3(-4.2, 1.6, 2.5), 26, Color(0.85, 0.2, 0.15))
+	# la porte coulissante repoussée contre le mur ouest, et le panneau sur le linteau
+	P.box(g, Vector3(0.08, 2.8, 3.0), Vector3(-4.85, 1.4, 3.4), tin)
+	var sg := P.label(g, "PROPRIÉTÉ PRIVÉE · DÉFENSE D'ENTRER", Vector3(0, 3.0, 5.1), 24, Color(0.85, 0.2, 0.15))
 	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-	sg.rotation.y = PI / 2.0                 # tourné vers la rue et la caméra : le texte se lit à l'endroit
 	sg.outline_size = 0
-	P.light(g, Vector3(0, 3.6, 0), 9.0, Color(1.0, 0.85, 0.6), 1.0)
+	P.box(g, Vector3(9.8, 0.35, 0.12), Vector3(0, 3.0, 5.0), tin_dark)
+	P.light(g, Vector3(0, 3.6, 0), 10.0, Color(1.0, 0.85, 0.6), 1.2)
 	P.sphere(g, 0.1, Vector3(0, 3.9, 0), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
-	# les voitures, sous des bâches vert armée (on devine les roues et un bout de chrome)
-	var spots := [Vector3(-1.9, 0, -3.6), Vector3(1.9, 0, -3.6), Vector3(-1.9, 0, -1.2), Vector3(1.9, 0, -1.2), Vector3(-1.9, 0, 1.2), Vector3(1.9, 0, 1.2), Vector3(-1.9, 0, 3.6), Vector3(1.9, 0, 3.6)]
-	var tarp := P.mat(Color(0.27, 0.31, 0.2), 0.95)
+	# quatre places : les voitures maquillées, garées en marche arrière, capot vers l'impasse
 	var n := 0
 	for r in ready_cars:
-		if String(r.get("lieu", "atelier")) != "hangar" or n >= spots.size():
+		if String(r.get("lieu", "atelier")) != "hangar" or n >= SPOTS.size():
 			continue
-		var car = P.glb_car(String(r["model"]), g, spots[n], 0.0, Color(0.1, 0.1, 0.12), P.NO_COL2)
-		if car != null:
-			car.scale = Vector3(0.82, 1.0, 0.95)          # rangées serrées
-			P.box(car, Vector3(3.8, 0.85, 1.75), Vector3(-0.1, 1.05, 0), tarp)
-			P.box(car, Vector3(3.0, 0.3, 1.5), Vector3(-0.3, 1.55, 0), tarp)
+		var car = P.glb_car(String(r["model"]), g, SPOTS[n], -PI / 2.0, car_color(r), P.NO_COL2)
+		if car != null and to_hangar.has(r):
+			_drive_to_hangar(car, SPOTS[n], to_hangar.find(r))
 		n += 1
-	# un gardien et son chien
+	to_hangar.clear()
+	# un gardien et son chien, à la porte
 	var gd = PERSON.new()
 	g.add_child(gd)
 	gd.setup(main, "gangster", Color(0.25, 0.22, 0.18), Color(0.15, 0.12, 0.1), "cap")
 	gd.state = "idle"
-	gd.position = Vector3(-3.3, 0, 4.2)
-	gd.rotation.y = 0.6
+	gd.position = Vector3(6.0, 0, 5.7)
+	gd.rotation.y = 0.4
 	gd.set_weapon("pompe")
 	var dog := Node3D.new()
-	dog.position = Vector3(-2.6, 0, 4.4)
+	dog.position = Vector3(6.8, 0, 6.0)
 	g.add_child(dog)
 	var fur := P.mat(Color(0.18, 0.13, 0.08), 0.9)
 	P.box(dog, Vector3(0.55, 0.22, 0.2), Vector3(0, 0.35, 0), fur)
@@ -696,7 +697,43 @@ func refresh_hangar() -> void:
 	for lx in [-0.2, 0.2]:
 		for lz in [-0.07, 0.07]:
 			P.box(dog, Vector3(0.05, 0.25, 0.05), Vector3(lx, 0.13, lz), fur)
-	main._click_area(g, Vector3(0, 1.5, 0), Vector3(8.0, 3.0, 10.0), func(): emp.open("recel_garage"))
+	main._click_area(g, Vector3(0, 1.5, 0), Vector3(10.0, 3.0, 10.0), func(): emp.open("recel_garage"))
+
+
+const SPOTS := [Vector3(-3.75, 0, -1.6), Vector3(-1.25, 0, -1.6), Vector3(1.25, 0, -1.6), Vector3(3.75, 0, -1.6)]
+const CAR_COLS := [Color(0.08, 0.08, 0.1), Color(0.45, 0.06, 0.06), Color(0.1, 0.22, 0.14), Color(0.12, 0.18, 0.36), Color(0.78, 0.74, 0.62),
+	Color(0.35, 0.36, 0.38), Color(0.5, 0.3, 0.16), Color(0.55, 0.62, 0.68), Color(0.2, 0.12, 0.25), Color(0.85, 0.83, 0.78)]
+var to_hangar: Array = []           # voitures qui viennent de passer en planque : elles y roulent depuis l'atelier
+
+
+func car_color(r: Dictionary) -> Color:
+	# chaque voiture maquillée reçoit sa nouvelle couleur une fois pour toutes (gardée dans la sauvegarde)
+	if not r.has("col"):
+		r["col"] = (CAR_COLS[randi() % CAR_COLS.size()] as Color).to_html(false)
+	return Color.html(String(r["col"]))
+
+
+func _drive_to_hangar(car: Node3D, spot: Vector3, order: int) -> void:
+	# elle sort de l'atelier Kowalski, traverse Maxwell Street, remonte l'impasse,
+	# dépasse sa place puis recule en braquant jusqu'au fond de la planque
+	var hz: float = 36.3 - HANGAR_POS.z                # main.IMPASSE_Z
+	var start := POS + Vector3(2.0, 0, -2.7) - HANGAR_POS
+	var final_pos := car.position
+	car.position = start
+	car.rotation.y = 0.0
+	car.visible = false
+	var tw := car.create_tween()
+	tw.tween_interval(1.0 + order * 7.0)
+	tw.tween_callback(func(): car.visible = true)
+	tw.tween_property(car, "position", Vector3(start.x + 6.0, 0, hz), 1.6).set_ease(Tween.EASE_IN)
+	tw.tween_property(car, "position", Vector3(spot.x + 4.6, 0, hz + 0.4), (spot.x + 4.6 - start.x - 6.0) / 6.0)
+	tw.tween_interval(0.5)
+	# marche arrière : l'arrière pivote vers la porte
+	tw.tween_property(car, "rotation:y", -PI / 2.0, 1.6)
+	tw.parallel().tween_property(car, "position", Vector3(spot.x, 0, 6.2), 1.6)
+	tw.tween_property(car, "position", final_pos, 2.4).set_ease(Tween.EASE_OUT)
+
+
 
 
 # ================================================================== L'ONGLET
@@ -741,7 +778,7 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Prêtes, repeintes et replaquées (%d)" % ready_cars.size(), 16, GOLD))
 	# la planque derrière le hangar EU Export
 	if hangar:
-		c.add_child(main._wrap("🛡 Planque derrière EU Export : %d / %d voitures sous bâche, à l'abri. Celles qui restent à l'atelier risquent chaque jour d'être repérées (%d %%)." % [in_hangar(), HANGAR_CAP, int(ATELIER_RISK * 100)], 12, MUTED))
+		c.add_child(main._wrap("🛡 Planque derrière EU Export : %d / %d voitures garées à l'abri, au bout de l'impasse Kowalski. Celles qui restent à l'atelier risquent chaque jour d'être repérées (%d %%)." % [in_hangar(), HANGAR_CAP, int(ATELIER_RISK * 100)], 12, MUTED))
 	else:
 		c.add_child(main._wrap("Une voiture maquillée qui traîne à l'atelier risque chaque jour d'être repérée par un inspecteur (%d %% par voiture). Un petit hangar en tôle caché derrière EU Export les mettrait à l'abri (%d places) en attendant leur export." % [int(ATELIER_RISK * 100), HANGAR_CAP], 12, MUTED))
 		var bh = main._btn("Construire la planque derrière EU Export · %s" % main._usd(HANGAR_PRICE * _era()), func(): buy_hangar(), 13)
@@ -843,7 +880,10 @@ func load_data(d: Dictionary) -> void:
 	ready_cars = []
 	for r in d.get("ready", []):
 		if typeof(r) == TYPE_DICTIONARY:
-			ready_cars.append({"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0)), "lieu": String(r.get("lieu", "atelier"))})
+			var rc := {"model": String(r.get("model", "sedan")), "nom": String(r.get("nom", "voiture")), "prime": float(r.get("prime", 600.0)), "lieu": String(r.get("lieu", "atelier"))}
+			if r.has("col"):
+				rc["col"] = String(r["col"])
+			ready_cars.append(rc)
 	voyages = []
 	for v in d.get("voyages", []):
 		if typeof(v) == TYPE_DICTIONARY and DESTS.has(String(v.get("dest", ""))):

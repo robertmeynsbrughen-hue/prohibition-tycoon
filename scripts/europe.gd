@@ -505,8 +505,11 @@ func build_exp(rise := false) -> void:
 	var dark := P.mat(Color(0.12, 0.1, 0.09), 0.8)
 	# murs (le mur ouest, côté rue, a une grande porte roulante ouverte)
 	P.box(g, Vector3(9.0, 6.0, 0.4), Vector3(0, 3.0, -6.0), brick)
-	P.box(g, Vector3(9.0, 6.0, 0.4), Vector3(0, 3.0, 6.0), brick)
-	P.box(g, Vector3(0.4, 6.0, 12.4), Vector3(4.5, 3.0, 0), brick)
+	# les murs sud et est (côté caméra) sont transparents : on voit l'intérieur du hangar
+	var brick_t := P.mat(Color(0.38, 0.24, 0.18, 0.18), 0.85)
+	brick_t.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(g, Vector3(9.0, 6.0, 0.4), Vector3(0, 3.0, 6.0), brick_t)
+	P.box(g, Vector3(0.4, 6.0, 12.4), Vector3(4.5, 3.0, 0), brick_t)
 	P.box(g, Vector3(0.4, 6.0, 4.0), Vector3(-4.5, 3.0, -4.2), brick)
 	P.box(g, Vector3(0.4, 6.0, 4.0), Vector3(-4.5, 3.0, 4.2), brick)
 	P.box(g, Vector3(0.4, 2.2, 4.4), Vector3(-4.5, 4.9, 0), brick)

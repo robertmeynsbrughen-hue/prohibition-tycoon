@@ -731,6 +731,7 @@ func _build_street() -> void:
 	_street_sign(Vector3(cx + 3.6, 0, -0.6), "STATE ST. ↔\n↕ MAXWELL ST.")
 	_street_sign(Vector3(cx + 3.6, 0, bz + 3.6), "RUELLE O'LEARY ↔\n↕ MAXWELL ST.")
 	_build_park()
+	_build_outskirts(cols)
 	# voitures garées
 	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
@@ -1325,6 +1326,87 @@ func _build_park() -> void:
 	for lp2 in [Vector3(-67.6, 0, 16.0), Vector3(-100.0, 0, 18.8), Vector3(-90.0, 0, 18.8), Vector3(-78.0, 0, 18.8), Vector3(-58.0, 0, 18.8),
 			Vector3(-62.4, 0, 27.0), Vector3(-99.6, 0, 26.0)]:
 		_lamp(lp2)
+
+
+# ------------------------------------------------------------------ au-delà de la villa : la ville continue
+func _build_outskirts(cols: Array) -> void:
+	# plus de vide autour de la villa et du parc : un sol partout, State Street qui file vers l'ouest,
+	# des immeubles des deux côtés, une avenue et des maisons au sud du parc, un bois derrière la villa
+	var g := Node3D.new()
+	g.name = "Outskirts"
+	level0.add_child(g)
+	var far := -230.0
+	var ground := P.mat(Color(0.25, 0.32, 0.21), 0.95)
+	P.box(g, Vector3(460.0, 0.1, 320.0), Vector3(-80.0, -0.17, 0.0), ground)
+	var road := road_mat
+	var walk := walk_mat
+	var yellow := P.mat(Color(0.75, 0.68, 0.45))
+	# State Street prolongée hors champ
+	P.box(g, Vector3(WEST_END - far, 0.1, 13.0), Vector3((far + WEST_END) / 2.0, -0.06, 5.5), road)
+	for wz in [0.4, 10.6]:
+		P.box(g, Vector3(WEST_END - far, 0.2, 3.0), Vector3((far + WEST_END) / 2.0, 0.05, wz), walk)
+	for mx in range(int(far) + 2, int(WEST_END), 6):
+		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), yellow)
+	# côté nord : des immeubles de rapport, de la villa jusqu'au bout de la rue
+	_fill_buildings([[far, -94.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)
+	# côté sud, à l'ouest du parc : des maisons de brique tournées vers la rue
+	_bg_row(g, far, PARK_X0 - 0.6, 12.2, -1.0, cols, 6.0, 11.0)
+	# Lakeside Avenue au sud du parc, et ses maisons de grès brun face aux arbres
+	var az := PARK_Z1 + 4.4
+	P.box(g, Vector3(PARK_X1 + 3.0 - far, 0.1, 6.0), Vector3((far + PARK_X1 + 3.0) / 2.0, -0.06, az), road)
+	for wz2 in [az - 3.8, az + 3.8]:
+		P.box(g, Vector3(PARK_X1 + 3.0 - far, 0.2, 1.6), Vector3((far + PARK_X1 + 3.0) / 2.0, 0.05, wz2), walk)
+	_bg_row(g, far, PARK_X1 + 2.0, az + 4.6, -1.0, [Color(0.42, 0.28, 0.2), Color(0.5, 0.36, 0.26), Color(0.36, 0.22, 0.17)], 9.0, 13.0)
+	var hedge := P.mat(Color(0.13, 0.31, 0.14), 0.95)
+	P.box(g, Vector3(PARK_X1 - PARK_X0, 0.9, 0.7), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.45, PARK_Z1 - 0.35), hedge)
+	# un bois derrière la villa et au bout de la ruelle
+	var bark := P.mat(Color(0.3, 0.22, 0.15), 0.95)
+	var greens := [P.mat(Color(0.15, 0.34, 0.14), 0.95), P.mat(Color(0.19, 0.4, 0.15), 0.95), P.mat(Color(0.1, 0.26, 0.15), 0.95)]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1937
+	for i in 70:
+		var tx := rng.randf_range(-118.0, -47.0)
+		var tz := rng.randf_range(-62.0, -25.5)
+		if tx > -62.0 and tz > -31.5:
+			continue                         # pas sur la ruelle
+		var s := rng.randf_range(0.9, 1.4)
+		var m: Material = greens[i % 3]
+		var tp := Vector3(tx, 0, tz)
+		if i % 4 == 0:
+			P.cyl(g, 0.2, 1.0, tp + Vector3(0, 0.5, 0), bark)
+			for f in 3:
+				P.cyl(g, (1.7 - f * 0.48) * s, 1.7 * s, tp + Vector3(0, (1.4 + f * 1.05) * s, 0), m, 0.05)
+		else:
+			P.cyl(g, 0.26, 2.6 * s, tp + Vector3(0, 1.3 * s, 0), bark, 0.18)
+			P.sphere(g, 1.9 * s, tp + Vector3(0, 3.5 * s, 0), m)
+			P.sphere(g, 1.3 * s, tp + Vector3(1.0 * s, 3.0 * s, 0.5 * s), m)
+	# derrière le bois, au nord-ouest : d'autres immeubles, pour fermer l'horizon
+	_bg_row(g, far, -120.0, -14.0, 1.0, cols, 8.0, 18.0, 30.0)
+
+
+func _bg_row(g: Node3D, x0: float, x1: float, front_z: float, face: float, cols: Array, hmin: float, hmax: float, depth := 10.0) -> void:
+	# une rangée d'immeubles simples (façade fenêtrée côté rue) ; face = +1 regarde vers +z, -1 vers -z
+	var x := x0
+	while x1 - x > 2.0:
+		var w := minf(randf_range(6.0, 10.0), x1 - x)
+		if x1 - x - w < 3.0:
+			w = x1 - x
+		var cx := x + w / 2.0
+		var h := randf_range(hmin, hmax)
+		var col: Color = cols[randi() % cols.size()]
+		var bz := front_z - face * depth / 2.0
+		P.box(g, Vector3(w - 0.3, h, depth), Vector3(cx, h / 2.0, bz), P.tmat(col.lightened(0.15), "brique", 1.0))
+		P.box(g, Vector3(w, 0.35, depth + 0.3), Vector3(cx, h + 0.15, bz), P.mat(col.darkened(0.35)))
+		var fz := front_z + face * 0.03
+		var floors := int((h - 1.5) / 2.6)
+		var ncols := maxi(1, int(w / 1.8))
+		for f in floors:
+			for c in ncols:
+				P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(cx - w / 2.0 + (c + 0.5) * w / ncols, 2.4 + f * 2.6, fz), window_lit_mat if randf() < 0.4 else window_dark_mat)
+		# perron et porte d'entrée
+		P.box(g, Vector3(1.2, 2.0, 0.06), Vector3(cx, 1.0, fz), P.mat(Color(0.18, 0.12, 0.08), 0.7))
+		P.box(g, Vector3(1.8, 0.4, 1.0), Vector3(cx, 0.2, front_z + face * 0.5), P.mat(Color(0.55, 0.5, 0.44), 0.9))
+		x += w
 
 
 func _lamp(p: Vector3) -> void:

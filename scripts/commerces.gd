@@ -74,6 +74,7 @@ var auto := {}                  # usine -> achat automatique de la matière brut
 var frac := {}                  # "usine:sortie" -> fraction de production accumulée
 var report := {}                # usine -> {"fait": n, "vendu": $, "produits": {k: n}}
 var nodes := {}                 # id -> Node3D du bâtiment
+var garage_stage := -1
 var built := {}                 # id -> état (possédé ou non) du bâtiment construit
 var smoked := {}
 var lvl := {}                   # usine -> niveau (1 à 3)
@@ -615,12 +616,16 @@ func rebuild() -> void:
 		return
 	for id in LOTS:
 		var st := has(id)
-		if built.has(id) and bool(built[id]) == st and nodes.has(id) and is_instance_valid(nodes[id]):
+		var stage: int = int(main.rg.level) if id == "garage" and main.rg != null else 0
+		var facelift := id == "garage" and garage_stage != stage
+		if not facelift and built.has(id) and bool(built[id]) == st and nodes.has(id) and is_instance_valid(nodes[id]):
 			continue
 		if nodes.has(id) and is_instance_valid(nodes[id]):
 			nodes[id].queue_free()
 		built[id] = st
 		nodes[id] = _build_lot(id, st)
+		if id == "garage":
+			garage_stage = stage
 
 
 func _build_lot(id: String, mine: bool) -> Node3D:
@@ -642,6 +647,18 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 	P.box(n, Vector3(w, h, depth), Vector3(x, h / 2.0, fz - depth / 2.0), P.tmat(col.lightened(0.15), "brique"))
 	P.box(n, Vector3(w + 0.3, 0.35, depth + 0.3), Vector3(x, h + 0.15, fz - depth / 2.0), P.mat(col.darkened(0.35)))
 	P.box(n, Vector3(w + 0.08, 0.18, 0.12), Vector3(x, 2.4, fz + 0.06), P.tmat(Color(0.7, 0.67, 0.6), "pierre", 2.0))
+	var stone := main._deco_mat("pierre_claire") as StandardMaterial3D
+	main._art_snow_roof(n, Vector3(0, h + 0.325, -depth / 2.0), w, depth)
+	P.box(n, Vector3(w, 0.17, 0.18), Vector3(0, h - 0.15, 0.07), stone)
+	for side in [-1.0, 1.0]:
+		P.box(n, Vector3(0.24, h - 0.25, 0.16), Vector3(side * (w / 2.0 - 0.15), h / 2.0, 0.065), stone)
+	if FACTORIES.has(id):
+		_factory_profile(n, id, w, h, mine)
+	var recel_level: int = int(main.rg.level) if id == "garage" and main.rg != null else 0
+	if recel_level > 0:
+		_kowalski_front(n, w, recel_level)
+		main._click_area(n, Vector3(0, 1.5, -0.5), Vector3(w, 3.0, 1.6), func(): main.empire.open("recel_garage"))
+		return n
 	# fenêtres d'étage
 	var floors := int((h - 2.6) / 2.4)
 	for fl in floors:
@@ -660,7 +677,8 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 		s.pixel_size = 0.0055
 		main.shop_neons.append({"label": s, "col": lk["neon"], "flick": false})
 		_details(n, id, x, w, h, fz)
-		_icon(n, id, x, w, h, fz)
+		if not FACTORIES.has(id):
+			_icon(n, id, x, w, h, fz)
 	else:
 		# boutique fermée : vitrines condamnées et panneau « À vendre »
 		P.box(n, Vector3(w * 0.62, 1.5, 0.06), Vector3(x - w * 0.12, 1.05, fz + 0.03), main.window_dark_mat)
@@ -676,6 +694,54 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 		l.outline_size = 0
 	main._click_area(n, Vector3(x, 1.5, fz - 0.5), Vector3(w, 3.0, 1.6), func(): main.open_office("commerces"))
 	return n
+
+
+func _factory_profile(n: Node3D, id: String, w: float, h: float, active: bool) -> void:
+	var iron := main._deco_mat("fer") as StandardMaterial3D
+	var brick := main._deco_mat("brique_sombre") as StandardMaterial3D
+	var wood := main._deco_mat("bois_cuve") as StandardMaterial3D
+	var roof := Vector3(0, h + 0.33, -3.4)
+	match id:
+		"raffinerie":
+			P.cyl(n, 0.32, 2.1, roof + Vector3(1.35, 1.05, 0), brick, 0.46)
+			P.cyl(n, 0.38, 0.15, roof + Vector3(1.35, 2.16, 0), iron)
+		"malterie":
+			P.cyl(n, 0.38, 1.4, roof + Vector3(0.6, 0.7, 0), iron, 1.12)
+			P.cyl(n, 0.53, 0.25, roof + Vector3(0.6, 1.51, 0), iron, 0.42)
+		"verrerie":
+			if active:
+				var furnace := P.emissive(Color(1.0, 0.43, 0.15), 1.35)
+				P.box(n, Vector3(1.13, 0.57, 0.09), Vector3(-w * 0.23, 0.98, 0.071), furnace)
+				P.box(n, Vector3(1.30, 0.11, 0.12), Vector3(-w * 0.23, 0.68, 0.09), iron)
+			for dx in [-1.55, 0.0, 1.55]:
+				var pane := P.box(n, Vector3(1.05, 0.06, 2.0), roof + Vector3(dx, 0.32, 0), main.window_lit_mat if active else main.window_dark_mat)
+				pane.rotation.x = -0.34
+				P.box(n, Vector3(1.14, 0.22, 0.13), roof + Vector3(dx, 0.12, 0.92), iron)
+		"tonnellerie":
+			for i in 3:
+				P.cyl(n, 0.27, 0.65, Vector3(w * 0.33 - i * 0.58, 0.33, 0.48), wood)
+				for y in [0.17, 0.49]:
+					P.cyl(n, 0.275, 0.045, Vector3(w * 0.33 - i * 0.58, y, 0.48), iron)
+		"moulin":
+			P.cyl(n, 0.89, 1.35, roof + Vector3(1.15, 0.68, 0), iron)
+			P.cyl(n, 0.18, 0.5, roof + Vector3(1.15, 1.59, 0), iron, 0.93)
+
+
+func _kowalski_front(n: Node3D, w: float, stage: int) -> void:
+	var dealer := stage >= 3
+	var frame := P.metal(Color(0.65, 0.66, 0.62) if dealer else Color(0.22, 0.24, 0.23), 0.44)
+	var panel := P.mat(Color(0.10, 0.17, 0.19) if dealer else Color(0.22, 0.12, 0.08), 0.62)
+	P.box(n, Vector3(w - 0.55, 0.78, 0.18), Vector3(0, 3.43, 0.15), panel)
+	var label := P.label(n, "KOWALSKI · HUDSON" if dealer else "GARAGE KOWALSKI", Vector3(0, 3.44, 0.25), 49, Color(1.0, 0.84, 0.55))
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.no_depth_test = false
+	label.pixel_size = 0.0055
+	var bay: Material = main.window_lit_mat if dealer else panel
+	P.box(n, Vector3(w - 0.8, 2.65, 0.09), Vector3(0, 1.45, 0.10), bay)
+	for x in [-0.41, -0.14, 0.14, 0.41]:
+		P.box(n, Vector3(0.09, 2.7, 0.12), Vector3(w * x, 1.45, 0.17), frame)
+	for y in ([0.26, 2.73, 3.0] if dealer else [0.4, 0.88, 1.36, 1.84, 2.32, 2.73]):
+		P.box(n, Vector3(w - 0.78, 0.06, 0.13), Vector3(0, y, 0.17), frame)
 
 
 func _awning(parent: Node3D, p: Vector3, w: float, col: Color) -> void:

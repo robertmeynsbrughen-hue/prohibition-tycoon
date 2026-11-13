@@ -486,6 +486,7 @@ func _ready() -> void:
 	var loaded := load_game()
 	if not loaded:
 		_new_game_defaults()
+	com.rebuild()
 	_build_site()
 	_build_backlots()
 	_build_annex()
@@ -635,12 +636,12 @@ func _build_street() -> void:
 	var g := level0
 	var cx := D.CROSS_X
 	var bz := D.BACK_Z
-	road_mat = P.tmat(Color(0.17, 0.16, 0.16), "asphalte", 4.0)
+	road_mat = P.tmat(Color(0.135, 0.155, 0.18), "asphalte", 4.0)
 	P.box(g, Vector3(140, 0.1, 100), Vector3(0, -0.06, -5), road_mat)
 	walk_mat = P.tmat(Color(0.48, 0.45, 0.41), "dalle", 1.6)
 	# la ruelle est pavée de briques
 	P.box(g, Vector3(120, 0.02, 6.0), Vector3(0, 0.0, bz), P.tmat(Color(0.42, 0.26, 0.2), "pave", 1.2, 0.8))
-	P.box(g, Vector3(6.0, 0.021, 100), Vector3(cx, 0.002, -5), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 4.0))
+	P.box(g, Vector3(6.0, 0.021, 100), Vector3(cx, 0.002, -5), road_mat)
 	var walk := walk_mat
 	var cross_road := [[cx - 3.0, cx + 3.0]]
 	# trottoirs de State Street et de la ruelle (coupés au carrefour)
@@ -796,6 +797,8 @@ func _deco_mat(key: String) -> StandardMaterial3D:
 				deco_mats[key] = P.tmat(Color(0.42, 0.3, 0.2), "planche", 1.0)
 			"brique_sombre":
 				deco_mats[key] = P.tmat(Color(0.35, 0.2, 0.16), "brique")
+			"neige_toit":
+				deco_mats[key] = P.mat(Color(0.85, 0.89, 0.94), 0.94)
 			"rouge":
 				deco_mats[key] = P.mat(Color(0.65, 0.08, 0.06), 0.5)
 			_:
@@ -832,7 +835,12 @@ func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> vo
 	if floors >= 3 and randf() < 0.55:
 		_fire_escape(cx + randf_range(-w * 0.2, w * 0.2), front_z, floors)
 	# toit : cheminées, château d'eau
-	var roof := h + 0.3
+	var roof := h + 0.325
+	_art_snow_roof(g, Vector3(cx, roof, front_z - depth / 2.0), w, depth)
+	var limestone := _deco_mat("pierre_claire")
+	P.box(g, Vector3(w + 0.2, 0.17, 0.18), Vector3(cx, h - 0.18, front_z + 0.08), limestone)
+	for edge in [-1.0, 1.0]:
+		P.box(g, Vector3(0.22, h - 0.3, 0.15), Vector3(cx + edge * (w / 2.0 - 0.16), h / 2.0, front_z + 0.06), limestone)
 	for i in randi_range(1, 2):
 		var chx := cx + randf_range(-w * 0.4, w * 0.4)
 		var chz := front_z - randf_range(2.0, 8.0)
@@ -1095,7 +1103,7 @@ func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> voi
 
 func _build_bar() -> void:
 	var g := level0
-	var wall := P.tmat(Color(0.62, 0.33, 0.25), "brique")
+	var wall := P.tmat(Color(0.47, 0.21, 0.19), "brique")
 	var low := P.tmat(Color(0.45, 0.24, 0.18), "brique")
 	deco_nodes["sol"] = [P.box(g, Vector3(12, 0.1, 12), Vector3(0, 0.05, -7), P.tmat(Color(0.5, 0.32, 0.18), "planche", 1.6, 0.55))]
 	deco_nodes["murs"] = [P.box(g, Vector3(12, 4, 0.3), Vector3(0, 2, -13), wall)]
@@ -1133,6 +1141,13 @@ func _build_bar() -> void:
 	P.box(g, Vector3(0.06, 0.9, 2.6), Vector3(4.15, 0.45, -5.3), P.mat(Color(0.2, 0.12, 0.06)))
 	P.label(g, "▼ Sous-sol", Vector3(4.9, 1.4, -5.3), 36, Color(0.9, 0.8, 0.5))
 	_click_area(g, Vector3(4.9, 0.6, -5.3), Vector3(1.6, 1.4, 2.8), func(): set_level(1))
+	# Pilastres et filet en laiton sur les murs en coupe.
+	var limestone := _deco_mat("pierre_claire")
+	var brass := P.metal(Color(0.68, 0.47, 0.23), 0.44)
+	for px in [-5.9, 5.9]:
+		P.box(g, Vector3(0.24, 0.84, 0.28), Vector3(px, 0.42, -0.98), limestone)
+	P.box(g, Vector3(11.75, 0.12, 0.18), Vector3(0, 3.85, -12.82), limestone)
+	P.box(g, Vector3(7.0, 0.04, 0.06), Vector3(-2, 0.95, -10.12), brass)
 	# enseigne néon
 	joe_board = P.box(g, Vector3(3.6, 1.0, 0.1), Vector3(0, 3.6, -1), P.mat(Color(0.05, 0.03, 0.03)))
 	var neon := Label3D.new()
@@ -1286,6 +1301,13 @@ func _build_site() -> void:
 		if brand != null and String(brand.brand_name) != "":
 			wsign = "%s\nBRASSERIE · DISTILLERIE" % String(brand.brand_name).to_upper()
 		P.warehouse(site_node, wh_ext, wsign)
+		var masonry := _deco_mat("pierre_claire")
+		for px in [-4.9, 4.9]:
+			P.box(site_node, Vector3(0.25, 5.8, 0.18), Vector3(px, 2.9, -5.72), masonry)
+		P.box(site_node, Vector3(10.45, 0.2, 0.55), Vector3(0, 6.0, -6.0), masonry)
+		_art_snow_roof(site_node, Vector3(0, 6.1, -6.0), 10.35, 0.48)
+		if wh_ext:
+			_art_snow_roof(site_node, Vector3(0, 6.0, -14.0), 10.3, 0.35)
 		var st := Node3D.new()
 		st.name = "Stock"
 		site_node.add_child(st)
@@ -2452,8 +2474,10 @@ func _day_night() -> void:
 		env.ambient_light_energy = lerpf(0.55, 0.3, n)
 		# temps gris : image un peu plus sombre et terne, sans voile
 		var grey := weather != "clair"
-		env.adjustment_brightness = 0.88 if grey else 1.0
-		env.adjustment_saturation = 0.72 if grey else 0.88
+		if weather == "neige":
+			env.ambient_light_energy = lerpf(0.70, 0.34, n)
+		env.adjustment_brightness = lerpf(1.04, 0.94, n) if weather == "neige" else (0.94 if grey else 1.0)
+		env.adjustment_saturation = 0.79 if grey else 0.91
 		env.adjustment_contrast = 1.12 if grey else 1.06
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
 	for l in lamps.duplicate():
@@ -3770,7 +3794,7 @@ func _roll_weather() -> void:
 func _build_weather() -> void:
 	for kind in ["neige", "pluie"]:
 		var p := GPUParticles3D.new()
-		p.amount = 2500 if kind == "neige" else 3500
+		p.amount = 1700 if kind == "neige" else 2200
 		p.lifetime = 7.0 if kind == "neige" else 1.4
 		p.visibility_aabb = AABB(Vector3(-50, -30, -50), Vector3(100, 60, 100))
 		var pm := ParticleProcessMaterial.new()
@@ -3783,7 +3807,7 @@ func _build_weather() -> void:
 		pm.gravity = Vector3(0.3, -0.4, 0) if kind == "neige" else Vector3(0, -9.8, 0)
 		p.process_material = pm
 		var q := QuadMesh.new()
-		q.size = Vector2(0.09, 0.09) if kind == "neige" else Vector2(0.025, 0.6)
+		q.size = Vector2(0.09, 0.09) if kind == "neige" else Vector2(0.014, 0.43)
 		var qm := StandardMaterial3D.new()
 		qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -3798,9 +3822,13 @@ func _build_weather() -> void:
 	snow_cover = Node3D.new()
 	level0.add_child(snow_cover)
 	var sm := P.mat(Color(0.95, 0.96, 1.0, 0.75), 0.9)
-	P.box(snow_cover, Vector3(120, 0.02, 3.0), Vector3(0, 0.17, 0.4), sm)
-	P.box(snow_cover, Vector3(120, 0.02, 3.0), Vector3(0, 0.17, 10.6), sm)
-	P.box(snow_cover, Vector3(120, 0.02, 2.2), Vector3(0, 0.02, 8.0), P.mat(Color(0.9, 0.9, 0.95, 0.45), 0.9))
+	for span in _free_spans(-60.0, 60.0, [[D.CROSS_X - 3.0, D.CROSS_X + 3.0]]):
+		var width: float = span[1] - span[0]
+		var center: float = (span[0] + span[1]) / 2.0
+		for z in [0.4, 10.6]:
+			P.box(snow_cover, Vector3(width, 0.02, 2.7), Vector3(center, 0.165, z), sm)
+		for z in [2.01, 9.01]:
+			P.box(snow_cover, Vector3(width, 0.025, 0.25), Vector3(center, 0.025, z), sm)
 	snow_cover.visible = false
 	# flaques sous la pluie
 	puddles = Node3D.new()
@@ -3831,7 +3859,16 @@ func _apply_weather() -> void:
 	env.ssr_max_steps = 48
 	if puddles != null:
 		puddles.visible = wet
-	snow_cover.visible = weather == "neige" or (season() == "hiver" and randf() < 0.5 and snow_cover.visible)
+	snow_cover.visible = weather == "neige"
+	for patch in get_tree().get_nodes_in_group("state_street_roof_snow"):
+		patch.visible = weather == "neige"
+
+
+func _art_snow_roof(parent: Node3D, center: Vector3, width: float, depth: float) -> void:
+	var snow := P.box(parent, Vector3(width, 0.025, depth), center + Vector3(0, 0.016, 0),
+		_deco_mat("neige_toit"))
+	snow.add_to_group("state_street_roof_snow")
+	snow.visible = weather == "neige"
 
 
 func _weather_follow() -> void:
@@ -7176,6 +7213,10 @@ func _build_stage() -> void:
 	P.box(s, Vector3(4.8, 0.45, 0.35), Vector3(-9.6, 3.55, -12.5), P.mat(Color(0.6, 0.45, 0.15), 0.4))
 	for i in 6:
 		P.sphere(s, 0.07, Vector3(-11.4 + i * 0.72, 0.42, -10.35), P.emissive(Color(1, 0.85, 0.5), 2.0), true)
+	var trim := P.metal(Color(0.70, 0.48, 0.22), 0.46)
+	for edge in [-11.72, -7.48]:
+		for rib in 3:
+			P.box(s, Vector3(0.026, 2.72, 0.045), Vector3(edge + rib * 0.065 - 0.065, 1.94, -12.31), trim)
 	var spot := SpotLight3D.new()
 	spot.position = Vector3(-8.0, 3.8, -7.5)
 	spot.spot_range = 9.0

@@ -229,7 +229,11 @@ func _restyle_bar() -> void:
 			if board != null:
 				board.visible = true
 			P.box(layer, Vector3(0.9, 3.4, 0.25), Vector3(-5.2, 4.3, -0.55), P.mat(Color(0.08, 0.05, 0.04)))
-			P.box(layer, Vector3(0.95, 0.05, 0.3), Vector3(-5.2, 6.02, -0.55), P.emissive(Color(1.0, 0.35, 0.3), 2.0))
+			var tubing := P.emissive(Color(1.0, 0.29, 0.20), 1.7)
+			for sx in [-5.6, -4.8]:
+				P.box(layer, Vector3(0.035, 3.27, 0.035), Vector3(sx, 4.3, -0.404), tubing)
+			for sy in [2.67, 5.93]:
+				P.box(layer, Vector3(0.81, 0.035, 0.035), Vector3(-5.2, sy, -0.404), tubing)
 			var v := Label3D.new()
 			v.text = "J\nO\nE\n'\nS"
 			v.font_size = 90

@@ -101,6 +101,8 @@ func upgrade() -> void:
 	if not _pay(cost):
 		return
 	level += 1
+	if main.com != null:
+		main.com.rebuild()
 	main.show_banner("%s : %s." % [NAME, LEVELS[level - 1]["nom"]])
 	if concession():
 		main.headline("UNE CONCESSION %s OUVRE SUR ARCHER AVENUE" % BRAND, "Un hall vitré, des voitures neuves sous les projecteurs et un patron souriant. Les voisins se demandent d'où sortent les voitures d'occasion du fond de la cour.")

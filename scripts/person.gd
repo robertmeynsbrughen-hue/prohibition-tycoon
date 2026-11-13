@@ -209,6 +209,7 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		_part(_shape("sph", 0.012), Vector3(0, 0.84, 0.105), Color(0.1, 0.1, 0.1), _body)
 		_part(_shape("sph", 0.012), Vector3(0, 0.76, 0.1), Color(0.1, 0.1, 0.1), _body)
 	# ---- bras : épaule, bras, avant-bras légèrement plié, main
+	var workwear := kind in ["distillateur", "ouvrier"]
 	var sleeve := coat if kind != "barman" else Color(0.94, 0.93, 0.9)
 	for j in 2:
 		var sh := Node3D.new()
@@ -219,7 +220,11 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		elbow.position = Vector3(0, -0.27, 0)
 		elbow.rotation.x = -0.18
 		sh.add_child(elbow)
-		_part(_shape("cap", 0.043, 0.27), Vector3(0, -0.12, 0), sleeve, elbow)
+		if kind == "barman" or workwear:
+			_part(_shape("cap", 0.047, 0.13), Vector3(0, -0.057, 0), sleeve, elbow)
+			_part(_shape("cap", 0.038, 0.15), Vector3(0, -0.175, 0), skin, elbow)
+		else:
+			_part(_shape("cap", 0.043, 0.27), Vector3(0, -0.12, 0), sleeve, elbow)
 		_part(_shape("sph", 0.042), Vector3(0, -0.27, 0.01), skin, elbow, Vector3(0.85, 1.1, 0.9))
 		if j == 0:
 			_arm = sh
@@ -231,6 +236,10 @@ func _build(coat: Color, hat_color: Color, hat_style: String) -> void:
 		_police_marks()
 	elif kind == "mp":
 		_mp_marks()
+	if workwear:
+		_part(_shape("box", 0.24, 0.34, 0.035), Vector3(0, 0.77, 0.104), Color(0.49, 0.38, 0.26), _body)
+		for side in [-1.0, 1.0]:
+			_part(_shape("box", 0.027, 0.24, 0.025), Vector3(side * 0.083, 0.99, 0.103), Color(0.38, 0.27, 0.18), _body)
 	# ---- cou et tête : visage ovale, nez, yeux, oreilles
 	_part(_shape("cyl", 0.045, 0.05, 0.09), Vector3(0, 1.16, 0), skin, _body)
 	_part(_shape("sph", 0.105), Vector3(0, 1.3, 0), skin, _body, Vector3(0.9, 1.12, 0.98))

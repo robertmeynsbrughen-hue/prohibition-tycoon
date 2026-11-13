@@ -511,6 +511,8 @@ func respect() -> int:
 		s += float(main.neg.respect_bonus())
 	if main.chr != null:
 		s += float(main.chr.respect_bonus())
+	if main.fet != null:
+		s += float(main.fet.respect_bonus())
 	if main.berlin != null:
 		s += float(main.berlin.respect_bonus())
 	if married():

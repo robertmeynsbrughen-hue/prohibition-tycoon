@@ -962,6 +962,8 @@ func launder_capacity() -> float:
 			c += E.WALLSTREET_LAUNDER
 	if main.apg != null:
 		c += float(main.apg.launder_bonus())
+	if main.fet != null:
+		c += float(main.fet.launder_bonus())
 	if main.zur != null:
 		c += float(main.zur.bank_cap())
 	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0) * (1.0 + 0.05 * spec_count("comptable"))
@@ -3794,8 +3796,8 @@ func _visible() -> bool:
 const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
-	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["chroniques", "Fêtes, prison & audiences"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
-	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
+	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["chroniques", "Fêtes, prison & audiences"], ["fetes", "Fêtes du quartier"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
+	["investir", "Investissements", [["trattoria", "Trattoria Mamma Rosa (QG)"], ["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
 	["europe_cat", "Europe", [["suisse", "Suisse : compte, or, Clipper & villa"], ["zurich", "Suisse : fortune & placements"], ["allemagne", "Allemagne : Berlin"], ["italie", "Italie & Méditerranée"], ["negoce", "Négoce : clients, cargo, montres & luxe"], ["pegre_eu", "Sicile, dockers & Marshall"], ["europe", "Colis & EU Export"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["armes", "Trafic d'armes"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
@@ -3908,6 +3910,10 @@ func refresh() -> void:
 			main.zur.tab(c)
 		"chroniques":
 			main.chr.tab(c)
+		"fetes":
+			main.fet.tab_fetes(c)
+		"trattoria":
+			main.fet.tab_trattoria(c)
 		"negoce":
 			main.neg.tab_negoce(c)
 		"pegre_eu":

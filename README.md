@@ -799,3 +799,9 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - **Diriger depuis la prison** : un avocat messager (ambition et vols des lieutenants divisés par 2, ordres plus rapides et jamais interceptés), une cellule de luxe (petit racket, délais réduits) et des ordres du parloir (calmer les lieutenants, geler la caisse, enveloppes aux hommes, embaucher un détenu libéré).
 - **Commission Kefauver (mai 1950)** : témoigner et mentir, invoquer le 5e amendement, ou fuir 4 mois à la villa en Suisse.
 - **Apalachin (novembre 1957)** : y aller, envoyer le consigliere ou décliner. Descente de police dans 70 % des cas.
+
+### Fêtes du quartier et trattoria (`scripts/fetes.gd`)
+- **San Gennaro (12-22 septembre)** : c'est une nouvelle fête. Arches lumineuses, stands des forains et protection encaissée chaque jour. On peut financer la fête (+12 % d'affluence au lieu de +6 %, jamais cumulé avec une autre fête). Les Siciliens réclament leur part.
+- **Saint-Patrick** : banderoles vertes en travers de la rue et défilé à payer (opinion des Irlandais, pression −5). Aucun bonus d'affluence en plus de celui qui existe déjà.
+- **Noël** : la tournée des enveloppes (pression −15) et les dindes pour le quartier (respectabilité). Aucun bonus d'affluence en plus.
+- **Trattoria Mamma Rosa (Investissements)** : QG à l'abri des micros (dossier −0,25 par jour), façade de blanchiment, sit-downs avec les lieutenants ou les autres familles, et le micro du FBI à débusquer.

@@ -3787,7 +3787,8 @@ const FAM_CATS := [
 	["carte", "Carte (M)", [["carte", "Carte"]]],
 	["hommes", "Hommes de main", [["hommes", "Hommes"], ["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"], ["coups", "Coups & activités"], ["marche", "Armurerie (marché noir)"]]],
 	["boss", "Le Boss (K)", [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["garage", "Garage"], ["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"], ["succes", "Succès"]]],
-	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["europe", "Colis pour l'Europe"], ["apres", "Europe d'après-guerre"], ["berlin", "Berlin"], ["suisse", "Suisse : compte, or & manoir"], ["zurich", "Fortune suisse"], ["menaces", "Fisc, FBI & rivaux"]]],
+	["investir", "Investissements", [["strip", "Chantier de Las Vegas"], ["bourse", "Bourse & immobilier"], ["menaces", "Fisc, FBI & rivaux"]]],
+	["europe_cat", "Europe", [["suisse", "Suisse : compte, or, Clipper & villa"], ["zurich", "Suisse : fortune & placements"], ["allemagne", "Allemagne : Berlin"], ["italie", "Italie & Méditerranée"], ["europe", "Colis & EU Export"]]],
 	["finances", "Finances", [["finances", "Argent sale & fédéraux"], ["contrebande", "Contrebande"], ["trafics", "Trafics"], ["armes", "Trafic d'armes"], ["annees40", "Années 40"], ["affaires", "Affaires (après 1933)"]]],
 	["politique", "Politique", [["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 ]
@@ -3893,13 +3894,13 @@ func refresh() -> void:
 			main.eur.tab_europe(c)
 		"suisse":
 			main.eur.tab_suisse(c)
-		"apres":
+		"apres", "italie":
 			main.apg.tab(c)
 		"zurich":
 			main.zur.tab(c)
 		"armes":
 			main.armes.tab(c)
-		"berlin":
+		"berlin", "allemagne":
 			main.berlin.tab(c)
 		"diplomatie":
 			pol.tab_diplomacy(c)

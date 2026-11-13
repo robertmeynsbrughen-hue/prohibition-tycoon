@@ -1,0 +1,178 @@
+extends Node
+## La rive du lac Michigan, au bout de State Street et de la ruelle : un quai, une jetée, un phare,
+## et le Santa Rosalia amarré le long du quai une fois acheté (onglet Négoce, negoce.gd).
+
+const P := preload("res://scripts/props.gd")
+const PERSON := preload("res://scripts/person.gd")
+
+const QUAY_X := 74.0                 # bord du quai, côté eau
+const SHIP_X := 79.6                 # axe du cargo, amarré parallèle au quai
+const SHIP_Z := -6.0
+
+var main
+var node: Node3D
+var ship_node: Node3D
+var ship_shown := false
+var _t := 0.0
+
+
+func setup(m) -> void:
+	main = m
+
+
+func _process(delta: float) -> void:
+	if main == null or main.level0 == null or bool(main.in_title):
+		return
+	if node == null or not is_instance_valid(node):
+		_build()
+		ship_shown = false
+	_t -= delta
+	if _t > 0.0:
+		return
+	_t = 1.0
+	var want: bool = main.neg != null and bool(main.neg.ship)
+	if want != ship_shown or (want and (ship_node == null or not is_instance_valid(ship_node))):
+		if ship_node != null and is_instance_valid(ship_node):
+			ship_node.queue_free()
+		ship_node = null
+		ship_shown = want
+		if want:
+			_build_ship()
+
+
+func _build() -> void:
+	node = Node3D.new()
+	node.name = "Port"
+	main.level0.add_child(node)
+	var g := node
+	var water := P.mat(Color(0.14, 0.3, 0.38), 0.08)
+	water.metallic = 0.3
+	var conc := P.mat(Color(0.52, 0.5, 0.46), 0.95)
+	var conc_d := P.mat(Color(0.4, 0.38, 0.35), 0.95)
+	var iron := P.mat(Color(0.08, 0.08, 0.09), 0.5)
+	var wood := P.mat(Color(0.38, 0.27, 0.17), 0.85)
+	var rust := P.mat(Color(0.5, 0.26, 0.14), 0.8)
+	# le lac, jusqu'à l'horizon
+	P.box(g, Vector3(260.0, 0.1, 340.0), Vector3(QUAY_X + 130.0, -0.1, 0.0), water)
+	# le quai : dalle de béton, arête de pierre, bollards et échelles
+	P.box(g, Vector3(QUAY_X - 64.0, 0.32, 110.0), Vector3((QUAY_X + 64.0) / 2.0, -0.02, -5.0), conc)
+	P.box(g, Vector3(0.6, 1.1, 110.0), Vector3(QUAY_X - 0.3, -0.4, -5.0), conc_d)
+	for bz in range(-55, 50, 7):
+		P.cyl(g, 0.22, 0.6, Vector3(QUAY_X - 0.8, 0.4, float(bz)), iron, 0.28)
+	for lz in [-40.0, -12.0, 16.0, 38.0]:
+		for k in 5:
+			P.box(g, Vector3(0.06, 0.06, 0.6), Vector3(QUAY_X + 0.05, -0.5 + k * 0.25, lz), iron)
+	# rails du quai et une grue sur portique
+	for rx in [67.5, 71.0]:
+		P.box(g, Vector3(0.12, 0.06, 110.0), Vector3(rx, 0.17, -5.0), iron)
+	var crane := Node3D.new()
+	crane.position = Vector3(69.25, 0.14, -14.0)
+	g.add_child(crane)
+	var yellow := P.mat(Color(0.82, 0.62, 0.12), 0.6)
+	for lx in [-1.75, 1.75]:
+		for lz2 in [-1.6, 1.6]:
+			P.box(crane, Vector3(0.35, 7.0, 0.35), Vector3(lx, 3.5, lz2), yellow)
+	P.box(crane, Vector3(4.0, 0.5, 3.6), Vector3(0, 7.0, 0), yellow)
+	P.box(crane, Vector3(2.4, 2.0, 2.4), Vector3(0.4, 8.2, 0), yellow)
+	var jib := P.box(crane, Vector3(14.0, 0.45, 0.45), Vector3(7.0, 9.8, 0), yellow)
+	jib.rotation.z = 0.32
+	P.box(crane, Vector3(0.05, 6.0, 0.05), Vector3(12.2, 8.6, 0), iron)
+	P.box(crane, Vector3(0.8, 0.5, 0.8), Vector3(12.2, 5.5, 0), iron)
+	# hangar de transit en tôle, caisses et fûts sur le quai
+	P.box(g, Vector3(6.0, 5.0, 16.0), Vector3(67.0, 2.65, 22.0), P.metal(Color(0.42, 0.44, 0.42), 0.6))
+	var sh := P.label(g, "PORT DE CHICAGO · QUAI 7", Vector3(70.05, 4.4, 22.0), 34, Color(0.95, 0.92, 0.82))
+	sh.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sh.rotation.y = PI / 2.0
+	sh.pixel_size = 0.008
+	for c in [[Vector3(70.5, 0.7, 10.0), wood], [Vector3(71.6, 0.7, 10.0), wood], [Vector3(71.0, 1.8, 10.0), wood], [Vector3(70.4, 0.7, -26.0), rust], [Vector3(71.6, 0.7, -27.2), wood]]:
+		P.box(g, Vector3(1.0, 1.1, 1.0), c[0], c[1])
+	for k2 in 4:
+		P.cyl(g, 0.32, 0.95, Vector3(68.0 + k2 * 0.7, 0.62, -30.0), P.mat(Color(0.25, 0.32, 0.22), 0.7))
+	# réverbères du quai
+	for qz in [-36.0, -18.0, 0.0, 18.0, 36.0]:
+		main._lamp(Vector3(QUAY_X - 1.6, 0.15, qz))
+	# la jetée et son petit phare rouge, au nord
+	P.box(g, Vector3(26.0, 0.9, 3.0), Vector3(QUAY_X + 13.0, -0.2, -44.0), conc_d)
+	var lh := Vector3(QUAY_X + 24.5, 0.25, -44.0)
+	P.cyl(g, 1.1, 5.5, lh + Vector3(0, 2.75, 0), P.mat(Color(0.75, 0.12, 0.1), 0.6), 0.8)
+	P.cyl(g, 0.9, 0.9, lh + Vector3(0, 5.95, 0), P.emissive(Color(1.0, 0.92, 0.6), 2.5))
+	P.cyl(g, 1.0, 0.5, lh + Vector3(0, 6.65, 0), iron, 0.2)
+	P.light(g, lh + Vector3(0, 6.0, 0), 14.0, Color(1.0, 0.9, 0.6), 1.5)
+	# barques de pêcheurs amarrées au sud
+	for fb in [Vector3(QUAY_X + 2.2, -0.12, 30.0), Vector3(QUAY_X + 2.4, -0.12, 34.5)]:
+		var b := Node3D.new()
+		b.position = fb
+		b.rotation.y = PI / 2.0 + randf_range(-0.1, 0.1)
+		g.add_child(b)
+		P.box(b, Vector3(3.6, 0.5, 1.3), Vector3(0, 0.15, 0), P.mat(Color(0.85, 0.82, 0.72), 0.7))
+		P.box(b, Vector3(3.2, 0.1, 1.1), Vector3(0, 0.42, 0), wood)
+		P.box(b, Vector3(0.9, 0.8, 0.9), Vector3(-0.6, 0.8, 0), P.mat(Color(0.2, 0.35, 0.45), 0.7))
+	# le bout de State Street et de la ruelle : barrières rayées face à l'eau
+	var red := P.mat(Color(0.75, 0.12, 0.1), 0.6)
+	var white := P.mat(Color(0.9, 0.88, 0.82), 0.6)
+	for bar in [[5.5, 6.0], [-28.0, 4.0]]:
+		for k3 in 6:
+			P.box(g, Vector3(0.12, 0.25, float(bar[1]) / 6.0), Vector3(QUAY_X - 2.6, 0.95, float(bar[0]) - float(bar[1]) / 2.0 + (k3 + 0.5) * float(bar[1]) / 6.0), red if k3 % 2 == 0 else white)
+
+
+func _build_ship() -> void:
+	# le Santa Rosalia : un cargo de type Liberty, coque noire, ligne de flottaison rouge,
+	# château blanc à l'arrière, mâts de charge et cales ouvertes
+	var s := Node3D.new()
+	s.position = Vector3(SHIP_X, 0, SHIP_Z)
+	node.add_child(s)
+	ship_node = s
+	var hull := P.mat(Color(0.08, 0.08, 0.09), 0.6)
+	var red := P.mat(Color(0.6, 0.12, 0.08), 0.7)
+	var white := P.mat(Color(0.9, 0.88, 0.82), 0.6)
+	var deck := P.mat(Color(0.45, 0.36, 0.25), 0.85)
+	var iron := P.mat(Color(0.12, 0.12, 0.13), 0.5)
+	var L := 40.0
+	var B := 6.4
+	# coque (axe le long de z), étrave en pointe vers le nord
+	P.box(s, Vector3(B, 0.6, L - 6.0), Vector3(0, -0.15, 1.0), red)
+	P.box(s, Vector3(B, 3.0, L - 6.0), Vector3(0, 1.65, 1.0), hull)
+	for k in 4:
+		var wdt := B * (1.0 - (k + 1) * 0.22)
+		P.box(s, Vector3(wdt, 3.0 + k * 0.15, 1.5), Vector3(0, 1.65 + k * 0.08, -16.75 - k * 1.5), hull)
+		P.box(s, Vector3(wdt, 0.6, 1.5), Vector3(0, -0.15, -16.75 - k * 1.5), red)
+	P.box(s, Vector3(B - 0.4, 0.1, L - 6.0), Vector3(0, 3.2, 1.0), deck)
+	P.box(s, Vector3(B * 0.7, 0.12, 4.0), Vector3(0, 3.35, -18.0), deck)
+	# cales et panneaux
+	for hz in [-12.0, -5.0, 6.0]:
+		P.box(s, Vector3(3.6, 0.5, 4.0), Vector3(0, 3.5, hz), P.mat(Color(0.2, 0.28, 0.22), 0.8))
+	# mâts de charge
+	for mz in [-8.5, 2.5]:
+		P.cyl(s, 0.18, 9.0, Vector3(0, 7.7, mz), iron, 0.12)
+		for side in [-1.0, 1.0]:
+			var boom := P.box(s, Vector3(0.12, 0.12, 6.0), Vector3(side * 0.9, 5.6, mz + 2.4), iron)
+			boom.rotation.x = 0.55
+	# le château à l'arrière, la passerelle et la cheminée
+	P.box(s, Vector3(B - 0.6, 2.4, 7.0), Vector3(0, 4.45, 12.5), white)
+	P.box(s, Vector3(B - 1.2, 1.8, 4.0), Vector3(0, 6.55, 12.0), white)
+	P.box(s, Vector3(B - 0.2, 0.15, 4.4), Vector3(0, 7.5, 12.0), white)
+	for wz in range(5):
+		P.box(s, Vector3(B - 1.15, 0.5, 0.5), Vector3(0, 6.9, 10.3 + wz * 0.8), main.window_lit_mat)
+	P.cyl(s, 1.0, 3.2, Vector3(0, 8.7, 14.2), P.mat(Color(0.12, 0.12, 0.13), 0.6))
+	P.cyl(s, 1.02, 0.6, Vector3(0, 9.5, 14.2), P.mat(Color(0.85, 0.65, 0.2), 0.6))
+	# nom à la poupe et à la proue
+	for nm in [[Vector3(B / 2.0 + 0.02, 2.4, -13.0), PI / 2.0], [Vector3(B / 2.0 + 0.02, 2.4, 15.0), PI / 2.0]]:
+		var l := P.label(s, "SANTA ROSALIA", nm[0], 48, Color(0.95, 0.93, 0.88))
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.rotation.y = nm[1]
+		l.pixel_size = 0.009
+	# aussières vers les bollards
+	for az in [-15.0, 15.0]:
+		var rope := P.box(s, Vector3(5.0, 0.06, 0.06), Vector3(-B / 2.0 - 2.1, 2.0, az), P.mat(Color(0.7, 0.62, 0.45), 0.9))
+		rope.rotation.z = -0.45
+	# la passerelle d'embarquement et deux dockers
+	var plank := P.box(s, Vector3(4.2, 0.1, 1.0), Vector3(-B / 2.0 - 1.6, 1.8, 4.0), P.mat(Color(0.45, 0.36, 0.25), 0.8))
+	plank.rotation.z = 0.42
+	for dk in [[Vector3(QUAY_X - 1.8, 0.15, -2.0), 0.4], [Vector3(QUAY_X - 3.2, 0.15, -0.6), -0.5]]:
+		var d = PERSON.new()
+		s.add_child(d)
+		d.setup(main, "passant", Color(0.25, 0.27, 0.35), Color(0.2, 0.2, 0.25), "cap")
+		d.state = "idle"
+		d.position = (dk[0] as Vector3) - s.position
+		d.rotation.y = dk[1]
+	main._click_area(s, Vector3(0, 3.0, 0), Vector3(B, 6.0, L), func(): main.empire.open("m_transat"))

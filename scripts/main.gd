@@ -46,6 +46,7 @@ const BOURSE := preload("res://scripts/bourse.gd")
 const MENACE := preload("res://scripts/menaces.gd")
 const SUCC := preload("res://scripts/succes.gd")
 const COMM := preload("res://scripts/commissariat.gd")
+const PORT := preload("res://scripts/port.gd")
 const EUR := preload("res://scripts/europe.gd")
 const APG := preload("res://scripts/apres_guerre.gd")
 const PRES := preload("res://scripts/presidence.gd")
@@ -195,6 +196,7 @@ var strip                            # le grand chantier de Las Vegas (strip.gd)
 var bourse                           # Bourse et immobilier (bourse.gd)
 var menace                           # fisc, FBI et coalitions selon la fortune (menaces.gd)
 var succ                             # succès (succes.gd)
+var port                             # le port sur le lac Michigan et le Santa Rosalia (port.gd)
 var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
 var eur                              # colis pour l'Europe, compte suisse, or et manoir (europe.gd)
 var apg                              # l'Europe d'après-guerre (apres_guerre.gd)
@@ -230,7 +232,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-96.0, -42.0, 141.0, 66.0)
+var cam_bounds := Rect2(-96.0, -42.0, 186.0, 66.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -441,6 +443,9 @@ func _ready() -> void:
 	comm = COMM.new()
 	add_child(comm)
 	comm.setup(self)
+	port = PORT.new()
+	add_child(port)
+	port.setup(self)
 	eur = EUR.new()
 	add_child(eur)
 	eur.setup(self, empire)
@@ -2336,7 +2341,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-96.0, -42.0, 141.0, 66.0)
+		cam_bounds = Rect2(-96.0, -42.0, 186.0, 66.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0

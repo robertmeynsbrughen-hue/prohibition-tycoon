@@ -192,6 +192,11 @@ func sell_stolen(i: int, how: String) -> void:
 	if i < 0 or i >= stolen.size():
 		return
 	var o: Dictionary = stolen[i]
+	if how == "atelier":
+		if main.rg != null and main.rg.can_take():
+			stolen.remove_at(i)
+			main.rg.take(o)
+		return
 	stolen.remove_at(i)
 	var garage: bool = main.com != null and main.com.has("garage")
 	match how:
@@ -689,6 +694,10 @@ func _tab_cars(c: VBoxContainer) -> void:
 		r2.add_child(main._btn("Livrer · %s" % main._usd(float(s["prime"])), func(): sell_stolen(si, "livrer"), 12))
 		r2.add_child(main._btn("Pièces détachées", func(): sell_stolen(si, "pieces"), 12))
 		r2.add_child(main._btn("La garder", func(): sell_stolen(si, "garder"), 12))
+		if main.rg != null and int(main.rg.level) > 0:
+			var bg = main._btn("Au garage de maquillage", func(): sell_stolen(si, "atelier"), 12)
+			bg.disabled = not main.rg.can_take()
+			r2.add_child(bg)
 
 
 func _tab_race(c: VBoxContainer) -> void:

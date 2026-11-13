@@ -24,6 +24,12 @@ const GOODS := {
 	"cafe":       {"nom": "Café (5 sacs)", "achat": 80.0, "vente": 300.0, "risque": 0.0},
 	"sucre":      {"nom": "Sucre (10 sacs)", "achat": 60.0, "vente": 210.0, "risque": 0.0},
 	"penicilline": {"nom": "Pénicilline (100 doses)", "achat": 300.0, "vente": 1800.0, "risque": 0.12, "de": 1944.4},
+	# le luxe américain (après-guerre) : ses prix tiennent mieux quand le rationnement prend fin
+	"cigares":    {"nom": "Cigares de La Havane (10 boîtes)", "achat": 260.0, "vente": 1100.0, "risque": 0.0, "de": 1945.6, "luxe": true},
+	"bourbon":    {"nom": "Bourbon du Kentucky (24 bouteilles)", "achat": 110.0, "vente": 520.0, "risque": 0.0, "de": 1945.6, "luxe": true},
+	"disques":    {"nom": "Disques de jazz et de swing (200)", "achat": 70.0, "vente": 330.0, "risque": 0.0, "de": 1945.6, "luxe": true},
+	"electro":    {"nom": "Frigidaires et postes de radio (lot)", "achat": 600.0, "vente": 2200.0, "risque": 0.0, "de": 1946.5, "luxe": true, "cargo": true},
+	"tele":       {"nom": "Postes de télévision (lot)", "achat": 900.0, "vente": 3600.0, "risque": 0.0, "de": 1950.0, "luxe": true, "cargo": true},
 }
 const BRIBES := [[0.0, "rien"], [0.05, "quelques billets (5 %)"], [0.12, "une liasse (12 %)"]]
 const BRIBE_CUT := [1.0, 0.5, 0.2]
@@ -101,6 +107,22 @@ func dest_open(d: String) -> bool:
 
 func good_open(g: String) -> bool:
 	return _ydec() >= float(GOODS[g].get("de", 0.0))
+
+
+## prix d'achat d'un lot : le bourbon sort de ta propre distillerie si ta marque a son permis (40 % moins cher)
+func good_achat(g: String) -> float:
+	var a := float(GOODS[g]["achat"])
+	if g == "bourbon" and main.brand != null and bool(main.brand.permit):
+		a *= 0.6
+	return a
+
+
+## marge du marché européen pour une marchandise : le luxe résiste mieux à la fin du rationnement
+func good_mult(g: String) -> float:
+	var m := market_mult()
+	if bool(GOODS[g].get("luxe", false)):
+		return maxf(0.7, m)
+	return m
 
 
 func market_mult() -> float:
@@ -250,9 +272,9 @@ func parcel_cost() -> float:
 			n -= in_exp
 			if g == "cigarettes":
 				var from_stock: int = mini(int(main.coups.cig_stock) / 50, n)
-				c += float(GOODS[g]["achat"]) * (n - from_stock)
+				c += good_achat(g) * (n - from_stock)
 			else:
-				c += float(GOODS[g]["achat"]) * n
+				c += good_achat(g) * n
 	return c * float(main.era_price_mult())
 
 
@@ -260,8 +282,8 @@ func parcel_value() -> float:
 	var v := 0.0
 	for g in sel_goods:
 		if GOODS.has(g):
-			v += float(GOODS[g]["vente"]) * int(sel_goods[g])
-	return v * float(DESTS[sel_dest]["mult"]) * market_mult()
+			v += float(GOODS[g]["vente"]) * int(sel_goods[g]) * good_mult(g)
+	return v * float(DESTS[sel_dest]["mult"])
 
 
 func bribe_cost() -> float:
@@ -326,6 +348,10 @@ func send() -> void:
 	var cargo := _route() == "cargo"
 	if lots <= 0 or not dest_open(sel_dest) or (not air and not cargo and not contact):
 		return
+	for gc in sel_goods:
+		if GOODS.has(gc) and int(sel_goods[gc]) > 0 and bool(GOODS[gc].get("cargo", false)) and not cargo:
+			main.show_banner("%s ne rentrent que dans la cale d'un cargo : il faut le Santa Rosalia (onglet Négoce)." % String(GOODS[gc]["nom"]).split(" (")[0])
+			return
 	var cost := parcel_cost() + bribe_cost() + route_fee(lots)     # le carburant du Clipper, ou la part du sergent
 	if main.dirty_cash() < cost:
 		main.show_banner("Il faut %s d'argent sale pour ce colis." % main._usd(cost))
@@ -444,7 +470,7 @@ func buy_exp(dirty: bool) -> void:
 
 
 func stock_price(g: String) -> float:
-	return float(GOODS[g]["achat"]) * 0.85 * float(main.era_price_mult())     # en gros, 15 % moins cher
+	return good_achat(g) * 0.85 * float(main.era_price_mult())     # en gros, 15 % moins cher
 
 
 func stock_buy(g: String, n: int) -> void:
@@ -814,7 +840,7 @@ func tab_europe(c: VBoxContainer) -> void:
 				var gg: String = g
 				var r := _row(c)
 				r.add_child(main._fixed(main._lbl(String(GOODS[g]["nom"]), 13, CREAM if good_open(g) else MUTED), 260))
-				r.add_child(main._fixed(main._lbl("achat %s · vente ≈ %s le lot" % [main._usd(float(GOODS[g]["achat"]) * float(main.era_price_mult())), main._usd(float(GOODS[g]["vente"]) * float(DESTS[sel_dest]["mult"]) * market_mult())], 12, MUTED), 290))
+				r.add_child(main._fixed(main._lbl("achat %s · vente ≈ %s le lot%s" % [main._usd(good_achat(g) * float(main.era_price_mult())), main._usd(float(GOODS[g]["vente"]) * float(DESTS[sel_dest]["mult"]) * good_mult(g)), " · cale du cargo" if bool(GOODS[g].get("cargo", false)) else ""], 12, MUTED), 290))
 				if good_open(g):
 					r.add_child(main._btn("−", func(): adj(gg, -1), 12))
 					r.add_child(main._fixed(main._lbl(str(int(sel_goods.get(g, 0))), 14, GOLD), 26))
@@ -822,7 +848,8 @@ func tab_europe(c: VBoxContainer) -> void:
 					if g == "cigarettes":
 						r.add_child(main._lbl("(%d cartouches en stock à l'entrepôt, prises en priorité)" % int(main.coups.cig_stock), 11, MUTED))
 				else:
-					r.add_child(main._lbl("🔒 dès mi-1944", 12, MUTED))
+					var de := float(GOODS[g].get("de", 0.0))
+					r.add_child(main._lbl("🔒 dès %s%d" % ["mi-" if de - floorf(de) > 0.3 else "", int(de)], 12, MUTED))
 			var rb := _row(c)
 			rb.add_child(main._lbl("Billets glissés pour la police militaire :", 13, CREAM))
 			for i in BRIBES.size():

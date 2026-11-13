@@ -78,11 +78,12 @@ func prestige() -> int:
 
 func _can_pay(v: float) -> bool:
 	var e = _eur()
-	return e != null and bool(e.manor) and float(e.chf) >= v
+	var ok: bool = e != null and (bool(e.manor) or (main.rg != null and main.rg.concession()))
+	return ok and float(e.chf) >= v
 
 
 func buy(id: String) -> void:
-	if not CARS.has(id) or owned.has(id) or not available(CARS[id]) or not _can_pay(float(CARS[id]["chf"])):
+	if not CARS.has(id) or owned.has(id) or not available(CARS[id]) or not bool(_eur().manor) or not _can_pay(float(CARS[id]["chf"])):
 		return
 	_eur().chf = float(_eur().chf) - float(CARS[id]["chf"])
 	owned.append(id)

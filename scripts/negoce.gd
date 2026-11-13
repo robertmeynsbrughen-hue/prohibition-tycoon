@@ -237,7 +237,7 @@ func _new_offer() -> void:
 		return
 	var d: String = dests[randi() % dests.size()]
 	var g: String = goods[randi() % goods.size()]
-	var price := float(EUR.GOODS[g]["vente"]) * float(EUR.DESTS[d]["mult"]) * float(e.market_mult()) * (0.85 + rep / 250.0)
+	var price := float(EUR.GOODS[g]["vente"]) * float(EUR.DESTS[d]["mult"]) * float(e.good_mult(g)) * (0.85 + rep / 250.0)
 	offers.append({"client": CLIENTS[d][randi() % 2], "dest": d, "good": g, "lots": randi_range(2, 5), "semaines": randi_range(6, 10), "prix": snappedf(price, 5.0), "expire": _day() + 6})
 
 

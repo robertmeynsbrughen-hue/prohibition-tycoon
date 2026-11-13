@@ -819,3 +819,10 @@ Deux nouveaux onglets dans la catégorie Europe du menu Famille : « Négoce » 
 - Nouvelles voitures américaines dans la collection de Chicago : Lincoln Continental 1941, Chrysler Town & Country 1946, Tucker 48, Cunningham C-3 (1952) et Buick Skylark (1953).
 - 13 nouveaux modèles générés par `tools/carkit/cars.py`.
 - Journal : rubrique « Salon de l'automobile », avec une photo (rendu 3D figé) et le prix de chaque nouvelle voiture mise en vente.
+
+### Luxe américain vers l'Europe et garage de recel (`scripts/recel_garage.gd`)
+- **Nouvelles marchandises pour les colis et le hangar EU Export :** cigares de La Havane, bourbon (40 % moins cher avec le permis de la marque), disques de jazz, frigidaires et radios (dès mi-1946), télévisions (dès 1950). Le prix du luxe résiste à la fin du rationnement. Les frigos et les télés ne voyagent que dans la cale du Santa Rosalia.
+- **Garage Kowalski, Archer Avenue (Investissements) :** un atelier en 3D (béton, briques, établi, lampes suspendues, voitures en apprêt gris avec papier de masquage, peintre).
+  - Maquillage en 3 jours. Les voitures volées viennent des coups ou des voleurs du quartier, puis sont revendues à Gary (prime × 1,3).
+  - Amélioration 1 : cabine de peinture et pont élévateur, 4 places.
+  - Amélioration 2 : concession Hudson avec hall vitré. Elle permet d'exporter vers Naples ou Marseille (4 voitures par traversée, 7 jours, prime × 2,4, payé en CHF), d'importer des voitures européennes par la Suisse (vendues une par jour en argent propre) et d'acheter les sportives de collection européennes sans la villa. Elle blanchit 600 $ par jour.

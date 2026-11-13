@@ -133,6 +133,7 @@ func respect_bonus() -> float:
 
 func on_day() -> String:
 	today = 0.0
+	_rosey_day()
 	var e = _eur()
 	if e == null:
 		return ""
@@ -200,9 +201,33 @@ func buy_hotel(id: String) -> void:
 
 
 const ROSEY_AGE := 8
+const ROSEY_OUT := 16
+# rosey (vrai) = l'enfant a terminé sa scolarité au Rosey ; rosey_state suit le parcours
+var rosey_state := ""           # "" · "prepaye" (payé d'avance) · "eleve" (à l'internat) · "diplome"
 
 
-## l'enfant qu'on peut envoyer au Rosey : celui désigné dans le testament s'il a l'âge, sinon l'aîné (dès 8 ans)
+func _kid(nm: String) -> Dictionary:
+	if main.dyn == null:
+		return {}
+	for k in main.dyn.kids:
+		if String(k["nom"]) == nm:
+			return k
+	return {}
+
+
+## jour du calendrier où l'enfant atteint cet âge (date de naissance exacte si connue, sinon le 1er juin)
+func _birthday(k: Dictionary, age: int) -> int:
+	var ne := int(k["ne"])
+	var m := 6
+	var dd := 1
+	if k.has("ne_j"):
+		var dt: Array = main.date_from_days(int(k["ne_j"]))
+		m = int(dt[1])
+		dd = mini(int(dt[2]), 28)
+	return int(main.days_from_date(ne + age, m, dd))
+
+
+## l'enfant qu'on peut inscrire : celui désigné dans le testament, sinon l'aîné ; on peut payer dès la naissance
 func rosey_kid() -> Dictionary:
 	var dy = main.dyn
 	if dy == null:
@@ -210,7 +235,7 @@ func rosey_kid() -> Dictionary:
 	var tn := String(dy.testament.get("heir", ""))
 	var best: Dictionary = {}
 	for k in dy.kids:
-		if dy._year() - int(k["ne"]) < ROSEY_AGE:
+		if dy._year() - int(k["ne"]) >= ROSEY_OUT:
 			continue
 		if tn != "" and String(k["nom"]) == tn:
 			return k
@@ -221,13 +246,50 @@ func rosey_kid() -> Dictionary:
 
 func send_rosey() -> void:
 	var k := rosey_kid()
-	if rosey or k.is_empty() or not _pay(ROSEY_CHF):
+	if rosey_state != "" or k.is_empty() or not _pay(ROSEY_CHF):
 		return
-	rosey = true
 	rosey_name = String(k["nom"])
-	emp.heir_points = int(emp.heir_points) + 5
-	main.show_banner("%s part pour l'Institut Le Rosey, à Rolle : ski à Gstaad l'hiver, enfants de rois et d'armateurs pour camarades. Retour avec des manières… et des contacts." % rosey_name)
+	if int(main.cal_days) >= _birthday(k, ROSEY_AGE):
+		_rosey_enter(k)
+	else:
+		rosey_state = "prepaye"
+		var dt: Array = main.date_from_days(_birthday(k, ROSEY_AGE))
+		main.show_banner("La scolarité de %s au Rosey est réglée d'avance. Une place l'attend à Rolle le jour de ses 8 ans (%02d/%02d/%d)." % [rosey_name, int(dt[2]), int(dt[1]), int(dt[0])])
 	emp.refresh()
+
+
+func _rosey_enter(k: Dictionary) -> void:
+	rosey_state = "eleve"
+	main.headline("LA PETITE %s PART POUR LA SUISSE" % String(k["nom"]).to_upper() if not bool(k["garcon"]) else "LE PETIT %s PART POUR LA SUISSE" % String(k["nom"]).to_upper(), "Pour ses 8 ans, l'enfant du patron de Joe's entre à l'Institut Le Rosey, à Rolle : le pensionnat des princes et des armateurs. Ski à Gstaad l'hiver.")
+	main.show_banner("%s entre au Rosey. Retour prévu pour ses %d ans, avec des manières… et des contacts." % [k["nom"], ROSEY_OUT])
+
+
+func _rosey_day() -> void:
+	if rosey_state == "" or rosey_state == "diplome":
+		return
+	var k := _kid(rosey_name)
+	if k.is_empty():
+		return
+	if rosey_state == "prepaye" and int(main.cal_days) >= _birthday(k, ROSEY_AGE):
+		_rosey_enter(k)
+	elif rosey_state == "eleve" and int(main.cal_days) >= _birthday(k, ROSEY_OUT):
+		rosey_state = "diplome"
+		rosey = true
+		emp.heir_points = int(emp.heir_points) + 5
+		main._event_dialog("Retour du Rosey", "%s rentre de Suisse à %d ans : trois langues, des manières de diplomate et un carnet d'adresses où l'on trouve des fils de rois et d'armateurs.\n\n5 points de formation d'héritier, respectabilité +5." % [k["nom"], ROSEY_OUT], [["Bienvenue à la maison", func(): pass]])
+
+
+func rosey_status(nm: String) -> String:
+	if nm != rosey_name:
+		return ""
+	match rosey_state:
+		"prepaye":
+			return "Rosey payé d'avance"
+		"eleve":
+			return "au Rosey"
+		"diplome":
+			return "ancien élève du Rosey" if bool(_kid(nm).get("garcon", false)) else "ancienne élève du Rosey"
+	return ""
 
 
 func can_retire_swiss() -> bool:
@@ -331,16 +393,24 @@ func tab(c: VBoxContainer) -> void:
 				b5.disabled = _chf() < float(hd["chf"])
 				r5.add_child(b5)
 	# Rosey
-	_sec(c, "🎓 L'Institut Le Rosey", "Dès 8 ans, l'enfant désigné dans le testament (sinon l'aîné) part en pension dans l'internat le plus cher du monde, à Rolle (et à Gstaad l'hiver). Il reviendra avec des manières et des contacts : 5 points de formation d'héritier et +5 de respectabilité.")
-	if rosey:
-		c.add_child(main._lbl("✓ %s a fait ses classes au Rosey." % (rosey_name if rosey_name != "" else "L'héritier"), 14, GREEN))
-	else:
-		var rk := rosey_kid()
-		var b6 = main._btn(("Inscrire %s · %s CHF" % [rk["nom"], _fmt(ROSEY_CHF)]) if not rk.is_empty() else "L'inscrire · %s CHF" % _fmt(ROSEY_CHF), func(): send_rosey(), 14)
-		b6.disabled = rk.is_empty() or _chf() < ROSEY_CHF
-		if rk.is_empty():
-			b6.tooltip_text = "Il faut un enfant d'au moins %d ans (Famille & Commission). L'enfant désigné dans le testament passe en priorité, sinon l'aîné." % ROSEY_AGE
-		c.add_child(b6)
+	_sec(c, "🎓 L'Institut Le Rosey", "L'enfant désigné dans le testament (sinon l'aîné) part en pension le jour de ses 8 ans dans l'internat le plus cher du monde, à Rolle (et à Gstaad l'hiver), et en revient à 16 ans avec des manières et des contacts : 5 points de formation d'héritier et +5 de respectabilité. On peut payer la scolarité d'avance, dès la naissance.")
+	var rk0 := _kid(rosey_name)
+	match rosey_state:
+		"diplome":
+			c.add_child(main._lbl("✓ %s a fait ses classes au Rosey." % (rosey_name if rosey_name != "" else "L'héritier"), 14, GREEN))
+		"prepaye":
+			var d1: Array = main.date_from_days(_birthday(rk0, ROSEY_AGE)) if not rk0.is_empty() else [0, 0, 0]
+			c.add_child(main._lbl("✓ Payé d'avance : %s entrera au Rosey le jour de ses 8 ans (%02d/%02d/%d)." % [rosey_name, int(d1[2]), int(d1[1]), int(d1[0])], 14, GREEN))
+		"eleve":
+			var d2: Array = main.date_from_days(_birthday(rk0, ROSEY_OUT)) if not rk0.is_empty() else [0, 0, 0]
+			c.add_child(main._lbl("🎓 %s est pensionnaire au Rosey · retour pour ses %d ans (%02d/%02d/%d)." % [rosey_name, ROSEY_OUT, int(d2[2]), int(d2[1]), int(d2[0])], 14, CREAM))
+		_:
+			var rk := rosey_kid()
+			var b6 = main._btn(("Inscrire %s · %s CHF (payable dès la naissance)" % [rk["nom"], _fmt(ROSEY_CHF)]) if not rk.is_empty() else "L'inscrire · %s CHF" % _fmt(ROSEY_CHF), func(): send_rosey(), 14)
+			b6.disabled = rk.is_empty() or _chf() < ROSEY_CHF
+			if rk.is_empty():
+				b6.tooltip_text = "Il faut un enfant de moins de %d ans (Famille & Commission). L'enfant désigné dans le testament passe en priorité, sinon l'aîné." % ROSEY_OUT
+			c.add_child(b6)
 	# retraite
 	_sec(c, "🏔 La retraite dorée", "Fin de partie « suisse » : le Parrain se retire à la villa Belvédère avec sa fortune à l'abri. Il faut la villa, au moins %s CHF sur le compte, et aucun procès en cours." % _fmt(RETIRE_CHF))
 	var b7 = main._btn("Partir pour Montreux et ne jamais revenir", func(): retire_swiss(), 15)
@@ -349,7 +419,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"lawyers": lawyers_until, "secret": secret, "bank": bank, "bank_cap": bank_cap_i, "casinos": casinos, "hotels": hotels, "rosey": rosey, "rosey_name": rosey_name}
+	return {"lawyers": lawyers_until, "secret": secret, "bank": bank, "bank_cap": bank_cap_i, "casinos": casinos, "hotels": hotels, "rosey": rosey, "rosey_name": rosey_name, "rosey_state": rosey_state}
 
 
 func load_data(d: Dictionary) -> void:
@@ -371,3 +441,4 @@ func load_data(d: Dictionary) -> void:
 			hotels.append(String(h))
 	rosey = bool(d.get("rosey", false))
 	rosey_name = String(d.get("rosey_name", ""))
+	rosey_state = String(d.get("rosey_state", "diplome" if rosey else ""))

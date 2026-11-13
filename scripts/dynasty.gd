@@ -186,7 +186,7 @@ func _family_day() -> String:
 		if randf() < 0.6:
 			var boy := randf() < 0.5
 			var nm: String = (KIDS_M if boy else KIDS_F)[randi() % 8]
-			kids.append({"nom": nm, "ne": _year(), "garcon": boy})
+			kids.append({"nom": nm, "ne": _year(), "ne_j": int(main.cal_days), "garcon": boy})
 			out = "naissance de %s" % nm
 			main.headline("UN HEUREUX ÉVÉNEMENT CHEZ LE PATRON DE JOE'S", "%s et %s annoncent la naissance de %s. Le quartier a reçu des cigares… et des enveloppes." % [emp.boss_name(), wife, nm])
 	return out
@@ -559,7 +559,8 @@ func tab(c: VBoxContainer) -> void:
 		if kids.is_empty():
 			c.add_child(main._lbl("Pas encore d'enfant.", 13, MUTED))
 		for k in kids:
-			c.add_child(main._lbl("%s %s, %d an(s)" % ["Fils :" if k["garcon"] else "Fille :", k["nom"], maxi(0, _year() - int(k["ne"]))], 13, CREAM))
+			var rs: String = main.zur.rosey_status(String(k["nom"])) if main.zur != null else ""
+			c.add_child(main._lbl("%s %s, %d an(s)%s" % ["Fils :" if k["garcon"] else "Fille :", k["nom"], maxi(0, _year() - int(k["ne"])), (" · " + rs) if rs != "" else ""], 13, CREAM))
 		var h := heir()
 		c.add_child(main._wrap(("Héritier : %s. Si le boss finit à Alcatraz, la famille continue avec lui." % h["nom"]) if not h.is_empty() else "Aucun héritier majeur : une perpétuité serait la fin de la famille.", 13, GREEN if not h.is_empty() else MUTED))
 		if family_guard:
@@ -845,6 +846,8 @@ func load_data(d: Dictionary) -> void:
 	for k in d.get("kids", []):
 		if typeof(k) == TYPE_DICTIONARY and k.has("nom"):
 			kids.append({"nom": String(k["nom"]), "ne": int(k.get("ne", 1930)), "garcon": bool(k.get("garcon", true)), "rancoeur": float(k.get("rancoeur", 0.0)), "baptise": bool(k.get("baptise", false)), "marie": bool(k.get("marie", false)), "bapt_note": bool(k.get("bapt_note", false))})
+			if k.has("ne_j"):
+				kids[-1]["ne_j"] = int(k["ne_j"])
 	family_guard = bool(d.get("guard", false))
 	next_birth = int(d.get("next_birth", 0))
 	commission = String(d.get("commission", ""))

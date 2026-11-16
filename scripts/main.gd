@@ -48,6 +48,7 @@ const SUCC := preload("res://scripts/succes.gd")
 const COMM := preload("res://scripts/commissariat.gd")
 const PORT := preload("res://scripts/port.gd")
 const VIE_RUE := preload("res://scripts/vie_rue.gd")
+const MOBILIER := preload("res://scripts/mobilier_rue.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
 const EUR := preload("res://scripts/europe.gd")
@@ -116,6 +117,9 @@ var fw_acc := 0.0
 var paused_speed := 1.0
 var ads_active: Array = []
 var taxis: Array = []                # taxis qui déposent un client devant Joe's : {node, wp, i, t, sign}
+var route_cars: Array = []           # voitures qui tournent (Lakeside Ave ↔ State Street) : {node, wp, i}
+var route_acc := 0.0
+var flane_acc := 0.0
 var taxi_acc := 0.0
 var car_news_seen: Array = []        # voitures déjà présentées dans la rubrique automobile du journal
 var car_news_init := false
@@ -204,6 +208,7 @@ var succ                             # succès (succes.gd)
 var bribes                           # pots-de-vin ponctuels (bribes.gd)
 var port                             # le port sur le lac Michigan et le Santa Rosalia (port.gd)
 var vie_rue                          # crieur, marchand de hot-dogs, pigeons, gamins, musicien… (vie_rue.gd)
+var mobilier                         # bancs, bornes, boîtes aux lettres, voitures garées des autres rues (mobilier_rue.gd)
 var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
 var eur                              # colis pour l'Europe, compte suisse, or et manoir (europe.gd)
 var apg                              # l'Europe d'après-guerre (apres_guerre.gd)
@@ -471,6 +476,9 @@ func _ready() -> void:
 	vie_rue = VIE_RUE.new()
 	add_child(vie_rue)
 	vie_rue.setup(self)
+	mobilier = MOBILIER.new()
+	add_child(mobilier)
+	mobilier.setup(self)
 	bribes = BRIBES.new()
 	add_child(bribes)
 	bribes.setup(self, empire)
@@ -3254,10 +3262,20 @@ func _spawn(gdt: float) -> void:
 	if f40 != null and bool(f40.mp_pending) and h >= 19.0 and bar_open() and view_level == 0:
 		f40.mp_pending = false
 		_spawn_mp_patrol()
-	car_acc += gdt * 0.08
+	car_acc += gdt * 0.13
 	if car_acc >= 1.0:
 		car_acc = 0.0
 		_spawn_car()
+	# des voitures qui viennent des pavillons par Lakeside Avenue, ou qui y rentrent
+	route_acc += gdt * 0.035
+	if route_acc >= 1.0:
+		route_acc = 0.0
+		_spawn_route_car()
+	# des promeneurs sur les autres trottoirs (ils n'entrent nulle part : ils animent la ville)
+	flane_acc += gdt * rate * 0.8
+	while flane_acc >= 1.0:
+		flane_acc -= 1.0
+		_spawn_flaneur()
 	# de temps en temps, un taxi dépose un client devant Joe's (plus souvent avec les pourboires ou les panneaux de toit)
 	if bar_open() and not street_closed:
 		var tr := 0.012 * (1.6 if h >= 18.0 or h < 2.0 else 1.0)
@@ -3297,7 +3315,7 @@ func _count_people(states: Array, inside: bool) -> int:
 	return n
 
 
-const SIDE_STATES := ["side_walk", "deco_in"]
+const SIDE_STATES := ["side_walk", "deco_in", "flane"]
 
 
 func _spawn_passerby(anywhere: bool) -> void:
@@ -3434,6 +3452,8 @@ func on_person_arrived(p) -> void:
 			_mp_back(p)
 		"side_walk":
 			_side_walker_arrived(p)
+		"flane":
+			_remove(p)
 		"to_salon":
 			_salon_enter(p)
 		"cop_talk":
@@ -3810,6 +3830,7 @@ func _fade_vehicle(c: Dictionary, a: float) -> void:
 
 
 func _move_vehicles(dt: float) -> void:
+	_move_route_cars(dt)
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
 		var d: float = c["speed"] * dt
@@ -5224,6 +5245,89 @@ func _make_walker(ct: String):
 	p.pref = _pick_pref(ct)
 	people.append(p)
 	return p
+
+
+const FLANE_ROUTES := [
+	# trottoir d'en face de State Street, d'un bout à l'autre
+	[Vector3(-58.0, 0, 10.4), Vector3(58.0, 0, 10.4)],
+	[Vector3(58.0, 0, 11.0), Vector3(-58.0, 0, 11.0)],
+	# devant la villa et le parc (State Street prolongée)
+	[Vector3(-60.0, 0, 10.9), Vector3(-111.0, 0, 10.9)],
+	[Vector3(-111.0, 0, 0.6), Vector3(-60.0, 0, 0.6)],
+	# State Street → rue de liaison → Lakeside Avenue (devant les pavillons)
+	[Vector3(-20.0, 0, 10.6), Vector3(-46.5, 0, 11.0), Vector3(-46.5, 0, 36.4), Vector3(-111.0, 0, 36.4)],
+	[Vector3(-111.0, 0, 44.2), Vector3(-37.2, 0, 44.2), Vector3(-37.2, 0, 12.6), Vector3(-37.0, 0, 10.6), Vector3(40.0, 0, 10.6)],
+	# le long du parc, côté pavillons
+	[Vector3(-46.0, 0, 44.2), Vector3(-111.0, 0, 44.2)],
+	# le quai du port
+	[Vector3(72.0, 0, -45.0), Vector3(72.0, 0, 40.0)],
+	[Vector3(71.2, 0, 40.0), Vector3(71.2, 0, -45.0)],
+]
+
+
+func _spawn_flaneur() -> void:
+	if view_level != 0 or _count_people(["flane"], true) > 45:
+		return
+	var p = _make_walker(_pick_ctype())
+	p.state = "flane"
+	p.checked_door = true
+	var rt: Array = FLANE_ROUTES[randi() % FLANE_ROUTES.size()]
+	var jit := Vector3(0, 0, randf_range(-0.35, 0.35))
+	var pts := []
+	for q in rt:
+		pts.append(Vector3(q) + jit)
+	p.position = pts[0]
+	pts.remove_at(0)
+	p.exit_point = pts[pts.size() - 1]
+	p.speed = randf_range(1.0, 1.5)
+	p.go(pts)
+
+
+func _spawn_route_car() -> void:
+	if street_closed or view_level != 0 or route_cars.size() >= 4:
+		return
+	var az := PARK_Z1 + 4.4
+	var wp: Array
+	if randf() < 0.5:
+		# des pavillons vers le centre : Lakeside Avenue vers l'est, la rue de liaison vers le nord, State Street vers l'est
+		wp = [Vector3(-112.0, 0, az + 1.5), Vector3(-39.5, 0, az + 1.5), Vector3(-39.5, 0, 7.0), Vector3(58.0, 0, 7.0)]
+	else:
+		# du centre vers les pavillons
+		wp = [Vector3(56.0, 0, LANE_W), Vector3(-42.5, 0, LANE_W), Vector3(-42.5, 0, az - 1.5), Vector3(-112.0, 0, az - 1.5)]
+	var d0: Vector3 = (wp[1] - wp[0]).normalized()
+	var c: Node3D = street_car(street_model(), level0, wp[0], atan2(-d0.z, d0.x), civilian_traffic_color())
+	route_cars.append({"node": c, "wp": wp, "i": 1})
+
+
+func _move_route_cars(dt: float) -> void:
+	for rc in route_cars.duplicate():
+		var car: Node3D = rc["node"]
+		if not is_instance_valid(car):
+			route_cars.erase(rc)
+			continue
+		var wp: Array = rc["wp"]
+		var i := int(rc["i"])
+		if i >= wp.size():
+			car.queue_free()
+			route_cars.erase(rc)
+			continue
+		var tgt: Vector3 = wp[i]
+		var to := tgt - car.position
+		to.y = 0.0
+		var dist := to.length()
+		var step := 7.5 * dt * (0.55 if dist < 4.0 and i < wp.size() - 1 else 1.0)     # il ralentit dans les virages
+		if dist <= step:
+			car.position = tgt
+			rc["i"] = i + 1
+			continue
+		var dir := to / dist
+		car.position += dir * step
+		car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
+		P.spin_wheels(car, step)
+		# fondu au départ et à l'arrivée
+		var from_start: float = car.position.distance_to(wp[0])
+		var to_end: float = car.position.distance_to(wp[wp.size() - 1])
+		_fade_vehicle(rc, clampf((minf(from_start, to_end) - 1.0) / 6.0, 0.0, 1.0))
 
 
 func _spawn_side_walker() -> void:

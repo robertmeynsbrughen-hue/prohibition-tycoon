@@ -878,7 +878,8 @@ func _end_key(line: String) -> float:
 	rx.compile("jour (\\d+)")
 	m = rx.search(line)
 	if m != null:
-		return (float(m.get_string(1)) - float(main.day)) * 1440.0 + 720.0
+		# jusqu'à la fin du jour indiqué : une échéance « jour J » compte comme « aujourd'hui » le jour J
+		return (float(m.get_string(1)) - float(main.day)) * 1440.0 + (1439.0 - fmod(float(main.game_min), 1440.0))
 	return 1.0e12
 
 
@@ -933,9 +934,43 @@ func _show_missions() -> void:
 	if more > 0:
 		lines = lines.slice(0, 8)
 		lines.append("… et %d autre(s) : voir ★ Bord" % more)
-	for i in lines.size():
-		lines[i] = "• " + String(lines[i])
 	ui["missions_text"].text = "\n".join(lines)
+	_fill_mission_rows(lines)
+
+
+func _fill_mission_rows(lines: Array) -> void:
+	var rows: VBoxContainer = ui["missions_rows"]
+	for c in rows.get_children():
+		c.queue_free()
+	var rx := RegEx.new()
+	rx.compile("\\s*\\((\\d+) %\\)")
+	for ln in lines:
+		var t := String(ln)
+		var key := _end_key(t)
+		var today := key < 1440.0 - fmod(float(main.game_min), 1440.0) and key >= 0.0
+		var pct := -1
+		var m := rx.search(t)
+		if m != null:
+			pct = int(m.get_string(1))
+			t = t.replace(m.get_string(), "")
+		var col := Color(1.0, 0.55, 0.45, 0.95) if today else Color(0.93, 0.89, 0.8, 0.92)
+		var l: Label = main._lbl("• " + t, 12, col)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.custom_minimum_size = Vector2(300, 0)
+		rows.add_child(l)
+		if pct >= 0:
+			var pb := ProgressBar.new()
+			pb.show_percentage = false
+			pb.max_value = 100
+			pb.value = pct
+			pb.custom_minimum_size = Vector2(300, 4)
+			var fill := StyleBoxFlat.new()
+			fill.bg_color = Color(0.91, 0.78, 0.45, 0.85) if not today else Color(1.0, 0.55, 0.45, 0.9)
+			var bg := StyleBoxFlat.new()
+			bg.bg_color = Color(1, 1, 1, 0.08)
+			pb.add_theme_stylebox_override("fill", fill)
+			pb.add_theme_stylebox_override("background", bg)
+			rows.add_child(pb)
 
 
 func act_attack(k: String, with_boss := false) -> void:
@@ -3878,7 +3913,13 @@ func _build_ui() -> void:
 	mv.add_child(main._lbl("Missions en cours", 14, Color(0.91, 0.78, 0.45, 0.9)))
 	ui["missions_text"] = main._wrap("", 12, Color(0.93, 0.89, 0.8, 0.92), 300)
 	ui["missions_text"].add_theme_constant_override("line_spacing", -1)
+	ui["missions_text"].visible = false
 	mv.add_child(ui["missions_text"])
+	# une ligne par mission : texte, mini barre de progression, en rouge ce qui se termine aujourd'hui
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 3)
+	mv.add_child(rows)
+	ui["missions_rows"] = rows
 	main._collapsible(mv, 1)
 	var op = main._panel(left)
 	op.custom_minimum_size = Vector2(400, 0)

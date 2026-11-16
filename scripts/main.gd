@@ -315,6 +315,9 @@ var door_front := Vector3(DOOR_X, 0, STREET_Z)
 var door_in := Vector3(DOOR_X, 0, -2.2)
 
 var window_lit_mat: StandardMaterial3D
+var window_eve_mat: StandardMaterial3D        # fenêtres allumées en début de soirée (17 h 30 – 23 h)
+var window_late_mat: StandardMaterial3D       # fenêtres des couche-tard (20 h 30 – 1 h 30)
+var lamp_halo_mat: StandardMaterial3D         # flaque de lumière au pied des réverbères (sans vraie lumière)
 var window_dark_mat: StandardMaterial3D
 var glass_mat: StandardMaterial3D
 var glass_panes: Array = []          # vitrines de Joe's : {node, broken, x, bits}
@@ -349,6 +352,11 @@ var hover_ok := false
 # ------------------------------------------------------------------ interface
 var ui := {}
 var banner_t := 0.0
+var banner_queue: Array = []          # bannières en attente : chacune reste au moins 3 s à l'écran
+var banner_hist: Array = []           # les 20 derniers messages (cloche 🔔 en haut à gauche)
+var office_folds := {}                # sections repliées du Bureau
+var ui_font_bold: Font
+var _dot_tex := {}
 var office_tab := "catalogue"
 var cart := {}
 var cart_dest := "cave"
@@ -620,8 +628,16 @@ func _build_environment() -> void:
 	env.ssao_radius = 1.2
 	env.ssao_intensity = 1.8
 	env.ssao_power = 1.4
-	# pas de brouillard de profondeur : avec la caméra orthographique, il recouvrait tout d'un voile uniforme
-	env.fog_enabled = false
+	# brume de profondeur douce : seulement au loin (haut de l'écran quand on dézoome), pour cacher les bords du décor
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 92.0                 # la caméra est à ~69 m du centre de l'écran
+	env.fog_depth_end = 165.0
+	env.fog_depth_curve = 1.6
+	env.fog_density = 0.55
+	env.fog_light_color = Color(0.55, 0.68, 0.85)
+	env.fog_light_energy = 1.0
+	env.fog_sky_affect = 0.0
 	# étalonnage « vieille pellicule » : couleurs un peu désaturées et chaudes
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 0.88
@@ -676,6 +692,8 @@ func _build_environment() -> void:
 	moon.rotation_degrees = Vector3(-50, -30, 0)
 	add_child(moon)
 	window_lit_mat = P.emissive(Color(1.0, 0.78, 0.4), 1.5)
+	window_eve_mat = P.emissive(Color(1.0, 0.8, 0.45), 1.5)
+	window_late_mat = P.emissive(Color(0.95, 0.85, 0.6), 1.5)
 	window_dark_mat = P.mat(Color(0.12, 0.14, 0.2), 0.2)
 
 
@@ -886,7 +904,7 @@ func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> vo
 		for c in ncols:
 			var wx := cx - w / 2.0 + (c + 0.5) * w / ncols
 			var wy := 2.4 + f * 2.6
-			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, wy, front_z + 0.02), window_lit_mat if randf() < 0.45 else window_dark_mat)
+			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, wy, front_z + 0.02), _win_mat(0.45))
 			P.box(g, Vector3(1.0, 0.08, 0.14), Vector3(wx, wy - 0.66, front_z + 0.07), _deco_mat("pierre_claire"))
 	P.box(g, Vector3(w * 0.7, 1.4, 0.06), Vector3(cx, 0.95, front_z + 0.03), window_lit_mat if randf() < 0.6 else window_dark_mat)
 	# boutique au rez-de-chaussée : auvent rayé et enseigne
@@ -1657,8 +1675,50 @@ func _lamp(p: Vector3) -> void:
 		var theta := i * TAU / 4.0
 		P.cyl(head, 0.024, 0.42, Vector3(cos(theta) * 0.238, 0, sin(theta) * 0.238), iron)
 	lamp_heads.append({"node": head, "pos": p})
+	# la flaque de lumière jaune au pied du réverbère (un simple disque dégradé, sans calcul d'éclairage)
+	var halo := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(6.0, 6.0)
+	halo.mesh = pm
+	halo.material_override = _lamp_halo()
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.position = p + Vector3(0, 0.19, 0)
+	level0.add_child(halo)
 	var l := P.light(level0, p + Vector3(0, 4.0, 0), 11.0, Color(1.0, 0.8, 0.5), 0.0)
 	lamps.append(l)
+
+
+func _lamp_halo() -> StandardMaterial3D:
+	if lamp_halo_mat == null:
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		gr.add_point(0.45, Color(1, 1, 1, 0.45))
+		var tex := GradientTexture2D.new()
+		tex.gradient = gr
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.5, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		tex.width = 64
+		tex.height = 64
+		lamp_halo_mat = StandardMaterial3D.new()
+		lamp_halo_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lamp_halo_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		lamp_halo_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		lamp_halo_mat.albedo_texture = tex
+		lamp_halo_mat.albedo_color = Color(1.0, 0.78, 0.45, 0.0)
+		lamp_halo_mat.disable_receive_shadows = true
+	return lamp_halo_mat
+
+
+func _win_mat(lit_chance: float) -> Material:
+	# une fenêtre allumée sur trois reste allumée tard, une sur trois s'éteint vers 23 h, une sur trois ne s'allume qu'à 20 h 30
+	if randf() >= lit_chance:
+		return window_dark_mat if randf() < 0.75 else window_late_mat
+	var r := randf()
+	if r < 0.4:
+		return window_lit_mat
+	return window_eve_mat if r < 0.75 else window_late_mat
 
 
 func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> void:
@@ -3052,10 +3112,10 @@ func _day_night() -> void:
 	sun.rotation = Vector3(-maxf(0.08, elev) * 1.2, deg_to_rad(-30.0 + (h - 12.0) * 6.0), 0)
 	sun.light_energy = clampf(elev * 1.3, 0.0, 1.2) if view_level == 0 else 0.0
 	sun.light_color = Color(1.0, 0.95, 0.85).lerp(Color(1.0, 0.55, 0.3), clampf(1.0 - elev * 2.0, 0.0, 1.0))
-	moon.light_energy = n * 0.25 if view_level == 0 else 0.0
+	moon.light_energy = n * 0.45 if view_level == 0 else 0.0
 	# contre-jour froid à l'opposé du soleil : les faces à l'ombre gardent du relief
 	fill_light.rotation = Vector3(-0.5, sun.rotation.y + PI, 0)
-	fill_light.light_energy = (lerpf(0.22, 0.18, n) if view_level == 0 else 0.0)
+	fill_light.light_energy = (lerpf(0.22, 0.28, n) if view_level == 0 else 0.0)
 	# la pluie mouille les pavés : ils brillent et reflètent les néons
 	var wet := weather == "pluie" and view_level == 0
 	env.ssr_enabled = wet and String(options.get("qualite", "haute")) == "haute"
@@ -3073,16 +3133,26 @@ func _day_night() -> void:
 		env.adjustment_saturation = 0.88
 	else:
 		env.background_color = Color(0.55, 0.68, 0.85).lerp(Color(0.03, 0.04, 0.09), n)
-		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.40, 0.44, 0.58), n)
-		env.ambient_light_energy = lerpf(0.55, 0.37, n)
+		# nuit bleutée mais lisible : on distingue toujours les façades et les toits
+		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.42, 0.5, 0.78), n)
+		env.ambient_light_energy = lerpf(0.55, 0.52, n)
 		# temps gris : image un peu plus sombre et terne, sans voile
 		var grey := weather != "clair"
 		if weather == "neige":
-			env.ambient_light_energy = lerpf(0.70, 0.40, n)
+			env.ambient_light_energy = lerpf(0.70, 0.55, n)
 		env.adjustment_brightness = lerpf(1.04, 0.94, n) if weather == "neige" else (0.94 if grey else 1.0)
 		env.adjustment_saturation = 0.79 if grey else 0.91
 		env.adjustment_contrast = 1.12 if grey else 1.06
 	window_lit_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n)
+	# les fenêtres s'allument et s'éteignent au fil de la soirée
+	var eve_on := h >= 17.5 and h < 23.0
+	var late_on := h >= 20.5 or h < 1.5
+	window_eve_mat.emission_energy_multiplier = lerpf(0.05, 1.6, n) if eve_on else 0.03
+	window_late_mat.emission_energy_multiplier = lerpf(0.05, 1.5, n) if late_on else 0.03
+	if lamp_halo_mat != null:
+		lamp_halo_mat.albedo_color = Color(1.0, 0.78, 0.45, n * 0.55 if view_level == 0 else 0.0)
+	env.fog_enabled = view_level == 0
+	env.fog_light_color = env.background_color.lerp(Color(0.12, 0.15, 0.24), n * 0.5)
 	street_lamp_glass.emission_energy_multiplier = lerpf(0.08, 2.8, n)
 	for l in lamps.duplicate():
 		if not is_instance_valid(l):
@@ -3676,6 +3746,25 @@ func _move_taxis(dt: float) -> void:
 		P.spin_wheels(car, step)
 
 
+func _fade_vehicle(c: Dictionary, a: float) -> void:
+	a = snappedf(a, 0.05)
+	if is_equal_approx(float(c.get("alpha", -1.0)), a):
+		return
+	c["alpha"] = a
+	if not c.has("geo"):
+		var geo := []
+		var stack: Array = [c["node"]]
+		while not stack.is_empty():
+			var nd: Node = stack.pop_back()
+			if nd is GeometryInstance3D:
+				geo.append(nd)
+			stack.append_array(nd.get_children())
+		c["geo"] = geo
+	for gi in c["geo"]:
+		if is_instance_valid(gi):
+			(gi as GeometryInstance3D).transparency = 1.0 - a
+
+
 func _move_vehicles(dt: float) -> void:
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
@@ -3686,6 +3775,9 @@ func _move_vehicles(dt: float) -> void:
 			n.position.x += c["dir"] * d
 		P.spin_wheels(n, d)
 		var west: float = WEST_END - 1.0 if n.position.z > 1.0 and n.position.z < 10.0 else -58.0
+		# fondu près des bords : la voiture apparaît et disparaît en douceur au lieu de « poper »
+		var edge := minf(n.position.x - west, 58.0 - n.position.x) if c["axis"] == "x" else minf(n.position.z + 58.0, 48.0 - n.position.z)
+		_fade_vehicle(c, clampf((edge - 3.0) / 6.0, 0.0, 1.0))
 		if n.position.x > 58.0 or n.position.x < west or n.position.z > 48.0 or n.position.z < -58.0:
 			n.queue_free()
 			cars.erase(c)
@@ -7333,24 +7425,27 @@ func _build_backlots() -> void:
 		_click_area(g, Vector3(px, 1.0, pz), Vector3(10.0, 2.0, 8.0), func(): open_office("batiments"))
 
 
-func _office_improvements(box: VBoxContainer) -> void:
-	if warehouse_owned:
-		if brewery:
-			box.add_child(_lbl("✓ Brasserie Chicago Crown : la production tourne dans le grand hangar (%d places de stock, 6 distillateurs de plus)." % BREWERY_CAPACITY, 15, Color(0.55, 0.9, 0.5)))
-		else:
-			var bb := _btn("Construire la brasserie industrielle · %s" % _usd(brewery_price()), buy_brewery, 16)
-			bb.disabled = money < brewery_price()
-			box.add_child(bb)
-			box.add_child(_wrap("Un grand hangar métallique derrière State Street, côté sud. Tous les alambics, colonnes, cuves et étagères du sous-sol et de l'entrepôt y déménagent, avec le stock et les distillateurs : %d places de stock de départ, une surface quatre fois plus grande et 6 distillateurs de plus." % BREWERY_CAPACITY, 12, MUTED))
-		if wh_ext:
-			box.add_child(_lbl("Entrepôt agrandi : +%d places, 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 15))
-		else:
-			var wb := _btn("Agrandir l'entrepôt vers la ruelle · %s" % _usd(D.WH_EXT_PRICE), buy_wh_ext, 16)
-			wb.disabled = money < D.WH_EXT_PRICE
-			box.add_child(wb)
-			box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
-		if brewery and hq != null:
-			hq.office(box)
+func _office_improvements(box: VBoxContainer, top: VBoxContainer = null) -> void:
+	if not warehouse_owned:
+		return
+	if wh_ext:
+		box.add_child(_lbl("Entrepôt agrandi : +%d places, 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 15))
+	else:
+		var wb := _btn("Agrandir l'entrepôt vers la ruelle · %s" % _usd(D.WH_EXT_PRICE), buy_wh_ext, 16)
+		wb.disabled = money < D.WH_EXT_PRICE
+		box.add_child(wb)
+		box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
+	var tb: VBoxContainer = top if top != null else box
+	var sb := _fold(tb, "brasserie", "🏗 La brasserie industrielle")
+	if brewery:
+		sb.add_child(_lbl("✓ Brasserie Chicago Crown : la production tourne dans le grand hangar (%d places de stock, 6 distillateurs de plus)." % BREWERY_CAPACITY, 15, Color(0.55, 0.9, 0.5)))
+	else:
+		var bb := _btn("Construire la brasserie industrielle · %s" % _usd(brewery_price()), buy_brewery, 16)
+		bb.disabled = money < brewery_price()
+		sb.add_child(bb)
+		sb.add_child(_wrap("Un grand hangar métallique derrière State Street, côté sud. Tous les alambics, colonnes, cuves et étagères du sous-sol et de l'entrepôt y déménagent, avec le stock et les distillateurs : %d places de stock de départ, une surface quatre fois plus grande et 6 distillateurs de plus." % BREWERY_CAPACITY, 12, MUTED))
+	if brewery and hq != null:
+		hq.office(tb)
 
 
 # ------------------------------------------------------------------ la brasserie industrielle (grand hangar métallique)
@@ -7478,7 +7573,7 @@ func _build_brewery() -> void:
 		ls.pixel_size = 0.009
 		_click_area(g, Vector3(cx, 1.0, cz), Vector3(x1 - x0, 2.0, z1 - z0), func(): open_office("batiments"))
 		return
-	var conc := P.tmat(Color(0.52, 0.51, 0.48), "beton", 3.0)
+	var conc := P.tmat(Color(0.45, 0.52, 0.47), "beton", 3.0)      # béton peint vert d'atelier : on reconnaît la brasserie d'un coup d'œil
 	var tin := P.metal(Color(0.55, 0.57, 0.56), 0.55)
 	var tin_d := P.metal(Color(0.42, 0.44, 0.44), 0.55)
 	var steel := P.metal(Color(0.22, 0.23, 0.25), 0.4)
@@ -9463,7 +9558,70 @@ func _btn(text: String, cb: Callable, size := 15) -> Button:
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(cb)
+	b.mouse_entered.connect(_btn_tip.bind(b))
+	_btn_dress.call_deferred(b)
 	return b
+
+
+func _price_in(t: String) -> float:
+	var i := t.find("$")
+	if i < 0 or i + 1 >= t.length() or not (t[i + 1] >= "0" and t[i + 1] <= "9"):
+		return -1.0
+	var num := ""
+	var j := i + 1
+	while j < t.length() and ((t[j] >= "0" and t[j] <= "9") or t[j] == ","):
+		num += t[j]
+		j += 1
+	return float(num.replace(",", "."))
+
+
+func _dot(col: Color) -> Texture2D:
+	var key := col.to_html()
+	if not _dot_tex.has(key):
+		var img := Image.create(12, 12, false, Image.FORMAT_RGBA8)
+		for y in 12:
+			for x in 12:
+				var d := Vector2(x - 5.5, y - 5.5).length()
+				img.set_pixel(x, y, Color(col.r, col.g, col.b, clampf(5.2 - d, 0.0, 1.0)))
+		_dot_tex[key] = ImageTexture.create_from_image(img)
+	return _dot_tex[key]
+
+
+func _btn_dress(b: Button) -> void:
+	# une pastille verte (argent propre) ou rouge (argent sale) devant chaque bouton qui coûte quelque chose
+	if not is_instance_valid(b) or b.icon != null:
+		return
+	if _price_in(b.text) < 0.0:
+		return
+	var dirty := b.text.to_lower().find("sale") >= 0
+	b.icon = _dot(Color(1.0, 0.38, 0.32) if dirty else Color(0.45, 0.88, 0.45))
+	if b.tooltip_text == "":
+		b.tooltip_text = "Payé en argent sale" if dirty else "Payé en argent propre"
+		b.set_meta("auto_tip", true)
+
+
+func _btn_tip(b: Button) -> void:
+	# un bouton grisé dit pourquoi : il manque tant d'argent, ou une condition n'est pas remplie
+	if not is_instance_valid(b):
+		return
+	if b.tooltip_text != "" and not b.has_meta("auto_tip"):
+		return
+	var price := _price_in(b.text)
+	var dirty := b.text.to_lower().find("sale") >= 0
+	var base := ""
+	if price >= 0.0:
+		base = "Payé en argent sale" if dirty else "Payé en argent propre"
+	if not b.disabled:
+		b.tooltip_text = base
+	elif price >= 0.0:
+		var have: float = dirty_cash() if dirty else money
+		if price > have + 0.01:
+			b.tooltip_text = "Il manque %s d'argent %s." % [_usd(price - have), "sale" if dirty else "propre"]
+		else:
+			b.tooltip_text = "Pas disponible pour l'instant : une condition n'est pas remplie (voir le texte juste en dessous)."
+	else:
+		b.tooltip_text = "Pas disponible pour l'instant : une condition n'est pas remplie (voir le texte juste en dessous)."
+	b.set_meta("auto_tip", true)
 
 
 func _panel(parent: Node) -> PanelContainer:
@@ -9668,6 +9826,30 @@ func _build_ui() -> void:
 	ui["xp"].custom_minimum_size = Vector2(110, 8)
 	ui["xp"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(ui["xp"])
+	var bell := _btn("🔔", _toggle_banner_hist, 12)
+	bell.tooltip_text = "Les 20 derniers messages"
+	bh.add_child(bell)
+	# l'historique des messages, sous le panneau du haut
+	var hp := _panel(layer)
+	hp.position = Vector2(12, 118)
+	hp.visible = false
+	ui["banner_hist_panel"] = hp
+	var hv := VBoxContainer.new()
+	hp.add_child(hv)
+	var hh := HBoxContainer.new()
+	hv.add_child(hh)
+	var ht := _lbl("🔔 Derniers messages", 16, GOLD)
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hh.add_child(ht)
+	hh.add_child(_btn("✕", _toggle_banner_hist, 13))
+	var hs := ScrollContainer.new()
+	hs.custom_minimum_size = Vector2(450, 380)
+	hs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hv.add_child(hs)
+	var hbx := VBoxContainer.new()
+	hbx.add_theme_constant_override("separation", 2)
+	hs.add_child(hbx)
+	ui["banner_hist_box"] = hbx
 
 	# ---------- barre d'outils en bas au centre : lieux et menus
 	var tools := _panel(layer)
@@ -10404,12 +10586,107 @@ func _row(parent: Node, cells: Array) -> HBoxContainer:
 	return r
 
 
+func _has_digit(t: String) -> bool:
+	for ch in t:
+		if ch >= "0" and ch <= "9":
+			return true
+	return false
+
+
+func _bold_font() -> Font:
+	if ui_font_bold == null and ui_font != null:
+		var fv := FontVariation.new()
+		fv.base_font = ui_font
+		fv.variation_embolden = 0.9
+		ui_font_bold = fv
+	return ui_font_bold
+
+
+var _emph_rx: RegEx
+
+
+func _emph(t: String) -> String:
+	# met en gras les chiffres clés (sommes, pourcentages, variations) ; les sommes en vert (argent propre)
+	# ou en rouge (argent sale) quand la phrase le précise juste après
+	t = t.replace("[", "[lb]")
+	if _emph_rx == null:
+		_emph_rx = RegEx.new()
+		_emph_rx.compile("\\$\\d[\\d,]*|[+−-]?\\d+(?:,\\d+)?\\s?%|[+−]\\d+(?:,\\d+)?")
+	var out := ""
+	var last := 0
+	for m in _emph_rx.search_all(t):
+		out += t.substr(last, m.get_start() - last)
+		var s := m.get_string()
+		if s.begins_with("$"):
+			var after := t.substr(m.get_end(), 45).to_lower()
+			var ps := after.find("propre")
+			var ds := after.find("sale")
+			if ds >= 0 and (ps < 0 or ds < ps):
+				s = "[color=#ff7a5c]%s[/color]" % s
+			elif ps >= 0:
+				s = "[color=#7fd67a]%s[/color]" % s
+		out += "[b]%s[/b]" % s
+		last = m.get_end()
+	return out + t.substr(last)
+
+
+func _rich_wrap(text: String, size: int, col: Color, w: float) -> RichTextLabel:
+	var r := RichTextLabel.new()
+	r.bbcode_enabled = true
+	r.fit_content = true
+	r.scroll_active = false
+	r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	r.custom_minimum_size = Vector2(w, 0)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_theme_font_size_override("normal_font_size", size)
+	r.add_theme_font_size_override("bold_font_size", size)
+	r.add_theme_color_override("default_color", col)
+	if ui_font != null:
+		r.add_theme_font_override("normal_font", ui_font)
+	var bf := _bold_font()
+	if bf != null:
+		r.add_theme_font_override("bold_font", bf)
+	r.text = _emph(text)
+	return r
+
+
+func _fold(box: VBoxContainer, key: String, title: String) -> VBoxContainer:
+	# une section du Bureau qu'on peut replier (l'état est gardé pendant la partie)
+	box.add_child(HSeparator.new())
+	var hb := HBoxContainer.new()
+	box.add_child(hb)
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", box.get_theme_constant("separation"))
+	var folded := bool(office_folds.get(key, false))
+	body.visible = not folded
+	var b := _btn("▸" if folded else "▾", func(): pass, 15)
+	b.tooltip_text = "Replier / déplier"
+	b.custom_minimum_size = Vector2(32, 0)
+	b.pressed.connect(_fold_toggle.bind(key, body, b))
+	hb.add_child(b)
+	var t := _lbl(title, 18, GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(t)
+	box.add_child(body)
+	return body
+
+
+func _fold_toggle(key: String, body: Control, b: Button) -> void:
+	body.visible = not body.visible
+	office_folds[key] = not body.visible
+	b.text = "▾" if body.visible else "▸"
+
+
 func _fixed(l: Control, w: float) -> Control:
 	l.custom_minimum_size = Vector2(w, 0)
 	return l
 
 
-func _wrap(text: String, size: int, col: Color, w := 930.0) -> Label:
+func _wrap(text: String, size: int, col: Color, w := 930.0) -> Control:
+	if size == 12:
+		size = 13                                   # les descriptions grises étaient trop petites
+	if text != "" and _has_digit(text):
+		return _rich_wrap(text, size, col, w)
 	var l := _lbl(text, size, col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	l.custom_minimum_size = Vector2(w, 0)
@@ -10496,66 +10773,64 @@ func _office_catalogue(box: VBoxContainer) -> void:
 func _office_buildings(box: VBoxContainer) -> void:
 	# tout ce qui s'achète en bâtiments : Joe's (étage, mercerie, sous-sol, casino), l'entrepôt, l'arrière-cour, le Salon Rouge
 	box.add_child(_wrap("Tout ce qui agrandit ou transforme tes bâtiments. Les commerces et les usines de State Street sont dans l'onglet voisin.", 13, MUTED))
-	box.add_child(_lbl("🏭 L'entrepôt", 18, GOLD))
+	var s_wh := _fold(box, "entrepot", "🏭 L'entrepôt")
 	if warehouse_owned:
-		box.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
+		s_wh.add_child(_lbl("Entrepôt de la 12e rue : acheté (loyer %s / jour)." % _usd(D.WAREHOUSE_RENT), 15))
 	else:
 		var wb := _btn("Acheter l'entrepôt de la 12e rue · %s" % _usd(D.WAREHOUSE_PRICE), buy_warehouse, 16)
 		wb.disabled = money < D.WAREHOUSE_PRICE
-		box.add_child(wb)
-		box.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
-	_office_improvements(box)
-	box.add_child(HSeparator.new())
-	box.add_child(_lbl("🍸 Joe's : salle, étage et sous-sol", 18, GOLD))
+		s_wh.add_child(wb)
+		s_wh.add_child(_wrap("Un grand local à côté du bar : on y installe des alambics et des colonnes de distillation (36 bouteilles par fournée). Loyer %s / jour." % _usd(D.WAREHOUSE_RENT), 12, MUTED))
+	_office_improvements(s_wh, box)
+	var s_bar := _fold(box, "bar", "🍸 Joe's : salle, étage et sous-sol")
 	if not bar_ext:
 		var xb := _btn("Agrandir la salle de Joe's (racheter la mercerie voisine) · %s" % _usd(D.BAR_EXT_PRICE), buy_bar_ext, 16)
 		xb.disabled = money < D.BAR_EXT_PRICE
-		box.add_child(xb)
-		box.add_child(_wrap("Six mètres de salle en plus côté gauche pour installer de nouvelles tables, et +2 de prestige.", 12, MUTED))
+		s_bar.add_child(xb)
+		s_bar.add_child(_wrap("Six mètres de salle en plus côté gauche pour installer de nouvelles tables, et +2 de prestige.", 12, MUTED))
 	else:
-		box.add_child(_lbl("Salle agrandie : l'ancienne mercerie fait partie de Joe's.", 15))
+		s_bar.add_child(_lbl("Salle agrandie : l'ancienne mercerie fait partie de Joe's.", 15))
 		if not cave_ext:
 			var cxb := _btn("Creuser une cave voûtée sous la mercerie · %s" % _usd(D.CAVE_EXT_PRICE), buy_cave_ext, 16)
 			cxb.disabled = money < D.CAVE_EXT_PRICE
-			box.add_child(cxb)
-			box.add_child(_wrap("Agrandit le sous-sol de six mètres : de la place pour d'autres alambics et cuves, et +%d places de réserve." % D.CAVE_EXT_CAPACITY, 12, MUTED))
+			s_bar.add_child(cxb)
+			s_bar.add_child(_wrap("Agrandit le sous-sol de six mètres : de la place pour d'autres alambics et cuves, et +%d places de réserve." % D.CAVE_EXT_CAPACITY, 12, MUTED))
 		else:
-			box.add_child(_lbl("Cave voûtée : creusée (+%d places de réserve)." % D.CAVE_EXT_CAPACITY, 15))
+			s_bar.add_child(_lbl("Cave voûtée : creusée (+%d places de réserve)." % D.CAVE_EXT_CAPACITY, 15))
 	if not etage:
 		var eb := _btn("Ajouter un étage à Joe's · %s" % _usd(etage_price()), buy_etage, 16)
 		eb.disabled = money < etage_price()
-		box.add_child(eb)
-		box.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus (36 avec la mercerie), un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
+		s_bar.add_child(eb)
+		s_bar.add_child(_wrap("Une salle au premier, avec son propre comptoir : 6 tables et 24 places de plus (36 avec la mercerie), un escalier extérieur en fer forgé, +2 de prestige. Bouton « Étage » en bas pour y monter.", 12, MUTED))
 	else:
-		box.add_child(_lbl("Premier étage : %d places en plus (bouton « Étage » ou Page↑ pour y monter)." % (etage_tables().size() * 4), 15))
-	_office_parking(box)
+		s_bar.add_child(_lbl("Premier étage : %d places en plus (bouton « Étage » ou Page↑ pour y monter)." % (etage_tables().size() * 4), 15))
+	_office_parking(s_bar)
 	if warehouse_owned:
-		_office_casino(box)
+		_office_casino(s_bar)
 	else:
-		box.add_child(_wrap("Casino du sous-sol : il faut d'abord l'entrepôt, pour y déménager les alambics.", 12, MUTED))
-	box.add_child(HSeparator.new())
-	box.add_child(_lbl("💋 L'arrière-cour et le Salon Rouge", 18, GOLD))
+		s_bar.add_child(_wrap("Casino du sous-sol : il faut d'abord l'entrepôt, pour y déménager les alambics.", 12, MUTED))
+	var s_cour := _fold(box, "cour", "💋 L'arrière-cour et le Salon Rouge")
 	if annex_level == 0:
 		var ab := _btn("Acheter l'arrière-cour derrière le bar · %s" % _usd(D.ANNEX_PRICE), buy_annex, 16)
 		ab.disabled = money < D.ANNEX_PRICE
-		box.add_child(ab)
-		box.add_child(_wrap("Le terrain entre Joe's et la ruelle O'Leary : une cour, une porte de service et un local à aménager côté ruelle. Loyer %s / jour." % _usd(D.ANNEX_RENT), 12, MUTED))
+		s_cour.add_child(ab)
+		s_cour.add_child(_wrap("Le terrain entre Joe's et la ruelle O'Leary : une cour, une porte de service et un local à aménager côté ruelle. Loyer %s / jour." % _usd(D.ANNEX_RENT), 12, MUTED))
 	elif annex_level == 1:
-		box.add_child(_lbl("Arrière-cour : achetée (loyer %s / jour)." % _usd(D.ANNEX_RENT), 15))
+		s_cour.add_child(_lbl("Arrière-cour : achetée (loyer %s / jour)." % _usd(D.ANNEX_RENT), 15))
 		var sb := _btn("Aménager une maison close, « Le Salon Rouge » · %s" % _usd(D.SALON_PRICE), buy_salon, 16)
 		sb.disabled = money < D.SALON_PRICE
-		box.add_child(sb)
-		box.add_child(_wrap("Ouverte de 20 h à 4 h. Les clients du bar (surtout les gangsters) y filent par la porte de service, les passants de la ruelle entrent par la façade. Chaque hôtesse reçoit un visiteur à la fois. Rapporte gros, mais chaque visite fait monter la pression. Charges %s / jour." % _usd(D.SALON_RENT), 12, MUTED))
+		s_cour.add_child(sb)
+		s_cour.add_child(_wrap("Ouverte de 20 h à 4 h. Les clients du bar (surtout les gangsters) y filent par la porte de service, les passants de la ruelle entrent par la façade. Chaque hôtesse reçoit un visiteur à la fois. Rapporte gros, mais chaque visite fait monter la pression. Charges %s / jour." % _usd(D.SALON_RENT), 12, MUTED))
 	else:
-		box.add_child(_lbl("Le Salon Rouge : %s · %d hôtesse(s), %d occupée(s) · aujourd'hui %d visites, %s" % ["ouvert" if salon_open() else "fermé", int(staff["hotesse"]), salon_slots.size(), int(today["visites"]), _usd(today["salon"])], 15))
+		s_cour.add_child(_lbl("Le Salon Rouge : %s · %d hôtesse(s), %d occupée(s) · aujourd'hui %d visites, %s" % ["ouvert" if salon_open() else "fermé", int(staff["hotesse"]), salon_slots.size(), int(today["visites"]), _usd(today["salon"])], 15))
 	if annex_level >= 1:
 		if tripot:
-			box.add_child(_lbl("Tripot clandestin : %s (21 h – 3 h, environ %s de l'heure)." % ["ouvert" if tripot_open() else "fermé", _usd(4.0 * D.TRIPOT_RAKE * era_price_mult())], 15))
+			s_cour.add_child(_lbl("Tripot clandestin : %s (21 h – 3 h, environ %s de l'heure)." % ["ouvert" if tripot_open() else "fermé", _usd(4.0 * D.TRIPOT_RAKE * era_price_mult())], 15))
 		else:
 			var tpb := _btn("Installer un tripot clandestin dans la cour · %s" % _usd(D.TRIPOT_PRICE), buy_tripot, 16)
 			tpb.disabled = dirty_cash() < D.TRIPOT_PRICE
-			box.add_child(tpb)
-			box.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))
+			s_cour.add_child(tpb)
+			s_cour.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))
 		var games := HBoxContainer.new()
 		games.add_theme_constant_override("separation", 8)
 		if tripot:
@@ -10564,22 +10839,21 @@ func _office_buildings(box: VBoxContainer) -> void:
 		if stand_tir:
 			games.add_child(_btn("🎯 Stand de tir", func(): mg.open("tir"), 15))
 		if games.get_child_count() > 0:
-			box.add_child(games)
+			s_cour.add_child(games)
 		if not stand_tir:
 			var stb := _btn("Installer un stand de tir dans la cour · %s" % _usd(D.STAND_TIR_PRICE), buy_stand_tir, 16)
 			stb.disabled = money < D.STAND_TIR_PRICE
-			box.add_child(stb)
-			box.add_child(_wrap("Des bouteilles vides sur des tonneaux : tes hommes s'y entraînent (mini-jeu) pour gagner des points de combat.", 12, MUTED))
-	_office_salon_ups(box)
-	box.add_child(_btn("Voir l'arrière-cour", _view_annex))
-	box.add_child(HSeparator.new())
-	box.add_child(_lbl("🚚 Véhicules", 18, GOLD))
+			s_cour.add_child(stb)
+			s_cour.add_child(_wrap("Des bouteilles vides sur des tonneaux : tes hommes s'y entraînent (mini-jeu) pour gagner des points de combat.", 12, MUTED))
+	_office_salon_ups(s_cour)
+	s_cour.add_child(_btn("Voir l'arrière-cour", _view_annex))
+	var s_veh := _fold(box, "vehicules", "🚚 Véhicules")
 	var tb := _btn("Acheter un camion de livraison · %s (tu en as %d)" % [_usd(D.TRUCK_PRICE), own_trucks], buy_truck, 16)
 	tb.disabled = money < D.TRUCK_PRICE
-	box.add_child(tb)
-	box.add_child(_wrap("Les camions font la navette : ils complètent le bar jusqu'au stock souhaité de chaque alcool (réglable dans Bureau → Stocks), %d bouteilles par voyage au plus." % D.SHUTTLE_LOAD, 12, MUTED))
+	s_veh.add_child(tb)
+	s_veh.add_child(_wrap("Les camions font la navette : ils complètent le bar jusqu'au stock souhaité de chaque alcool (réglable dans Bureau → Stocks), %d bouteilles par voyage au plus." % D.SHUTTLE_LOAD, 12, MUTED))
 	if warehouse_owned and own_trucks > 0:
-		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
+		s_veh.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 
 
 func _office_production(box: VBoxContainer) -> void:
@@ -11086,9 +11360,10 @@ func _update_ui(delta: float) -> void:
 	var h := int(hour())
 	var m := int(fmod(game_min, 60.0))
 	# vert : l'argent propre seul (la caisse totale moins l'argent sale), rouge : l'argent sale
-	ui["money"].text = _usd(money - dirty_cash())
-	ui["money_dirty"].text = _usd(dirty_cash())
-	ui["money"].tooltip_text = "Argent propre : achats légaux (commerces, immobilier, voitures, avocats…).\nCaisse totale (propre + sale) : %s" % _usd(money)
+	ui["money"].text = _usd_short(money - dirty_cash())
+	ui["money_dirty"].text = _usd_short(dirty_cash())
+	ui["money"].tooltip_text = "Argent propre : %s\nAchats légaux (commerces, immobilier, voitures, avocats…).\nCaisse totale (propre + sale) : %s" % [_usd(money - dirty_cash()), _usd(money)]
+	ui["money_dirty"].tooltip_text = "Argent sale : %s\nAchats illégaux (hommes, armes, pots-de-vin, contrebande…). Le blanchiment le transforme en argent propre." % _usd(dirty_cash())
 	var need: int = empire.xp_need()
 	ui["boss"].text = "Boss niv. %d%s%s" % [empire.level, ("  · %d pt(s) !" % empire.points) if empire.points > 0 else "", (("  · en prison encore %s" if empire.boss_in_prison() else "  · au lit encore %s") % empire.boss_rest_text()) if empire.boss_wounded() else ""]
 	ui["xp"].max_value = need
@@ -11168,6 +11443,8 @@ func _update_ui(delta: float) -> void:
 	if _obj_t <= 0.0:
 		_obj_t = 1.0
 		_check_objectives()
+	if not banner_queue.is_empty() and banner_t < 3.0:
+		_banner_now(String(banner_queue.pop_front()))
 	if banner_t > 0.0:
 		banner_t -= delta
 		ui["banner"].modulate.a = clampf(banner_t, 0.0, 1.0)
@@ -11209,10 +11486,49 @@ func _toggle_panel_details() -> void:
 func show_banner(t: String) -> void:
 	if empire != null:
 		empire.show_msg(t)
+	banner_hist.push_front([date_text(), int(hour()), int(fmod(game_min, 60.0)), t])
+	if banner_hist.size() > 20:
+		banner_hist.resize(20)
+	if ui.has("banner_hist_box") and ui["banner_hist_panel"].visible:
+		_fill_banner_hist()
 	if not ui.has("banner"):
 		return
+	# déjà un message à l'écran : celui-ci attend son tour (sans doublon), il ne l'écrase plus
+	if banner_t > 0.0:
+		if String(ui["banner"].text) == t or banner_queue.has(t):
+			return
+		banner_queue.append(t)
+		if banner_queue.size() > 6:
+			banner_queue.pop_front()
+		return
+	_banner_now(t)
+
+
+func _banner_now(t: String) -> void:
 	ui["banner"].text = t
 	banner_t = 6.0
+	ui["banner"].modulate.a = 1.0
+
+
+func _toggle_banner_hist() -> void:
+	var p: Control = ui["banner_hist_panel"]
+	p.visible = not p.visible
+	if p.visible:
+		_fill_banner_hist()
+
+
+func _fill_banner_hist() -> void:
+	var v: VBoxContainer = ui["banner_hist_box"]
+	for c in v.get_children():
+		c.queue_free()
+	if banner_hist.is_empty():
+		v.add_child(_lbl("Aucun message pour l'instant.", 13, MUTED))
+	for e in banner_hist:
+		v.add_child(_lbl("%s · %02d:%02d" % [e[0], int(e[1]), int(e[2])], 12, GOLD))
+		var l := _lbl(String(e[3]), 13, CREAM)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.custom_minimum_size = Vector2(420, 0)
+		v.add_child(l)
 
 
 func _float_text(pos: Vector3, t: String, col: Color) -> void:
@@ -11233,6 +11549,17 @@ func _float_text(pos: Vector3, t: String, col: Color) -> void:
 	tw.tween_property(l, "position", pos + Vector3(0, 1.5, 0), 1.4)
 	tw.parallel().tween_property(l, "modulate:a", 0.0, 1.4)
 	tw.tween_callback(l.queue_free)
+
+
+func _usd_short(v: float) -> String:
+	# barre du haut : 12,5 k$ ou 1,25 M$ au-delà de 10 000 $ (le détail exact est au survol)
+	var a := absf(v)
+	var sg := "-" if v < 0.0 else ""
+	if a >= 1000000.0:
+		return sg + ("%.2f M$" % (a / 1000000.0)).replace(".", ",")
+	if a >= 10000.0:
+		return sg + ("%.1f k$" % (a / 1000.0)).replace(".", ",")
+	return _usd(v)
 
 
 func _usd(v: float) -> String:

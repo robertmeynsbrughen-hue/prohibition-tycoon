@@ -274,9 +274,13 @@ func hold_meeting() -> void:
 func office(box: VBoxContainer) -> void:
 	if not available():
 		return
-	box.add_child(HSeparator.new())
+	var title := "🏚 L'ancien entrepôt de la 12e rue (vide)"
+	if mode == "qg":
+		title = "🎩 QG de la famille · Bellavista Olive Oil Import Co."
+	elif mode == "arm":
+		title = "🔫 Armurerie · Chicago Rod & Gun"
+	box = main._fold(box, "ancien", title)
 	if mode == "":
-		box.add_child(main._lbl("🏚 L'ancien entrepôt de la 12e rue est vide", 17, GOLD))
 		box.add_child(main._wrap("Toute la production est partie dans la brasserie. Tu peux transformer l'ancien bâtiment, une fois pour toutes, pour %s :" % main._usd(convert_price()), 12, MUTED))
 		var b1: Button = main._btn("🎩 En faire le QG de la famille · %s" % main._usd(convert_price()), func(): convert_to("qg"), 15)
 		b1.disabled = main.money < convert_price()
@@ -288,11 +292,14 @@ func office(box: VBoxContainer) -> void:
 		box.add_child(main._wrap("Façade : Chicago Rod & Gun, articles de chasse et de pêche (un peu d'argent propre). Dans l'arrière-boutique, des armes volées à l'armée ou importées d'Europe, revendues contre de l'argent sale (%s pièce)." % main._usd(gun_price()), 12, MUTED))
 		return
 	if mode == "qg":
-		box.add_child(main._lbl("🎩 QG de la famille · Bellavista Olive Oil Import Co.", 17, GOLD))
 		box.add_child(main._wrap("Huile d'olive importée chaque jour (argent propre). Hommes : loyauté +0,4 par jour (capos +0,8). Lieutenants : loyauté +0,3 et ambition −0,6 par jour. Entretien : %s d'argent sale par mois (prochain dans %d jours). Rapporté depuis l'ouverture : %s." % [main._usd(UPKEEP), maxi(0, upkeep_day - _day()), main._usd(earned)], 12, MUTED))
 		var rs := _meet_targets()
 		var mb: Button = main._btn("🍷 Réunir les familles au QG · %s d'argent sale" % main._usd(meet_cost()), hold_meeting, 15)
 		mb.disabled = _day() < meet_day or main.dirty_cash() < meet_cost() or rs.is_empty()
+		if rs.is_empty():
+			mb.tooltip_text = "Aucune famille connue à inviter pour l'instant."
+		elif _day() < meet_day:
+			mb.tooltip_text = "Prochaine réunion possible dans %d jours." % (meet_day - _day())
 		box.add_child(mb)
 		var why := ""
 		if rs.is_empty():
@@ -303,14 +310,19 @@ func office(box: VBoxContainer) -> void:
 			why = "%d familles invitées : opinion +10 et rancune −25 pour chacune, popularité +3 %%." % rs.size()
 		box.add_child(main._wrap(why + " Réunions tenues : %d." % meetings, 12, MUTED))
 		return
-	box.add_child(main._lbl("🔫 Armurerie · Chicago Rod & Gun", 17, GOLD))
 	box.add_child(main._wrap("Réserve : %d armes. L'arrière-boutique en écoule 1 à 4 par jour à %s pièce (argent sale) ; la boutique de chasse et de pêche rapporte un peu d'argent propre. Vendues : %d · rapporté : %s." % [stock, main._usd(gun_price()), sold, main._usd(earned)], 12, MUTED))
 	var ab: Button = main._btn("🪖 Faire voler %d armes au dépôt de l'armée · %s d'argent sale" % [ARMY_QTY, main._usd(army_cost())], steal_army, 15)
 	ab.disabled = _day() < army_day or main.dirty_cash() < army_cost()
+	if _day() < army_day:
+		ab.tooltip_text = "Prochain coup possible dans %d jours." % (army_day - _day())
 	box.add_child(ab)
 	box.add_child(main._wrap(("Prochain coup possible dans %d jours. " % (army_day - _day()) if _day() < army_day else "") + "Un sergent-fourrier se fait payer pour fermer les yeux. Risque : %d %% de tomber sur la police militaire (lot perdu, chaleur +8)." % int(ARMY_RISK * 100.0), 12, MUTED))
 	var eb: Button = main._btn("🚢 Commander %d armes en Europe · %s d'argent sale" % [EU_QTY, main._usd(eu_cost())], order_europe, 15)
 	eb.disabled = not pending.is_empty() or not eu_open() or main.dirty_cash() < eu_cost()
+	if not pending.is_empty():
+		eb.tooltip_text = "Une cargaison est déjà en mer."
+	elif not eu_open():
+		eb.tooltip_text = "La guerre ferme l'Europe : plus de commandes avant la paix."
 	box.add_child(eb)
 	var et := "Livraison en %d jours par cargo, déclarée comme machines agricoles. Une cargaison sur huit est saisie par la douane." % EU_DAYS
 	if not pending.is_empty():
@@ -430,6 +442,8 @@ func _dress_qg(g: Node3D, zb: float, zm: float, zf: float, ext: bool) -> void:
 	_person(g, Vector3(3.6, 0.1, zm - 0.6), PI * 0.85, Color(0.1, 0.1, 0.12), "gangster", "fedora", "thompson")
 	# ---- l'antichambre et les bureaux de l'huilerie
 	var zc2 := (zm + zf) / 2.0
+	# parquet ciré dans tout le QG
+	P.box(g, Vector3(9.6, 0.02, zf - zb - 0.4), Vector3(0, 0.105, (zb + zf) / 2.0), P.tmat(Color(0.46, 0.27, 0.14), "planche", 1.4, 0.45))
 	# deux canapés et une table basse
 	for sx in [-3.6, -1.6]:
 		P.box(g, Vector3(1.6, 0.45, 0.8), Vector3(sx, 0.33, zc2 - 1.0), leather)
@@ -501,6 +515,7 @@ func _dress_arm(g: Node3D, zb: float, zm: float, zf: float, ext: bool) -> void:
 	P.light(g, Vector3(0, 3.2, zc), 7.0, Color(1.0, 0.85, 0.65), 1.2)
 	# ---- la boutique de chasse et de pêche
 	var zc2 := (zm + zf) / 2.0
+	P.box(g, Vector3(9.6, 0.02, (zf - zm) - 0.4), Vector3(0, 0.105, zc2), P.tmat(Color(0.55, 0.42, 0.26), "planche", 1.2, 0.7))
 	var glass := P.mat(Color(0.7, 0.85, 0.95, 0.3), 0.1)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# le comptoir vitré

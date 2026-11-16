@@ -57,6 +57,9 @@ static func _chrome() -> StandardMaterial3D:
 static func _ell(car: Node3D, size: Vector3, pos: Vector3, m: Material, hemi := false) -> MeshInstance3D:
 	var s := P.sphere(car, 0.5, pos, m, hemi)
 	s.scale = size
+	# peu de facettes : même style que les autres voitures du jeu (pas de « soucoupes » trop lisses)
+	(s.mesh as SphereMesh).radial_segments = 12
+	(s.mesh as SphereMesh).rings = 6 if not hemi else 4
 	return s
 
 
@@ -124,9 +127,10 @@ static func _2cv(car: Node3D, body: Material) -> void:
 static func _4cv(car: Node3D, body: Material) -> void:
 	var hub := _chrome()
 	for wx in [1.05, -1.05]:
-		for wz in [-0.6, 0.6]:
+		for wz in [-0.62, 0.62]:
 			_wheel(car, wx, wz, 0.3, hub)
-	_ell(car, Vector3(3.6, 0.95, 1.42), Vector3(0, 0.72, 0), body)
+	P.box(car, Vector3(2.6, 0.3, 1.24), Vector3(0, 0.5, 0), body)
+	_ell(car, Vector3(3.6, 0.85, 1.3), Vector3(0, 0.74, 0), body)
 	_bubble(car, Vector3(2.0, 0.85, 1.3), Vector3(-0.15, 0.95, 0), body)
 	# les « moustaches » chromées à l'avant, phares encastrés
 	for k in 6:
@@ -170,22 +174,25 @@ static func _traction(car: Node3D, body: Material) -> void:
 # ------------------------------------------------------------------ Volkswagen Coccinelle
 
 static func _beetle(car: Node3D, body: Material) -> void:
+	# caisse étroite entre les ailes, capot avant et compartiment moteur arrière bombés, cabine en dôme
 	var hub := _chrome()
 	for wx in [1.2, -1.2]:
-		for wz in [-0.64, 0.64]:
+		for wz in [-0.68, 0.68]:
 			_wheel(car, wx, wz, 0.33, hub)
-	_ell(car, Vector3(3.9, 0.85, 1.36), Vector3(0, 0.72, 0), body)
-	_bubble(car, Vector3(2.3, 1.15, 1.3), Vector3(-0.15, 0.85, 0), body, 0.82)
-	# les quatre ailes bombées, les marchepieds, les phares posés sur les ailes avant
-	for wz in [-0.64, 0.64]:
-		_ell(car, Vector3(1.1, 0.62, 0.42), Vector3(1.2, 0.6, wz), body)
-		_ell(car, Vector3(1.15, 0.65, 0.44), Vector3(-1.2, 0.62, wz), body)
-		P.box(car, Vector3(1.3, 0.04, 0.2), Vector3(0.0, 0.38, wz * 1.12), _black())
-	for z in [-0.6, 0.6]:
-		_lamp(car, Vector3(1.6, 0.86, z), 0.11)
-		_tail(car, Vector3(-1.75, 0.82, z))
-	P.box(car, Vector3(0.05, 0.05, 1.5), Vector3(1.95, 0.5, 0), _chrome())
-	P.box(car, Vector3(0.05, 0.05, 1.5), Vector3(-1.95, 0.5, 0), _chrome())
+	P.box(car, Vector3(2.9, 0.32, 1.08), Vector3(0, 0.55, 0), body)
+	_ell(car, Vector3(1.7, 0.8, 1.08), Vector3(1.1, 0.62, 0), body)          # le capot avant qui plonge
+	_ell(car, Vector3(1.8, 0.92, 1.12), Vector3(-1.05, 0.66, 0), body)       # l'arrière arrondi (le moteur)
+	_bubble(car, Vector3(2.0, 1.36, 1.16), Vector3(-0.1, 0.86, 0), body, 0.86)
+	# les quatre ailes, bien détachées de la caisse, au-dessus des roues ; marchepieds entre elles
+	for wz in [-0.68, 0.68]:
+		_ell(car, Vector3(1.15, 0.9, 0.44), Vector3(1.2, 0.42, wz), body, true)
+		_ell(car, Vector3(1.2, 0.95, 0.46), Vector3(-1.2, 0.42, wz), body, true)
+		P.box(car, Vector3(1.3, 0.04, 0.22), Vector3(0.0, 0.4, wz), _black())
+	for z in [-0.66, 0.66]:
+		_lamp(car, Vector3(1.62, 0.8, z), 0.1)
+		_tail(car, Vector3(-1.78, 0.78, z))
+	P.box(car, Vector3(0.05, 0.05, 1.5), Vector3(1.92, 0.45, 0), _chrome())
+	P.box(car, Vector3(0.05, 0.05, 1.5), Vector3(-1.92, 0.45, 0), _chrome())
 
 
 # ------------------------------------------------------------------ MG TD : le petit roadster anglais à calandre droite
@@ -246,9 +253,10 @@ static func _ds(car: Node3D, body: Material) -> void:
 static func _fiat500(car: Node3D, body: Material) -> void:
 	var hub := _chrome()
 	for wx in [0.92, -0.92]:
-		for wz in [-0.55, 0.55]:
+		for wz in [-0.57, 0.57]:
 			_wheel(car, wx, wz, 0.26, hub)
-	_ell(car, Vector3(2.95, 0.85, 1.3), Vector3(0, 0.6, 0), body)
+	P.box(car, Vector3(2.1, 0.26, 1.12), Vector3(0, 0.42, 0), body)
+	_ell(car, Vector3(2.9, 0.78, 1.2), Vector3(0, 0.62, 0), body)
 	_bubble(car, Vector3(1.65, 0.95, 1.2), Vector3(-0.15, 0.78, 0), body, 0.82)
 	P.box(car, Vector3(0.8, 0.03, 0.6), Vector3(-0.15, 1.28, 0), P.mat(Color(0.1, 0.1, 0.1), 0.9))   # le toit ouvrant en toile
 	for k in 2:

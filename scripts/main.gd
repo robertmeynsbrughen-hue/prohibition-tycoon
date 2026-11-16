@@ -128,6 +128,8 @@ var taxis: Array = []                # taxis qui déposent un client devant Joe'
 var route_cars: Array = []           # voitures qui tournent (Lakeside Ave ↔ State Street) : {node, wp, i}
 var route_acc := 0.0
 var garbage_day := -1                # le camion-poubelle passe une fois par jour, vers 6 h
+var plow_day := -1                   # le chasse-neige passe une fois par jour quand il neige
+var plow_hour := 7.0
 var tow_next_ms := -1                # la dépanneuse : environ une fois par heure réelle
 var flane_acc := 0.0
 var taxi_acc := 0.0
@@ -5537,6 +5539,10 @@ func _special_traffic(gdt: float) -> void:
 	if h >= 6.0 and h < 6.5 and garbage_day != int(day):
 		garbage_day = int(day)
 		_spawn_garbage_truck()
+		plow_hour = randf_range(5.0, 11.0)        # l'heure du chasse-neige de la journée
+	if weather == "neige" and plow_day != int(day) and h >= plow_hour and h < 22.0:
+		plow_day = int(day)
+		_spawn_snowplow()
 	var now := Time.get_ticks_msec()
 	if tow_next_ms < 0:
 		tow_next_ms = now + randi_range(10, 25) * 60000
@@ -5592,6 +5598,72 @@ func _spawn_garbage_truck() -> void:
 		bm.position = Vector3(-3.4, 0.35, sz * 0.7)
 		bm.rotation.y = -PI / 2.0
 	_add_route_car(t, wp, {"speed": 3.0, "stop_every": 10.0, "len": TRUCK_LEN})
+
+
+func _spawn_snowplow() -> void:
+	# le chasse-neige de la ville : lame orange en biais, gyrophare ambre, gerbe de neige sur le côté, sablage derrière
+	var east := randf() < 0.5
+	var wp := [Vector3(WEST_END, 0, 7.0), Vector3(58.0, 0, 7.0)] if east else [Vector3(56.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)]
+	var t: Node3D = P.truck(level0, wp[0], 0.0, false, Color(0.85, 0.42, 0.08))
+	_add_route_car(t, wp, {"speed": 4.0, "siren": true, "len": TRUCK_LEN})   # d'abord, pour que les phares restent sur le camion et pas sur la lame
+	var kit := Node3D.new()
+	t.add_child(kit)
+	var orange := P.metal(Color(0.95, 0.55, 0.1), 0.5)
+	var black := P.mat(Color(0.06, 0.06, 0.06), 0.6)
+	# la lame, inclinée pour rejeter la neige vers le trottoir (à droite du sens de marche)
+	var blade := P.box(kit, Vector3(0.18, 0.85, 2.9), Vector3(3.05, 0.48, 0.15), orange)
+	blade.rotation.y = -0.35
+	for k in 5:
+		var stripe := P.box(blade, Vector3(0.02, 0.84, 0.18), Vector3(0.1, 0, -1.2 + k * 0.6), black)
+		stripe.rotation.x = 0.6
+	P.box(kit, Vector3(0.6, 0.12, 0.6), Vector3(2.6, 0.55, 0), black)          # le bras de poussée
+	# la sableuse à l'arrière, et sa trémie
+	P.box(kit, Vector3(1.6, 1.0, 1.6), Vector3(-1.5, 1.45, 0), P.metal(Color(0.35, 0.36, 0.38), 0.6))
+	P.box(kit, Vector3(1.8, 0.12, 1.8), Vector3(-1.5, 2.0, 0), P.mat(Color(0.55, 0.48, 0.38), 0.95))
+	var l := P.label(kit, "CITY OF CHICAGO\nSTREETS DEPT.", Vector3(0.8, 1.55, 0.76), 24, Color(0.1, 0.08, 0.05))
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.pixel_size = 0.005
+	# le gyrophare ambre sur la cabine
+	var beacon := P.box(kit, Vector3(0.24, 0.18, 0.24), Vector3(0.75, 2.12, 0), P.emissive(Color(1.0, 0.6, 0.1), 0.3))
+	t.set_meta("siren", beacon)
+	t.set_meta("siren_light", P.light(kit, Vector3(0.75, 2.5, 0), 7.0, Color(1.0, 0.6, 0.15), 0.0))
+	# la gerbe de neige qui jaillit au bout de la lame, et le sable qui tombe derrière
+	var spray := CPUParticles3D.new()
+	spray.position = Vector3(3.2, 0.5, 1.6)
+	spray.amount = 60
+	spray.lifetime = 0.9
+	spray.direction = Vector3(0.3, 0.9, 1.0)
+	spray.spread = 25.0
+	spray.initial_velocity_min = 2.5
+	spray.initial_velocity_max = 4.0
+	spray.gravity = Vector3(0, -7.0, 0)
+	spray.scale_amount_min = 0.6
+	spray.scale_amount_max = 1.4
+	var sm := SphereMesh.new()
+	sm.radius = 0.07
+	sm.height = 0.14
+	sm.radial_segments = 6
+	sm.rings = 3
+	spray.mesh = sm
+	spray.material_override = P.mat(Color(0.95, 0.96, 1.0), 0.8)
+	kit.add_child(spray)
+	var sand := CPUParticles3D.new()
+	sand.position = Vector3(-2.4, 0.9, 0)
+	sand.amount = 30
+	sand.lifetime = 0.5
+	sand.direction = Vector3(-0.3, -1.0, 0)
+	sand.spread = 40.0
+	sand.initial_velocity_min = 0.5
+	sand.initial_velocity_max = 1.2
+	var sm2 := SphereMesh.new()
+	sm2.radius = 0.03
+	sm2.height = 0.06
+	sm2.radial_segments = 4
+	sm2.rings = 2
+	sand.mesh = sm2
+	sand.material_override = P.mat(Color(0.5, 0.42, 0.32), 0.9)
+	kit.add_child(sand)
+	show_banner("❄ Le chasse-neige de la ville passe sur State Street.")
 
 
 func _spawn_tow_truck() -> void:

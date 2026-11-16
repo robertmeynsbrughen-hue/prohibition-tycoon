@@ -3240,6 +3240,7 @@ func send_heist(n: int) -> void:
 	var r: String = offer["rival"]
 	var rc: Color = E.RIVALS[r]["col"]
 	var truck := P.truck(main.level0, Vector3(-112.0, 0, 7.0), 0.0, true, rc.darkened(0.5))
+	main.car_lights(truck, 5.0)
 	var with_boss := offer_boss and not boss_unavailable() and main.cadillac != null
 	var car: Node3D = main.cadillac if with_boss else _rival_car(Vector3(-78, 0, 4.6), 0.0)
 	scene = {"type": "heist", "phase": "arrive", "t": 0.0, "acc": 0.0, "offer": offer.duplicate(), "win": win, "team": team, "our_dead": our_dead,

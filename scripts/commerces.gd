@@ -384,6 +384,7 @@ func _send_truck(id: String, cargo: Dictionary) -> void:
 	var from_east := x0 > stop
 	var start := Vector3(x0, 0, float(main.TRUCK_Z))
 	var truck: Node3D = P.truck(main.level0, start, PI if from_east else 0.0, true, Color(lk["col"]).lightened(0.1))
+	main.car_lights(truck, 5.0)
 	_truck_logo(truck, String(lk["enseigne"]), cargo, lk.get("neon", Color(2.2, 1.6, 0.5)))
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": loc, "stop": stop, "end": -112.0 if from_east else 58.0, "factory": id}
 	main.trucks.append(td)

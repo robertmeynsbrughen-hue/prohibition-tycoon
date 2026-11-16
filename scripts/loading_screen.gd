@@ -1,8 +1,11 @@
 extends Control
 
-const BACKDROP := preload("res://assets/ui/loading-state-street.webp")
-const TITLE_FONT := preload("res://assets/fonts/Limelight-Regular.ttf")
-const DETAIL_FONT := preload("res://assets/fonts/PoiretOne-Regular.ttf")
+# chargés à l'exécution (et non par preload) : le script compile même si Godot n'a pas encore importé
+# l'image ou les polices, et on retombe sur le fichier brut ou la police par défaut au besoin
+const BACKDROP_PATH := "res://assets/ui/loading-state-street.webp"
+var BACKDROP: Texture2D = _texture(BACKDROP_PATH)
+var TITLE_FONT: Font = _font("res://assets/fonts/Limelight-Regular.ttf")
+var DETAIL_FONT: Font = _font("res://assets/fonts/PoiretOne-Regular.ttf")
 const GOLD := Color("e2bf80")
 const CREAM := Color("f3e6ce")
 const BRASS := Color("8d6842")
@@ -44,6 +47,28 @@ var _message := "Chargement…"
 var _background_material := ShaderMaterial.new()
 
 
+static func _texture(path: String) -> Texture2D:
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Texture2D:
+			return res
+	var img := Image.load_from_file(path)
+	if img != null and not img.is_empty():
+		return ImageTexture.create_from_image(img)
+	return null
+
+
+static func _font(path: String) -> Font:
+	if ResourceLoader.exists(path):
+		var res = load(path)
+		if res is Font:
+			return res
+	var ff := FontFile.new()
+	if ff.load_dynamic_font(path) == OK:
+		return ff
+	return ThemeDB.fallback_font
+
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP if show_progress else Control.MOUSE_FILTER_IGNORE
@@ -54,9 +79,12 @@ func _ready() -> void:
 	var shader := Shader.new()
 	shader.code = BACKDROP_SHADER
 	_background_material.shader = shader
-	_background_material.set_shader_parameter("artwork", BACKDROP)
-	_background_material.set_shader_parameter("artwork_aspect", float(BACKDROP.get_width()) / BACKDROP.get_height())
-	background.material = _background_material
+	if BACKDROP != null:
+		_background_material.set_shader_parameter("artwork", BACKDROP)
+		_background_material.set_shader_parameter("artwork_aspect", float(BACKDROP.get_width()) / maxf(1.0, float(BACKDROP.get_height())))
+		background.material = _background_material
+	else:
+		background.color = Color(0.05, 0.04, 0.035)
 	add_child(background)
 	resized.connect(_update_layout)
 	_update_layout()

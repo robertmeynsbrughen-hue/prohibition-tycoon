@@ -871,7 +871,8 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 				var m := sack
 				if id == "verrerie" or id == "tonnellerie":
 					m = P.tmat(Color(0.5, 0.36, 0.22), "planche", 1.0)
-				P.box(n, Vector3(0.55, 0.35, 0.4), Vector3(x + w * 0.1 + (i % 2) * 0.6, 0.38 + 0.36 * int(i / 2), fz + 0.6), m)
+				# posés sur le quai de chargement (state_street_art.gd), à côté de la porte
+				P.box(n, Vector3(0.55, 0.35, 0.4), Vector3(x - w * 0.12 - 0.75 + (i % 2) * 0.6, 1.02 + 0.36 * int(i / 2), fz + 0.85), m)
 		"blanchisserie":
 			# cordes à linge et paniers
 			P.box(n, Vector3(0.7, 0.45, 0.5), Vector3(x + w * 0.1, 0.4, fz + 0.6), P.tmat(Color(0.6, 0.5, 0.32), "planche", 1.0))

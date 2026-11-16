@@ -37,6 +37,17 @@ static func _window(parent: Node3D, p: Vector3, width: float, height: float, gla
 	_band(parent, p + Vector3(0, height * 0.17, 0.115), Vector3(width, 0.068, 0.075), frame)
 
 
+## fenêtre d'atelier en acier : une grille de petits carreaux
+static func _sash(parent: Node3D, p: Vector3, width: float, height: float, glass: Material, frame: Material, cols: int, rows: int) -> void:
+	_band(parent, p, Vector3(width + 0.14, height + 0.14, 0.1), frame)
+	_band(parent, p + Vector3(0, 0, 0.06), Vector3(width, height, 0.04), glass)
+	for i in range(1, cols):
+		_band(parent, p + Vector3(width * (float(i) / cols - 0.5), 0, 0.09), Vector3(0.035, height, 0.04), frame)
+	for j in range(1, rows):
+		_band(parent, p + Vector3(0, height * (float(j) / rows - 0.5), 0.09), Vector3(width, 0.035, 0.04), frame)
+	_band(parent, p + Vector3(0, -height / 2.0 - 0.1, 0.12), Vector3(width + 0.2, 0.08, 0.2), P.mat(STONE))
+
+
 static func _pipe(parent: Node3D, a: Vector3, b: Vector3, radius: float, material: Material) -> void:
 	var axis := b - a
 	var piece := P.cyl(parent, radius, axis.length(), (a + b) / 2.0, material)
@@ -179,22 +190,62 @@ static func factory(parent: Node3D, id: String, width: float, height: float, dep
 	var iron := P.metal(BLACK, 0.55)
 	var metal := P.metal(Color(0.42, 0.40, 0.35), 0.55)
 	var wood := P.tmat(Color(0.40, 0.23, 0.12), "planche")
-	var glass := lit if active else dark
+	# verre d'atelier : petits carreaux d'acier, lumière tamisée et jaunâtre (pas des vitrines de magasin)
+	var glass: Material = P.emissive(Color(0.86, 0.66, 0.36), 0.45) if active else P.mat(Color(0.16, 0.18, 0.18), 0.25)
 	_industrial_walls(parent, width, height, depth, glass, iron)
-	_plaque(parent, Vector3(0, height - 0.67, 0.14), width - 0.78, 0.95, title, iron)
-	for x in [-width * 0.31, width * 0.31]:
-		_window(parent, Vector3(x, 1.49, 0.11), width * 0.24, 1.9, glass, iron, 3)
-		_band(parent, Vector3(x, 0.48, 0.22), Vector3(width * 0.26, 0.13, 0.28), stone)
-	var bay_height := minf(height - 1.37, 2.82)
-	_window(parent, Vector3(0, bay_height / 2.0, 0.14), width * 0.33, bay_height, glass, iron, 3)
-	for x in [-width * 0.18, width * 0.18]:
-		pier(parent, Vector3(x, 0, 0.18), bay_height + 0.12, 0.22, stone)
+	var concrete := P.mat(Color(0.55, 0.53, 0.5), 0.95)
+	var rubber := P.mat(Color(0.05, 0.05, 0.05), 0.9)
+	# l'enseigne peinte à même la brique, en haut de la façade, un peu passée
+	_band(parent, Vector3(0, height - 0.72, 0.03), Vector3(width - 0.7, 0.9, 0.02), P.mat(Color(0.2, 0.12, 0.09), 0.95))
+	var sign := P.label(parent, title, Vector3(0, height - 0.72, 0.06), 64, Color(0.92, 0.86, 0.72, 0.92))
+	sign.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sign.no_depth_test = false
+	sign.outline_size = 0
+	sign.pixel_size = minf((width - 1.0) / (maxi(1, title.length()) * 40.0), 0.011)
+	# la grande porte de chargement à lattes, sous un linteau d'acier riveté
+	var door_w := width * 0.42
+	var door_h := minf(height - 1.9, 3.0)
+	var dx := -width * 0.12
+	_band(parent, Vector3(dx, door_h + 0.14, 0.12), Vector3(door_w + 0.5, 0.26, 0.2), iron)
+	for k in 4:
+		var rivet := P.cyl(parent, 0.035, 0.05, Vector3(dx - door_w / 2.0 + 0.2 + k * (door_w - 0.4) / 3.0, door_h + 0.14, 0.24), metal)
+		rivet.rotation.x = PI / 2.0
+	var door_col := P.mat(Color(0.32, 0.3, 0.26), 0.7) if active else P.tmat(Color(0.38, 0.28, 0.18), "planche")
+	_band(parent, Vector3(dx, door_h / 2.0, 0.05), Vector3(door_w, door_h, 0.06), door_col)
+	for k in int(door_h / 0.22):
+		_band(parent, Vector3(dx, 0.11 + k * 0.22, 0.09), Vector3(door_w, 0.03, 0.03), iron)     # les lattes du rideau
+	if active:
+		# entrouverte : on voit la lueur de l'atelier sous le rideau
+		_band(parent, Vector3(dx, 0.35, 0.08), Vector3(door_w - 0.1, 0.5, 0.02), P.emissive(Color(1.0, 0.62, 0.25), 0.9))
+	# le quai de chargement en béton, avec ses butoirs
+	_band(parent, Vector3(dx, 0.42, 0.75), Vector3(door_w + 0.9, 0.84, 1.4), concrete)
+	for bx in [-door_w * 0.3, door_w * 0.3]:
+		_band(parent, Vector3(dx + bx, 0.5, 1.48), Vector3(0.3, 0.4, 0.12), rubber)
+	for st in 3:
+		_band(parent, Vector3(dx + door_w / 2.0 + 0.6, 0.14 + st * 0.28, 0.3 + st * 0.0), Vector3(0.5, 0.28, 0.9 - st * 0.25), concrete)
+	# la petite porte du personnel, avec sa lampe à abat-jour émaillé
+	var px := width * 0.33
+	_band(parent, Vector3(px, 1.08, 0.05), Vector3(0.85, 2.15, 0.07), P.mat(Color(0.18, 0.22, 0.2), 0.6))
+	_band(parent, Vector3(px, 2.24, 0.1), Vector3(1.05, 0.12, 0.16), stone)
+	for lx in [dx, px]:
+		var arm := Vector3(lx, 2.75 if lx == px else door_h + 0.75, 0.0)
+		_pipe(parent, arm, arm + Vector3(0, 0, 0.55), 0.03, iron)
+		P.cyl(parent, 0.22, 0.14, arm + Vector3(0, -0.08, 0.6), P.mat(Color(0.12, 0.25, 0.2), 0.5), 0.06)
+		P.sphere(parent, 0.07, arm + Vector3(0, -0.16, 0.6), P.emissive(Color(1.0, 0.85, 0.55), 2.0 if active else 0.0))
+		if active:
+			P.light(parent, arm + Vector3(0, -0.3, 0.8), 4.0, Color(1.0, 0.8, 0.5), 0.6)
+	# fenêtres d'usine : hautes, à petits carreaux (allège haute, on ne voit pas dedans de la rue)
+	_sash(parent, Vector3(px, 3.0 if height > 4.6 else 2.75, 0.1), 1.1, 0.7, glass, iron, 4, 2)
 	if height > 5.0:
-		for x in [-width * 0.26, width * 0.26]:
-			_window(parent, Vector3(x, 3.79, 0.14), width * 0.40, 1.12, glass, iron, 4)
-		_band(parent, Vector3(0, 3.14, 0.19), Vector3(width - 0.43, 0.17, 0.26), stone)
+		for wx in [-width * 0.3, 0.0, width * 0.3]:
+			_sash(parent, Vector3(wx, height - 2.0, 0.1), width * 0.24, 1.0, glass, iron, 4, 3)
+	# la descente d'eau pluviale, en fonte
+	P.cyl(parent, 0.06, height, Vector3(width / 2.0 - 0.45, height / 2.0, 0.12), iron)
 	if not active:
-		_plaque(parent, Vector3(0, 1.54, 0.39), 1.4, 0.46, "À VENDRE", wood)
+		_plaque(parent, Vector3(dx, 1.6, 0.2), 1.4, 0.46, "À VENDRE", wood)
+		for i in 2:
+			var pl := P.box(parent, Vector3(door_w * 0.9, 0.16, 0.04), Vector3(dx, 0.8 + i * 0.9, 0.13), wood)
+			pl.rotation.z = 0.12 if i == 0 else -0.1
 	var roof := height + 0.34
 	match id:
 		"raffinerie":

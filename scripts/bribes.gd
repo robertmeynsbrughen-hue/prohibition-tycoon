@@ -78,6 +78,8 @@ func customs(where: String, value: float, pass_cb: Callable, lose_cb: Callable) 
 # ------------------------------------------------------------------ les événements de quartier
 
 func on_day() -> String:
+	if _day() < fbi_soft_until:
+		emp.evidence = maxf(0.0, float(emp.evidence) - 0.5)
 	if _day() < ev_cd or main.in_title or main.ui["dialog"].visible:
 		return ""
 	if randf() > 0.07:
@@ -185,8 +187,104 @@ func _tow_no() -> void:
 	main.show_banner("Le Parrain va chercher sa voiture à la fourrière comme tout le monde : %s d'amende, et tout le quartier en rit." % main._usd(fine))
 
 
+# ------------------------------------------------------------------ les cadeaux : faire pression sans enveloppe
+
+const GIFTS := {
+	"maire": {"titre": "Une Cadillac neuve pour la fille du maire", "cible": "le maire", "prix": 4500.0, "risque": 0.12, "cd": 90,
+		"info": "Une Cadillac décapotable, ruban rouge sur le capot, livrée le jour de ses vingt ans. Le maire ne peut plus rien te refuser : il passe « tenu » (marchés publics, pression ×0,8). Un réformateur a 40 % de chances de la renvoyer… avec les journalistes."},
+	"fbi": {"titre": "Une croisière à La Havane pour le directeur adjoint du FBI", "cible": "Harold Pryce", "prix": 6000.0, "risque": 0.15, "cd": 120,
+		"info": "Deux semaines au Nacional avec madame, tout compris. Au retour, des pièces s'égarent : dossier fédéral −15 tout de suite, puis −0,5 par jour pendant 60 jours."},
+	"commissaire": {"titre": "Un manteau de vison pour la femme du commissaire", "cible": "le commissaire Doherty", "prix": 2500.0, "risque": 0.08, "cd": 60,
+		"info": "Un vison de chez Marshall Field's, pour Noël ou pour rien. Pression policière −20, et deux semaines de protection du commissariat offertes."},
+	"juge": {"titre": "Une bourse à Harvard pour le fils du juge", "cible": "le juge Bellamy", "prix": 3500.0, "risque": 0.08, "cd": 120,
+		"info": "Le garçon sera avocat, et son père s'en souviendra : +20 % de chances au prochain procès."},
+	"redacteur": {"titre": "Un voyage à Paris pour le rédacteur en chef du Tribune", "cible": "le Tribune", "prix": 3000.0, "risque": 0.1, "cd": 90,
+		"info": "Le Ritz, le Lido, et un portrait flatteur de « l'homme d'affaires de State Street » en une à son retour : réputation +6 %."},
+}
+
+var gift_cd := {}                    # cadeau -> jour où il redevient possible
+var fbi_soft_until := 0              # le directeur adjoint fait disparaître des pièces du dossier
+
+
+func gift_price(id: String) -> float:
+	return snappedf(float(GIFTS[id]["prix"]) * era(), 50.0)
+
+
+func gift_ok(id: String) -> String:
+	# renvoie la raison pour laquelle le cadeau n'est pas possible ("" = possible)
+	if _day() < int(gift_cd.get(id, 0)):
+		return "Trop tôt : encore %d jours avant un nouveau cadeau." % (int(gift_cd[id]) - _day())
+	if id == "maire" and (main.civ == null or String(main.civ.mayor) == ""):
+		return "Pas de maire en place."
+	if id == "maire" and String(main.civ.relation) in ["tenu"]:
+		return "Le maire te doit déjà tout."
+	if main.dirty_cash() < gift_price(id):
+		return "Il manque %s d'argent sale." % main._usd(gift_price(id) - main.dirty_cash())
+	return ""
+
+
+func give(id: String) -> void:
+	if gift_ok(id) != "":
+		return
+	var cost := gift_price(id)
+	main.pay_dirty(cost)
+	main.book("corruption", -cost)
+	gift_cd[id] = _day() + int(GIFTS[id]["cd"])
+	var risk := float(GIFTS[id]["risque"])
+	if id == "maire" and String(main.civ.mayor_type) == "reforme":
+		risk = 0.4
+	if randf() < risk:
+		failed += 1
+		main.heat = minf(100.0, float(main.heat) + 10.0)
+		emp.evidence = minf(100.0, float(emp.evidence) + 8.0)
+		main.headline("UN CADEAU EMBARRASSANT", "%s a renvoyé un cadeau somptueux à son expéditeur… et prévenu la presse. Les fédéraux voudraient bien savoir qui paie." % String(GIFTS[id]["cible"]).capitalize())
+		main.show_banner("Le cadeau a été refusé et dénoncé : pression +10, dossier fédéral +8.")
+		emp.refresh()
+		return
+	paid += 1
+	match id:
+		"maire":
+			main.civ.relation = "tenu"
+			main.civ.marches = maxf(float(main.civ.marches), 40.0)
+			main.show_banner("La fille de %s fait le tour du Loop dans sa Cadillac neuve. Son père a compris : il te doit tout." % String(main.civ.mayor))
+			main.headline("LA FILLE DU MAIRE ROULE EN CADILLAC", "On l'a vue descendre Michigan Avenue au volant d'une décapotable flambant neuve. « Un cadeau d'un ami de la famille », dit-on à l'hôtel de ville.")
+		"fbi":
+			emp.evidence = maxf(0.0, float(emp.evidence) - 15.0)
+			fbi_soft_until = _day() + 60
+			main.show_banner("Harold Pryce rentre de La Havane bronzé et reconnaissant : des pièces de ton dossier s'égarent déjà (−15).")
+		"commissaire":
+			main.heat = maxf(0.0, float(main.heat) - 20.0)
+			main.police_prot_until = maxi(int(main.police_prot_until), _day() + 14)
+			main.show_banner("Madame Doherty porte son vison à la messe. La pression retombe (−20) et le commissariat veille sur Joe's deux semaines.")
+		"juge":
+			if main.dyn != null:
+				main.dyn.jury_bonus = minf(0.5, float(main.dyn.jury_bonus) + 0.2)
+			main.show_banner("Le fils du juge Bellamy entre à Harvard. Le juge te serre la main un peu plus longtemps : +20 % au prochain procès.")
+		"redacteur":
+			main.reputation = minf(1.5, float(main.reputation) + 0.06)
+			main.headline("UN HOMME D'AFFAIRES QUI FAIT VIVRE STATE STREET", "Portrait d'un patron discret qui emploie le quartier, paie les funérailles des voisins et ouvre une soupe populaire chaque hiver.")
+	emp.refresh()
+
+
+func tab_gifts(c: VBoxContainer) -> void:
+	c.add_child(HSeparator.new())
+	c.add_child(main._lbl("🎁 Les cadeaux", 20, Color(0.91, 0.78, 0.45)))
+	c.add_child(main._wrap("Pas d'enveloppe, pas de reçu : un cadeau somptueux à un proche fait plus de pression qu'un pot-de-vin. Payé en argent sale ; un cadeau refusé finit dans la presse (pression +10, dossier fédéral +8).", 12, Color(0.66, 0.6, 0.48)))
+	for id in GIFTS:
+		var gid: String = id
+		var why := gift_ok(gid)
+		var b: Button = main._btn("%s · %s sale (%d %%)" % [GIFTS[gid]["titre"], main._usd(gift_price(gid)), int((1.0 - (0.4 if gid == "maire" and main.civ != null and String(main.civ.mayor_type) == "reforme" else float(GIFTS[gid]["risque"]))) * 100.0)], func(): give(gid), 14)
+		b.disabled = why != ""
+		if why != "":
+			b.tooltip_text = why
+		c.add_child(b)
+		c.add_child(main._wrap("   " + String(GIFTS[gid]["info"]), 11, Color(0.66, 0.6, 0.48)))
+	if _day() < fbi_soft_until:
+		c.add_child(main._lbl("Harold Pryce fait disparaître des pièces encore %d jours." % (fbi_soft_until - _day()), 13, Color(0.55, 0.9, 0.5)))
+
+
 func save_data() -> Dictionary:
-	return {"ev_cd": ev_cd, "strike": strike_until, "paid": paid, "failed": failed}
+	return {"ev_cd": ev_cd, "strike": strike_until, "paid": paid, "failed": failed, "gift_cd": gift_cd, "fbi_soft": fbi_soft_until}
 
 
 func load_data(d: Dictionary) -> void:
@@ -194,3 +292,6 @@ func load_data(d: Dictionary) -> void:
 	strike_until = int(d.get("strike", 0))
 	paid = int(d.get("paid", 0))
 	failed = int(d.get("failed", 0))
+	var gc = d.get("gift_cd", {})
+	gift_cd = gc if typeof(gc) == TYPE_DICTIONARY else {}
+	fbi_soft_until = int(d.get("fbi_soft", 0))

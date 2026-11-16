@@ -4153,6 +4153,8 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			_tab_market(c)
 		"reseau":
 			pol.tab_network(c)
+			if main.bribes != null:
+				main.bribes.tab_gifts(c)
 		"contrebande":
 			pol.tab_smuggle(c)
 		"lieutenants":

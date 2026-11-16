@@ -6,6 +6,7 @@ extends Node
 const E := preload("res://scripts/empire_data.gd")
 const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
+const NAT := preload("res://scripts/nature.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
 const MUTED := Color(0.66, 0.6, 0.48)
@@ -455,11 +456,7 @@ func _west_garden(stone: Material, stone_d: Material, marble: Material, hedge: M
 	# la piscine : margelle de marbre, eau turquoise, plongeoir, transats et parasols, cabine de bain
 	var pool := Vector3(-21.0, 0, -4.0)
 	P.box(node, Vector3(6.6, 0.25, 11.0), pool + Vector3(0, 0.12, 0), marble)
-	var water := P.mat(Color(0.2, 0.6, 0.72, 0.9), 0.05)
-	water.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water.emission_enabled = true
-	water.emission = Color(0.1, 0.5, 0.6)
-	water.emission_energy_multiplier = 0.4
+	var water := NAT.water(Color(0.12, 0.5, 0.62), Color(0.45, 0.82, 0.88), "pool")
 	P.box(node, Vector3(5.6, 0.06, 10.0), pool + Vector3(0, 0.24, 0), water)
 	P.box(node, Vector3(0.5, 0.1, 1.8), pool + Vector3(0, 0.75, -5.2), P.mat(Color(0.95, 0.95, 0.92), 0.5))
 	P.box(node, Vector3(0.5, 0.75, 0.3), pool + Vector3(0, 0.37, -5.9), stone_d)

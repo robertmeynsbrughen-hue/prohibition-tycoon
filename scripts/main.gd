@@ -48,6 +48,7 @@ const SUCC := preload("res://scripts/succes.gd")
 const COMM := preload("res://scripts/commissariat.gd")
 const PORT := preload("res://scripts/port.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
+const NAT := preload("res://scripts/nature.gd")
 const EUR := preload("res://scripts/europe.gd")
 const APG := preload("res://scripts/apres_guerre.gd")
 const PRES := preload("res://scripts/presidence.gd")
@@ -556,6 +557,7 @@ func _ready() -> void:
 	_refresh_menu()
 	await _load_step(1.0, "Bienvenue à Chicago.")
 	booting = false
+	NAT.set_season(season())
 	_hide_loading()
 	for i in 10:
 		_spawn_passerby(true)
@@ -1176,14 +1178,13 @@ func _build_park() -> void:
 	var g := Node3D.new()
 	g.name = "LakesidePark"
 	level0.add_child(g)
-	var lawn := P.mat(Color(0.22, 0.4, 0.17), 0.95)
-	var lawn2 := P.mat(Color(0.26, 0.45, 0.2), 0.95)
-	var gravel := P.mat(Color(0.66, 0.6, 0.5), 0.95)
+	var lawn := NAT.grass(Color(0.22, 0.4, 0.17))
+	var lawn2 := NAT.grass(Color(0.26, 0.45, 0.2))
+	var gravel := NAT.gravel(Color(0.66, 0.6, 0.5))
 	var hedge := P.mat(Color(0.13, 0.31, 0.14), 0.95)
 	var stone := P.mat(Color(0.7, 0.66, 0.58), 0.85)
 	var sand := P.mat(Color(0.6, 0.55, 0.42), 0.95)
-	var water := P.mat(Color(0.16, 0.34, 0.42), 0.06)
-	water.metallic = 0.35
+	var water := NAT.water()
 	var wood := P.mat(Color(0.45, 0.3, 0.18), 0.8)
 	var wood_d := P.mat(Color(0.3, 0.19, 0.11), 0.8)
 	var iron := P.mat(Color(0.06, 0.06, 0.07), 0.5)
@@ -1318,9 +1319,10 @@ func _build_park() -> void:
 			P.box(bn, Vector3(0.06, 0.45, 0.45), Vector3(lx3, 0.22, 0), iron)
 	# les arbres : chênes, ormes, saules pleureurs au bord de l'eau, quelques sapins
 	var bark := P.mat(Color(0.3, 0.22, 0.15), 0.95)
-	var leaves := [P.mat(Color(0.16, 0.36, 0.14), 0.95), P.mat(Color(0.2, 0.42, 0.16), 0.95), P.mat(Color(0.25, 0.4, 0.13), 0.95)]
-	var willow := P.mat(Color(0.38, 0.52, 0.2), 0.95)
-	var fir := P.mat(Color(0.1, 0.26, 0.15), 0.95)
+	# feuillage low-poly à facettes, qui ondule au vent et roussit en automne (nature.gd)
+	var leaves := [Color(0.16, 0.36, 0.14), Color(0.2, 0.42, 0.16), Color(0.25, 0.4, 0.13), Color(0.14, 0.32, 0.12)]
+	var willow := Color(0.38, 0.52, 0.2)
+	var fir := Color(0.1, 0.26, 0.15)
 	var trees := [[-105.0, 14.5, 0], [-104.5, 22.0, 0], [-106.0, 34.0, 3], [-97.0, 34.5, 0], [-91.5, 14.6, 0], [-81.0, 16.0, 0], [-77.0, 14.5, 3],
 		[-60.0, 14.3, 0], [-54.5, 16.6, 0], [-54.0, 23.0, 3], [-55.0, 21.8, 0], [-71.5, 26.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
 		[-74.5, 25.5, 1], [-92.5, 24.8, 1], [-95.5, 33.0, 1], [-73.0, 33.8, 1], [-107.0, 27.0, 3], [-86.0, 15.0, 0], [-63.0, 20.0 + 15.0, 0]]
@@ -1330,19 +1332,23 @@ func _build_park() -> void:
 		var s2 := 0.85 + fmod(absf(tp.x * 7.3 + tp.z * 3.1), 0.4)
 		if kind == 3:
 			P.cyl(g, 0.18, 1.0, tp + Vector3(0, 0.5, 0), bark)
-			for f in 3:
-				P.cyl(g, (1.6 - f * 0.45) * s2, 1.6 * s2, tp + Vector3(0, (1.3 + f * 1.0) * s2, 0), fir, 0.05)
+			for f in 4:
+				NAT.cone(g, (1.7 - f * 0.38) * s2, 1.4 * s2, tp + Vector3(0, (1.2 + f * 0.85) * s2, 0), fir.lightened(f * 0.04))
 		elif kind == 1:
 			P.cyl(g, 0.22, 2.6 * s2, tp + Vector3(0, 1.3 * s2, 0), bark, 0.16)
-			var crown := P.sphere(g, 2.0 * s2, tp + Vector3(0, 2.8 * s2, 0), willow)
+			var crown := NAT.leaf(g, 2.0 * s2, tp + Vector3(0, 2.8 * s2, 0), willow)
 			crown.scale = Vector3(1.0, 0.8, 1.0)
-			P.cyl(g, 2.1 * s2, 2.0 * s2, tp + Vector3(0, 1.6 * s2, 0), willow, 1.4 * s2)
+			var skirt := P.cyl(g, 2.1 * s2, 2.0 * s2, tp + Vector3(0, 1.6 * s2, 0), null, 1.4 * s2)
+			(skirt.mesh as CylinderMesh).radial_segments = 9
+			skirt.material_override = NAT.foliage(false)
+			skirt.set_instance_shader_parameter("tint", willow.darkened(0.08))
 		else:
 			P.cyl(g, 0.25, 2.4 * s2, tp + Vector3(0, 1.2 * s2, 0), bark, 0.18)
-			var lm: Material = leaves[int(absf(tp.x + tp.z)) % 3]
-			P.sphere(g, 1.7 * s2, tp + Vector3(0, 3.3 * s2, 0), lm)
-			P.sphere(g, 1.2 * s2, tp + Vector3(0.9 * s2, 2.8 * s2, 0.4 * s2), lm)
-			P.sphere(g, 1.1 * s2, tp + Vector3(-0.7 * s2, 3.0 * s2, -0.6 * s2), lm)
+			var lc: Color = leaves[int(absf(tp.x + tp.z)) % leaves.size()]
+			NAT.leaf(g, 1.7 * s2, tp + Vector3(0, 3.3 * s2, 0), lc)
+			NAT.leaf(g, 1.2 * s2, tp + Vector3(0.9 * s2, 2.8 * s2, 0.4 * s2), lc.lightened(0.06))
+			NAT.leaf(g, 1.1 * s2, tp + Vector3(-0.7 * s2, 3.0 * s2, -0.6 * s2), lc.darkened(0.06))
+			NAT.leaf(g, 0.9 * s2, tp + Vector3(0.1 * s2, 4.3 * s2, 0.2 * s2), lc.lightened(0.1))
 	# parterres de fleurs autour de l'entrée
 	var flowers := [P.mat(Color(0.85, 0.2, 0.25), 0.8), P.mat(Color(0.95, 0.8, 0.25), 0.8), P.mat(Color(0.9, 0.9, 0.95), 0.8)]
 	for fb in [-70.0, -62.0]:
@@ -1350,6 +1356,27 @@ func _build_park() -> void:
 		for fi in 10:
 			P.sphere(g, 0.14, Vector3(fb - 1.3 + fi * 0.29, 0.2, PARK_Z0 + 1.9 + (fi % 2) * 0.6), flowers[fi % 3])
 	_park_extras(g, gravel, stone, hedge, water, flowers)
+	# des lucioles au-dessus du lac, les nuits d'été
+	fireflies = CPUParticles3D.new()
+	fireflies.position = Vector3(-84.0, 1.3, 29.0)
+	fireflies.amount = 40
+	fireflies.lifetime = 5.0
+	fireflies.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	fireflies.emission_box_extents = Vector3(13.0, 0.8, 7.0)
+	fireflies.gravity = Vector3.ZERO
+	fireflies.direction = Vector3(0, 1, 0)
+	fireflies.spread = 180.0
+	fireflies.initial_velocity_min = 0.1
+	fireflies.initial_velocity_max = 0.35
+	var fm := SphereMesh.new()
+	fm.radius = 0.06
+	fm.height = 0.12
+	fm.radial_segments = 6
+	fm.rings = 3
+	fireflies.mesh = fm
+	fireflies.material_override = P.emissive(Color(0.85, 1.0, 0.4), 4.0)
+	fireflies.emitting = false
+	g.add_child(fireflies)
 	# réverbères le long des allées
 	for lp2 in [Vector3(-67.6, 0, 16.0), Vector3(-100.0, 0, 18.8), Vector3(-90.0, 0, 18.8), Vector3(-78.0, 0, 18.8), Vector3(-58.0, 0, 18.8),
 			Vector3(-62.4, 0, 27.0), Vector3(-99.6, 0, 26.0)]:
@@ -1357,10 +1384,13 @@ func _build_park() -> void:
 
 
 # ------------------------------------------------------------------ au-delà de la villa : la ville continue
+var fireflies: CPUParticles3D
+
+
 func _park_extras(g: Node3D, gravel: Material, stone: Material, hedge: Material, water: Material, flowers: Array) -> void:
 	# le parc embelli : bandes de tonte, bordures d'allées, fontaine au carrefour, massifs fleuris,
 	# roseaux et pierres au bord du lac, arbres en fleurs, poubelles et une statue
-	var stripe := P.mat(Color(0.25, 0.44, 0.19), 0.95)
+	var stripe := NAT.grass(Color(0.25, 0.44, 0.19))
 	for k in 12:
 		if k % 2 == 0:
 			P.box(g, Vector3(PARK_X1 - PARK_X0 - 1.4, 0.062, 1.9), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.0, PARK_Z0 + 1.2 + k * 1.98), stripe)
@@ -1409,12 +1439,13 @@ func _park_extras(g: Node3D, gravel: Material, stone: Material, hedge: Material,
 	var pink := P.mat(Color(0.95, 0.72, 0.8), 0.9)
 	for cp in [Vector3(-97.5, 0, 24.5), Vector3(-58.5, 0, 23.5)]:
 		P.cyl(g, 0.2, 2.0, cp + Vector3(0, 1.0, 0), bark, 0.14)
-		P.sphere(g, 1.5, cp + Vector3(0, 2.9, 0), pink)
-		P.sphere(g, 1.0, cp + Vector3(0.9, 2.5, 0.3), pink)
-		P.sphere(g, 0.9, cp + Vector3(-0.7, 2.6, -0.5), pink)
+		NAT.leaf(g, 1.5, cp + Vector3(0, 2.9, 0), Color(0.95, 0.72, 0.8))
+		NAT.leaf(g, 1.0, cp + Vector3(0.9, 2.5, 0.3), Color(0.98, 0.8, 0.86))
+		NAT.leaf(g, 0.9, cp + Vector3(-0.7, 2.6, -0.5), Color(0.92, 0.66, 0.76))
 	var birch := Vector3(-57.0, 0, 29.5)
 	P.cyl(g, 0.14, 4.0, birch + Vector3(0, 2.0, 0), P.mat(Color(0.92, 0.9, 0.86), 0.8), 0.09)
-	P.sphere(g, 1.2, birch + Vector3(0, 4.2, 0), P.mat(Color(0.5, 0.65, 0.25), 0.9))
+	NAT.leaf(g, 1.2, birch + Vector3(0, 4.2, 0), Color(0.5, 0.65, 0.25))
+	NAT.leaf(g, 0.8, birch + Vector3(0.4, 3.4, 0.2), Color(0.55, 0.68, 0.28))
 	# une statue sur son socle, face à l'entrée
 	var sc := Vector3(-66.0, 0, 26.6)
 	P.box(g, Vector3(1.4, 1.4, 1.4), sc + Vector3(0, 0.7, 0), stone)
@@ -1435,7 +1466,7 @@ func _build_outskirts(cols: Array) -> void:
 	g.name = "Outskirts"
 	level0.add_child(g)
 	var far := -230.0
-	var ground := P.mat(Color(0.25, 0.32, 0.21), 0.95)
+	var ground := NAT.grass(Color(0.25, 0.33, 0.2), false)
 	P.box(g, Vector3(460.0, 0.1, 320.0), Vector3(-80.0, -0.17, 0.0), ground)
 	var road := road_mat
 	var walk := walk_mat
@@ -1460,7 +1491,6 @@ func _build_outskirts(cols: Array) -> void:
 	P.box(g, Vector3(PARK_X1 - PARK_X0, 0.9, 0.7), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.45, PARK_Z1 - 0.35), hedge)
 	# un bois derrière la villa et au bout de la ruelle
 	var bark := P.mat(Color(0.3, 0.22, 0.15), 0.95)
-	var greens := [P.mat(Color(0.15, 0.34, 0.14), 0.95), P.mat(Color(0.19, 0.4, 0.15), 0.95), P.mat(Color(0.1, 0.26, 0.15), 0.95)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1937
 	for i in 70:
@@ -1469,16 +1499,16 @@ func _build_outskirts(cols: Array) -> void:
 		if (tx > -62.0 and tz > -31.5) or (tx > -72.0 and tz > -58.0):
 			continue                         # pas sur la ruelle ni sur le terrain du commissariat
 		var s := rng.randf_range(0.9, 1.4)
-		var m: Material = greens[i % 3]
+		var gc: Color = [Color(0.15, 0.34, 0.14), Color(0.19, 0.4, 0.15), Color(0.12, 0.3, 0.13)][i % 3]
 		var tp := Vector3(tx, 0, tz)
 		if i % 4 == 0:
 			P.cyl(g, 0.2, 1.0, tp + Vector3(0, 0.5, 0), bark)
 			for f in 3:
-				P.cyl(g, (1.7 - f * 0.48) * s, 1.7 * s, tp + Vector3(0, (1.4 + f * 1.05) * s, 0), m, 0.05)
+				NAT.cone(g, (1.7 - f * 0.48) * s, 1.7 * s, tp + Vector3(0, (1.4 + f * 1.05) * s, 0), Color(0.1, 0.26, 0.15).lightened(f * 0.04))
 		else:
 			P.cyl(g, 0.26, 2.6 * s, tp + Vector3(0, 1.3 * s, 0), bark, 0.18)
-			P.sphere(g, 1.9 * s, tp + Vector3(0, 3.5 * s, 0), m)
-			P.sphere(g, 1.3 * s, tp + Vector3(1.0 * s, 3.0 * s, 0.5 * s), m)
+			NAT.leaf(g, 1.9 * s, tp + Vector3(0, 3.5 * s, 0), gc)
+			NAT.leaf(g, 1.3 * s, tp + Vector3(1.0 * s, 3.0 * s, 0.5 * s), gc.lightened(0.06))
 	# derrière le bois, au nord-ouest : d'autres immeubles, pour fermer l'horizon
 	_bg_row(g, far, -120.0, -14.0, 1.0, cols, 8.0, 18.0, 30.0)
 
@@ -1491,7 +1521,7 @@ func _pavilions(g: Node3D, x0: float, x1: float, front_z: float, seed_v: int) ->
 	var sidings := [Color(0.93, 0.91, 0.85), Color(0.86, 0.9, 0.93), Color(0.88, 0.93, 0.85), Color(0.95, 0.9, 0.72), Color(0.92, 0.84, 0.8), Color(0.8, 0.84, 0.88)]
 	var roofs := [Color(0.42, 0.18, 0.15), Color(0.3, 0.32, 0.35), Color(0.2, 0.3, 0.24), Color(0.36, 0.26, 0.2)]
 	var white := P.mat(Color(0.95, 0.94, 0.9), 0.7)
-	var lawn := P.mat(Color(0.3, 0.5, 0.22), 0.95)
+	var lawn := NAT.grass(Color(0.3, 0.5, 0.22))
 	var path_m := P.mat(Color(0.7, 0.67, 0.6), 0.9)
 	var hedge := P.mat(Color(0.15, 0.34, 0.15), 0.95)
 	var flowers := [P.mat(Color(0.9, 0.25, 0.3), 0.8), P.mat(Color(0.98, 0.85, 0.3), 0.8), P.mat(Color(0.7, 0.4, 0.85), 0.8), P.mat(Color(0.98, 0.98, 0.98), 0.8)]
@@ -1574,7 +1604,8 @@ func _pavilions(g: Node3D, x0: float, x1: float, front_z: float, seed_v: int) ->
 		if rng.randf() < 0.6:
 			var tp := Vector3(rng.randf_range(-lot / 2.0 + 1.0, lot / 2.0 - 1.0), 0, -12.0)
 			P.cyl(n, 0.22, 2.4, tp + Vector3(0, 1.2, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
-			P.sphere(n, 1.7, tp + Vector3(0, 3.4, 0), P.mat(Color(0.18, 0.38, 0.15), 0.95))
+			NAT.leaf(n, 1.7, tp + Vector3(0, 3.4, 0), Color(0.18, 0.38, 0.15))
+			NAT.leaf(n, 1.1, tp + Vector3(0.8, 2.9, 0.3), Color(0.2, 0.42, 0.16))
 		x += lot
 
 
@@ -2908,6 +2939,7 @@ func _advance_time(gdt: float) -> void:
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
 		empire._show_missions()
+		NAT.set_season(season())                       # le feuillage suit les saisons
 		if q_txt != "":
 			cp_txt = (cp_txt + ", " + q_txt) if cp_txt != "" else q_txt
 		if cp_txt != "":
@@ -3039,6 +3071,8 @@ func _day_night() -> void:
 			lamps.erase(l)
 			continue
 		l.light_energy = n * 2.8
+	if fireflies != null and is_instance_valid(fireflies):
+		fireflies.emitting = n > 0.55 and season() == "été" and weather == "clair"
 	var flick := 1.0 if randf() > 0.01 else 0.3
 	for e in shop_neons.duplicate():
 		if not is_instance_valid(e["label"]):

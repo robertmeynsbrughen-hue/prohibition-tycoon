@@ -4,6 +4,7 @@ extends Node
 
 const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
+const NAT := preload("res://scripts/nature.gd")
 
 const QUAY_X := 74.0                 # bord du quai, côté eau
 const SHIP_X := 79.6                 # axe du cargo, amarré parallèle au quai
@@ -45,8 +46,7 @@ func _build() -> void:
 	node.name = "Port"
 	main.level0.add_child(node)
 	var g := node
-	var water := P.mat(Color(0.14, 0.3, 0.38), 0.08)
-	water.metallic = 0.3
+	var water := NAT.water(Color(0.05, 0.15, 0.24), Color(0.16, 0.34, 0.43), "lake")
 	var conc := P.mat(Color(0.52, 0.5, 0.46), 0.95)
 	var conc_d := P.mat(Color(0.4, 0.38, 0.35), 0.95)
 	var iron := P.mat(Color(0.08, 0.08, 0.09), 0.5)

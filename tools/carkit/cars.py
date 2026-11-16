@@ -1,5 +1,6 @@
 import sys, math, numpy as np
 from kit import *
+from gmund import gmund_coupe
 
 def glass_cabin(xb, xf, pillars, roof_mat="Carrosserie"):
     """Fonction de matière pour un habitacle : toit couleur, vitres sauf aux montants."""
@@ -676,10 +677,10 @@ def silverwraith():
 def aston2l():
     return roadster("aston2l", 2.1, -2.05, 1.25, -1.2, 0.66, 0.86, 0.8, grille="ovale")
 
-def gmünd(cabriolet):
+def porsche356c():
     B = Part("Carrosserie")
     axles = (1.1, -1.1)
-    r, track = (0.34 if cabriolet else 0.36), 0.62
+    r, track = 0.34, 0.62
     # Capot bas au centre, ailes plus hautes et poupe plongeante.
     slab(B, [(-1.95, 0.42, 0.58, 0.53), (-1.56, 0.34, 0.76, 0.72),
              (-0.95, 0.32, 0.88, 0.81), (0.40, 0.31, 0.87, 0.79),
@@ -693,16 +694,12 @@ def gmünd(cabriolet):
                  (1.49, 0.65, 0.86, 0.17, 0.12, 0.15),
                  (1.75, 0.59, 0.73, 0.11, 0.09, 0.10)], n=10, e=2.3, zc=z)
         lamp_lens(B, 1.64, 0.765, z, 0.097)
-    if cabriolet:
-        windshield_slope(B, 0.41, 0.85, 0.18, 1.19, 0.50, split=True)
-        for side in (-1, 1):
-            z = side * 0.255
-            box(B, "Cuir", (-0.32, 0.89, z), (0.49, 0.12, 0.40))
-            box(B, "Cuir", (-0.57, 1.01, z), (0.14, 0.34, 0.40), rz=0.18)
-        cyl(B, "Toile", (-0.80, 0.94, 0), 0.107, 0.92, "z", 10)
-    else:
-        glazed_roof(B, -1.43, 0.45, -0.61, 0.06, 0.794, 1.25, 0.555, 0.79,
-                    [(-0.96, -0.55), (-0.46, 0.22)], split=True)
+    windshield_slope(B, 0.41, 0.85, 0.18, 1.19, 0.50, split=True)
+    for side in (-1, 1):
+        z = side * 0.255
+        box(B, "Cuir", (-0.32, 0.89, z), (0.49, 0.12, 0.40))
+        box(B, "Cuir", (-0.57, 1.01, z), (0.14, 0.34, 0.40), rz=0.18)
+    cyl(B, "Toile", (-0.80, 0.94, 0), 0.107, 0.92, "z", 10)
     bumper(B, 1.943, 0.47, 0.55, d=0.08, h=0.071)
     bumper(B, -1.943, 0.46, 0.55, d=0.08, h=0.071)
     taillights(B, -1.899, 0.585, 0.46, (0.07, 0.07, 0.11))
@@ -711,10 +708,7 @@ def gmünd(cabriolet):
 
 
 def porsche356():
-    return gmünd(False)
-
-def porsche356c():
-    return gmünd(True)
+    return gmund_coupe()
 
 def aureliab20():
     return fifties("aureliab20", front=2.15, tail=-2.15, xf=1.3, xr=-1.25, tr=0.66, cab=(-0.6, 0.3), roof=1.32, belt=0.84, w=0.84,

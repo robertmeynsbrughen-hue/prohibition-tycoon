@@ -154,7 +154,7 @@ func _build() -> void:
 	_group("bavards_maxwell", Vector3(D.CROSS_X - 4.8, 0.15, -9.0), 9.0, 21.0, [Color(0.28, 0.22, 0.16), Color(0.22, 0.24, 0.3)], "fedora", PI / 2.0)
 	# ---- la ruelle O'Leary : l'échoppe du cireur, des voisins qui causent, quelqu'un au téléphone
 	var as_ := _scene("cireur_ruelle", 7.5, 19.0, false)
-	var ap := Vector3(12.5, 0.15, D.BACK_Z - 4.3)                 # trottoir sud de la ruelle, tourné vers la caméra
+	var ap := Vector3(1.5, 0.15, D.BACK_Z - 4.3)                 # trottoir sud de la ruelle, tourné vers la caméra
 	P.box(as_, Vector3(1.6, 2.2, 0.08), ap + Vector3(0, 1.1, -0.55), P.mat(Color(0.3, 0.2, 0.12), 0.7))      # la planche du fond
 	P.box(as_, Vector3(1.8, 0.1, 1.2), ap + Vector3(0, 2.25, -0.1), P.mat(Color(0.2, 0.35, 0.25), 0.7))      # l'auvent
 	var sl := P.label(as_, "SHINE 5¢", ap + Vector3(0, 1.85, -0.5), 30, Color(0.95, 0.85, 0.5))

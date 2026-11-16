@@ -64,14 +64,14 @@ func _build() -> void:
 		_item("poubelle", Vector3(ax + 0.7, Y, bz + 3.4), 0.0)
 		if int(ax) % 2 == 0:
 			P.box(node, Vector3(0.7, 0.55, 0.6), Vector3(ax + 1.5, Y + 0.28, bz + 3.4), m_wood)
-	for ax2 in [-45.0, -8.0, 22.0, 40.0]:
+	for ax2 in [-45.0, -8.0, 44.0]:          # rien devant le palais de justice (x 19 à 41)
 		_item("borne" if int(ax2) % 2 == 0 else "poubelle", Vector3(ax2, Y, bz - 3.3), PI)
 	# ---- la ruelle O'Leary : réverbères des deux côtés, arbres d'alignement, une cabine téléphonique
 	for lx in [-50.0, -26.0, 24.0, 46.0]:
 		main._lamp(Vector3(lx, Y, bz + 3.4))
-	for lx2 in [-42.0, -28.0, -2.0, 18.0, 38.0, 52.0]:
+	for lx2 in [-42.0, -28.0, -2.0, 8.0, 45.5, 52.0]:
 		main._lamp(Vector3(lx2, Y, bz - 3.4))
-	for tx2 in [-52.0, -34.0, 6.0, 28.0, 46.0]:
+	for tx2 in [-52.0, -34.0, 4.0, 48.0]:
 		_tree(Vector3(tx2, Y, bz - 4.0), 0.75)
 	for tx3 in [-44.0, 36.0, 52.0]:
 		_tree(Vector3(tx3, Y, bz + 4.2), 0.75)

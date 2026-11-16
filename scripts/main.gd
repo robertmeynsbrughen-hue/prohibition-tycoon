@@ -826,7 +826,7 @@ func _build_street() -> void:
 			P.box(g, Vector3(w2 - 0.4, 1.2, 6), Vector3(x + w2 / 2.0, 0.6, 15.5), P.mat(Color(0.28, 0.24, 0.2)))
 			x += w2
 	# immeubles de l'autre côté de la ruelle
-	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)
+	_fill_buildings(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [19.0, 41.0]]), bz - 5.2, 5.0, 13.0, Vector2(1.0, 0.0), cols)   # [19, 41] : le palais de justice (tribunal.gd)
 	# arrière-cours des immeubles de State Street
 	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0], [-32.5, cx - 5.0]]))   # derrière la verrerie : la salle de boxe
 	# réverbères
@@ -851,7 +851,7 @@ func _build_street() -> void:
 	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
 	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
-	P.truck(g, Vector3(32.3, 0.15, bz - 3.8), PI, false)   # garé sur le trottoir nord de la ruelle, entre l'arbre et le réverbère
+	P.truck(g, Vector3(-38.0, 0.15, bz - 3.8), PI, false)   # garé sur le trottoir nord de la ruelle, entre le réverbère et l'arbre
 	_street_props()
 	_build_garage()
 
@@ -1571,7 +1571,7 @@ func _build_outskirts(cols: Array) -> void:
 	for mx in range(int(far) + 2, int(WEST_END), 6):
 		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), yellow)
 	# côté nord : des immeubles de rapport, de la villa jusqu'au bout de la rue
-	_fill_buildings([[far, -117.0]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)   # s'arrête avant le palais de justice (x −116 à −96, tribunal.gd)
+	_fill_buildings([[far, -94.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)
 	# côté sud, à l'ouest du parc : des maisons de brique tournées vers la rue
 	_pavilions(g, far, PARK_X0 - 0.6, 12.2, 1931)
 	# Lakeside Avenue au sud du parc, et ses maisons de grès brun face aux arbres

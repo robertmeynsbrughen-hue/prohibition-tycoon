@@ -9,7 +9,11 @@ const E := preload("res://scripts/empire_data.gd")
 const BC := preload("res://scripts/boss_creator.gd")
 const PERSON := preload("res://scripts/person.gd")
 
-const ORIGIN := Vector3(-106.0, 0, -16.0)     # centre de la salle ; façade (perron) vers State Street, au sud
+const ORIGIN := Vector3(30.0, 0, -47.9)       # centre de la salle ; façade (perron) sur la ruelle O'Leary, au sud, à l'est de Maxwell Street
+const FACADE_Z := ORIGIN.z + 14.5            # le haut du perron, au bord du trottoir nord de la ruelle
+const LANE_W := -28.7                        # la ruelle, voie vers l'ouest (côté palais)
+const LANE_E := -26.6                        # la ruelle, voie vers l'est
+const ALLEY_END := 50.0                      # le bout est de la ruelle, d'où vient et où repart le cortège
 
 var main
 var emp
@@ -179,8 +183,8 @@ func _build_cast() -> void:
 
 var street: Node3D                     # les voitures du cortège et ceux qui en descendent, devant le palais
 var convoy: Array = []                 # {car, kind, spot}
-const SPOTS := [-97.5, -102.5, -107.5, -112.5, -117.5, -122.5]     # places le long du trottoir, devant le perron
-const CURB_Z := 2.9
+const SPOTS := [38.5, 33.5, 28.5, 23.5, 18.5, 13.5]     # places le long du trottoir de la ruelle, devant le perron
+const CURB_Z := -30.0
 
 
 func play_trial(won: bool, cb: Callable) -> void:
@@ -203,7 +207,7 @@ func play_trial(won: bool, cb: Callable) -> void:
 	emp.close()
 	if main.mobilier != null and main.mobilier.cars_node != null and is_instance_valid(main.mobilier.cars_node):
 		main.mobilier.cars_node.visible = false
-	main.cam_pivot.position = Vector3(ORIGIN.x + 4.0, main.cam_pivot.position.y, 2.0)
+	main.cam_pivot.position = Vector3(ORIGIN.x - 4.0, main.cam_pivot.position.y, FACADE_Z + 3.5)
 	main.cam.size = 24.0
 	if street != null and is_instance_valid(street):
 		street.queue_free()
@@ -218,7 +222,7 @@ func play_trial(won: bool, cb: Callable) -> void:
 
 
 func _car_for(kind: String) -> Node3D:
-	var start := Vector3(-55.0, 0, 5.4)
+	var start := Vector3(ALLEY_END, 0, LANE_W)
 	match kind:
 		"fbi":
 			return main.make_fbi_car(start, PI)
@@ -243,7 +247,7 @@ func _arrive(kind: String, i: int) -> void:
 	var spot := Vector3(float(SPOTS[i]), 0, CURB_Z)
 	convoy.append({"car": car, "kind": kind, "spot": spot})
 	var tw := car.create_tween()
-	tw.tween_property(car, "position", Vector3(spot.x + 4.0, 0, 5.4), 2.4)
+	tw.tween_property(car, "position", Vector3(spot.x + 4.0, 0, LANE_W), 2.4)
 	tw.tween_property(car, "position", spot, 0.8)
 	tw.tween_callback(_unload.bind(kind, spot))
 
@@ -284,7 +288,7 @@ func _unload(kind: String, spot: Vector3) -> void:
 	for w in people:
 		var tw: Tween = (w as Node3D).create_tween()
 		tw.tween_interval(k * 0.25)
-		tw.tween_property(w, "position", Vector3(ORIGIN.x - 0.6 + k * 0.5, 0.15, -1.4), 1.6)
+		tw.tween_property(w, "position", Vector3(ORIGIN.x - 0.6 + k * 0.5, 0.15, FACADE_Z + 0.1), 1.6)
 		tw.tween_property(w, "position", Vector3(ORIGIN.x - 0.6 + k * 0.5, 0.9, ORIGIN.z + 12.0), 1.2)
 		tw.tween_callback((w as Node3D).queue_free)
 		k += 1
@@ -363,7 +367,7 @@ func _leave() -> void:
 		bubble.visible = false
 	if cast != null and is_instance_valid(cast):
 		cast.queue_free()
-	main.cam_pivot.position = Vector3(ORIGIN.x + 4.0, main.cam_pivot.position.y, 2.0)
+	main.cam_pivot.position = Vector3(ORIGIN.x - 4.0, main.cam_pivot.position.y, FACADE_Z + 3.5)
 	main.cam.size = 24.0
 	var boss_car: Dictionary = {}
 	var cop_car: Dictionary = {}
@@ -379,7 +383,7 @@ func _leave() -> void:
 		b.position = Vector3(ORIGIN.x, 0.9, ORIGIN.z + 12.5)
 		var target: Vector3 = Vector3(who["spot"]) + Vector3(0, 0.15, -1.2)
 		var tw := b.create_tween()
-		tw.tween_property(b, "position", Vector3(ORIGIN.x, 0.15, -1.4), 1.0)
+		tw.tween_property(b, "position", Vector3(ORIGIN.x, 0.15, FACADE_Z + 0.1), 1.0)
 		tw.tween_property(b, "position", target, 1.6)
 		tw.tween_callback(b.queue_free)
 	main.show_banner("Acquitté ! Le boss redescend les marches du palais sous les flashes et rentre à ses affaires." if _won else "Condamné : la voiture de police emmène le boss au pénitencier.")
@@ -387,7 +391,7 @@ func _leave() -> void:
 
 
 func _drive_off() -> void:
-	# tout le monde repart vers l'est, par State Street, à la file
+	# tout le monde repart vers l'est, par la ruelle, à la file
 	var i := 0
 	var order := ["boss", "garde", "famille", "fbi", "police"] if _won else ["police", "fbi", "boss", "garde", "famille"]
 	for kd in order:
@@ -400,9 +404,9 @@ func _drive_off() -> void:
 				continue
 			var tw := car.create_tween()
 			tw.tween_interval(i * 1.0)
-			tw.tween_property(car, "position", Vector3(float(cv["spot"].x) - 2.0, 0, 7.0), 0.8)
+			tw.tween_property(car, "position", Vector3(float(cv["spot"].x) - 2.0, 0, LANE_E), 0.8)
 			tw.parallel().tween_property(car, "rotation:y", 0.0, 0.8)
-			tw.tween_property(car, "position", Vector3(-40.0, 0, 7.0), 4.5)
+			tw.tween_property(car, "position", Vector3(ALLEY_END, 0, LANE_E), 3.0)
 			tw.tween_callback(car.queue_free)
 			i += 1
 	main.get_tree().create_timer(i * 1.0 + 6.0, true).timeout.connect(_finish)

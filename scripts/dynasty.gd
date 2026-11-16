@@ -838,7 +838,8 @@ func _tab_judge(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
 		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef, "gen": generation, "dinner": next_dinner,
-		"born": boss_born, "testament": testament, "j_photos": judge_photos, "j_enemy": judge_enemy, "j_done": judge_done}
+		"born": boss_born, "testament": testament, "j_photos": judge_photos, "j_enemy": judge_enemy, "j_done": judge_done,
+		"buried": buried, "funerals": funerals_held}
 
 
 func load_data(d: Dictionary) -> void:
@@ -872,9 +873,67 @@ func load_data(d: Dictionary) -> void:
 	judge_photos = bool(d.get("j_photos", false))
 	judge_enemy = bool(d.get("j_enemy", false))
 	judge_done = bool(d.get("j_done", false))
+	buried = []
+	if d.has("buried"):
+		for b in d["buried"]:
+			buried.append(String(b))
+	else:
+		# ancienne sauvegarde : les chefs déjà tombés ne réclament pas de funérailles après coup
+		for r in emp.rivals:
+			if not bool(emp.rivals[r].get("alive", true)):
+				buried.append(String(r))
+	funerals_held = int(d.get("funerals", 0))
+
+
+var buried: Array = []               # familles dont le chef est tombé et a été « enterré » (funérailles proposées ou non)
+var funerals_held := 0                # grandes funérailles présidées par le chef de la Commission
+
+
+func prestige() -> int:
+	return funerals_held * 12
+
+
+func _rival_funerals() -> void:
+	# un chef rival est tombé : si tu présides la Commission, c'est à toi d'organiser ses funérailles
+	for r in emp.rivals:
+		if bool(emp.rivals[r].get("alive", true)) or buried.has(String(r)):
+			continue
+		buried.append(String(r))
+		if not chef:
+			continue
+		var rn := String(E.RIVALS[r]["nom"])
+		var bn := String(E.RIVALS[r]["boss"])
+		var cost := snappedf(6000.0 * float(main.era_price_mult()), 100.0)
+		var rr := String(r)
+		main._event_dialog("⚰ Les funérailles de %s" % bn, "%s, le chef de %s, est tombé. Comme chef de la Commission, c'est à toi de présider ses funérailles : la tradition veut que toutes les familles s'inclinent ensemble devant le cercueil, même ceux qui l'ont fait tomber.\n\nDe grandes funérailles (cortège dans State Street, corbillard sous les fleurs, réception des familles à Joe's) font monter ton prestige, l'opinion du quartier et apaisent les autres familles." % [bn, rn],
+			[["Présider de grandes funérailles · %s" % main._usd(cost), func(): _hold_funeral(rr, bn, cost)],
+			["Envoyer une couronne et rester discret", func(): main.show_banner("Une couronne de roses blanches au nom de la Commission. Les familles notent ta discrétion… et ton absence.")]])
+
+
+func _hold_funeral(r: String, bn: String, cost: float) -> void:
+	if main.money < cost:
+		main.show_banner("Il faut %s pour des funérailles dignes de ce nom." % main._usd(cost))
+		return
+	main.money -= cost
+	main.book("famille", -cost)
+	funerals_held += 1
+	main.funeral_cortege([bn])
+	main.reputation = minf(1.5, float(main.reputation) + 0.04)
+	if main.qrt != null:
+		main.qrt.charity = minf(30.0, float(main.qrt.charity) + 6.0)
+	var n := 0
+	for o in emp._alive_rivals():
+		if main.pol != null and main.pol.rel.has(o):
+			main.pol.rel[o]["opinion"] = minf(100.0, float(main.pol.rel[o].get("opinion", 0.0)) + 8.0)
+		emp.rivals[o]["rancune"] = maxf(0.0, float(emp.rivals[o].get("rancune", 0.0)) - 15.0)
+		n += 1
+	main.headline("LA PÈGRE ENTERRE %s" % bn.to_upper(), "Un corbillard sous trois cents couronnes, des limousines à perte de vue sur State Street : toutes les familles de Chicago ont suivi le cortège, derrière le patron de Joe's. Après la messe, les chefs ont été reçus au bar, portes closes.")
+	main._event_dialog("⚰ Les funérailles", "Le cortège a descendu State Street sous les yeux de tout le quartier. Après la messe, %d familles ont été reçues à Joe's, portes closes.\n\nPrestige du Parrain +12, réputation +4 %%, respectabilité du quartier en hausse ; opinion de chaque famille +8 et rancune −15." % n, [["Requiescat", func(): pass]])
+	emp.refresh()
 
 
 func on_day() -> String:
+	_rival_funerals()
 	_commission_day()
 	_judge_day()
 	var tt := _testament_day()

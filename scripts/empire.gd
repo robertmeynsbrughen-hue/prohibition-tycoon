@@ -1618,6 +1618,8 @@ func parrain_score() -> int:
 		s += int(main.vg.prestige())
 	if main.mnr != null:
 		s += int(main.mnr.prestige())
+	if main.dyn != null:
+		s += int(main.dyn.prestige())
 	return s
 
 

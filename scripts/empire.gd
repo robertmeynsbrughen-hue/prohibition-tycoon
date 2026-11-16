@@ -882,6 +882,12 @@ func _end_key(line: String) -> float:
 	var m := rx.search(line)
 	if m != null:
 		return float(m.get_string(1)) * 60.0 + float(m.get_string(2))
+	rx.compile("(aujourd'hui|demain) à (\\d+)h")
+	m = rx.search(line)
+	if m != null:
+		# la journée de jeu commence à 6 h : on compte en minutes depuis 6 h
+		var dd := 1.0 if m.get_string(1) == "demain" else 0.0
+		return dd * 1440.0 + (float(m.get_string(2)) - 6.0) * 60.0 - fposmod(float(main.game_min) - 360.0, 1440.0)
 	rx.compile("jour (\\d+)")
 	m = rx.search(line)
 	if m != null:

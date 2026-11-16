@@ -3146,6 +3146,8 @@ func _advance_time(gdt: float) -> void:
 		_casino_hour()
 		_cabaret_hour()
 		empire.on_hour()
+		if rg != null:
+			rg.on_hour()
 		_bar_event_roll()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
 		var cost := _daily_costs()

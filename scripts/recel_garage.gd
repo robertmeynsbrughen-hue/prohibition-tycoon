@@ -42,7 +42,8 @@ var ready_cars: Array = []               # voitures maquillées : {model, nom, p
 var sel: Array = []                 # indices des voitures prêtes choisies pour la traversée
 var dest := "naples"
 var voyages: Array = []             # {cars: [..], dest, jour}
-var imports: Array = []             # {id, n, jour}
+var imports: Array = []             # {id, n, jour, h} : le camion arrive le jour « jour » à « h » heures
+const IMPORT_HOURS := [10, 17, 20]
 var showroom: Array = []            # voitures européennes en vitrine, vendues une par jour : ids
 var thief_cd := 0
 var earned := 0.0
@@ -206,11 +207,43 @@ func order_import(id: String, n: int) -> void:
 		main.show_banner("Il faut %s CHF sur le compte suisse." % e._chf(cost))
 		return
 	e.chf = float(e.chf) - cost
-	imports.append({"id": id, "n": n, "jour": _day() + SEA_DAYS + 3})
+	imports.append({"id": id, "n": n, "jour": _day() + SEA_DAYS + 3, "h": IMPORT_HOURS[randi() % IMPORT_HOURS.size()]})
 	main.show_banner("%d %s commandée(s) à Genève, payées en francs suisses : arrivée à la concession dans %d jours." % [n, IMPORTS[id]["nom"], SEA_DAYS + 3])
 	if emp.has_method("_show_missions"):
 		emp._show_missions()
 	emp.refresh()
+
+
+## l'heure de livraison : « livrée demain à 17h », « livrée aujourd'hui à 10h », sinon « arrivée le jour 132 à 20h »
+func import_when(im: Dictionary) -> String:
+	var j := int(im["jour"])
+	var h := int(im.get("h", 10))
+	if j <= _day():
+		return "livrée aujourd'hui à %dh" % h
+	if j == _day() + 1:
+		return "livrée demain à %dh" % h
+	return "arrivée le jour %d à %dh" % [j, h]
+
+
+## les camions de la concession arrivent à leur heure (appelé chaque heure, et chaque matin pour les retards)
+func _check_imports() -> void:
+	var hr := float(main.hour())
+	for im in imports.duplicate():
+		var j := int(im["jour"])
+		if _day() > j or (_day() == j and hr >= float(im.get("h", 10)) and hr >= 6.0):
+			imports.erase(im)
+			for k in int(im["n"]):
+				showroom.append(String(im["id"]))
+			main.show_banner("Arrivage à la concession : %d %s en vitrine." % [int(im["n"]), IMPORTS[im["id"]]["nom"]])
+			refresh_visuals()
+			if emp.has_method("_show_missions"):
+				emp._show_missions()
+
+
+func on_hour() -> void:
+	if level == 0 or imports.is_empty():
+		return
+	_check_imports()
 
 
 func on_day() -> String:
@@ -241,12 +274,7 @@ func on_day() -> String:
 				continue
 			_voyage_sold(v)
 			out.append("voitures vendues à %s" % DESTS[v["dest"]]["nom"])
-	for im in imports.duplicate():
-		if _day() >= int(im["jour"]):
-			imports.erase(im)
-			for k in int(im["n"]):
-				showroom.append(String(im["id"]))
-			main.show_banner("Arrivage à la concession : %d %s en vitrine." % [int(im["n"]), IMPORTS[im["id"]]["nom"]])
+	_check_imports()
 	if not showroom.is_empty():
 		var id: String = showroom.pop_front()
 		var sv := float(IMPORTS[id]["vente"]) * _era() * randf_range(0.95, 1.1)
@@ -305,7 +333,7 @@ func mission_lines() -> Array:
 	for v in voyages:
 		out.append("%d voiture(s) volée(s) en mer vers %s · arrivée le jour %d" % [v["cars"].size(), DESTS[v["dest"]]["nom"], int(v["jour"])])
 	for im in imports:
-		out.append("Import : %d %s · arrivée le jour %d" % [int(im["n"]), IMPORTS[im["id"]]["nom"], int(im["jour"])])
+		out.append("Import : %d %s · %s" % [int(im["n"]), IMPORTS[im["id"]]["nom"], import_when(im)])
 	return out
 
 
@@ -1023,7 +1051,7 @@ func load_data(d: Dictionary) -> void:
 	imports = []
 	for im in d.get("imports", []):
 		if typeof(im) == TYPE_DICTIONARY and IMPORTS.has(String(im.get("id", ""))):
-			imports.append({"id": String(im["id"]), "n": int(im.get("n", 1)), "jour": int(im.get("jour", 0))})
+			imports.append({"id": String(im["id"]), "n": int(im.get("n", 1)), "jour": int(im.get("jour", 0)), "h": int(im.get("h", IMPORT_HOURS[int(im.get("jour", 0)) % 3]))})
 	showroom = []
 	for sr in d.get("showroom", []):
 		if IMPORTS.has(String(sr)):

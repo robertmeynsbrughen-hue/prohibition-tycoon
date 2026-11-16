@@ -3980,9 +3980,9 @@ func _blocked(n: Node3D, gap := 6.0) -> bool:
 
 
 ## la file vers l'ouest est-elle libre derrière (à l'est de) x ? pour un taxi qui quitte le trottoir
-func _lane_clear(x: float, lane_z: float) -> bool:
+func _lane_clear(x: float, lane_z: float, me: Node3D = null) -> bool:
 	for m in _vehicle_nodes():
-		if not is_instance_valid(m):
+		if not is_instance_valid(m) or m == me:
 			continue
 		var p: Vector3 = (m as Node3D).position
 		if absf(p.z - lane_z) < 1.3 and p.x > x - 2.0 and p.x < x + 14.0:
@@ -4001,8 +4001,9 @@ func _move_taxis(dt: float) -> void:
 		if float(tx["t"]) > 0.0:
 			tx["t"] = float(tx["t"]) - dt                  # arrêté le long du trottoir, le temps de payer la course
 			continue
-		if bool(tx.get("dropped", false)) and int(tx["i"]) == 2 and not _lane_clear(car.position.x, LANE_W):
-			continue                                       # il met son clignotant et attend un trou dans la circulation
+		# encore le long du trottoir : il met son clignotant et attend un trou dans la circulation (une fois parti, il ne s'arrête plus)
+		if bool(tx.get("dropped", false)) and int(tx["i"]) == 2 and absf(car.position.z - CURB_Z) < 0.3 and not _lane_clear(car.position.x, LANE_W, car):
+			continue
 		if _blocked(car):
 			continue
 		var wp: Array = tx["wp"]

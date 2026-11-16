@@ -8,6 +8,8 @@ extends Node
 ## licence de jeu à Las Vegas (strip.gd). Ici : les événements de quartier (hygiène, journaliste,
 ## coroner, grève des livreurs, fourrière).
 
+const RG := preload("res://scripts/recel_garage.gd")
+
 var main
 var emp
 var ev_cd := 0
@@ -190,8 +192,8 @@ func _tow_no() -> void:
 # ------------------------------------------------------------------ les cadeaux : faire pression sans enveloppe
 
 const GIFTS := {
-	"maire": {"titre": "Une Cadillac neuve pour la fille du maire", "cible": "le maire", "prix": 4500.0, "risque": 0.12, "cd": 90,
-		"info": "Une Cadillac décapotable, ruban rouge sur le capot, livrée le jour de ses vingt ans. Le maire ne peut plus rien te refuser : il passe « tenu » (marchés publics, pression ×0,8). Un réformateur a 40 % de chances de la renvoyer… avec les journalistes."},
+	"maire": {"titre": "Une voiture de la concession pour la fille du maire", "cible": "le maire", "prix": 0.0, "risque": 0.12, "cd": 90,
+		"info": "La plus belle voiture en stock à la concession Hudson, ruban rouge sur le capot, livrée le jour de ses vingt ans (elle ne sera pas vendue). Le maire ne peut plus rien te refuser : il passe « tenu » (marchés publics, pression ×0,8). Un réformateur a 40 % de chances de la renvoyer… avec les journalistes."},
 	"fbi": {"titre": "Une croisière à La Havane pour le directeur adjoint du FBI", "cible": "Harold Pryce", "prix": 6000.0, "risque": 0.15, "cd": 120,
 		"info": "Deux semaines au Nacional avec madame, tout compris. Au retour, des pièces s'égarent : dossier fédéral −15 tout de suite, puis −0,5 par jour pendant 60 jours."},
 	"commissaire": {"titre": "Un manteau de vison pour la femme du commissaire", "cible": "le commissaire Doherty", "prix": 2500.0, "risque": 0.08, "cd": 60,
@@ -218,17 +220,42 @@ func gift_ok(id: String) -> String:
 		return "Pas de maire en place."
 	if id == "maire" and String(main.civ.relation) in ["tenu"]:
 		return "Le maire te doit déjà tout."
+	if id == "maire" and _stock_car() == "":
+		return "Aucune voiture en stock à la concession Hudson (il faut la concession et des voitures importées en attente)."
 	if main.dirty_cash() < gift_price(id):
 		return "Il manque %s d'argent sale." % main._usd(gift_price(id) - main.dirty_cash())
 	return ""
+
+
+func _stock_car() -> String:
+	# la voiture la plus chère qui attend d'être vendue à la concession
+	var rg = main.rg
+	if rg == null or not rg.concession() or rg.showroom.is_empty():
+		return ""
+	var best := ""
+	var bv := -1.0
+	for sid in rg.showroom:
+		var v := float(RG.IMPORTS.get(String(sid), {}).get("vente", 0.0))
+		if v > bv:
+			bv = v
+			best = String(sid)
+	return best
 
 
 func give(id: String) -> void:
 	if gift_ok(id) != "":
 		return
 	var cost := gift_price(id)
-	main.pay_dirty(cost)
-	main.book("corruption", -cost)
+	if cost > 0.0:
+		main.pay_dirty(cost)
+		main.book("corruption", -cost)
+	var car_name := ""
+	if id == "maire":
+		# la voiture sort du stock de la concession : elle ne sera pas vendue
+		var cid := _stock_car()
+		main.rg.showroom.erase(cid)
+		car_name = String(RG.IMPORTS[cid]["nom"])
+		main.rg.refresh_visuals()
 	gift_cd[id] = _day() + int(GIFTS[id]["cd"])
 	var risk := float(GIFTS[id]["risque"])
 	if id == "maire" and String(main.civ.mayor_type) == "reforme":
@@ -246,8 +273,8 @@ func give(id: String) -> void:
 		"maire":
 			main.civ.relation = "tenu"
 			main.civ.marches = maxf(float(main.civ.marches), 40.0)
-			main.show_banner("La fille de %s fait le tour du Loop dans sa Cadillac neuve. Son père a compris : il te doit tout." % String(main.civ.mayor))
-			main.headline("LA FILLE DU MAIRE ROULE EN CADILLAC", "On l'a vue descendre Michigan Avenue au volant d'une décapotable flambant neuve. « Un cadeau d'un ami de la famille », dit-on à l'hôtel de ville.")
+			main.show_banner("La fille de %s fait le tour du Loop dans sa %s neuve. Son père a compris : il te doit tout." % [String(main.civ.mayor), car_name])
+			main.headline("LA FILLE DU MAIRE ROULE EN %s" % car_name.split(" (")[0].to_upper(), "On l'a vue descendre Michigan Avenue au volant d'une voiture d'importation flambant neuve. « Un cadeau d'un ami de la famille », dit-on à l'hôtel de ville.")
 		"fbi":
 			emp.evidence = maxf(0.0, float(emp.evidence) - 15.0)
 			fbi_soft_until = _day() + 60
@@ -273,7 +300,8 @@ func tab_gifts(c: VBoxContainer) -> void:
 	for id in GIFTS:
 		var gid: String = id
 		var why := gift_ok(gid)
-		var b: Button = main._btn("%s · %s sale (%d %%)" % [GIFTS[gid]["titre"], main._usd(gift_price(gid)), int((1.0 - (0.4 if gid == "maire" and main.civ != null and String(main.civ.mayor_type) == "reforme" else float(GIFTS[gid]["risque"]))) * 100.0)], func(): give(gid), 14)
+		var price_txt := ("%s sale" % main._usd(gift_price(gid))) if gift_price(gid) > 0.0 else (("la %s du stock" % String(RG.IMPORTS[_stock_car()]["nom"]).split(" (")[0]) if _stock_car() != "" else "une voiture du stock")
+		var b: Button = main._btn("%s · %s (%d %%)" % [GIFTS[gid]["titre"], price_txt, int((1.0 - (0.4 if gid == "maire" and main.civ != null and String(main.civ.mayor_type) == "reforme" else float(GIFTS[gid]["risque"]))) * 100.0)], func(): give(gid), 14)
 		b.disabled = why != ""
 		if why != "":
 			b.tooltip_text = why

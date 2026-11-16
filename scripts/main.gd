@@ -9219,7 +9219,28 @@ func _start_arrival() -> void:
 		# il habite la villa Bellavista : sa voiture sort du portail, au bout de State Street
 		start = mnr.morning_start()
 		rot = -PI / 2.0
-	if choices.is_empty():
+	# « Au hasard » avec des voitures exposées au garage de la villa : il ne choisit que parmi celles-là
+	var expo: Array = []
+	if home and String(empire.morning_car) == "":
+		for k in mnr.shown:
+			var ks := String(k)
+			if ks.begins_with("g:") and ED.VEHICLES.has(ks.substr(2)):
+				expo.append(ks)
+			elif ks.begins_with("c:") and COLL_CARS.has(ks.substr(2)):
+				expo.append(ks)
+	var expo_name := ""
+	if not expo.is_empty():
+		var key: String = expo[randi() % expo.size()]
+		var cid := key.substr(2)
+		if key.begins_with("g:"):
+			car = make_car(cid, level0, start, rot)
+			expo_name = String(ED.VEHICLES[cid]["nom"])
+		else:
+			car = _coll_car(cid, level0, start, rot)
+			expo_name = coll_name(cid).split(" (")[0]
+		parrain_away_key = key
+		choices = []
+	elif choices.is_empty():
 		car = make_car(String(empire.boss_car), level0, start, rot)
 		parrain_away_key = "g:" + String(empire.boss_car)
 	else:
@@ -9242,7 +9263,10 @@ func _start_arrival() -> void:
 	if boss_figure != null and is_instance_valid(boss_figure):
 		boss_figure.queue_free()
 	boss_figure = null
-	show_banner("6 h 30 : le Parrain arrive%s." % (" en %s" % _coll_name(choices) if not choices.is_empty() else ""))
+	if expo_name != "":
+		show_banner("6 h 30 : le Parrain arrive en %s." % expo_name)
+	else:
+		show_banner("6 h 30 : le Parrain arrive%s." % (" en %s" % _coll_name(choices) if not choices.is_empty() else ""))
 
 
 func _parrain_cars() -> Array:

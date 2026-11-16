@@ -1760,10 +1760,14 @@ func _tab_parrain(c: VBoxContainer) -> void:
 		b.button_pressed = absf(parrain_share - v) < 0.01
 		sh.add_child(b)
 	c.add_child(sh)
-	# voiture avec laquelle le Parrain arrive au bar chaque matin (et suit les cortèges)
-	var mr := HBoxContainer.new()
-	mr.add_theme_constant_override("separation", 6)
-	mr.add_child(main._lbl("Voiture du matin :", 14))
+	# voiture avec laquelle le Parrain arrive au bar chaque matin (et suit les cortèges) : boutons en lignes de 5
+	c.add_child(main._lbl("Voiture du matin :", 14))
+	if main.mnr != null and bool(main.mnr.owned) and not main.mnr.shown.is_empty():
+		c.add_child(main._wrap("« Au hasard » : il prend une des voitures exposées au garage de la villa.", 12, MUTED))
+	var mr := GridContainer.new()
+	mr.columns = 5
+	mr.add_theme_constant_override("h_separation", 6)
+	mr.add_theme_constant_override("v_separation", 4)
 	var opts := [["", "Au hasard"], ["garage", car_name()]]
 	for ck in main.coll_car_ids():
 		if collection.has(ck) and E.COLLECTION.has(ck):
@@ -1773,6 +1777,9 @@ func _tab_parrain(c: VBoxContainer) -> void:
 		var ob = main._btn(String(o[1]), func(): set_morning_car(oid), 13)
 		ob.toggle_mode = true
 		ob.button_pressed = morning_car == oid
+		ob.custom_minimum_size = Vector2(200, 0)
+		ob.clip_text = true
+		ob.tooltip_text = String(o[1])
 		mr.add_child(ob)
 	c.add_child(mr)
 	var tr := HBoxContainer.new()

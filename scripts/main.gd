@@ -7306,7 +7306,7 @@ func _build_backlots() -> void:
 func _office_improvements(box: VBoxContainer) -> void:
 	if warehouse_owned:
 		if brewery:
-			box.add_child(_lbl("✓ Brasserie Chicago Crown : la production tourne dans le grand hangar (%d places de stock, 6 distillateurs de plus)." % BREWERY_CAPACITY, 15, GREEN))
+			box.add_child(_lbl("✓ Brasserie Chicago Crown : la production tourne dans le grand hangar (%d places de stock, 6 distillateurs de plus)." % BREWERY_CAPACITY, 15, Color(0.55, 0.9, 0.5)))
 		else:
 			var bb := _btn("Construire la brasserie industrielle · %s" % _usd(brewery_price()), buy_brewery, 16)
 			bb.disabled = money < brewery_price()

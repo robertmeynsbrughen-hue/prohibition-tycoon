@@ -188,8 +188,7 @@ func _build(id: String, rise: bool) -> void:
 			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			P.box(g, Vector3(0.7, 1.4, 0.04), Vector3(0, 1.3, -0.51), glass)
 			P.box(g, Vector3(0.9, 0.2, 0.05), Vector3(0, 2.25, -0.52), P.emissive(Color(1.0, 0.95, 0.8), 1.2))
-	var l := P.label(g, String(d["nom"]).to_upper(), Vector3(0, 2.7, 0), 34, Color(1.0, 0.9, 0.6))
-	l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	# plus de nom flottant au-dessus des stands : on les reconnaît à leur forme (le nom reste au survol du Bureau)
 	if rise:
 		# le commerce « sort de terre » dans un nuage de poussière
 		g.position.y = -2.6

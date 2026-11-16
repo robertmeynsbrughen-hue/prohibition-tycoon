@@ -398,7 +398,7 @@ func _build_trattoria() -> void:
 	l.pixel_size = 0.006
 	l.modulate = Color(2.4, 0.5, 0.4)
 	l.outline_size = 8
-	l.rotation.y = PI if pos.z > 5.0 else 0.0
+	l.rotation.y = 0.0               # face à la caméra (de dos, le texte était à l'envers)
 	trat_sign.add_child(l)
 	var l2 := Label3D.new()
 	l2.text = "cucina casalinga"

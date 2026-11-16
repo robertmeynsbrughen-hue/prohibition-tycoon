@@ -862,10 +862,35 @@ func _resolve_mission(ms: Dictionary) -> void:
 
 func mission_lines_all() -> Array:
 	var extra: Array = pol.run_lines() if pol != null else []
-	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg]:
+	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq]:
 		if mod != null:
 			extra.append_array(mod.mission_lines())
-	return extra
+	return sort_by_end(extra)
+
+
+func _end_key(line: String) -> float:
+	# minutes avant la fin, lues dans le texte de la ligne (« dans 2 h 05 », « jour 1234 ») ; sans date : à la fin
+	var rx := RegEx.new()
+	rx.compile("dans (\\d+) h (\\d+)")
+	var m := rx.search(line)
+	if m != null:
+		return float(m.get_string(1)) * 60.0 + float(m.get_string(2))
+	rx.compile("jour (\\d+)")
+	m = rx.search(line)
+	if m != null:
+		return (float(m.get_string(1)) - float(main.day)) * 1440.0 + 720.0
+	return 1.0e12
+
+
+func sort_by_end(lines: Array) -> Array:
+	var keyed := []
+	for i in lines.size():
+		keyed.append([_end_key(String(lines[i])), i, lines[i]])
+	keyed.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out := []
+	for k in keyed:
+		out.append(k[2])
+	return out
 
 
 func _show_missions() -> void:
@@ -883,6 +908,8 @@ func _show_missions() -> void:
 		extra.append_array(main.vg.mission_lines())
 	if main.rg != null:
 		extra.append_array(main.rg.mission_lines())
+	if main.hq != null:
+		extra.append_array(main.hq.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
@@ -899,6 +926,8 @@ func _show_missions() -> void:
 		var pct := int(clampf(1.0 - left / span, 0.0, 1.0) * 100.0)
 		var mfmt := "Racket à %s · le boss et %d homme(s)" if bool(ms.get("boss", false)) else "Racket à %s · %d homme(s)"
 		lines.append((mfmt + " · retour dans %d h %02d (%d %%)") % [E.DISTRICTS[ms["k"]]["nom"], _mission_team(ms).size(), int(left / 60), left % 60, pct])
+	# rangées par date de fin, la plus proche en haut
+	lines = sort_by_end(lines)
 	# au plus 8 lignes, les plus proches d'abord : le reste est dans le tableau de bord
 	var more := lines.size() - 8
 	if more > 0:

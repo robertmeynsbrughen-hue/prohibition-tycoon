@@ -204,6 +204,13 @@ func _arm_day() -> void:
 		earned += g
 
 
+func mission_lines() -> Array:
+	var out: Array = []
+	if mode == "arm" and not pending.is_empty():
+		out.append("Armes d'Europe en mer · %d pièces · arrivée le jour %d" % [int(pending.get("qte", 0)), int(pending.get("jour", 0))])
+	return out
+
+
 # ------------------------------------------------------------------ actions de l'armurerie
 
 func steal_army() -> void:

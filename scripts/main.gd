@@ -56,6 +56,7 @@ const SPX := preload("res://scripts/affaires_speciales.gd")
 const SUIVI := preload("res://scripts/suivi.gd")
 const ESCORTE := preload("res://scripts/escorte.gd")
 const PARC_VIE := preload("res://scripts/parc_vie.gd")
+const CIMETIERE := preload("res://scripts/cimetiere.gd")
 const TRIBUNAL := preload("res://scripts/tribunal.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
@@ -227,6 +228,7 @@ var det                              # le détective privé qui espionne les fam
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
 var escort                           # les deux berlines de l'escorte du Parrain, à partir de 1947 (escorte.gd)
 var parc_vie                         # promeneurs, pique-niques, canards, pigeons, patineurs… de Lakeside Park (parc_vie.gd)
+var cemetery                         # le cimetière de Mount Carmel et le cortège des obsèques (cimetiere.gd)
 var far_view := false                # caméra très dézoomée : les petits détails de la rue sont masqués
 var spx                              # casino flottant, aéroport Midway, fausse monnaie (affaires_speciales.gd)
 var court                            # le palais de justice et l'audience du procès fédéral (tribunal.gd)
@@ -319,6 +321,7 @@ var joe_neon: Label3D
 var reno
 var street_closed := false                # State Street fermée (cortège funèbre)
 var street_block: Node3D
+var street_funeral := false            # fermeture pour des obsèques : plus aucune circulation
 var spawn_acc := 0.0
 var car_acc := 0.0
 var note_acc := 0.0
@@ -525,6 +528,9 @@ func _ready() -> void:
 	parc_vie = PARC_VIE.new()
 	add_child(parc_vie)
 	parc_vie.setup(self)
+	cemetery = CIMETIERE.new()
+	add_child(cemetery)
+	cemetery.setup(self, empire)
 	court = TRIBUNAL.new()
 	add_child(court)
 	court.setup(self, empire)
@@ -1573,7 +1579,7 @@ func _build_outskirts(cols: Array) -> void:
 	for mx in range(int(far) + 2, int(WEST_END), 6):
 		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), yellow)
 	# côté nord : des immeubles de rapport, de la villa jusqu'au bout de la rue
-	_fill_buildings([[far, -94.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)
+	_fill_buildings([[far, -117.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)   # puis le cimetière de Mount Carmel (x −117 à −95,5, cimetiere.gd)
 	# côté sud, à l'ouest du parc : des maisons de brique tournées vers la rue
 	_pavilions(g, far, PARK_X0 - 0.6, 12.2, 1931)
 	# Lakeside Avenue au sud du parc, et ses maisons de grès brun face aux arbres
@@ -3729,6 +3735,8 @@ func civilian_traffic_color() -> Color:
 
 
 func _spawn_car() -> void:
+	if street_funeral:
+		return                                        # obsèques : tout le trajet du cortège est fermé
 	if street_closed and randf() < 0.75:
 		return                                        # rue fermée : presque plus personne ne passe
 	var dir := 1.0 if randf() < 0.5 else -1.0
@@ -4451,7 +4459,10 @@ func buy_police_prot() -> void:
 
 
 func funeral_cortege(names: Array) -> void:
-	# State Street est fermée ; une voiture ouvreuse précède le corbillard couvert de fleurs,
+	if cemetery != null and not bool(cemetery.playing):
+		cemetery.start(names)                       # du parking de Joe's au cimetière de Mount Carmel (cimetiere.gd)
+		return
+	# (ancien cortège, si le cimetière n'est pas là) State Street est fermée ; une voiture ouvreuse précède le corbillard couvert de fleurs,
 	# les hommes de la famille suivent à pied, puis le Parrain dans sa voiture ferme le cortège
 	var g := Node3D.new()
 	level0.add_child(g)
@@ -4494,9 +4505,11 @@ func _cortege_end(g: Node3D) -> void:
 	refresh_boss_figure()
 
 
-func _close_street(on: bool) -> void:
+func _close_street(on: bool, funeral := false) -> void:
 	# barrières de police aux deux bouts de State Street et au carrefour de Maxwell Street ; plus de circulation
+	# (obsèques : le trajet du cortège — ruelle, Maxwell Street, State Street vers le cimetière — est fermé, et plus rien ne roule)
 	street_closed = on
+	street_funeral = on and funeral
 	if street_block != null and is_instance_valid(street_block):
 		street_block.queue_free()
 	street_block = null
@@ -4504,14 +4517,24 @@ func _close_street(on: bool) -> void:
 		return
 	# les voitures qui roulaient sur State Street disparaissent
 	for c in cars.duplicate():
-		if c["axis"] == "x" and absf(c["node"].position.z - 5.8) < 2.5:
+		if (c["axis"] == "x" and absf(c["node"].position.z - 5.8) < 2.5) or funeral:
 			c["node"].queue_free()
 			cars.erase(c)
+	if funeral:
+		for rc in route_cars.duplicate():
+			if is_instance_valid(rc["node"]):
+				rc["node"].queue_free()
+		route_cars.clear()
 	street_block = Node3D.new()
 	level0.add_child(street_block)
 	var wood := P.mat(Color(0.9, 0.88, 0.82), 0.6)
 	var red := P.mat(Color(0.75, 0.1, 0.08), 0.6)
-	for spot in [[Vector3(-52.0, 0, 4.4), 0.0], [Vector3(52.0, 0, 6.8), 0.0], [Vector3(D.CROSS_X, 0, 1.2), PI / 2.0], [Vector3(D.CROSS_X, 0, 9.6), PI / 2.0]]:
+	var spots: Array = [[Vector3(-52.0, 0, 4.4), 0.0], [Vector3(52.0, 0, 6.8), 0.0], [Vector3(D.CROSS_X, 0, 1.2), PI / 2.0], [Vector3(D.CROSS_X, 0, 9.6), PI / 2.0]]
+	if funeral:
+		# State Street à l'est de Maxwell et au-delà du cimetière, Maxwell au sud et au nord, la ruelle aux deux bouts
+		spots = [[Vector3(-12.0, 0, 6.2), 0.0], [Vector3(-114.0, 0, 6.2), 0.0], [Vector3(D.CROSS_X, 0, 9.6), PI / 2.0], [Vector3(D.CROSS_X, 0, D.BACK_Z - 4.5), PI / 2.0],
+			[Vector3(38.5, 0, D.BACK_Z), 0.0], [Vector3(-23.5, 0, D.BACK_Z), 0.0]]
+	for spot in spots:
 		var b := Node3D.new()
 		street_block.add_child(b)
 		b.position = spot[0]

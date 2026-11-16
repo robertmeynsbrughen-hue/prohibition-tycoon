@@ -1247,8 +1247,8 @@ func _indict() -> void:
 	names.shuffle()
 	for i in 3:
 		wit.append({"nom": names[i], "role": roles[i][1], "etat": "libre"})
-	trial = {"jour": int(main.day) + 7, "avocat": "commis", "jures": 0, "temoins": wit, "fuite": 0.0}
-	_log("Inculpation fédérale : procès le jour %d." % int(trial["jour"]))
+	trial = {"jour": int(main.day) + 7, "h": [10, 13][randi() % 2], "avocat": "commis", "jures": 0, "temoins": wit, "fuite": 0.0}
+	_log("Inculpation fédérale : procès le jour %d à %d h." % [int(trial["jour"]), int(trial["h"])])
 	main.headline("LE PATRON DE JOE'S INCULPÉ PAR LE TRÉSOR", "L'%s a déposé son dossier : fraude fiscale, corruption, trafic d'alcool. Le procès s'ouvrira dans sept jours devant la cour fédérale. Trois témoins ont accepté de parler." % E.FED_AGENT)
 	main._event_dialog("Inculpation fédérale", "Le procès s'ouvre dans 7 jours. D'ici là, tu peux engager un vrai avocat, acheter des jurés et t'occuper des témoins.\n\nCondamnations passées : %d / 3. À la troisième, c'est la perpétuité à Alcatraz et la fin de partie." % convictions, [
 		["Préparer la défense", func(): open("finances")],
@@ -1431,7 +1431,7 @@ func _trial_panel(c: VBoxContainer) -> void:
 		c.add_child(rb)
 	if trial.is_empty():
 		return
-	c.add_child(main._lbl("PROCÈS FÉDÉRAL — audience le jour %d (dans %d jour(s))" % [int(trial["jour"]), maxi(0, int(trial["jour"]) - int(main.day))], 18, RED))
+	c.add_child(main._lbl("PROCÈS FÉDÉRAL — audience le jour %d à %d h (dans %d jour(s))" % [int(trial["jour"]), int(trial.get("h", 10)), maxi(0, int(trial["jour"]) - int(main.day))], 18, RED))
 	c.add_child(main._lbl("Chances d'acquittement : %d %%  ·  condamnations passées : %d / 3" % [int(trial_chance() * 100), convictions], 16, GOLD))
 	c.add_child(main._lbl("Avocat : %s" % LAWYERS[trial["avocat"]]["nom"], 14))
 	var lh := HBoxContainer.new()
@@ -2004,14 +2004,6 @@ func on_day() -> String:
 	_hospital_prison_day()
 	_prison_day()
 	_valentine_check()
-	if not trial.is_empty() and int(main.day) >= int(trial["jour"]) and not bool(trial.get("audience", false)):
-		if main.court != null:
-			# le cortège arrive au palais de justice, l'audience se joue, puis le verdict s'applique
-			trial["audience"] = true
-			var won := randf() < trial_chance()
-			main.court.play_trial(won, _verdict.bind(1 if won else 0))
-		else:
-			_verdict()
 	# racket
 	var rk := 0.0
 	for k in owned():
@@ -2478,9 +2470,31 @@ func _rival_attacks_district(r: String, k: String) -> void:
 		_log("Attaque de %s repoussée à %s." % [E.RIVALS[r]["nom"], nm])
 
 
+## le procès s'ouvre à son heure d'audience (10 h ou 13 h) le jour fixé : cortège, audience, verdict
+func _trial_check() -> void:
+	if trial.is_empty() or bool(trial.get("audience", false)):
+		return
+	var j := int(trial["jour"])
+	var hh: float = main.hour()
+	if int(main.day) > j or (int(main.day) == j and hh >= float(trial.get("h", 10)) and hh >= 6.0):
+		if main.court != null:
+			# le cortège arrive au palais de justice, l'audience se joue, puis le verdict s'applique
+			trial["audience"] = true
+			var won := randf() < trial_chance()
+			main.court.play_trial(won, _verdict.bind(1 if won else 0))
+		else:
+			_verdict()
+
+
+## le jour du procès, le Parrain va au palais de justice, pas chez Joe's
+func trial_today() -> bool:
+	return not trial.is_empty() and int(main.day) == int(trial["jour"])
+
+
 func on_hour() -> void:
 	if main.in_title:
 		return
+	_trial_check()
 	# le panneau « Missions en cours » se remet à jour chaque heure (voitures maquillées, exports arrivés, retours…)
 	if ui.has("missions"):
 		_show_missions()
@@ -4939,6 +4953,7 @@ func load_data(d: Dictionary) -> void:
 	if typeof(tr) == TYPE_DICTIONARY and tr.has("jour") and tr.has("temoins"):
 		trial = tr
 		trial["jures"] = int(trial.get("jures", 0))
+		trial["h"] = int(trial.get("h", 10))
 		trial.erase("audience")             # une audience interrompue par une sauvegarde reprendra
 		if not LAWYERS.has(String(trial.get("avocat", ""))):
 			trial["avocat"] = "commis"

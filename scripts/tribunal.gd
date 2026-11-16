@@ -122,7 +122,7 @@ func _on_click() -> void:
 		_finish()
 		return
 	if emp.in_trial():
-		main.show_banner("Le procès fédéral s'ouvrira ici le jour %d. (Famille → Fédéraux & fisc pour préparer la défense)" % int(emp.trial["jour"]))
+		main.show_banner("Le procès fédéral s'ouvrira ici le jour %d à %d h. (Famille → Fédéraux & fisc pour préparer la défense)" % [int(emp.trial["jour"]), int(emp.trial.get("h", 10))])
 	else:
 		main.show_banner("Le palais de justice du comté de Cook. Pour l'instant, personne ne t'y attend.")
 

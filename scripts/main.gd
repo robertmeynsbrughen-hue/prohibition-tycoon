@@ -7414,7 +7414,7 @@ func _morning_advice() -> void:
 	if empire.fed_active and empire.evidence >= 70.0 and empire.trial.is_empty():
 		warn.append("le dossier fédéral est à %d / 100 : blanchis, détruis des preuves ou lance une campagne de presse" % int(empire.evidence))
 	if not empire.trial.is_empty():
-		warn.append("procès fédéral le jour %d (chances %d %%) : prépare ta défense" % [int(empire.trial["jour"]), int(empire.trial_chance() * 100)])
+		warn.append("procès fédéral le jour %d à %d h (chances %d %%) : prépare ta défense" % [int(empire.trial["jour"]), int(empire.trial.get("h", 10)), int(empire.trial_chance() * 100)])
 	for r in empire._alive_rivals():
 		if float(empire.rivals[r].get("rancune", 0.0)) >= 55.0 and empire.rival_known(r):
 			warn.append("%s prépare une vendetta (rancune %d %%)" % [ED.RIVALS[r]["nom"], int(empire.rivals[r]["rancune"])])
@@ -9462,7 +9462,7 @@ func _arrival_process(dt: float) -> void:
 			mnr.refresh_visuals()
 	if arrival.is_empty() and arrival_day != day and h >= 6.5 and h < 9.0:
 		arrival_day = day
-		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission() or _boss_on_vacation()):
+		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission() or _boss_on_vacation() or empire.trial_today()):
 			_start_arrival()
 	if arrival.is_empty() or dt <= 0.0:
 		return

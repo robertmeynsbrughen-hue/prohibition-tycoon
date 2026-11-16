@@ -9,8 +9,9 @@ const E := preload("res://scripts/empire_data.gd")
 const BC := preload("res://scripts/boss_creator.gd")
 const PERSON := preload("res://scripts/person.gd")
 
-const ORIGIN := Vector3(30.0, 0, -47.9)       # centre de la salle ; façade (perron) sur la ruelle O'Leary, au sud, à l'est de Maxwell Street
-const FACADE_Z := ORIGIN.z + 14.5            # le haut du perron, au bord du trottoir nord de la ruelle
+const ORIGIN := Vector3(30.0, 0, -54.9)       # centre de la salle ; façade (perron) tournée vers la ruelle O'Leary, au sud, à l'est de Maxwell Street
+const FACADE_Z := ORIGIN.z + 14.5            # le pied du perron, au fond du parking du palais
+const STALL_Z := FACADE_Z + 3.4              # les places du parking, en épi face au perron
 const LANE_W := -28.7                        # la ruelle, voie vers l'ouest (côté palais)
 const LANE_E := -26.6                        # la ruelle, voie vers l'est
 const ALLEY_END := 50.0                      # le bout est de la ruelle, d'où vient et où repart le cortège
@@ -56,7 +57,21 @@ func _build() -> void:
 	var dark := P.mat(Color(0.25, 0.15, 0.08), 0.6)
 	var brass := P.metal(Color(0.85, 0.68, 0.3), 0.3)
 	var green := P.mat(Color(0.2, 0.3, 0.22), 0.8)
-	# le perron (trois marches) et la colonnade côté State Street
+	# le parking du palais, entre le trottoir de la ruelle et le perron : six places en épi
+	var pz := STALL_Z - ORIGIN.z
+	P.box(node, Vector3(20.0, 0.04, 6.8), Vector3(0, 0.02, pz + 0.05), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
+	var white := P.mat(Color(0.85, 0.85, 0.8), 0.4)
+	for i in 7:
+		P.box(node, Vector3(0.1, 0.02, 4.6), Vector3(-9.0 + i * 3.0, 0.045, pz - 0.2), white)
+	for sx in [-10.1, 10.1]:
+		P.box(node, Vector3(0.25, 0.5, 6.8), Vector3(sx, 0.25, pz + 0.05), stone_d)        # murets de pierre sur les côtés
+		P.cyl(node, 0.06, 3.8, Vector3(sx, 1.9, pz + 2.8), P.mat(Color(0.08, 0.08, 0.08), 0.5))
+		P.sphere(node, 0.2, Vector3(sx, 3.9, pz + 2.8), P.emissive(Color(1.0, 0.86, 0.58), 2.0))
+		P.light(node, Vector3(sx, 3.6, pz + 2.5), 8.0, Color(1.0, 0.85, 0.6), 1.0)
+	var ps := P.label(node, "PARKING · COUR FÉDÉRALE", Vector3(-10.1, 1.0, pz + 3.3), 26, Color(0.95, 0.88, 0.6))
+	ps.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	ps.pixel_size = 0.006
+	# le perron (trois marches) et la colonnade côté ruelle
 	for k in 3:
 		P.box(node, Vector3(20.0 - k * 0.6, 0.3, 3.0 - k * 0.8), Vector3(0, 0.15 + k * 0.3, 13.0 - k * 0.4), stone_d)
 	for cx in [-8.0, -4.8, -1.6, 1.6, 4.8, 8.0]:
@@ -183,8 +198,7 @@ func _build_cast() -> void:
 
 var street: Node3D                     # les voitures du cortège et ceux qui en descendent, devant le palais
 var convoy: Array = []                 # {car, kind, spot}
-const SPOTS := [38.5, 33.5, 28.5, 23.5, 18.5, 13.5]     # places le long du trottoir de la ruelle, devant le perron
-const CURB_Z := -30.0
+const SPOTS := [37.5, 34.5, 31.5, 28.5, 25.5, 22.5]     # les six places du parking devant le perron (le cortège entier)
 
 
 func play_trial(won: bool, cb: Callable) -> void:
@@ -244,11 +258,14 @@ func _arrive(kind: String, i: int) -> void:
 	if car.get_parent() != street:
 		car.get_parent().remove_child(car)
 		street.add_child(car)
-	var spot := Vector3(float(SPOTS[i]), 0, CURB_Z)
+	var spot := Vector3(float(SPOTS[i]), 0, STALL_Z)
 	convoy.append({"car": car, "kind": kind, "spot": spot})
+	# il remonte la ruelle, tourne dans le parking et se gare nez vers le perron
 	var tw := car.create_tween()
-	tw.tween_property(car, "position", Vector3(spot.x + 4.0, 0, LANE_W), 2.4)
-	tw.tween_property(car, "position", spot, 0.8)
+	tw.tween_property(car, "position", Vector3(spot.x + 2.5, 0, LANE_W), 2.4)
+	tw.tween_property(car, "position", Vector3(spot.x, 0, LANE_W - 1.6), 0.6)
+	tw.parallel().tween_property(car, "rotation:y", PI / 2.0, 0.6)
+	tw.tween_property(car, "position", spot, 0.9)
 	tw.tween_callback(_unload.bind(kind, spot))
 
 
@@ -268,7 +285,7 @@ func _unload(kind: String, spot: Vector3) -> void:
 	if not playing:
 		return
 	var people: Array = []
-	var p0 := spot + Vector3(0, 0.15, -1.3)
+	var p0 := spot + Vector3(1.1, 0.0, 0.4)         # on descend à côté de la portière
 	match kind:
 		"fbi":
 			people = [_walker(p0, Color(0.23, 0.23, 0.2), "fedora"), _walker(p0 + Vector3(0.9, 0, 0), Color(0.16, 0.16, 0.18), "fedora")]
@@ -381,7 +398,7 @@ func _leave() -> void:
 		var b: Node3D = BC.make_person(main, emp.boss_profile())
 		street.add_child(b)
 		b.position = Vector3(ORIGIN.x, 0.9, ORIGIN.z + 12.5)
-		var target: Vector3 = Vector3(who["spot"]) + Vector3(0, 0.15, -1.2)
+		var target: Vector3 = Vector3(who["spot"]) + Vector3(1.1, 0.0, 0.4)
 		var tw := b.create_tween()
 		tw.tween_property(b, "position", Vector3(ORIGIN.x, 0.15, FACADE_Z + 0.1), 1.0)
 		tw.tween_property(b, "position", target, 1.6)
@@ -404,8 +421,10 @@ func _drive_off() -> void:
 				continue
 			var tw := car.create_tween()
 			tw.tween_interval(i * 1.0)
-			tw.tween_property(car, "position", Vector3(float(cv["spot"].x) - 2.0, 0, LANE_E), 0.8)
-			tw.parallel().tween_property(car, "rotation:y", 0.0, 0.8)
+			# marche arrière hors de la place, puis cap à l'est par la ruelle
+			tw.tween_property(car, "position", Vector3(float(cv["spot"].x) - 1.5, 0, LANE_E - 0.6), 1.2)
+			tw.parallel().tween_property(car, "rotation:y", PI / 2.0 - 0.6, 1.2)
+			tw.tween_property(car, "rotation:y", 0.0, 0.5)
 			tw.tween_property(car, "position", Vector3(ALLEY_END, 0, LANE_E), 3.0)
 			tw.tween_callback(car.queue_free)
 			i += 1

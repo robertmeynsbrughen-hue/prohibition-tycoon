@@ -369,7 +369,7 @@ func _build_posters() -> void:
 	var wood := P.mat(Color(0.3, 0.22, 0.14), 0.8)
 	var shabby := _year < 1953                     # avant 1953, la ruelle est décrépie ; ensuite le quartier se refait une beauté
 	# panneaux d'affichage le long de la ruelle (côté caméra) et de Maxwell Street
-	var spots := [Vector3(-46.0, 0.15, D.BACK_Z - 4.85), Vector3(-25.5, 0.15, D.BACK_Z - 4.85), Vector3(23.0, 0.15, D.BACK_Z - 4.85), Vector3(33.0, 0.15, D.BACK_Z - 4.85)]
+	var spots := [Vector3(-46.0, 0.15, D.BACK_Z - 4.85), Vector3(-25.5, 0.15, D.BACK_Z - 4.85), Vector3(-11.0, 0.15, D.BACK_Z - 4.85), Vector3(11.2, 0.15, D.BACK_Z - 4.85)]   # pas devant le palais de justice (x 19 à 41)
 	for sp in spots:
 		P.box(posters, Vector3(3.4, 2.0, 0.08), sp + Vector3(0, 1.6, 0), wood)
 		for k in 3:

@@ -851,7 +851,7 @@ func _build_street() -> void:
 	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
 	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
-	P.truck(g, Vector3(28, 0, bz - 1.6), PI, false)
+	P.truck(g, Vector3(32.3, 0.15, bz - 3.8), PI, false)   # garé sur le trottoir nord de la ruelle, entre l'arbre et le réverbère
 	_street_props()
 	_build_garage()
 

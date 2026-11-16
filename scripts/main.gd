@@ -850,7 +850,6 @@ func _build_street() -> void:
 	# voitures garées
 	P.sedan(g, Vector3(-30, 0, 9.0), Color(0.08, 0.08, 0.08), 0.0)
 	P.sedan(g, Vector3(26, 0, 9.0), Color(0.3, 0.1, 0.08), 0.0)
-	P.truck(g, Vector3(-38, 0, 9.0), 0.0, false)
 	P.sedan(g, Vector3(cx - 1.7, 0, 18.0), Color(0.1, 0.12, 0.25), -PI / 2.0)
 	P.truck(g, Vector3(28, 0, bz - 1.6), PI, false)
 	_street_props()

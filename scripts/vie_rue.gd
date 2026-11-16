@@ -209,7 +209,7 @@ func _build() -> void:
 		pigeons.append({"node": b, "head": head, "off": off, "ph": randf() * TAU})
 	# ---- la vapeur des plaques d'égout (toujours là, plus visible la nuit et l'hiver)
 	var st := _scene("egouts", 0.0, 24.0, true)
-	for mx in [-40.0, 14.5, 33.5]:
+	for mx in [-58.0, 24.5, 40.0]:          # pas sur les plaques fumantes du décor (main.gd : x −34 et 14)
 		P.cyl(st, 0.45, 0.02, Vector3(mx, 0.0, 6.2), P.metal(Color(0.2, 0.2, 0.21), 0.5))
 		_steam(st, Vector3(mx, 0.05, 6.2), 10, 1.6)
 	# ---- le chat de gouttière, la nuit, sur une poubelle de la ruelle

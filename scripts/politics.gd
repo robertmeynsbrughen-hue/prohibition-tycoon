@@ -27,8 +27,6 @@ var sel_escort := 0
 var lts := {}                   # rôle -> {nom, loyaute, ambition, salaire}
 var lt_cands := {}              # rôle -> candidat
 var rel := {}                   # rival -> {opinion, etat, until, contre}
-var elec_done: Array = []       # indices des élections passées
-var elec := {}                  # campagne en cours : {idx, fonds, smear}
 var mayor := "neutre"           # neutre, ami, reforme
 var mayor_name := ""
 var biz: Array = []
@@ -778,98 +776,6 @@ func ally_target(r: String) -> String:
 
 # ================================================================== ÉLECTIONS MUNICIPALES
 
-func _cal_now() -> int:
-	return int(main.cal_days)
-
-
-func _elec_days(i: int) -> int:
-	var dd: Array = E.ELECTIONS[i]["date"]
-	return int(main.days_from_date(dd[0], dd[1], dd[2]))
-
-
-func current_campaign() -> int:
-	for i in E.ELECTIONS.size():
-		if elec_done.has(i):
-			continue
-		var left := _elec_days(i) - _cal_now()
-		if left <= E.CAMPAIGN_DAYS:
-			return i
-		return -1
-	return -1
-
-
-func elec_chance() -> float:
-	if elec.is_empty():
-		return 0.3
-	var f := float(elec["fonds"])
-	var c := 0.3 + f / (f + 1500.0 * _era()) * 0.45 + int(elec["smear"]) * 0.06 + (0.08 if has_contact("journaliste") else 0.0)
-	return clampf(c, 0.05, 0.9)
-
-
-func donate(amount: float) -> void:
-	var i := current_campaign()
-	if i < 0:
-		return
-	var cost := amount * _era()
-	if not _pay(cost):
-		return
-	if elec.is_empty() or int(elec["idx"]) != i:
-		elec = {"idx": i, "fonds": 0.0, "smear": 0}
-	elec["fonds"] = float(elec["fonds"]) + cost
-	main.show_banner("Ton enveloppe finance les affiches et les distributions de dindes de %s." % E.ELECTIONS[i]["ami"])
-	emp.refresh()
-
-
-func smear() -> void:
-	var i := current_campaign()
-	if i < 0:
-		return
-	if not _pay(150.0 * _era()):
-		return
-	if elec.is_empty() or int(elec["idx"]) != i:
-		elec = {"idx": i, "fonds": 0.0, "smear": 0}
-	elec["smear"] = int(elec["smear"]) + 1
-	if randf() < 0.2:
-		emp.evidence = minf(100.0, emp.evidence + 8.0)
-		main.heat = minf(100.0, float(main.heat) + 5.0)
-		main.show_banner("Ton homme s'est fait prendre en train de coller des tracts diffamatoires. Ça va jaser…")
-	else:
-		main.show_banner("Une « révélation » sur %s fait la une des journaux." % E.ELECTIONS[i]["reforme"])
-	emp.refresh()
-
-
-func _elections_day() -> void:
-	for i in E.ELECTIONS.size():
-		if elec_done.has(i):
-			continue
-		if _cal_now() >= _elec_days(i):
-			elec_done.append(i)
-			var involved := not elec.is_empty() and int(elec["idx"]) == i
-			var ch := elec_chance() if involved else 0.4
-			var ami: String = E.ELECTIONS[i]["ami"]
-			var ref: String = E.ELECTIONS[i]["reforme"]
-			var txt: String = ""
-			if randf() < ch:
-				mayor = "ami"
-				mayor_name = ami
-				txt = "%s est élu maire de Chicago ! Un homme « compréhensif » : la police lève le pied et les contrats publics pleuvent sur tes amis." % ami
-			else:
-				mayor = "reforme"
-				mayor_name = ref
-				txt = "Le réformateur %s remporte la mairie et promet de « nettoyer la ville ». La police va redoubler de zèle." % ref
-				if involved and float(elec["fonds"]) > 0.0:
-					main.heat = minf(100.0, float(main.heat) + 20.0)
-					emp.evidence = minf(100.0, emp.evidence + 10.0)
-					txt += "\n\nPire : le nouveau maire sait que tu as financé son adversaire. Il compte bien se venger."
-			elec = {}
-			if not main.ui["dialog"].visible:
-				main._event_dialog("Élection municipale", txt, [["Voir la suite", func(): emp.refresh()]])
-			else:
-				main.show_banner(txt)
-			emp._log("Élection : %s maire." % mayor_name)
-			return
-
-
 # ================================================================== AFFAIRES DE L'APRÈS-PROHIBITION
 
 func biz_available(id: String) -> String:
@@ -929,8 +835,8 @@ func on_day() -> String:
 
 
 func save_data() -> Dictionary:
-	return {"contacts": contacts, "last_raid_block": last_raid_block, "runs": runs, "lts": lts, "rel": rel, "elec_done": elec_done,
-		"elec": elec, "mayor": mayor, "mayor_name": mayor_name, "biz": biz, "vegas": vegas_done, "laws": laws, "law_vote": law_vote, "law_cd": law_cd}
+	return {"contacts": contacts, "last_raid_block": last_raid_block, "runs": runs, "lts": lts, "rel": rel,
+		"mayor": mayor, "mayor_name": mayor_name, "biz": biz, "vegas": vegas_done, "laws": laws, "law_vote": law_vote, "law_cd": law_cd}
 
 
 func load_data(d: Dictionary) -> void:
@@ -972,13 +878,6 @@ func load_data(d: Dictionary) -> void:
 	for r in rd:
 		if rel.has(r):
 			rel[r] = {"opinion": float(rd[r].get("opinion", 0)), "etat": String(rd[r].get("etat", "neutre")), "until": int(rd[r].get("until", 0)), "contre": String(rd[r].get("contre", ""))}
-	elec_done = []
-	for i in d.get("elec_done", []):
-		elec_done.append(int(i))
-	elec = {}
-	var ed = d.get("elec", {})
-	if typeof(ed) == TYPE_DICTIONARY and ed.has("idx"):
-		elec = {"idx": int(ed["idx"]), "fonds": float(ed.get("fonds", 0.0)), "smear": int(ed.get("smear", 0))}
 	mayor = String(d.get("mayor", "neutre"))
 	mayor_name = String(d.get("mayor_name", ""))
 	biz = []
@@ -986,13 +885,6 @@ func load_data(d: Dictionary) -> void:
 		if E.BUSINESSES.has(b):
 			biz.append(String(b))
 	vegas_done = bool(d.get("vegas", false))
-
-
-func skip_past_elections() -> void:
-	# nouvelle partie ou ancienne sauvegarde : les élections déjà passées ne comptent pas
-	for i in E.ELECTIONS.size():
-		if _cal_now() >= _elec_days(i) and not elec_done.has(i):
-			elec_done.append(i)
 
 
 # ================================================================== ONGLETS DE LA FENÊTRE « LA FAMILLE »
@@ -1024,7 +916,6 @@ func tab_network(c: VBoxContainer) -> void:
 	_laws_panel(c)
 	if main.civ != null:
 		main.civ.tab(c)
-
 
 
 func tab_smuggle(c: VBoxContainer) -> void:

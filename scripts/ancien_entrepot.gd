@@ -207,7 +207,7 @@ func _arm_day() -> void:
 func mission_lines() -> Array:
 	var out: Array = []
 	if mode == "arm" and not pending.is_empty():
-		out.append("Armes d'Europe en mer · %d pièces · arrivée le jour %d" % [int(pending.get("qte", 0)), int(pending.get("jour", 0))])
+		out.append("Armes d'Europe en mer · %d pièces · %s" % [int(pending.get("qte", 0)), main.arrive_txt(int(pending.get("jour", 0)))])
 	return out
 
 

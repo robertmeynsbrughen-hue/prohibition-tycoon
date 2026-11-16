@@ -379,7 +379,11 @@ func _send_truck(id: String, cargo: Dictionary) -> void:
 	var lot: Array = LOTS.get(id, [-40.0])
 	var lk: Dictionary = LOOK.get(id, {"col": Color(0.4, 0.3, 0.2), "enseigne": shop_name(id)})
 	var loc := dest()
-	var stop: float = 14.5 if loc == "entrepot" else 2.5
+	# devant la porte de l'entrepôt (comme les camions du grossiste), ou de la cave de Joe's
+	var stop: float = float(main.wh_stop_x()) if loc == "entrepot" else 2.5
+	var probe := {"dest": loc, "stop": stop}
+	main._route_to_brewery(probe)              # brasserie construite : au quai de chargement du hangar
+	stop = float(probe["stop"])
 	var x0: float = float(lot[0])
 	var from_east := x0 > stop
 	var start := Vector3(x0, 0, float(main.TRUCK_Z))
@@ -387,6 +391,8 @@ func _send_truck(id: String, cargo: Dictionary) -> void:
 	main.car_lights(truck, 5.0)
 	_truck_logo(truck, String(lk["enseigne"]), cargo, lk.get("neon", Color(2.2, 1.6, 0.5)))
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": loc, "stop": stop, "end": -112.0 if from_east else 58.0, "factory": id, "east_lane": not from_east}
+	if probe.has("dock"):
+		td["dock"] = true
 	main.trucks.append(td)
 
 

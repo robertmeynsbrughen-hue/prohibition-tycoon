@@ -870,7 +870,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 
 func mission_lines_all() -> Array:
 	var extra: Array = pol.run_lines() if pol != null else []
-	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq, main.det, main.spx]:
+	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq, main.det, main.spx, main.bourse]:
 		if mod != null:
 			extra.append_array(mod.mission_lines())
 	return sort_by_end(extra)
@@ -1182,51 +1182,6 @@ func _fed_daily() -> void:
 		evidence = minf(evidence, 99.0)        # le boss est en Suisse : impossible de l'inculper
 	if evidence >= 100.0 and trial.is_empty() and not boss_in_prison():
 		_indict()
-
-
-func _trial() -> void:
-	var era: float = main.era_price_mult()
-	var lawyer := snappedf(1500.0 * era, 10.0)
-	var jury := snappedf(800.0 * era, 10.0)
-	var j: float = 0.35 * rank("juge") + float(pol.trial_bonus())
-	var txt: String = "L'%s a réuni assez de preuves : le boss est inculpé de fraude fiscale devant la cour fédérale de Chicago." % E.FED_AGENT
-	txt += "\n\nArgent sale non blanchi : %s. Si tu perds, tu paies une lourde amende et la famille perd du terrain." % main._usd(dirty)
-	main._event_dialog("Procès fédéral", txt, [
-		["Engager Me Fitzgerald, ténor du barreau · %s (%d %%)" % [main._usd(lawyer), int((0.5 + j) * 100)], func(): _trial_result(lawyer, 0.5 + j)],
-		["Acheter le jury · %s (%d %%)" % [main._usd(jury), int((0.35 + j) * 100)], func(): _trial_result(jury, 0.35 + j)],
-		["Se défendre seul (%d %%)" % int((0.15 + j) * 100), func(): _trial_result(0.0, 0.15 + j)],
-	])
-
-
-func _trial_result(cost: float, chance: float) -> void:
-	if main.money < cost:
-		cost = 0.0
-		chance = 0.15 + 0.35 * rank("juge")
-		main.show_banner("Pas assez d'argent… le boss se défend seul.")
-	main.money -= cost
-	if randf() < chance:
-		evidence = 25.0
-		add_xp("proces")
-		main.show_banner("ACQUITTÉ ! Le jury n'a rien trouvé à redire. L'agent Kane rumine sa défaite.")
-		_log("Acquitté au procès fédéral.")
-	else:
-		var fine := maxf(500.0, main.money * 0.45)
-		main.money -= fine
-		dirty = 0.0
-		evidence = 0.0
-		var lost := owned()
-		var lost_txt := ""
-		if not lost.is_empty():
-			var k: String = lost[randi() % lost.size()]
-			districts[k]["owner"] = "neutre"
-			if not is_legal_bar(k):
-				districts[k]["speakeasy"] = false
-			for m in men_at(k):
-				m["poste"] = "libre"
-			lost_txt = " La famille perd %s." % E.DISTRICTS[k]["nom"]
-		main.show_banner("COUPABLE. Amende de %s.%s" % [main._usd(fine), lost_txt])
-		_log("Condamné : amende de %s." % main._usd(fine))
-	refresh()
 
 
 # ================================================================== PROCÈS FÉDÉRAL (inculpation, préparation, verdict) ET PRISON DU BOSS
@@ -2843,12 +2798,14 @@ func start_ambush(t: Dictionary) -> void:
 		return
 	var r: String = t.get("ambush_rival", "doyle")
 	var truck: Node3D = t["node"]
-	var stop := truck.position.x + 6.5
-	var car := _rival_car(Vector3(stop + 40.0, 0, 4.6), PI)
+	# sg : +1 si le camion roule vers l'est, −1 vers l'ouest ; la voiture rivale arrive toujours de face et lui barre la route
+	var sg := 1.0 if float(t.get("stop", 0.0)) > truck.position.x else -1.0
+	var stop := truck.position.x + 6.5 * sg
+	var car := _rival_car(Vector3(stop + 40.0 * sg, 0, 4.6), PI if sg > 0.0 else 0.0)
 	var atk := float(E.RIVALS[r]["men"]) * 0.5 + randf_range(4.0, 8.0)
 	var escorts := men_at("escorte")
 	var def := power(escorts) + 3.0
-	scene = {"type": "ambush", "phase": "arrive", "t": 0.0, "rival": r, "truck": t, "car": car, "stop": stop,
+	scene = {"type": "ambush", "phase": "arrive", "t": 0.0, "rival": r, "truck": t, "car": car, "stop": stop, "sg": sg,
 		"win": randf() < def / (def + atk), "gunmen": [], "escorts": [], "acc": 0.0, "acc2": 0.0}
 	main.show_banner("Embuscade ! Une voiture de %s barre la route au camion de livraison." % E.RIVALS[r]["nom"])
 
@@ -2872,18 +2829,21 @@ func _ambush_process(dt: float) -> void:
 	match scene["phase"]:
 		"arrive":
 			var stop: float = scene["stop"]
-			car.position.x = move_toward(car.position.x, stop, maxf(4.0, (car.position.x - stop) * 1.3) * dt)
-			if car.position.x - stop < 0.8:
+			var sg: float = float(scene.get("sg", 1.0))
+			var gap := (car.position.x - stop) * sg
+			car.position.x = move_toward(car.position.x, stop, maxf(4.0, gap * 1.3) * dt)
+			if gap < 0.8:
 				main.play_sfx("brake")
-				car.rotation.y = PI - 0.4
+				car.rotation.y = (PI - 0.4) if sg > 0.0 else 0.4                 # elle se met en travers, de face
 				var r: String = scene["rival"]
 				var gm: Array = scene["gunmen"]
-				gm.append(_gunman(Vector3(stop - 0.6, 0, 3.2), -PI / 2.0, _rival_coat(r), Color(0.05, 0.05, 0.05)))
-				gm.append(_gunman(Vector3(stop - 0.4, 0, 6.0), -PI / 2.0, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				# les tireurs descendent côté camion et le visent ; les gardes de l'escorte sautent de la cabine en face d'eux
+				gm.append(_gunman(Vector3(stop - 0.6 * sg, 0, 3.2), -PI / 2.0 * sg, _rival_coat(r), Color(0.05, 0.05, 0.05)))
+				gm.append(_gunman(Vector3(stop - 0.4 * sg, 0, 6.0), -PI / 2.0 * sg, _rival_coat(r), Color(0.05, 0.05, 0.05)))
 				var es: Array = scene["escorts"]
 				var n := mini(2, men_at("escorte").size())
 				for i in n:
-					es.append(_gunman(Vector3(truck.position.x + 2.6, 0, 3.4 + i * 2.4), PI / 2.0, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
+					es.append(_gunman(Vector3(truck.position.x + 2.6 * sg, 0, 3.4 + i * 2.4), PI / 2.0 * sg, Color(0.05, 0.05, 0.06), Color(0.02, 0.02, 0.02)))
 				main.play_sfx("burst")
 				scene["phase"] = "fight"
 				scene["t"] = 0.0
@@ -2895,7 +2855,7 @@ func _ambush_process(dt: float) -> void:
 			while float(scene["acc"]) >= 0.1:
 				scene["acc"] -= 0.1
 				var g = gm2[randi() % gm2.size()]
-				_shoot(_muzzle(g), truck.position + Vector3(randf_range(-1.5, 2.0), randf_range(0.8, 1.9), randf_range(-0.6, 0.6)))
+				_shoot(_muzzle(g), truck.position + Vector3(randf_range(-1.5, 2.0) * float(scene.get("sg", 1.0)), randf_range(0.8, 1.9), randf_range(-0.6, 0.6)))
 			var es2: Array = scene["escorts"]
 			if not es2.is_empty():
 				while float(scene["acc2"]) >= 0.14:
@@ -2910,14 +2870,16 @@ func _ambush_process(dt: float) -> void:
 				scene["t"] = 0.0
 		"leave":
 			scene["t"] += dt
-			car.rotation.y = lerpf(car.rotation.y, 0.0, minf(1.0, dt * 3.0))
-			car.position.x += minf(16.0, 2.0 + float(scene["t"]) * 8.0) * dt
+			# demi-tour et fuite par où elle est venue
+			var sg2: float = float(scene.get("sg", 1.0))
+			car.rotation.y = lerp_angle(car.rotation.y, 0.0 if sg2 > 0.0 else PI, minf(1.0, dt * 3.0))
+			car.position.x += minf(16.0, 2.0 + float(scene["t"]) * 8.0) * dt * sg2
 			if float(scene["t"]) > 2.5:
 				for g2 in scene["gunmen"] + scene["escorts"]:
 					_free_node(g2)
 				scene["gunmen"] = []
 				scene["escorts"] = []
-			if car.position.x > 60.0:
+			if car.position.x > 60.0 or car.position.x < -116.0:
 				car.queue_free()
 				scene = {}
 				return
@@ -3600,34 +3562,6 @@ func buy_equip(id: String) -> void:
 	refresh()
 
 
-func _slot_choices(slot: String, current: String) -> Array:
-	var out := [""]
-	for id in E.EQUIP:
-		if E.EQUIP[id]["slot"] == slot and (int(armory.get(id, 0)) > 0 or id == current):
-			out.append(id)
-	return out
-
-
-func cycle_equip(target: Dictionary, slot: String) -> void:
-	var cur := String(target.get(slot, ""))
-	var ch := _slot_choices(slot, cur)
-	var i := ch.find(cur)
-	var nxt: String = ch[(i + 1) % ch.size()]
-	if cur != "":
-		armory[cur] = int(armory.get(cur, 0)) + 1
-	if nxt != "":
-		armory[nxt] = int(armory.get(nxt, 0)) - 1
-	target[slot] = nxt
-	refresh()
-
-
-func cycle_man_equip(id: int, slot: String) -> void:
-	for m in men:
-		if int(m["id"]) == id:
-			cycle_equip(m, slot)
-			return
-
-
 func auto_equip() -> void:
 	# chacun reçoit la meilleure arme et la meilleure protection disponibles, les plus forts d'abord
 	var order := men.duplicate()
@@ -3706,10 +3640,6 @@ func _equip_pick(man_id: int, slot: String, id: String) -> void:
 	refresh()
 
 
-func _equip_name(id: String) -> String:
-	return String(E.EQUIP[id]["nom"]) if E.EQUIP.has(id) else "aucune"
-
-
 func _tab_market(c: VBoxContainer) -> void:
 	c.add_child(main._wrap("Au fond d'un garage de Bridgeport, Sal le Borgne vend tout ce qui ne s'achète pas en magasin. Les armes augmentent la force au combat, les protections réduisent le risque de mourir (ou, pour le boss, d'être blessé). Ce que tu achètes va dans l'armurerie ; équipe ensuite tes hommes dans l'onglet Hommes de main ou avec le bouton ci-dessous.", 13, MUTED))
 	for id in E.EQUIP:
@@ -3756,7 +3686,6 @@ func _boss_panel(c: VBoxContainer) -> void:
 func _fixed(n: Control, w: float) -> Control:
 	n.custom_minimum_size.x = w
 	return n
-
 
 
 func _set_offer_boss(on: bool) -> void:
@@ -4325,17 +4254,6 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			_tab_garage(c)
 		"finances":
 			_tab_finances(c)
-
-
-func _sb(bg: Color, border: Color, bw := 2) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(bw)
-	s.set_corner_radius_all(4)
-	s.content_margin_left = 6
-	s.content_margin_right = 6
-	return s
 
 
 func _select(k: String) -> void:

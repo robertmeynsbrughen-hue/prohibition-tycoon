@@ -160,13 +160,13 @@ func mission_lines() -> Array:
 		var n := 0
 		for g in p["goods"]:
 			n += int(p["goods"][g])
-		out.append("Caisses pour %s · %d lot(s), ≈ %s · arrivée le jour %d" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], n, main._usd(float(p["valeur"])), int(p["jour"])])
+		out.append("Caisses pour %s · %d lot(s), ≈ %s · %s" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], n, main._usd(float(p["valeur"])), main.arrive_txt(int(p["jour"]))])
 	if clipper and not clipper_free():
 		out.append("Le Clipper rentre au lac Michigan le jour %d" % clipper_back)
 	if not ship_free():
 		out.append("Le Santa Rosalia revient à quai le jour %d" % ship_back)
 	for s in ships:
-		out.append("Or de Suisse vers New York · %d kg%s · arrivée le jour %d" % [int(s["kg"]), " (douaniers payés)" if bool(s["bribe"]) else "", int(s["jour"])])
+		out.append("Or de Suisse vers New York · %d kg%s · %s" % [int(s["kg"]), " (douaniers payés)" if bool(s["bribe"]) else "", main.arrive_txt(int(s["jour"]))])
 	if on_vacation():
 		out.append("Le Parrain en vacances à Montreux · retour le jour %d" % vac_until)
 	return out
@@ -1016,6 +1016,8 @@ func _exp_panel(c: VBoxContainer) -> void:
 
 
 func tab_europe(c: VBoxContainer) -> void:
+	if main.bourse != null:
+		main.bourse.tab_suez(c)
 	_exp_panel(c)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("✈ Colis pour l'Europe, par l'US Army", 20, GOLD))
@@ -1097,7 +1099,7 @@ func tab_europe(c: VBoxContainer) -> void:
 				cb.disabled = main.dirty_cash() < 4000.0
 				c.add_child(cb)
 			for p in parcels:
-				c.add_child(main._lbl("   📦 colis pour %s · arrivée le jour %d · valeur ≈ %s" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], int(p["jour"]), main._usd(float(p["valeur"]))], 12, CREAM))
+				c.add_child(main._lbl("   📦 colis pour %s · %s · valeur ≈ %s" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], main.arrive_txt(int(p["jour"])), main._usd(float(p["valeur"]))], 12, CREAM))
 			c.add_child(main._lbl("Colis envoyés : %d · vendus pour %s au total" % [sent, main._usd(earned)], 12, MUTED))
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🎖 Colis gratuits pour nos garçons", 18, GOLD))

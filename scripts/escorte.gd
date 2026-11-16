@@ -294,3 +294,35 @@ func _parked_home(n: Node3D) -> void:
 func _gone() -> void:
 	if mode == "home":
 		mode = ""
+
+
+# ================================================================== SAUVEGARDE
+
+func save_data() -> Dictionary:
+	return {"bar": mode == "bar" or mode == "follow"}
+
+
+func load_data(d: Dictionary) -> void:
+	_clear()
+	if bool(d.get("bar", false)):
+		call_deferred("_restore_bar")
+
+
+## chargement d'une partie en pleine journée : l'escorte est déjà garée chez Joe's, ses hommes à leur poste
+func _restore_bar() -> void:
+	if main == null or main.level0 == null:
+		return
+	var h := float(main.hour())
+	if h < 7.0 or h >= 23.0 or emp.boss_in_prison():
+		return
+	_clear()                               # (au cas où l'escorte serait déjà réapparue devant la villa)
+	var park := bool(main.parking)
+	var sa: Vector3 = SLOT_A if park else Vector3(-5.0, 0, 3.2)
+	var a_car := _car(sa, PI / 2.0)
+	var b_car := _car(SLOT_B, -PI / 2.0)
+	cars = [{"node": a_car, "done": true, "rot": PI / 2.0}, {"node": b_car, "done": true, "rot": -PI / 2.0}]
+	_man(sa + Vector3(1.9, 0, 0.6) if park else Vector3(-5.0, 0, 0.4))
+	_man(SLOT_B + Vector3(0, 0, 3.4))
+	_man(Vector3(-1.2, 0, 1.6))
+	_man(Vector3(2.8, 0, 1.6))
+	mode = "bar"

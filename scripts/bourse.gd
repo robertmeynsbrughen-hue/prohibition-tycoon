@@ -39,6 +39,12 @@ var crashes: Array = []         # krachs déjà passés
 var crisis_until := -1            # la ville souffre de la crise jusqu'à ce jour (sauf plan de sauvetage)
 var crisis_name := ""
 var rescued := 0.0                # dollars donnés à la ville pendant les crises
+var suez := 0                     # 0 : pas encore ; 1 : canal fermé (crise) ; 2 : terminé
+var suez_until := -1
+var fuel_runs: Array = []         # {mise, jour} : jerricans d'essence en route vers l'Europe
+const FUEL_DAYS := 12
+const FUEL_RISK := 0.15
+const FUEL_MULT := 2.3
 # [année, titre, effet sur les cours, mois, texte]
 const CRASHES := [
 	[1937, "LE KRACH DE 1937", 0.75, 8, "Wall Street rechute : les usines licencient à nouveau, les files d'attente reviennent devant les soupes populaires."],
@@ -118,6 +124,82 @@ func _drift(s: String, y: int) -> float:
 
 # ------------------------------------------------------------------ la crise en ville, et le plan de sauvetage du Parrain
 
+# ------------------------------------------------------------------ la crise de Suez (novembre 1956 – avril 1957)
+
+func _suez_day(y: int, mo: int) -> void:
+	if suez == 0 and (y > 1956 or (y == 1956 and mo >= 11)) and y < 1958:
+		suez = 1
+		suez_until = int(main.day) + 150
+		if price.has("petrole"):
+			price["petrole"] = float(price["petrole"]) * 1.35
+		main.headline("CRISE DE SUEZ : LE CANAL EST FERMÉ", "Navires coulés, oléoducs sabotés : le pétrole du Golfe ne passe plus. L'Europe rationne l'essence, les files s'allongent devant les pompes de Londres à Rome. À Wall Street, les pétrolières s'envolent.")
+		main.get_tree().create_timer(1.5, true).timeout.connect(_suez_offer)
+	elif suez == 1 and int(main.day) > suez_until:
+		suez = 2
+		main.headline("LE CANAL DE SUEZ ROUVRE", "Les Nations unies ont dégagé les épaves : les pétroliers repassent. En Europe, la fin du rationnement fait chuter les prix de l'essence au marché noir.")
+	# les jerricans arrivent en Europe
+	for fr in fuel_runs.duplicate():
+		if int(main.day) >= int(fr["jour"]):
+			fuel_runs.erase(fr)
+			if randf() < FUEL_RISK:
+				emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+				main.show_banner("Les douaniers de Naples ont saisi les jerricans d'essence (%s perdus)." % main._usd(float(fr["mise"])))
+			else:
+				var v := float(fr["mise"]) * FUEL_MULT * randf_range(0.9, 1.1)
+				main.money += v
+				main.book("europe", v)
+				emp.dirty_income(v)
+				main.show_banner("⛽ L'essence a été vendue au marché noir en Europe : +%s d'argent sale." % main._usd(v))
+
+
+func suez_open() -> bool:
+	return suez == 1
+
+
+func _suez_offer() -> void:
+	if not suez_open() or main.in_title:
+		return
+	main._event_dialog("⛽ L'essence vaut de l'or en Europe", "Avec le canal de Suez fermé, l'Europe rationne l'essence. Des jerricans achetés au Texas, glissés dans les cales vers Naples et Marseille, se revendent plus du double au marché noir.\n\nMise en argent sale, retour dans %d jours (×%.1f environ), une cargaison sur sept saisie par la douane. Possible jusqu'à la réouverture du canal (Outre-mer → Commerce transatlantique)." % [FUEL_DAYS, FUEL_MULT], [
+		["Envoyer 10 000 $ de jerricans", func(): send_fuel(10000.0)],
+		["Envoyer 30 000 $ de jerricans", func(): send_fuel(30000.0)],
+		["Pas pour moi", func(): pass]])
+
+
+func send_fuel(mise: float) -> void:
+	if not suez_open() or float(main.dirty_cash()) < mise:
+		main.show_banner("Il faut %s d'argent sale pour les jerricans." % main._usd(mise))
+		return
+	main.pay_dirty(mise)
+	main.book("europe", -mise)
+	fuel_runs.append({"mise": mise, "jour": int(main.day) + FUEL_DAYS})
+	main.show_banner("⛽ %s de jerricans d'essence partent pour Naples dans la cale d'un cargo grec." % main._usd(mise))
+	emp.refresh()
+
+
+func mission_lines() -> Array:
+	var out: Array = []
+	for fr in fuel_runs:
+		out.append("Jerricans d'essence vers l'Europe · ≈ %s · %s" % [main._usd(float(fr["mise"]) * FUEL_MULT), main.arrive_txt(int(fr["jour"]))])
+	return out
+
+
+func tab_suez(c: VBoxContainer) -> void:
+	if not suez_open() and fuel_runs.is_empty():
+		return
+	c.add_child(main._lbl("⛽ La crise de Suez : l'essence au marché noir", 18, Color(1.0, 0.6, 0.3)))
+	c.add_child(main._wrap("L'Europe rationne l'essence tant que le canal est fermé (jusqu'au jour %d). Des jerricans en argent sale, revendus ×%.1f environ en %d jours ; une cargaison sur sept saisie." % [suez_until, FUEL_MULT, FUEL_DAYS], 12, Color(0.66, 0.6, 0.48)))
+	if suez_open():
+		var r := HFlowContainer.new()
+		r.add_theme_constant_override("h_separation", 6)
+		c.add_child(r)
+		for m in [10000.0, 30000.0, 60000.0]:
+			var mm: float = m
+			var b = main._btn("Envoyer %s (sale)" % main._usd(mm), func(): send_fuel(mm), 13)
+			b.disabled = float(main.dirty_cash()) < mm
+			r.add_child(b)
+	c.add_child(HSeparator.new())
+
+
 func crisis_active() -> bool:
 	return crisis_until >= int(main.day)
 
@@ -194,6 +276,7 @@ func on_day() -> String:
 	var y := _year()
 	# krachs historiques
 	var mo := int(main.cal_date()[1])
+	_suez_day(y, mo)
 	for cr in CRASHES:
 		var cy: int = cr[0]
 		if y == cy and mo >= int(cr[3]) and not crashes.has(cy):
@@ -514,7 +597,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "crisis_until": crisis_until, "crisis_name": crisis_name, "rescued": rescued, "gains": gains, "alert_cd": alert_cd}
+	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "suez": suez, "suez_until": suez_until, "fuel_runs": fuel_runs, "crisis_until": crisis_until, "crisis_name": crisis_name, "rescued": rescued, "gains": gains, "alert_cd": alert_cd}
 
 
 func load_data(d: Dictionary) -> void:
@@ -549,6 +632,12 @@ func load_data(d: Dictionary) -> void:
 			alert_cd[String(k)] = int(ac[k])
 	crashes = []
 	crisis_until = int(d.get("crisis_until", -1))
+	suez = int(d.get("suez", 0))
+	suez_until = int(d.get("suez_until", -1))
+	fuel_runs = []
+	for fr in d.get("fuel_runs", []):
+		if typeof(fr) == TYPE_DICTIONARY:
+			fuel_runs.append({"mise": float(fr.get("mise", 0.0)), "jour": int(fr.get("jour", 0))})
 	crisis_name = String(d.get("crisis_name", ""))
 	rescued = float(d.get("rescued", 0.0))
 	for cy in d.get("crashes", []):

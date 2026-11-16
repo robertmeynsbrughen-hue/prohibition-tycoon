@@ -150,7 +150,7 @@ func send() -> void:
 func mission_lines() -> Array:
 	var out: Array = []
 	for s in sends:
-		out.append("Export vers %s · ≈ %s · arrivée le jour %d" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], main._usd(float(s["valeur"])), int(s["jour"])])
+		out.append("Export vers %s · ≈ %s · %s" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], main._usd(float(s["valeur"])), main.arrive_txt(int(s["jour"]))])
 	for cr in cuba_runs:
 		out.append("Vedette cubaine (%s) · arrivée en Floride le jour %d" % [String(CUBA_GOODS[cr["id"]]["nom"]).split(" (")[0], int(cr["jour"])])
 	return out
@@ -235,7 +235,7 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(r2)
 	cuba_tab(c)
 	for s in sends:
-		c.add_child(main._lbl("   🚚 vers %s · arrivée le jour %d" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], int(s["jour"])], 12, CREAM))
+		c.add_child(main._lbl("   🚚 vers %s · %s" % [String(DESTS[s["dest"]]["nom"]).split(" (")[0], main.arrive_txt(int(s["jour"]))], 12, CREAM))
 
 
 func cuba_on() -> bool:

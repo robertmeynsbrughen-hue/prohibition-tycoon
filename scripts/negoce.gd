@@ -572,9 +572,9 @@ func mission_lines() -> Array:
 	for ct in contracts:
 		out.append("Contrat %s · %d lots de %s · prochaine livraison jour %d (%d restantes)" % [String(ct["client"]).split(",")[0], int(ct["lots"]), _gname(String(ct["good"])), int(ct["next"]), int(ct["left"])])
 	for wr in watch_runs:
-		out.append("Montres suisses · %d pièces · arrivée le jour %d" % [int(wr["lots"]) * 100, int(wr["jour"])])
+		out.append("Montres suisses · %d pièces · %s" % [int(wr["lots"]) * 100, main.arrive_txt(int(wr["jour"]))])
 	for lr in lux_runs:
-		out.append("Luxe européen en mer · arrivée le jour %d" % int(lr["jour"]))
+		out.append("Luxe européen en mer · %s" % main.arrive_txt(int(lr["jour"])))
 	for au in auctions:
 		out.append("Vente aux enchères à Genève · jour %d" % int(au["jour"]))
 	if e == null:

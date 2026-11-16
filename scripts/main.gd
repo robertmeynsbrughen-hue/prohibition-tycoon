@@ -627,7 +627,6 @@ func _ready() -> void:
 	empire.update_guards()
 	build_boss_car()
 	refresh_police_guards()
-	pol.skip_past_elections()
 	empire._show_missions()
 	refresh_speakeasy_sites()
 	_build_options()
@@ -3896,8 +3895,13 @@ func _spawn_taxi() -> void:
 	var top := Color(0.96, 0.74, 0.1) if yellow else Color(0.92, 0.88, 0.74)
 	var car: Node3D = P.taxi(level0, pos, PI, col, top, "toit_taxi" in ads_active)
 	car_lights(car, 4.3)
-	var stop := Vector3(TAXI_STOP_X, 0, CURB_Z)
-	taxis.append({"node": car, "wp": [Vector3(TAXI_STOP_X + 11.0, 0, LANE_W), stop, Vector3(TAXI_STOP_X - 9.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)], "i": 0, "t": 0.0, "dropped": false})
+	# s'il y a déjà un taxi à l'arrêt (ou qui y va), celui-ci se gare derrière lui, pas dedans
+	var k := 0
+	for tx0 in taxis:
+		if int(tx0["i"]) <= 2:
+			k += 1
+	var stop := Vector3(TAXI_STOP_X + 5.5 * k, 0, CURB_Z)
+	taxis.append({"node": car, "wp": [Vector3(stop.x + 11.0, 0, LANE_W), stop, Vector3(stop.x - 3.0, 0, LANE_W), Vector3(TAXI_STOP_X - 9.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)], "i": 0, "t": 0.0, "dropped": false})
 	if view_level == 0 and randf() < 0.5:
 		play_sfx("horn", -14.0)
 
@@ -3930,6 +3934,10 @@ func _vehicle_nodes() -> Array:
 		out.append(tx["node"])
 	for t in trucks:
 		out.append(t["node"])
+	# la police militaire garée devant Joe's
+	if not mp_run.is_empty():
+		for v in mp_run.get("vehs", []):
+			out.append(v)
 	return out
 
 
@@ -6351,8 +6359,6 @@ func _close_dialog() -> void:
 	speed_mult = dlg_speed if dlg_speed > 0.0 else 1.0
 
 
-
-
 # ================================================================== LE JOURNAL DU MATIN (événements aléatoires)
 
 func mod(key: String) -> float:
@@ -6450,7 +6456,6 @@ func mods_text() -> String:
 	for md in mods:
 		out.append("%s (encore %d j)" % [String(md["titre"]).capitalize(), int(md["until"]) - day])
 	return "\n".join(out)
-
 
 
 # ================================================================== OBJECTIFS
@@ -6595,7 +6600,6 @@ func _toggle_body(body: Control, b: Button) -> void:
 func _toggle_objectives() -> void:
 	obj_open = not obj_open
 	_refresh_objectives()
-
 
 
 # ================================================================== ÉVÉNEMENTS DANS LE BAR
@@ -6808,7 +6812,6 @@ func _night_mod(titre: String, eff: Dictionary) -> void:
 	mods.append({"titre": titre, "until": day + 1, "effets": eff})
 
 
-
 # ================================================================== PERSONNEL : TRAITS
 
 func _sync_staff_people() -> void:
@@ -6856,7 +6859,6 @@ func fire_employee(kind: String, idx: int) -> void:
 	show_banner("%s est renvoyé(e)." % e["nom"])
 	_update_staff()
 	_refresh_office()
-
 
 
 # ================================================================== ÉCRAN TITRE, EMPLACEMENTS DE SAUVEGARDE, OPTIONS
@@ -7227,7 +7229,6 @@ func _open_options() -> void:
 	ui["options"].visible = true
 
 
-
 # ================================================================== BOISSONS ET QUALITÉ
 
 func _sum_dict(dct: Dictionary) -> int:
@@ -7286,7 +7287,6 @@ func _merge_quality(sp: String, have: int, add: int, q: float) -> void:
 func _stars(q: float) -> String:
 	var n := clampi(int((q - 0.6) / 0.25) + 1, 1, 5)
 	return "★".repeat(n) + "☆".repeat(5 - n)
-
 
 
 # ================================================================== LES SPEAKEASIES EN 3D (une rue par quartier)
@@ -7587,7 +7587,6 @@ func cycle_speakeasy() -> void:
 		if absf(cam_pivot.position.x - float(speak_sites[keys[i]]["x"])) < 45.0:
 			cur = i
 	focus_speakeasy(keys[(cur + 1) % keys.size()])
-
 
 
 # ================================================================== LE CONSEILLER DU MATIN
@@ -8314,6 +8313,20 @@ const BREWERY_DOCK_X := 62.8              # la voie de service, entre la brasser
 const BREWERY_DOCK_Z := 33.5
 
 
+## la porte de l'entrepôt où les camions s'arrêtent pour décharger
+## « arrivée demain à 6h » : ces livraisons-là arrivent au changement de jour, à 6 h du matin
+func arrive_txt(j: int, verb := "arrivée") -> String:
+	if j <= int(day):
+		return "%s aujourd'hui à 6h" % verb
+	if j == int(day) + 1:
+		return "%s demain à 6h" % verb
+	return "%s le jour %d à 6h" % [verb, j]
+
+
+func wh_stop_x() -> float:
+	return WH_X + 0.5
+
+
 func _route_to_brewery(td: Dictionary) -> void:
 	# une fois la brasserie construite, les livraisons de l'entrepôt vont au quai de chargement du hangar
 	if brewery and String(td.get("dest", "")) == "entrepot":
@@ -8974,7 +8987,6 @@ func buy_cave_ext() -> void:
 	_refresh_office()
 
 
-
 # ================================================================== DÉCORATION DE JOE'S
 
 func decor_val(key: String, def := 1.0) -> float:
@@ -9128,7 +9140,6 @@ func _office_decor(box: VBoxContainer) -> void:
 				b = _btn("%s · %s" % [od["nom"], _usd(float(od["prix"]))], func(): buy_decor(cc, ii), 14)
 				b.disabled = money < float(od["prix"])
 			_row(box, [_fixed(b, 330), _lbl(String(od["info"]) + ("  (" + ", ".join(eff) + ")" if not eff.is_empty() else ""), 12, MUTED)])
-
 
 
 # ================================================================== CABARET (scène dans la salle agrandie)
@@ -9417,7 +9428,6 @@ func _office_cabaret(box: VBoxContainer) -> void:
 		box.add_child(bt)
 		box.add_child(_lbl("      %s — %s" % [ad["info"], ", ".join(eff)], 12, MUTED))
 	jrn.tab_stars(box)
-
 
 
 # ================================================================== GARAGE MALONE (au bout de State Street)
@@ -10146,7 +10156,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -10297,7 +10307,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["escorte", escort], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)
@@ -10388,10 +10398,6 @@ func move_cave_stock() -> void:
 		return
 	print("Stock du sous-sol déplacé à l'entrepôt : ", ", ".join(moved))
 	show_banner("Stock du sous-sol déplacé à l'entrepôt : " + ", ".join(moved))
-
-
-func new_game() -> void:
-	back_to_title()
 
 
 func reload_save() -> void:
@@ -11324,12 +11330,6 @@ func _dev_armory() -> void:
 	show_banner("Dev : l'armurerie est pleine.")
 
 
-func _cheat_cash() -> void:
-	money += 20.0
-	book("divers", 20.0)
-	play_sfx("cash", -12.0)
-
-
 func _save_now() -> void:
 	save_game()
 	show_banner("Partie sauvegardée.")
@@ -11438,42 +11438,12 @@ const OFFICE_CATS := [
 var office_last := {}
 
 
-func _office_cat(tab: String) -> Array:
-	for c in OFFICE_CATS:
-		for st in c[2]:
-			if st[0] == tab:
-				return c
-	return OFFICE_CATS[0]
-
-
 func open_office(tab: String) -> void:
 	# l'ancien Bureau fait maintenant partie du grand menu (domaines Joe's et L'empire légal)
 	if build_on:
 		toggle_build()
 	office_tab = tab
 	empire.open("o_" + tab)
-
-
-func _office_main(cid: String) -> void:
-	for c2 in OFFICE_CATS:
-		if c2[0] == cid:
-			open_office(String(office_last.get(cid, c2[2][0][0])))
-
-
-func _office_tabs() -> void:
-	var cat := _office_cat(office_tab)
-	var mrow: HBoxContainer = ui["office_main"]
-	for ch in mrow.get_children():
-		ch.queue_free()
-	var mains := []
-	for c in OFFICE_CATS:
-		mains.append([c[0], c[1]])
-	_tab_strip(mrow, mains, String(cat[0]), _office_main, "MainTab", 16)
-	var srow: HBoxContainer = ui["office_sub"]
-	for ch2 in srow.get_children():
-		ch2.queue_free()
-	srow.visible = (cat[2] as Array).size() > 1
-	_tab_strip(srow, cat[2], office_tab, open_office)
 
 
 func close_office() -> void:
@@ -12205,7 +12175,6 @@ func _office_stocks(box: VBoxContainer) -> void:
 				bb.disabled = have <= 0
 			_row(box, [_fixed(_lbl(lbl_txt, 15), 340), b1, b12, ball])
 	box.add_child(HSeparator.new())
-
 
 
 func _batch_cost(recipe: String) -> float:

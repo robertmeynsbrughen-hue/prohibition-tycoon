@@ -50,10 +50,6 @@ func hire_price() -> float:
 	return HIRE
 
 
-func spy_price() -> float:
-	return 0.0                            # les missions sont couvertes par les frais du mois
-
-
 func _rname(r: String) -> String:
 	return String(E.RIVALS[r]["nom"])
 

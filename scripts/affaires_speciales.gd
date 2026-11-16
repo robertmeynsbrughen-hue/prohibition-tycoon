@@ -357,7 +357,7 @@ func tab_air(c: VBoxContainer) -> void:
 		return
 	c.add_child(main._lbl("Vols en cours : %d / 2 · rapporté : %s" % [flights.size(), main._usd(air_earned)], 14, GREEN))
 	for f in flights:
-		c.add_child(main._lbl("   ✈ %s · arrivée le jour %d" % [CARGOS[String(f["cargo"])]["nom"], int(f["jour"])], 13, CREAM))
+		c.add_child(main._lbl("   ✈ %s · %s" % [CARGOS[String(f["cargo"])]["nom"], main.arrive_txt(int(f["jour"]))], 13, CREAM))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 6)
@@ -484,7 +484,7 @@ func _process(delta: float) -> void:
 func mission_lines() -> Array:
 	var out: Array = []
 	for f in flights:
-		out.append("Vol de Midway · %s · arrivée le jour %d" % [CARGOS[String(f["cargo"])]["nom"], int(f["jour"])])
+		out.append("Vol de Midway · %s · %s" % [CARGOS[String(f["cargo"])]["nom"], main.arrive_txt(int(f["jour"]))])
 	return out
 
 

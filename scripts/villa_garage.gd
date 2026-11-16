@@ -147,7 +147,7 @@ func on_day() -> String:
 func mission_lines() -> Array:
 	var out: Array = []
 	for s in shipments:
-		out.append("%s en route vers Chicago · arrivée le jour %d" % [String(E.COLLECTION[s["id"]]["nom"]).split(" (")[0], int(s["jour"])])
+		out.append("%s en route vers Chicago · %s" % [String(E.COLLECTION[s["id"]]["nom"]).split(" (")[0], main.arrive_txt(int(s["jour"]))])
 	return out
 
 

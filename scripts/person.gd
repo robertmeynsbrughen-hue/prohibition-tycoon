@@ -105,10 +105,6 @@ func _part(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D, scl := Vector3.ON
 	return mi
 
 
-func _mesh(mesh: Mesh, pos: Vector3, c: Color, parent: Node3D) -> MeshInstance3D:
-	return _part(mesh, pos, c, parent)
-
-
 func _mp_marks() -> void:
 	# police militaire : brassard noir « MP », ceinturon et baudrier blancs, matraque
 	var white := Color(0.95, 0.95, 0.92)

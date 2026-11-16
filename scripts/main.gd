@@ -236,7 +236,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-96.0, -42.0, 186.0, 66.0)
+var cam_bounds := Rect2(-122.0, -84.0, 212.0, 108.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -745,7 +745,7 @@ func _build_street() -> void:
 	_back_yards(_free_spans(-STREET_END, STREET_END, [[cx - 5.0, cx + 5.0], [-12.4, 46.0], [-32.5, cx - 5.0]]))   # derrière la verrerie : la salle de boxe
 	# réverbères
 	for lx in range(int(WEST_END) + 4, 46, 6):
-		if absf(lx - cx) > 5.0 and absf(lx + 66.0) > 3.0:      # pas de réverbère devant le portail de la villa
+		if absf(lx - cx) > 5.0 and absf(lx + 85.0) > 3.0:      # pas de réverbère devant le portail de la villa
 			_lamp(Vector3(lx, 0, 1.7))
 		if absf(lx + 3 - cx) > 5.0:
 			_lamp(Vector3(lx + 3, 0, 9.3))
@@ -1493,11 +1493,14 @@ func _build_outskirts(cols: Array) -> void:
 	var bark := P.mat(Color(0.3, 0.22, 0.15), 0.95)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1937
-	for i in 70:
-		var tx := rng.randf_range(-118.0, -47.0)
-		var tz := rng.randf_range(-62.0, -25.5)
-		if (tx > -62.0 and tz > -31.5) or (tx > -72.0 and tz > -58.0):
-			continue                         # pas sur la ruelle ni sur le terrain du commissariat
+	for i in 110:
+		# le bois entoure le domaine de la villa : au nord, au-delà du grand mur, et à l'ouest
+		var tx := rng.randf_range(-128.0, -40.0)
+		var tz := rng.randf_range(-100.0, -46.0)
+		if tx > -120.0 and tz > -82.0:
+			continue                         # pas dans le domaine
+		if tx > -46.0 and tz > -84.0:
+			continue
 		var s := rng.randf_range(0.9, 1.4)
 		var gc: Color = [Color(0.15, 0.34, 0.14), Color(0.19, 0.4, 0.15), Color(0.12, 0.3, 0.13)][i % 3]
 		var tp := Vector3(tx, 0, tz)
@@ -2556,7 +2559,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-96.0, -42.0, 186.0, 66.0)
+		cam_bounds = Rect2(-122.0, -84.0, 212.0, 108.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
@@ -8501,7 +8504,7 @@ func _start_arrival() -> void:
 		mnr.refresh_visuals()                          # sa place reste vide dans la cour jusqu'au soir
 	var wp := []
 	if home:
-		wp = [Vector3(start.x, 0, 7.0)]
+		wp = mnr.morning_wps()                        # du garage de la villa, par la cour et l'allée d'honneur
 	var lane := 7.0 if home else 6.3
 	if parking:
 		# il passe devant Joe's, prend Maxwell Street, la ruelle, et entre au parking par derrière

@@ -1,5 +1,5 @@
 extends Node
-## Le commissariat de Maxwell Street, au bout de la ruelle O'Leary, derrière la villa Bellavista.
+## Le commissariat de Maxwell Street, sur State Street en face de Lakeside Park (l'ancien terrain de la villa).
 ## Quand le joueur achète la protection policière, ses deux voitures quittent la cour : la voiture pie
 ## va se garer dans le passage de Joe's, la berline banalisée (gyrophare sur le toit) en face de la villa.
 ## À la fin de la protection, elles rentrent se garer dans la cour du commissariat.
@@ -7,14 +7,14 @@ extends Node
 const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
 
-const X0 := -68.0                    # le terrain, au nord de la ruelle, entre le bois et les immeubles
+const X0 := -68.0                    # le terrain, sur State Street (côté nord), en face de Lakeside Park
 const X1 := -48.0
-const FRONT_Z := -38.5               # façade principale, tournée vers la ruelle
-const DEPTH := 13.0
-const SPOT_JOE := Vector3(-62.0, 0, -35.4)
-const SPOT_VILLA := Vector3(-55.0, 0, -35.4)
+const FRONT_Z := -6.5                # façade principale, sur State Street (en face du parc)
+const DEPTH := 10.0
+const SPOT_JOE := Vector3(-65.0, 0, -3.6)
+const SPOT_VILLA := Vector3(-51.0, 0, -3.6)
 const JOE_PARK := Vector3(9.7, 0, -11.0)      # dans le passage de Joe's, devant la voiture du boss
-const VILLA_PARK := Vector3(-66.0, 0.15, 10.6)  # sur le trottoir d'en face, devant le portail de la villa
+const VILLA_PARK := Vector3(-84.0, 0.15, 10.6)  # sur le trottoir d'en face, devant le portail de la villa
 const BZ := -28.0                    # la ruelle
 const LANE_E := -26.5                # ruelle, vers l'est
 const LANE_O := -29.5                # ruelle, vers l'ouest
@@ -122,33 +122,38 @@ func _blink(k: String, on: bool) -> void:
 # ------------------------------------------------------------------ les itinéraires
 # chaque étape : [point, marche arrière ?]
 
-func _from_spot(spot: Vector3) -> Array:
-	return [[Vector3(spot.x, 0, LANE_E), false]]
+func _from_spot(spot: Vector3, lane: float) -> Array:
+	# elle sort de la cour, capot en avant, et s'engage sur State Street
+	return [[Vector3(spot.x, 0, 1.2), false], [Vector3(spot.x + (1.5 if lane == STATE_E else -1.5), 0, lane), false]]
 
 
-func _into_spot(spot: Vector3) -> Array:
-	# elle dépasse sa place en remontant la ruelle vers l'ouest, puis recule dans la cour
-	return [[Vector3(spot.x - 4.5, 0, LANE_O), false], [Vector3(spot.x, 0, LANE_O - 2.0), true], [spot, true]]
+func _into_spot(spot: Vector3, from_east: bool) -> Array:
+	# elle dépasse sa place sur State Street, puis recule dans la cour du commissariat
+	var lane := STATE_O if from_east else STATE_E
+	var dx := -4.5 if from_east else 4.5
+	return [[Vector3(spot.x + dx, 0, lane), false], [Vector3(spot.x, 0, 1.2), true], [spot, true]]
 
 
 func _joe_out() -> Array:
-	var p := _from_spot(SPOT_JOE)
+	var p := _from_spot(SPOT_JOE, STATE_E)
+	p.append([Vector3(MAX_N, 0, STATE_E), false])           # State Street vers l'est jusqu'à Maxwell
+	p.append([Vector3(MAX_N, 0, LANE_E), false])            # Maxwell vers le nord jusqu'à la ruelle
 	p.append([Vector3(JOE_PARK.x, 0, LANE_E), false])
-	p.append([JOE_PARK, false])                   # elle descend le passage, capot vers la voiture du boss
+	p.append([JOE_PARK, false])                             # elle descend le passage, capot vers la voiture du boss
 	return p
 
 
 func _joe_back() -> Array:
 	var p: Array = [[Vector3(JOE_PARK.x, 0, LANE_O + 1.0), true]]     # elle remonte le passage en marche arrière
 	p.append([Vector3(JOE_PARK.x - 3.0, 0, LANE_O), false])
-	p.append_array(_into_spot(SPOT_JOE))
+	p.append([Vector3(MAX_S, 0, LANE_O), false])
+	p.append([Vector3(MAX_S, 0, STATE_O), false])
+	p.append_array(_into_spot(SPOT_JOE, true))
 	return p
 
 
 func _villa_out() -> Array:
-	var p := _from_spot(SPOT_VILLA)
-	p.append([Vector3(MAX_S, 0, LANE_E), false])           # la ruelle jusqu'à Maxwell Street
-	p.append([Vector3(MAX_S, 0, STATE_O), false])          # Maxwell vers le sud
+	var p := _from_spot(SPOT_VILLA, STATE_O)
 	p.append([Vector3(VILLA_PARK.x + 5.0, 0, STATE_O), false])     # State Street vers l'ouest
 	p.append([Vector3(VILLA_PARK.x + 1.5, 0.15, VILLA_PARK.z), false])
 	p.append([VILLA_PARK, false])
@@ -156,12 +161,11 @@ func _villa_out() -> Array:
 
 
 func _villa_back() -> Array:
-	# demi-tour sur State Street, puis Maxwell vers le nord et la ruelle
+	# demi-tour sur State Street, puis retour vers l'est jusqu'au commissariat
 	var p: Array = [[Vector3(VILLA_PARK.x - 4.0, 0, 9.4), false], [Vector3(VILLA_PARK.x - 7.0, 0, 7.4), false],
 		[Vector3(VILLA_PARK.x - 7.0, 0, 4.4), false], [Vector3(VILLA_PARK.x - 3.0, 0, 3.6), false],
-		[Vector3(VILLA_PARK.x + 4.0, 0, STATE_E), false], [Vector3(MAX_N, 0, STATE_E), false],
-		[Vector3(MAX_N, 0, LANE_O), false]]
-	p.append_array(_into_spot(SPOT_VILLA))
+		[Vector3(VILLA_PARK.x + 4.0, 0, STATE_E), false]]
+	p.append_array(_into_spot(SPOT_VILLA, false))
 	return p
 
 
@@ -179,15 +183,11 @@ func _build() -> void:
 	var brick := P.tmat(Color(0.45, 0.27, 0.2), "brique", 1.0)
 	var iron := P.mat(Color(0.06, 0.06, 0.07), 0.5)
 	var asphalt := P.mat(Color(0.22, 0.22, 0.23), 0.95)
-	var walk := P.mat(Color(0.48, 0.45, 0.41), 0.9)
-	# la ruelle et son trottoir prolongés jusqu'au commissariat
-	P.box(g, Vector3(12.0, 0.02, 6.0), Vector3(-66.0, 0.0, BZ), P.tmat(Color(0.42, 0.26, 0.2), "pave", 1.2, 0.8))
-	P.box(g, Vector3(10.0, 0.2, 2.0), Vector3(-65.0, 0.05, BZ - 4.0), walk)
 	# la cour : asphalte et places marquées
-	P.box(g, Vector3(w, 0.03, -33.0 - FRONT_Z), Vector3(cx, 0.01, (FRONT_Z - 33.0) / 2.0), asphalt)
+	P.box(g, Vector3(w, 0.03, -1.1 - FRONT_Z), Vector3(cx, 0.01, (FRONT_Z - 1.1) / 2.0), asphalt)
 	var white := P.mat(Color(0.85, 0.85, 0.8), 0.6)
 	for lx in [SPOT_JOE.x - 1.6, SPOT_JOE.x + 1.6, SPOT_VILLA.x - 1.6, SPOT_VILLA.x + 1.6]:
-		P.box(g, Vector3(0.1, 0.02, 4.4), Vector3(lx, 0.03, SPOT_JOE.z - 0.4), white)
+		P.box(g, Vector3(0.1, 0.02, 4.4), Vector3(lx, 0.03, SPOT_JOE.z), white)
 	# le bâtiment : trois étages en brique, soubassement et chaînages de pierre, corniche
 	var h := 11.0
 	var bz := FRONT_Z - DEPTH / 2.0
@@ -236,7 +236,6 @@ func _build() -> void:
 		cop.setup(main, "flic", Color(0.12, 0.17, 0.3), Color(0.1, 0.12, 0.2), "fedora")
 		cop.state = "idle"
 		cop.position = Vector3(cx + ax, 0.6, FRONT_Z + 1.5)
-	main._lamp(Vector3(X0 + 1.0, 0, BZ - 3.4))
 	# les deux voitures : la voiture pie (pour Joe's) et la berline banalisée (pour la villa)
 	var pie: Node3D = P.police_car(g, SPOT_JOE, -PI / 2.0)
 	var pie_l: OmniLight3D = pie.get_meta("siren_light") if pie.has_meta("siren_light") else null

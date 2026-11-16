@@ -16,15 +16,22 @@ const RED := Color(1.0, 0.45, 0.35)
 const NAME := "Villa Bellavista"
 const PRICE := 40000.0
 const GUARDS := 4
-const CENTER := Vector3(-66.0, 0, -12.5)      # au bout de State Street, côté nord, bien après la blanchisserie
-const GATE := Vector3(-66.0, 0, -1.5)
-const SLOTS := 6
-const SPOTS := [Vector3(-10.8, 0, 2.6), Vector3(-10.8, 0, 5.6), Vector3(-10.8, 0, 8.6), Vector3(10.8, 0, 2.6), Vector3(10.8, 0, 5.6), Vector3(10.8, 0, 8.6)]
+# le domaine est derrière la ruelle O'Leary ; une allée d'honneur descend jusqu'au portail de State Street
+const CENTER := Vector3(-85.0, 0, -47.0)      # le château (façade tournée vers le sud)
+const IN_Z := 14.0                             # la grille de la cour d'honneur (local) → monde z −33
+const OUT_Z := 45.5                            # le portail sur State Street (local) → monde z −1,5
+const GATE := Vector3(-85.0, 0, -1.5)          # le portail sur State Street (monde)
+const COURT_GATE := Vector3(-85.0, 0, -33.0)   # la grille de la cour d'honneur (monde)
+const SLOTS := 10
+# le garage du Parrain (local x 18 → 36, z −17 → 12) : deux rangées de cinq, l'allée au milieu
+const GARAGE_X := 27.0
+const SPOTS := [Vector3(22.4, 0, -13.0), Vector3(22.4, 0, -8.0), Vector3(22.4, 0, -3.0), Vector3(22.4, 0, 2.0), Vector3(22.4, 0, 7.0),
+	Vector3(31.6, 0, -13.0), Vector3(31.6, 0, -8.0), Vector3(31.6, 0, -3.0), Vector3(31.6, 0, 2.0), Vector3(31.6, 0, 7.0)]
 
 var main
 var emp
 var owned := false
-var shown: Array = []               # voitures exposées dans la cour : "g:<id>" (garage) ou "c:<id>" (collection)
+var shown: Array = []               # voitures exposées au garage de la villa : "g:<id>" (garage) ou "c:<id>" (collection)
 var node: Node3D
 
 
@@ -105,7 +112,12 @@ func on_day() -> String:
 
 ## le point de départ du Parrain le matin (vide s'il n'habite pas ici)
 func morning_start() -> Vector3:
-	return GATE + Vector3(0, 0, -3.0) if owned else Vector3.ZERO
+	return CENTER + Vector3(GARAGE_X, 0, 6.0) if owned else Vector3.ZERO
+
+
+## le trajet du matin : il sort du garage, traverse la cour et descend l'allée d'honneur jusqu'à State Street
+func morning_wps() -> Array:
+	return [CENTER + Vector3(GARAGE_X, 0, 12.0), CENTER + Vector3(0, 0, 12.0), Vector3(GATE.x, 0, 7.0)]
 
 
 # ================================================================== LE DÉCOR
@@ -165,23 +177,43 @@ func refresh_visuals() -> void:
 	var gold := P.metal(Color(0.88, 0.7, 0.3), 0.2)
 	var copper := P.mat(Color(0.32, 0.52, 0.46), 0.6)
 	var hedge := P.mat(Color(0.12, 0.3, 0.13), 0.95)
-	var lawn := P.mat(Color(0.2, 0.37, 0.17), 0.95)
 	var brick := P.tmat(Color(0.5, 0.28, 0.2), "brique", 1.0)
-	# (la chaussée et les trottoirs devant le domaine sont tracés par main.gd : State Street va jusqu'à WEST_END)
-	# ---- le parc : pelouse, mur d'enceinte en pierre surmonté d'une grille aux pointes dorées
-	P.box(node, Vector3(42.0, 0.08, 22.0), Vector3(-6.0, 0.04, 0), lawn)
-	var fence_z := 11.0
-	# grille sur muret côté rue (de part et d'autre du portail), murs de côté, grand mur du fond
-	_fence(node, Vector3(2.5, 0, fence_z), Vector3(15.0, 0, fence_z), stone, iron, gold)
-	_fence(node, Vector3(-27.0, 0, fence_z), Vector3(-2.5, 0, fence_z), stone, iron, gold)
-	_fence(node, Vector3(15.0, 0, -10.8), Vector3(15.0, 0, fence_z), stone, iron, gold)
-	_fence(node, Vector3(-27.0, 0, -10.8), Vector3(-27.0, 0, fence_z), stone, iron, gold)
-	for pp in [Vector3(15.0, 0, fence_z), Vector3(15.0, 0, 0.0), Vector3(15.0, 0, -10.8), Vector3(-15.0, 0, fence_z), Vector3(-27.0, 0, fence_z), Vector3(-27.0, 0, 0.0), Vector3(-27.0, 0, -10.8)]:
+	# ---- le domaine, derrière la ruelle : pelouse, mur d'enceinte (grille sur muret), grand mur au nord
+	# (coordonnées locales : x de −33 à 36, z de −33 au mur sud en 14 ; l'allée d'honneur descend jusqu'à State Street en z 45,5)
+	var lawn := NAT.grass(Color(0.2, 0.38, 0.17))
+	P.box(node, Vector3(69.0, 0.08, 47.0), Vector3(1.5, 0.04, -9.5), lawn)
+	P.box(node, Vector3(24.0, 0.08, 31.5), Vector3(4.0, 0.04, 29.75), lawn)
+	_fence(node, Vector3(-33.0, 0, IN_Z), Vector3(-2.5, 0, IN_Z), stone, iron, gold)
+	_fence(node, Vector3(2.5, 0, IN_Z), Vector3(36.0, 0, IN_Z), stone, iron, gold)
+	_fence(node, Vector3(36.0, 0, -33.0), Vector3(36.0, 0, IN_Z), stone, iron, gold)
+	_fence(node, Vector3(-33.0, 0, -33.0), Vector3(-33.0, 0, IN_Z), stone, iron, gold)
+	P.box(node, Vector3(69.4, 3.0, 0.45), Vector3(1.5, 1.5, -33.2), stone)
+	# l'avant-cour de l'allée, sur State Street : grille de part et d'autre du portail, côtés fermés
+	_fence(node, Vector3(-8.0, 0, OUT_Z), Vector3(-2.5, 0, OUT_Z), stone, iron, gold)
+	_fence(node, Vector3(2.5, 0, OUT_Z), Vector3(16.0, 0, OUT_Z), stone, iron, gold)
+	_fence(node, Vector3(-8.0, 0, IN_Z), Vector3(-8.0, 0, OUT_Z), stone, iron, gold)
+	_fence(node, Vector3(16.0, 0, IN_Z), Vector3(16.0, 0, OUT_Z), stone, iron, gold)
+	for pp in [Vector3(-33.0, 0, IN_Z), Vector3(36.0, 0, IN_Z), Vector3(-33.0, 0, -10.0), Vector3(36.0, 0, -10.0), Vector3(-8.0, 0, OUT_Z), Vector3(16.0, 0, OUT_Z), Vector3(-8.0, 0, 30.0), Vector3(16.0, 0, 30.0)]:
 		P.box(node, Vector3(0.8, 2.8, 0.8), pp + Vector3(0, 1.4, 0), stone)
 		P.cyl(node, 0.3, 0.45, pp + Vector3(0, 3.0, 0), stone_d, 0.18)
-	P.box(node, Vector3(42.4, 3.0, 0.45), Vector3(-6.0, 1.5, -11.0), stone)
 	_west_garden(stone, stone_d, marble, hedge, gold, iron)
-	# le portail monumental : piliers à bossages, lanternes, battants ouverts, le nom en lettres dorées
+	_french_garden(stone, stone_d, marble, hedge, gold)
+	_tennis(iron)
+	_garage(stone, stone_d, iron, copper, brick)
+	# ---- l'allée d'honneur : gravier, ifs taillés et candélabres, du portail de State Street à la cour
+	P.box(node, Vector3(6.0, 0.07, OUT_Z - IN_Z), Vector3(0, 0.05, (OUT_Z + IN_Z) / 2.0), NAT.gravel(Color(0.72, 0.67, 0.58)))
+	for az in range(int(IN_Z) + 3, int(OUT_Z) - 1, 4):
+		for sx in [-4.4, 4.4]:
+			P.cyl(node, 0.32, 0.5, Vector3(sx, 0.25, az), stone_d)
+			for f in 3:
+				NAT.cone(node, 0.75 - f * 0.18, 1.3, Vector3(sx, 1.0 + f * 0.95, az), Color(0.1, 0.27, 0.14).lightened(f * 0.04))
+	for lz0 in [IN_Z + 9.0, IN_Z + 21.0]:
+		for lx0 in [-3.6, 3.6]:
+			P.cyl(node, 0.07, 3.0, Vector3(lx0, 1.5, lz0), iron)
+			P.sphere(node, 0.2, Vector3(lx0, 3.1, lz0), P.emissive(Color(1.0, 0.88, 0.6), 2.4))
+			P.light(node, Vector3(lx0, 3.0, lz0), 7.0, Color(1.0, 0.85, 0.6), 1.0)
+	# ---- le portail monumental sur State Street, et la grille de la cour d'honneur
+	var fence_z := OUT_Z
 	for gx in [-2.8, 2.8]:
 		P.box(node, Vector3(1.1, 3.8, 1.1), Vector3(gx, 1.9, fence_z), stone)
 		_quoins(node, Vector3(gx, 0, fence_z), 3.6, stone_d)
@@ -207,29 +239,41 @@ func refresh_visuals() -> void:
 		P.box(leaf, Vector3(2.1, 0.06, 0.06), Vector3(-s2 * 1.05, 0.25, 0), iron)
 		P.box(leaf, Vector3(2.1, 0.06, 0.06), Vector3(-s2 * 1.05, 1.4, 0), iron)
 		P.sphere(leaf, 0.2, Vector3(-s2 * 1.05, 1.9, 0), gold)
+	for gx2 in [-2.8, 2.8]:
+		P.box(node, Vector3(0.9, 3.2, 0.9), Vector3(gx2, 1.6, IN_Z), stone)
+		P.sphere(node, 0.3, Vector3(gx2, 3.5, IN_Z), stone_d)
 	if not owned:
 		var fs := P.label(node, "À VENDRE · %s\n(compte du Parrain)" % main._usd(price()), Vector3(0, 1.5, fence_z + 0.5), 34, Color(0.95, 0.9, 0.75))
 		fs.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 		fs.pixel_size = 0.0045
-	# ---- la cour d'honneur : pavés, allée circulaire, fontaine à statue, réverbères, buis taillés
-	P.box(node, Vector3(14.0, 0.06, 14.0), Vector3(0, 0.1, 4.0), P.tmat(Color(0.62, 0.57, 0.5), "pave", 1.6))
+	# ---- la cour d'honneur : pavés, fontaine à statue (eau animée), réverbères, buis taillés
+	P.box(node, Vector3(14.0, 0.06, 14.0), Vector3(0, 0.1, 6.0), P.tmat(Color(0.62, 0.57, 0.5), "pave", 1.6))
 	for side3 in [-1.0, 1.0]:
-		P.box(node, Vector3(6.5, 0.06, 10.0), Vector3(side3 * 11.0, 0.1, 5.0), P.tmat(Color(0.55, 0.52, 0.48), "pave", 1.6))
+		P.box(node, Vector3(6.5, 0.06, 9.0), Vector3(side3 * 11.0, 0.1, 6.5), P.tmat(Color(0.55, 0.52, 0.48), "pave", 1.6))
+	# l'aire pavée qui mène au garage
+	P.box(node, Vector3(23.0, 0.06, 3.6), Vector3(16.5, 0.1, 12.0), P.tmat(Color(0.55, 0.52, 0.48), "pave", 1.6))
 	P.cyl(node, 3.6, 0.07, Vector3(0, 0.12, 4.5), P.mat(Color(0.2, 0.35, 0.16), 0.95))
 	P.cyl(node, 2.4, 0.55, Vector3(0, 0.38, 4.5), marble)
-	P.cyl(node, 2.2, 0.06, Vector3(0, 0.66, 4.5), P.mat(Color(0.25, 0.42, 0.58, 0.85), 0.05))
+	P.cyl(node, 2.2, 0.06, Vector3(0, 0.66, 4.5), NAT.water(Color(0.12, 0.42, 0.55), Color(0.4, 0.72, 0.82), "fontaine_villa"))
 	P.cyl(node, 0.35, 1.4, Vector3(0, 1.3, 4.5), marble)
 	P.cyl(node, 1.0, 0.18, Vector3(0, 2.05, 4.5), marble, 0.7)
 	P.cyl(node, 0.22, 0.9, Vector3(0, 2.55, 4.5), marble)
 	P.sphere(node, 0.28, Vector3(0, 3.15, 4.5), gold)
+	var jet := P.mat(Color(0.78, 0.9, 0.97, 0.5), 0.1)
+	jet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for ja in 4:
+		var jd := Vector3(cos(ja * PI / 2.0), 0, sin(ja * PI / 2.0))
+		var arc := P.cyl(node, 0.04, 1.3, Vector3(0, 2.4, 4.5) + jd * 0.6, jet, 0.02)
+		arc.rotation = Vector3(jd.z * 0.7, 0, -jd.x * 0.7)
+	P.light(node, Vector3(0, 0.9, 4.5), 4.0, Color(0.6, 0.85, 1.0), 0.6)
 	for lx in [-6.2, 6.2]:
-		for lz in [0.0, 9.5]:
+		for lz in [0.0, 11.5]:
 			P.cyl(node, 0.07, 3.0, Vector3(lx, 1.5, lz), iron)
 			P.sphere(node, 0.2, Vector3(lx, 3.1, lz), P.emissive(Color(1.0, 0.88, 0.6), 2.4))
 			P.light(node, Vector3(lx, 3.0, lz), 7.0, Color(1.0, 0.85, 0.6), 1.0)
 	for tx in [-6.6, -4.4, 4.4, 6.6]:
-		P.cyl(node, 0.3, 0.4, Vector3(tx, 0.3, 10.2), stone_d)
-		P.cyl(node, 0.32, 1.4, Vector3(tx, 1.15, 10.2), hedge, 0.02)
+		P.cyl(node, 0.3, 0.4, Vector3(tx, 0.3, 12.6), stone_d)
+		NAT.cone(node, 0.45, 1.5, Vector3(tx, 1.2, 12.6), Color(0.12, 0.3, 0.13))
 	# ---- le château : corps central à trois étages et toit à la Mansart en cuivre vert-de-gris,
 	# deux ailes en avancée, portique à six colonnes, fronton, balcon, perron monumental
 	var house := Node3D.new()
@@ -298,42 +342,12 @@ func refresh_visuals() -> void:
 			for k5 in 2:
 				_win(house, Vector3(wx0 - s6 * 3.03, 1.5 + fl2 * 3.4, -2.0 - k5 * 2.6), 1.0, 1.9, -s6 * PI / 2.0, k5 % 2 == fl2 % 2, stone_d)
 	P.light(house, Vector3(0, 3.0, 0.5), 9.0, Color(1.0, 0.85, 0.6), 1.6)
-	# ---- les aires de stationnement : marquage au sol et candélabres à trois globes entre les places
-	var paint := P.mat(Color(0.92, 0.9, 0.82), 0.6)
-	for sx in [-1.0, 1.0]:
-		for lz in [1.1, 4.1, 7.1, 10.1]:
-			var line := P.box(node, Vector3(4.2, 0.02, 0.08), Vector3(sx * 10.8, 0.14, lz), paint)
-			line.rotation.y = -sx * 0.25
-		for pz in [1.1, 4.1, 7.1, 10.1]:
-			var px: float = sx * 13.6
-			P.cyl(node, 0.22, 0.3, Vector3(px, 0.25, pz), stone_d)
-			P.cyl(node, 0.06, 3.2, Vector3(px, 1.8, pz), iron)
-			P.box(node, Vector3(0.9, 0.05, 0.05), Vector3(px - sx * 0.3, 3.3, pz), iron)
-			for gl in [-0.35, 0.0, 0.35]:
-				P.sphere(node, 0.15, Vector3(px - sx * 0.3 + gl * sx, 3.45 + (0.12 if gl == 0.0 else 0.0), pz), P.emissive(Color(1.0, 0.9, 0.65), 2.4))
-			P.light(node, Vector3(px - sx * 1.4, 3.1, pz), 6.5, Color(1.0, 0.88, 0.62), 1.3)
-	# ---- les voitures : trois de chaque côté, sur les aires pavées devant les ailes, rangées en épi vers la fontaine
+	# ---- le personnel et la garde
 	if owned:
-		var i := 0
-		for key in shown:
-			if i >= SPOTS.size():
-				break
-			var pos: Vector3 = SPOTS[i]
-			var rot := 0.25 if pos.x < 0.0 else PI - 0.25
-			var k := String(key)
-			if k == String(main.parrain_away_key):
-				i += 1                                     # le Parrain est parti avec : sa place reste vide
-				continue
-			if k.begins_with("g:"):
-				main.make_car(k.substr(2), node, pos, rot)
-			elif k.begins_with("c:"):
-				main._coll_car(k.substr(2), node, pos, rot)
-			i += 1
-		# le chauffeur près des voitures, les gardes à la grille et dans la cour, la guérite, le chien
-		P.box(node, Vector3(1.3, 2.4, 1.3), Vector3(4.6, 1.2, fence_z - 1.4), stone)
-		P.box(node, Vector3(1.5, 0.2, 1.5), Vector3(4.6, 2.5, fence_z - 1.4), copper)
-		P.box(node, Vector3(0.7, 0.8, 0.05), Vector3(4.6, 1.5, fence_z - 0.73), win_a)
-		for gp in [[Vector3(-3.6, 0, fence_z + 0.8), 0.0, "thompson"], [Vector3(3.6, 0, fence_z + 0.8), 0.0, "pompe"], [Vector3(-6.8, 0, 4.5), 1.4, "revolver"], [Vector3(6.8, 0, 2.0), -1.6, "revolver"], [Vector3(-1.2, 1.0, -0.9), 0.0, "thompson"]]:
+		P.box(node, Vector3(1.3, 2.4, 1.3), Vector3(4.6, 1.2, OUT_Z - 1.4), stone)
+		P.box(node, Vector3(1.5, 0.2, 1.5), Vector3(4.6, 2.5, OUT_Z - 1.4), copper)
+		P.box(node, Vector3(0.7, 0.8, 0.05), Vector3(4.6, 1.5, OUT_Z - 0.73), win_a)
+		for gp in [[Vector3(-3.6, 0, OUT_Z + 0.8), 0.0, "thompson"], [Vector3(3.6, 0, OUT_Z + 0.8), 0.0, "pompe"], [Vector3(-3.6, 0, IN_Z + 1.0), 0.0, "revolver"], [Vector3(6.8, 0, 3.0), -1.6, "revolver"], [Vector3(-1.2, 1.0, -0.9), 0.0, "thompson"]]:
 			var gd = PERSON.new()
 			node.add_child(gd)
 			gd.setup(main, "gangster", Color(0.13, 0.13, 0.15), Color(0.1, 0.1, 0.1), "fedora")
@@ -341,14 +355,20 @@ func refresh_visuals() -> void:
 			gd.position = gp[0]
 			gd.rotation.y = gp[1]
 			gd.set_weapon(String(gp[2]))
+		# le chauffeur lustre une voiture devant le garage, le majordome attend sur le perron
 		var drv = PERSON.new()
 		node.add_child(drv)
 		drv.setup(main, "passant", Color(0.08, 0.08, 0.1), Color(0.08, 0.08, 0.1), "cap")
 		drv.state = "idle"
-		drv.position = Vector3(-8.0, 0, 9.8)
-		drv.rotation.y = 0.4
+		drv.position = Vector3(24.0, 0, 11.6)
+		drv.rotation.y = -0.6
+		var bt = PERSON.new()
+		node.add_child(bt)
+		bt.setup(main, "passant", Color(0.06, 0.06, 0.07), Color(0.92, 0.9, 0.86), "")
+		bt.state = "idle"
+		bt.position = Vector3(1.4, 1.0, -0.6)
 		var dog := Node3D.new()
-		dog.position = Vector3(-1.8, 0, fence_z + 1.0)
+		dog.position = Vector3(-1.8, 0, OUT_Z + 1.0)
 		node.add_child(dog)
 		var fur := P.mat(Color(0.1, 0.08, 0.06), 0.9)
 		P.box(dog, Vector3(0.6, 0.25, 0.22), Vector3(0, 0.4, 0), fur)
@@ -356,7 +376,8 @@ func refresh_visuals() -> void:
 		for lx2 in [-0.22, 0.22]:
 			for lz2 in [-0.08, 0.08]:
 				P.box(dog, Vector3(0.05, 0.28, 0.05), Vector3(lx2, 0.14, lz2), fur)
-	main._click_area(node, Vector3(0, 2.0, fence_z), Vector3(8.0, 4.0, 1.5), func(): emp.open("manoir"))
+	main._click_area(node, Vector3(0, 2.0, OUT_Z), Vector3(8.0, 4.0, 1.5), func(): emp.open("manoir"))
+	main._click_area(node, Vector3(0, 5.0, -6.0), Vector3(26.0, 10.0, 12.0), func(): emp.open("manoir"))
 
 
 # ================================================================== LA VIE DE LA VILLA
@@ -434,6 +455,164 @@ func _build_police_watch() -> void:
 		cop.rotation.y = PI + (0.25 if k == 0 else -0.2)
 
 
+# ---- le garage du Parrain, en vue en coupe : toit retiré, murs bas côté caméra (sud et est)
+func _garage(stone: Material, stone_d: Material, iron: Material, copper: Material, brick: Material) -> void:
+	var x0 := 18.0
+	var x1 := 36.0
+	var z0 := -17.0
+	var z1 := 10.0
+	var w := x1 - x0
+	var d := z1 - z0
+	var cx := (x0 + x1) / 2.0
+	var cz := (z0 + z1) / 2.0
+	# sol en damier de marbre noir et blanc, une bande de pierre autour
+	P.box(node, Vector3(w, 0.1, d), Vector3(cx, 0.06, cz), P.tmat(Color(0.92, 0.91, 0.88), "damier", 7.0, 0.3))
+	# murs hauts au fond (nord) et contre la cour (ouest), murets côté caméra (sud, est)
+	P.box(node, Vector3(w + 0.5, 4.6, 0.45), Vector3(cx, 2.3, z0), stone)
+	P.box(node, Vector3(0.45, 4.6, d), Vector3(x0, 2.3, cz), stone)
+	P.box(node, Vector3(w + 0.6, 0.4, 0.6), Vector3(cx, 4.7, z0), stone_d)
+	P.box(node, Vector3(0.6, 0.4, d + 0.6), Vector3(x0, 4.7, cz), stone_d)
+	P.box(node, Vector3(0.45, 0.9, d), Vector3(x1, 0.45, cz), stone)
+	for sx in [x0, cx + 3.0]:
+		P.box(node, Vector3(cx - 3.0 - x0 if sx == x0 else x1 - cx - 3.0, 0.9, 0.45), Vector3((sx + (cx - 3.0 if sx == x0 else x1)) / 2.0, 0.45, z1), stone)
+	# pilastres et arcades aveugles sur les murs du fond
+	for k in 6:
+		var pz := z0 + 2.0 + k * 4.6
+		P.box(node, Vector3(0.6, 4.6, 0.7), Vector3(x0 + 0.3, 2.3, pz), stone_d)
+	for k2 in 4:
+		var px := x0 + 2.5 + k2 * 4.4
+		P.box(node, Vector3(0.7, 4.6, 0.6), Vector3(px, 2.3, z0 + 0.3), stone_d)
+	# l'entrée, côté cour : piliers et la porte coulissante repoussée
+	for gx in [cx - 3.0, cx + 3.0]:
+		P.box(node, Vector3(0.7, 3.6, 0.7), Vector3(gx, 1.8, z1), stone_d)
+		P.sphere(node, 0.25, Vector3(gx, 3.8, z1), copper)
+	var sign_l := P.label(node, "GARAGE DU PARRAIN", Vector3(cx, 1.3, z1 + 0.3), 30, Color(1.0, 0.82, 0.4))
+	sign_l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sign_l.pixel_size = 0.006
+	# allée centrale et bandes de stationnement peintes
+	var paint := P.mat(Color(0.85, 0.7, 0.3), 0.5)
+	for k3 in 6:
+		var lz := z0 + 1.5 + k3 * 5.0
+		for sx2 in [x0 + 0.5, x1 - 0.5]:
+			var ln := P.box(node, Vector3(7.6, 0.02, 0.08), Vector3(sx2 + (3.8 if sx2 < cx else -3.8), 0.12, lz), paint)
+			ln.rotation.y = 0.0
+	# suspensions au-dessus de chaque place, et quelques projecteurs
+	for s in SPOTS:
+		var sp: Vector3 = s
+		P.cyl(node, 0.02, 1.2, sp + Vector3(0, 4.4, 0), iron)
+		P.cyl(node, 0.45, 0.3, sp + Vector3(0, 3.7, 0), copper, 0.15)
+		P.sphere(node, 0.14, sp + Vector3(0, 3.55, 0), P.emissive(Color(1.0, 0.9, 0.7), 2.0))
+	for lz2 in [-9.0, 3.0]:
+		P.light(node, Vector3(cx, 3.6, lz2), 11.0, Color(1.0, 0.9, 0.75), 1.4)
+	# l'établi, la pompe à essence privée, les bidons, le portique à pneus
+	P.box(node, Vector3(0.9, 0.9, 3.0), Vector3(x0 + 0.9, 0.5, z0 + 3.0), P.mat(Color(0.4, 0.28, 0.18), 0.8))
+	P.box(node, Vector3(0.1, 1.2, 3.0), Vector3(x0 + 0.5, 1.6, z0 + 3.0), P.mat(Color(0.45, 0.38, 0.3), 0.9))
+	for k4 in 5:
+		P.box(node, Vector3(0.06, 0.4, 0.05), Vector3(x0 + 0.58, 1.4 + (k4 % 2) * 0.3, z0 + 2.0 + k4 * 0.5), iron)
+	P.cyl(node, 0.25, 1.9, Vector3(x1 - 1.0, 1.0, z0 + 1.2), P.mat(Color(0.75, 0.1, 0.08), 0.5))
+	P.sphere(node, 0.26, Vector3(x1 - 1.0, 2.15, z0 + 1.2), P.emissive(Color(1.0, 0.95, 0.85), 1.4))
+	for k5 in 3:
+		P.cyl(node, 0.2, 0.55, Vector3(x1 - 2.0 - k5 * 0.5, 0.35, z0 + 0.8), P.mat(Color(0.25, 0.35, 0.2), 0.7))
+	# les voitures du Parrain : capot vers l'allée centrale ; la place de celle qu'il a prise ce matin reste vide
+	if owned:
+		var i := 0
+		for key in shown:
+			if i >= SPOTS.size():
+				break
+			var pos: Vector3 = SPOTS[i]
+			var rot := 0.0 if pos.x < GARAGE_X else PI
+			var kk := String(key)
+			i += 1
+			if kk == String(main.parrain_away_key):
+				continue
+			if kk.begins_with("g:"):
+				main.make_car(kk.substr(2), node, pos, rot)
+			elif kk.begins_with("c:"):
+				main._coll_car(kk.substr(2), node, pos, rot)
+
+
+# ---- le court de tennis, au nord du garage
+func _tennis(iron: Material) -> void:
+	var c := Vector3(27.0, 0, -25.0)
+	P.box(node, Vector3(17.0, 0.06, 13.0), c + Vector3(0, 0.06, 0), P.mat(Color(0.62, 0.3, 0.2), 0.95))
+	P.box(node, Vector3(11.0, 0.065, 6.0), c + Vector3(0, 0.065, 0), P.mat(Color(0.55, 0.26, 0.17), 0.95))
+	var white := P.mat(Color(0.95, 0.94, 0.9), 0.6)
+	for lz in [-3.0, 3.0]:
+		P.box(node, Vector3(11.0, 0.02, 0.07), c + Vector3(0, 0.1, lz), white)
+	for lx in [-5.5, 5.5, -3.2, 3.2]:
+		P.box(node, Vector3(0.07, 0.02, 6.0), c + Vector3(lx, 0.1, 0), white)
+	P.box(node, Vector3(6.4, 0.02, 0.07), c + Vector3(0, 0.1, 0), white)
+	# le filet
+	P.box(node, Vector3(0.04, 0.9, 6.6), c + Vector3(0, 0.5, 0), P.mat(Color(0.12, 0.12, 0.12, 0.7), 0.8))
+	P.box(node, Vector3(0.08, 0.06, 6.6), c + Vector3(0, 0.95, 0), white)
+	for pz in [-3.4, 3.4]:
+		P.cyl(node, 0.05, 1.05, c + Vector3(0, 0.55, pz), iron)
+	# grillage au fond, bancs et chaise d'arbitre
+	for gx in 9:
+		P.cyl(node, 0.04, 3.0, c + Vector3(-8.0 + gx * 2.0, 1.5, -6.3), iron)
+	var mesh := P.mat(Color(0.2, 0.22, 0.2, 0.35), 0.8)
+	mesh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(node, Vector3(16.0, 2.9, 0.03), c + Vector3(0, 1.5, -6.3), mesh)
+	P.box(node, Vector3(0.6, 1.8, 0.6), c + Vector3(0, 0.9, 3.9), P.mat(Color(0.2, 0.32, 0.22), 0.8))
+
+
+# ---- le jardin à la française, derrière le château
+func _french_garden(stone: Material, stone_d: Material, marble: Material, hedge: Material, gold: Material) -> void:
+	var gc := Vector3(-6.0, 0, -22.5)
+	var gw := 40.0
+	var gd := 18.0
+	var gravel := NAT.gravel(Color(0.78, 0.73, 0.63))
+	# allées de gravier : un grand axe, une croisée, le tour
+	P.box(node, Vector3(gw, 0.07, gd), gc + Vector3(0, 0.05, 0), gravel)
+	var grass := NAT.grass(Color(0.22, 0.42, 0.18), false)
+	# quatre parterres en broderie de buis, chacun avec sa pelouse
+	for qx in [-1.0, 1.0]:
+		for qz in [-1.0, 1.0]:
+			var pc := gc + Vector3(qx * 10.5, 0, qz * 4.6)
+			P.box(node, Vector3(15.0, 0.08, 6.6), pc + Vector3(0, 0.06, 0), grass)
+			# bordure de buis
+			P.box(node, Vector3(15.0, 0.45, 0.35), pc + Vector3(0, 0.25, 3.15), hedge)
+			P.box(node, Vector3(15.0, 0.45, 0.35), pc + Vector3(0, 0.25, -3.15), hedge)
+			P.box(node, Vector3(0.35, 0.45, 6.6), pc + Vector3(7.35, 0.25, 0), hedge)
+			P.box(node, Vector3(0.35, 0.45, 6.6), pc + Vector3(-7.35, 0.25, 0), hedge)
+			# arabesques : losange et volutes en buis
+			for k in 4:
+				var a := k * PI / 2.0 + PI / 4.0
+				var arm := P.box(node, Vector3(4.6, 0.4, 0.3), pc + Vector3(cos(a) * 2.0, 0.22, sin(a) * 1.2), hedge)
+				arm.rotation.y = -a
+			P.cyl(node, 1.2, 0.4, pc + Vector3(0, 0.22, 0), hedge)
+			P.cyl(node, 0.9, 0.42, pc + Vector3(0, 0.23, 0), P.mat(Color(0.8, 0.18, 0.2), 0.8))
+			# topiaires aux coins : cônes et boules
+			for tx in [-6.2, 6.2]:
+				for tz in [-2.3, 2.3]:
+					var tp := pc + Vector3(tx, 0, tz)
+					if (int(tx) + int(tz)) % 2 == 0:
+						NAT.cone(node, 0.55, 2.0, tp + Vector3(0, 1.0, 0), Color(0.1, 0.3, 0.13))
+					else:
+						NAT.leaf(node, 0.6, tp + Vector3(0, 0.65, 0), Color(0.12, 0.32, 0.14), true)
+	# le bassin rond au centre, avec son jet d'eau
+	P.cyl(node, 3.2, 0.5, gc + Vector3(0, 0.25, 0), stone)
+	P.cyl(node, 2.9, 0.06, gc + Vector3(0, 0.5, 0), NAT.water(Color(0.12, 0.38, 0.5), Color(0.35, 0.65, 0.75), "bassin_villa"))
+	var jet := P.mat(Color(0.8, 0.92, 0.98, 0.5), 0.1)
+	jet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.cyl(node, 0.08, 2.4, gc + Vector3(0, 1.7, 0), jet, 0.02)
+	P.sphere(node, 0.4, gc + Vector3(0, 2.9, 0), jet)
+	# statues sur socles et vases aux quatre coins
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var sp := gc + Vector3(sx * 19.0, 0, sz * 8.0)
+			P.box(node, Vector3(1.0, 1.1, 1.0), sp + Vector3(0, 0.55, 0), stone_d)
+			P.cyl(node, 0.45, 0.6, sp + Vector3(0, 1.4, 0), marble, 0.25)
+			P.sphere(node, 0.35, sp + Vector3(0, 1.85, 0), P.mat(Color(0.2, 0.45, 0.2), 0.9))
+	for sx2 in [-1.0, 1.0]:
+		var st := gc + Vector3(sx2 * 3.6, 0, gd / 2.0 - 0.6)
+		P.box(node, Vector3(0.9, 1.4, 0.9), st + Vector3(0, 0.7, 0), stone_d)
+		P.cyl(node, 0.22, 1.4, st + Vector3(0, 2.1, 0), marble, 0.18)
+		P.sphere(node, 0.2, st + Vector3(0, 3.0, 0), marble)
+	# une charmille taillée au fond, contre le grand mur
+	P.box(node, Vector3(gw + 2.0, 2.2, 1.2), gc + Vector3(0, 1.1, -gd / 2.0 - 1.0), hedge)
+
+
 func _fence(p: Node3D, a: Vector3, b: Vector3, stone: Material, iron: Material, gold: Material) -> void:
 	# muret de pierre surmonté d'une grille en fer forgé aux pointes dorées
 	var d := b - a
@@ -505,7 +684,7 @@ func drive_home(car: Node3D, from_parking: bool) -> void:
 	var wps: Array = []
 	if from_parking:
 		wps = [Vector3(32.5, 0, -26.6), Vector3(-18.2, 0, -26.6), Vector3(-18.2, 0, 5.4)]
-	wps.append_array([Vector3(GATE.x, 0, 5.4), GATE + Vector3(0, 0, -1.0), GATE + Vector3(0, 0, -6.0)])
+	wps.append_array([Vector3(GATE.x, 0, 5.4), GATE + Vector3(0, 0, -1.0), CENTER + Vector3(0, 0, 12.0), CENTER + Vector3(GARAGE_X, 0, 12.0), CENTER + Vector3(GARAGE_X, 0, 5.0)])
 	var tw := car.create_tween()
 	var cur := car.position
 	for w in wps:
@@ -522,7 +701,7 @@ func drive_home(car: Node3D, from_parking: bool) -> void:
 
 
 func _car_back() -> void:
-	# la voiture est rentrée dans la cour : elle reprend sa place
+	# la voiture est rentrée au garage : elle reprend sa place
 	_driving = false
 	main.parrain_away_key = ""
 	refresh_visuals()
@@ -638,7 +817,8 @@ func _party_arrivals() -> void:
 	var tw2 := white.create_tween()
 	tw2.tween_property(white, "position", Vector3(GATE.x, 0, 5.4), (100.0 - GATE.x) / 14.0)
 	tw2.tween_property(white, "rotation:y", PI / 2.0, 0.5)
-	tw2.tween_property(white, "position", CENTER + Vector3(0, 0, 9.0), 1.5)
+	tw2.tween_property(white, "position", COURT_GATE + Vector3(0, 0, -3.0), 4.0)
+	tw2.tween_property(white, "position", CENTER + Vector3(0, 0, 9.0), 0.8)
 	tw2.tween_property(white, "position", CENTER + Vector3(-5.0, 0, 8.0), 1.0)
 	tw2.tween_property(white, "position", CENTER + Vector3(-5.0, 0, 4.5), 1.6)
 	tw2.tween_callback(_drop_guests.bind(CENTER + Vector3(-3.6, 0, 3.0)))
@@ -657,7 +837,7 @@ func _drop_guests(at: Vector3) -> void:
 		var path: Array = []
 		if at.z > CENTER.z + 10.0:
 			# depuis le trottoir : par le portail, puis l'allée
-			path = [Vector3(GATE.x - 0.5 + k, 0, GATE.z + 1.0), Vector3(GATE.x - 0.5 + k, 0, GATE.z - 2.0), CENTER + Vector3(-3.0 + k * 6.0, 0, 7.5)]
+			path = [Vector3(GATE.x - 0.5 + k, 0, GATE.z + 1.0), Vector3(GATE.x - 0.5 + k, 0, COURT_GATE.z + 1.0), Vector3(GATE.x - 0.5 + k, 0, COURT_GATE.z - 2.0), CENTER + Vector3(-3.0 + k * 6.0, 0, 7.5)]
 		path.append_array([CENTER + Vector3(-1.2 + k * 2.4, 0, 1.6), CENTER + Vector3(-0.3 + k * 0.6, 0, 0.6)])
 		g.go(path)
 
@@ -697,7 +877,7 @@ func _party_end() -> void:
 
 func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🏛 %s" % NAME, 22, GOLD))
-	c.add_child(main._wrap("Un manoir de pierre au bout de State Street, après la blanchisserie : grille en fer forgé, fontaine, cyprès, et une grande cour pavée où sont exposées six voitures du Parrain. Il y vit : chaque matin, sa voiture sort du portail pour rejoindre Joe's. Quatre gardes et un chien veillent jour et nuit (%s/jour). Respectabilité +8, prestige du Parrain +30, et sa famille est à l'abri des enlèvements." % main._usd(upkeep()), 12, MUTED))
+	c.add_child(main._wrap("Un château de pierre au bout de State Street, derrière la ruelle O'Leary : un portail monumental, une allée d'honneur bordée d'ifs, une cour d'honneur avec sa fontaine, un jardin à la française, une piscine, une roseraie, un court de tennis et un grand garage où dix voitures du Parrain sont exposées. Il y vit : chaque matin, sa voiture sort du garage et descend l'allée pour rejoindre Joe's. Quatre gardes et un chien veillent jour et nuit (%s/jour). Respectabilité +8, prestige du Parrain +30, et sa famille est à l'abri des enlèvements." % main._usd(upkeep()), 12, MUTED))
 	if not owned:
 		var b = main._btn("Acheter la villa · %s sur le compte du Parrain" % main._usd(price()), func(): buy(), 14)
 		b.disabled = float(emp.parrain) < price()
@@ -731,7 +911,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(gb)
 		c.add_child(main._wrap("   " + String(GUESTS[g][1]), 11, MUTED))
 	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("Les voitures de la cour (%d / %d)" % [shown.size(), SLOTS], 17, GOLD))
+	c.add_child(main._lbl("Le garage du Parrain (%d / %d places)" % [shown.size(), SLOTS], 17, GOLD))
 	var list := choices()
 	if list.is_empty():
 		c.add_child(main._lbl("Aucune voiture pour l'instant (garage de la famille ou collection du Parrain).", 12, MUTED))
@@ -749,7 +929,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had}
+	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had, "garage10": true}
 
 
 func load_data(d: Dictionary) -> void:
@@ -762,4 +942,9 @@ func load_data(d: Dictionary) -> void:
 	shown = []
 	for k in d.get("shown", []):
 		shown.append(String(k))
+	# le grand garage (10 places) : une seule fois, on le remplit avec les voitures qui n'étaient pas dans la cour
+	if owned and not bool(d.get("garage10", false)):
+		for ch in choices():
+			if shown.size() < SLOTS and not shown.has(ch[0]):
+				shown.append(ch[0])
 	refresh_visuals()

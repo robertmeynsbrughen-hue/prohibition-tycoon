@@ -54,6 +54,7 @@ const AMBIANCE := preload("res://scripts/ambiance.gd")
 const DETECTIVE := preload("res://scripts/detective.gd")
 const SPX := preload("res://scripts/affaires_speciales.gd")
 const SUIVI := preload("res://scripts/suivi.gd")
+const ESCORTE := preload("res://scripts/escorte.gd")
 const TRIBUNAL := preload("res://scripts/tribunal.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
@@ -221,6 +222,7 @@ var flics                            # planque du FBI, patrouilles, enveloppes, 
 var ambiance                         # toits, silhouettes, feuilles mortes, neige, guirlandes, affiches (ambiance.gd)
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
+var escort                           # les deux berlines de l'escorte du Parrain, à partir de 1947 (escorte.gd)
 var far_view := false                # caméra très dézoomée : les petits détails de la rue sont masqués
 var spx                              # casino flottant, aéroport Midway, fausse monnaie (affaires_speciales.gd)
 var court                            # le palais de justice et l'audience du procès fédéral (tribunal.gd)
@@ -513,6 +515,9 @@ func _ready() -> void:
 	suivi = SUIVI.new()
 	add_child(suivi)
 	suivi.setup(self, empire)
+	escort = ESCORTE.new()
+	add_child(escort)
+	escort.setup(self, empire)
 	court = TRIBUNAL.new()
 	add_child(court)
 	court.setup(self, empire)
@@ -3944,24 +3949,30 @@ func car_lights(c: Node3D, length := 4.6) -> void:
 		beam_mat.vertex_color_use_as_albedo = true
 		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, 0.0)
 		beam_mesh = _beam_cone()
+	# les feux se posent sur le vrai bout du modèle (pare-chocs avant et arrière), quelle que soit sa longueur
+	var bb := _local_aabb(c)
 	var hx := length / 2.0
+	var bx := -hx
+	if bb.size.x > 2.5:
+		hx = bb.end.x
+		bx = bb.position.x
 	for sz in [-0.62, 0.62]:
 		P.sphere(c, 0.11, Vector3(hx - 0.05, 0.78, sz), head_mat)
-		P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(-hx + 0.05, 0.85, sz), tail_mat)
+		P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(bx + 0.05, 0.85, sz), tail_mat)
 	# un faisceau par phare, qui part du pare-chocs et s'ouvre légèrement vers l'extérieur
 	for bz in [-0.62, 0.62]:
 		var beam := MeshInstance3D.new()
 		beam.mesh = beam_mesh
 		beam.material_override = beam_mat
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		beam.position = Vector3(hx - 0.1, 0.04, bz)
+		beam.position = Vector3(hx - 0.35, 0.04, bz)   # le faisceau part sous le phare, sans trou
 		beam.rotation.y = -0.07 if bz > 0.0 else 0.07
 		c.add_child(beam)
 
 
 ## cône plat sur la chaussée : bandes (bord, centre, bord), lumineux au centre et près du phare, nul sur les bords et au bout
 func _beam_cone() -> ArrayMesh:
-	var rows := [[0.0, 0.25, 0.85], [1.6, 0.9, 0.6], [3.6, 1.9, 0.3], [5.6, 2.8, 0.1], [7.0, 3.3, 0.0]]
+	var rows := [[0.0, 0.6, 0.95], [1.0, 1.0, 0.75], [3.0, 1.9, 0.35], [5.2, 2.8, 0.1], [6.8, 3.3, 0.0]]
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	for rw in rows:
@@ -9429,6 +9440,8 @@ func _arrival_process(dt: float) -> void:
 	var h := hour()
 	# le soir, le Parrain repart : la voiture quitte le parking
 	if arrival.is_empty() and h >= 23.0 and parked_parrain != null and is_instance_valid(parked_parrain):
+		if escort != null:
+			escort.on_boss_leaves()
 		if mnr != null and bool(mnr.owned):
 			mnr.drive_home(parked_parrain, parking)        # il rentre à la villa Bellavista
 		else:
@@ -9528,6 +9541,8 @@ func _start_arrival() -> void:
 		# pas de parking : il se gare le long du trottoir, devant le bar
 		wp.append_array([Vector3(-9.5, 0, lane), Vector3(-9.5, 0, 3.0)] if home else [Vector3(-9.5, 0, 3.0)])
 	arrival = {"car": car, "wp": wp, "i": 0, "walker": null}
+	if escort != null:
+		escort.on_departure(car, home)
 	if boss_figure != null and is_instance_valid(boss_figure):
 		boss_figure.queue_free()
 	boss_figure = null

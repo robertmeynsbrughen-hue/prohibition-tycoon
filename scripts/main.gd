@@ -236,7 +236,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-122.0, -84.0, 212.0, 108.0)
+var cam_bounds := Rect2(-122.0, -84.0, 212.0, 130.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -521,6 +521,7 @@ func _ready() -> void:
 	await _load_step(0.65, "La famille se réunit…")
 	cal_days = days_from_date(D.START_DATE[0], D.START_DATE[1], D.START_DATE[2])
 	var loaded := load_game()
+	_build_brewery()
 	await _load_step(0.8, "On recompte la caisse…")
 	if not loaded:
 		_new_game_defaults()
@@ -1896,6 +1897,7 @@ func _build_site() -> void:
 		_click_area(site_node, Vector3(0, 2.0, 4.6), Vector3(3.0, 3.0, 1.0), func(): open_office("batiments"))
 	storage_dirty = true
 	place_first_bottle()
+	_build_brewery()
 
 
 var bottle_case_node: Node3D
@@ -2154,6 +2156,8 @@ func _has_jukebox() -> bool:
 
 func _capacity(loc: String) -> int:
 	var c := D.BASE_CAPACITY
+	if loc == "entrepot" and brewery:
+		c = BREWERY_CAPACITY - (D.WH_EXT_CAPACITY if wh_ext else 0)
 	if loc == "cave" and cave_ext:
 		c += D.CAVE_EXT_CAPACITY
 	if loc == "entrepot" and wh_ext:
@@ -2425,7 +2429,7 @@ func _update_staff() -> void:
 			wparent.add_child(wk)
 			wk.setup(self, "ouvrier", Color(0.35, 0.3, 0.22), Color(0.25, 0.2, 0.15), "cap")
 			wk.state = "work"
-			wk.position = Vector3(2.0, D.BASE_Y, -5.0) if loc == "cave" else Vector3(WH_X, 0, -4.0)
+			wk.position = Vector3(2.0, D.BASE_Y, -5.0) if loc == "cave" else (BREWERY_C if brewery else Vector3(WH_X, 0, -4.0))
 			arr.append({"node": wk, "t": 0.0})
 		while arr.size() > want:
 			arr.pop_back()["node"].queue_free()
@@ -2559,7 +2563,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-122.0, -84.0, 212.0, 108.0)
+		cam_bounds = Rect2(-122.0, -84.0, 212.0, 130.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
@@ -2584,8 +2588,8 @@ func set_level(l: int) -> void:
 
 func focus_warehouse() -> void:
 	set_level(0)
-	cam_pivot.position.x = WH_X
-	cam_pivot.position.z = -6.0
+	cam_pivot.position.x = BREWERY_C.x if brewery else WH_X
+	cam_pivot.position.z = BREWERY_C.z if brewery else -6.0
 
 
 func _input(event: InputEvent) -> void:
@@ -7166,6 +7170,8 @@ func staff_max(kind: String) -> int:
 		m += 4
 	if kind == "entrepot" and wh_ext:
 		m += 4
+	if kind == "entrepot" and brewery:
+		m += 6
 	return m
 
 
@@ -7299,6 +7305,13 @@ func _build_backlots() -> void:
 
 func _office_improvements(box: VBoxContainer) -> void:
 	if warehouse_owned:
+		if brewery:
+			box.add_child(_lbl("✓ Brasserie Chicago Crown : la production tourne dans le grand hangar (%d places de stock, 6 distillateurs de plus)." % BREWERY_CAPACITY, 15, GREEN))
+		else:
+			var bb := _btn("Construire la brasserie industrielle · %s" % _usd(brewery_price()), buy_brewery, 16)
+			bb.disabled = money < brewery_price()
+			box.add_child(bb)
+			box.add_child(_wrap("Un grand hangar métallique derrière State Street, côté sud. Tous les alambics, colonnes, cuves et étagères du sous-sol et de l'entrepôt y déménagent, avec le stock et les distillateurs : %d places de stock de départ, une surface quatre fois plus grande et 6 distillateurs de plus." % BREWERY_CAPACITY, 12, MUTED))
 		if wh_ext:
 			box.add_child(_lbl("Entrepôt agrandi : +%d places, 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 15))
 		else:
@@ -7306,6 +7319,199 @@ func _office_improvements(box: VBoxContainer) -> void:
 			wb.disabled = money < D.WH_EXT_PRICE
 			box.add_child(wb)
 			box.add_child(_wrap("Huit mètres de plus : +%d places de stock, de la place pour des colonnes et des palettes, et 4 distillateurs de plus." % D.WH_EXT_CAPACITY, 12, MUTED))
+
+
+# ------------------------------------------------------------------ la brasserie industrielle (grand hangar métallique)
+const BREWERY_GRID := [16, 58, 25, 42]          # cases de construction (en mètres, comme les autres lieux)
+const BREWERY_C := Vector3(37.0, 0, 33.5)
+const BREWERY_CAPACITY := 500
+var brewery := false
+var brewery_node: Node3D
+
+
+func brewery_price() -> float:
+	return snappedf(25000.0 * era_price_mult(), 500.0)
+
+
+func buy_brewery() -> void:
+	if brewery or not warehouse_owned or money < brewery_price():
+		return
+	money -= brewery_price()
+	book("achats", -brewery_price())
+	brewery = true
+	# déménagement : tout l'équipement de production du sous-sol et de l'entrepôt part dans le hangar
+	occupancy["entrepot"] = {}
+	var movers: Array = []
+	for o in placed:
+		if (o["loc"] == "entrepot" or o["loc"] == "cave") and D.PLACEABLES[o["type"]]["locs"].has("entrepot"):
+			movers.append(o)
+	movers.sort_custom(func(a, b): return a["still"] != null and b["still"] == null)
+	var lost := 0.0
+	for o in movers:
+		var cell := _brewery_free_cell(o)
+		if o["loc"] == "cave":
+			for c in _cells(o["type"], o["cell"], o["rot"]):
+				occupancy["cave"].erase(c)
+		if cell.x == -9999:
+			# plus de place (improbable) : revendu à moitié prix
+			lost += float(D.PLACEABLES[o["type"]]["prix"]) * 0.5
+			if is_instance_valid(o["node"]):
+				o["node"].queue_free()
+			placed.erase(o)
+			continue
+		var nd: Node3D = o["node"]
+		if nd.get_parent() != level0:
+			nd.reparent(level0, false)
+		o["loc"] = "entrepot"
+		o["cell"] = cell
+		o["rot"] = 0
+		_position_object(o)
+		for c2 in _cells(o["type"], cell, 0):
+			occupancy["entrepot"][c2] = o["id"]
+	money += lost
+	# le stock et les distillateurs du sous-sol suivent
+	for k in raw["cave"]:
+		raw["entrepot"][k] = int(raw["entrepot"].get(k, 0)) + int(raw["cave"][k])
+		raw["cave"][k] = 0
+	var moved: int = mini(int(staff["cave"]), staff_max("entrepot") - int(staff["entrepot"]))
+	staff["entrepot"] = int(staff["entrepot"]) + maxi(0, moved)
+	staff["cave"] = int(staff["cave"]) - maxi(0, moved)
+	for loc in ["cave", "entrepot"]:
+		for w in worker_nodes[loc]:
+			if is_instance_valid(w["node"]):
+				w["node"].queue_free()
+		worker_nodes[loc] = []
+	_sync_staff_people()
+	_update_staff()
+	cart_dest = "entrepot"
+	sel_id = -1
+	_after_layout_change()
+	_build_brewery()
+	xp_gain("investissement")
+	play_sfx("cash")
+	focus_warehouse()
+	show_banner("La brasserie Chicago Crown ouvre ses portes : les alambics, les colonnes et tout le stock ont déménagé dans le grand hangar (%d places de stock)." % BREWERY_CAPACITY)
+	_refresh_office()
+
+
+func _brewery_free_cell(o: Dictionary) -> Vector2i:
+	# range les appareils en lignes aérées, avec des allées entre eux
+	var g: Array = BREWERY_GRID
+	var z := int(g[2]) + 1
+	while z < int(g[3]) - 1:
+		var x := int(g[0]) + 1
+		while x < int(g[1]) - 1:
+			var c := Vector2i(x, z)
+			if can_place(o["type"], "entrepot", c, 0, int(o["id"])):
+				return c
+			x += 3
+		z += 3
+	return Vector2i(-9999, -9999)
+
+
+func _build_brewery() -> void:
+	if brewery_node != null and is_instance_valid(brewery_node):
+		brewery_node.queue_free()
+	brewery_node = null
+	if level0 == null or not warehouse_owned:
+		return
+	var g := Node3D.new()
+	g.name = "Brasserie"
+	level0.add_child(g)
+	brewery_node = g
+	var x0 := 14.0
+	var x1 := 60.0
+	var z0 := 23.0
+	var z1 := 44.0
+	var cx := (x0 + x1) / 2.0
+	var cz := (z0 + z1) / 2.0
+	if not brewery:
+		# le terrain vague, à vendre
+		P.box(g, Vector3(x1 - x0, 0.02, z1 - z0), Vector3(cx, 0.01, cz), P.tmat(Color(0.3, 0.27, 0.21), "terre", 3.0))
+		for k in 12:
+			P.box(g, Vector3(0.12, 1.5, 0.12), Vector3(x0 + k * 4.0, 0.75, z0), P.mat(Color(0.35, 0.28, 0.2), 0.9))
+		P.box(g, Vector3(x1 - x0, 0.06, 0.06), Vector3(cx, 1.2, z0), P.mat(Color(0.3, 0.3, 0.3), 0.6))
+		var ls := P.label(g, "TERRAIN INDUSTRIEL À VENDRE\nBRASSERIE · %s" % _usd(brewery_price()), Vector3(cx, 2.4, z0 + 1.0), 34, Color(0.95, 0.9, 0.75))
+		ls.pixel_size = 0.009
+		_click_area(g, Vector3(cx, 1.0, cz), Vector3(x1 - x0, 2.0, z1 - z0), func(): open_office("batiments"))
+		return
+	var conc := P.tmat(Color(0.52, 0.51, 0.48), "beton", 3.0)
+	var tin := P.metal(Color(0.55, 0.57, 0.56), 0.55)
+	var tin_d := P.metal(Color(0.42, 0.44, 0.44), 0.55)
+	var steel := P.metal(Color(0.22, 0.23, 0.25), 0.4)
+	var rust := P.mat(Color(0.5, 0.27, 0.15), 0.85)
+	var brick := P.tmat(Color(0.48, 0.27, 0.2), "brique", 1.0)
+	# dalle de béton, marquages jaunes des allées
+	P.box(g, Vector3(x1 - x0, 0.1, z1 - z0), Vector3(cx, 0.03, cz), conc)
+	var yellow := P.mat(Color(0.85, 0.7, 0.2), 0.6)
+	for lz in [z0 + 1.2, z1 - 1.2]:
+		P.box(g, Vector3(x1 - x0 - 2.0, 0.02, 0.12), Vector3(cx, 0.09, lz), yellow)
+	# bardage en tôle ondulée : murs hauts au nord et à l'ouest, murets côté caméra (sud et est)
+	var nwall := int((x1 - x0) / 0.5)
+	for i in nwall:
+		P.box(g, Vector3(0.48, 7.0, 0.08), Vector3(x0 + 0.25 + i * 0.5, 3.5, z0), tin if i % 2 == 0 else tin_d)
+	var nside := int((z1 - z0) / 0.5)
+	for j in nside:
+		P.box(g, Vector3(0.08, 7.0, 0.48), Vector3(x0, 3.5, z0 + 0.25 + j * 0.5), tin if j % 2 == 0 else tin_d)
+	P.box(g, Vector3(x1 - x0, 1.0, 0.12), Vector3(cx, 0.5, z1), tin_d)
+	P.box(g, Vector3(0.12, 1.0, z1 - z0), Vector3(x1, 0.5, cz), tin_d)
+	# l'ossature en acier : poteaux et fermes en treillis (le toit est retiré pour la vue en coupe)
+	for k in 8:
+		var fx := x0 + 0.5 + k * (x1 - x0 - 1.0) / 7.0
+		for pz in [z0 + 0.2, z1 - 0.2]:
+			P.box(g, Vector3(0.3, 7.6, 0.3), Vector3(fx, 3.8, pz), steel)
+		P.box(g, Vector3(0.25, 0.3, z1 - z0), Vector3(fx, 7.6, cz), steel)
+		P.box(g, Vector3(0.2, 0.2, z1 - z0 - 2.0), Vector3(fx, 9.0, cz), steel)
+		for d in 6:
+			var dz := z0 + 1.5 + d * (z1 - z0 - 3.0) / 5.0
+			var diag := P.box(g, Vector3(0.12, 1.6, 0.12), Vector3(fx, 8.3, dz), steel)
+			diag.rotation.x = 0.6 if d % 2 == 0 else -0.6
+	for pz2 in [z0 + 0.2, cz, z1 - 0.2]:
+		P.box(g, Vector3(x1 - x0, 0.25, 0.25), Vector3(cx, 7.6, pz2), steel)
+	# lanterneaux (bandes vitrées) au sommet des fermes, lampes industrielles suspendues
+	var glass := P.mat(Color(0.7, 0.82, 0.9, 0.25), 0.1)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.box(g, Vector3(x1 - x0 - 1.0, 0.05, 3.0), Vector3(cx, 9.1, cz), glass)
+	for k2 in 7:
+		for lz2 in [z0 + 6.0, z1 - 6.0]:
+			var lp := Vector3(x0 + 4.0 + k2 * 6.3, 0, lz2)
+			P.box(g, Vector3(0.03, 1.8, 0.03), lp + Vector3(0, 6.6, 0), steel)
+			P.cyl(g, 0.55, 0.35, lp + Vector3(0, 5.6, 0), P.metal(Color(0.25, 0.35, 0.3), 0.5), 0.15)
+			P.sphere(g, 0.16, lp + Vector3(0, 5.45, 0), P.emissive(Color(1.0, 0.9, 0.7), 2.0))
+	for k3 in 4:
+		P.light(g, Vector3(x0 + 6.0 + k3 * 11.0, 6.0, cz), 14.0, Color(1.0, 0.9, 0.75), 1.6)
+	# l'enseigne sur le mur nord (côté State Street) et le grand nom peint sur le toit-terrasse du bureau
+	P.box(g, Vector3(22.0, 1.6, 0.15), Vector3(cx, 6.2, z0 + 0.12), P.mat(Color(0.1, 0.12, 0.18), 0.6))
+	var sg := P.label(g, "CHICAGO CROWN · BRASSERIE", Vector3(cx, 6.2, z0 + 0.22), 72, Color(0.95, 0.82, 0.45))
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg.pixel_size = 0.01
+	shop_neons.append({"label": sg, "col": Color(2.4, 1.9, 0.9), "flick": false})
+	# le bureau du contremaître (brique) dans l'angle nord-ouest, une cheminée d'usine, un château d'eau
+	P.box(g, Vector3(5.0, 3.2, 4.0), Vector3(x0 + 2.8, 1.6, z0 + 2.3), brick)
+	P.box(g, Vector3(3.0, 1.2, 0.06), Vector3(x0 + 2.8, 1.9, z0 + 4.32), window_lit_mat)
+	P.box(g, Vector3(5.2, 0.2, 4.2), Vector3(x0 + 2.8, 3.3, z0 + 2.3), P.mat(Color(0.3, 0.2, 0.15), 0.8))
+	P.cyl(g, 0.9, 16.0, Vector3(x0 - 2.0, 8.0, z0 + 2.0), brick, 0.7)
+	P.cyl(g, 0.8, 0.5, Vector3(x0 - 2.0, 16.1, z0 + 2.0), P.mat(Color(0.2, 0.2, 0.2), 0.7), 0.8)
+	var wt := Vector3(x0 - 3.0, 0, z0 + 6.5)
+	for a in 4:
+		P.box(g, Vector3(0.2, 9.0, 0.2), wt + Vector3(cos(a * PI / 2.0 + PI / 4.0) * 1.5, 4.5, sin(a * PI / 2.0 + PI / 4.0) * 1.5), steel)
+	P.cyl(g, 2.0, 3.2, wt + Vector3(0, 10.6, 0), P.tmat(Color(0.45, 0.33, 0.22), "planche", 1.2))
+	P.cyl(g, 2.2, 1.0, wt + Vector3(0, 12.7, 0), rust, 0.1)
+	# silos à grain (orge, maïs) contre le mur ouest, quai de chargement et portes à rideau côté est
+	for s in 3:
+		var sp := Vector3(x0 - 2.2, 0, z0 + 11.5 + s * 3.5)
+		P.cyl(g, 1.6, 9.0, sp + Vector3(0, 4.5, 0), tin)
+		P.cyl(g, 1.65, 1.2, sp + Vector3(0, 9.6, 0), tin_d, 0.3)
+	P.box(g, Vector3(2.0, 1.1, z1 - z0 - 6.0), Vector3(x1 + 1.0, 0.55, cz), P.mat(Color(0.5, 0.48, 0.44), 0.95))
+	for dz2 in [-5.0, 2.0]:
+		P.box(g, Vector3(0.1, 3.8, 3.6), Vector3(x1 + 0.08, 2.9, cz + dz2), tin_d)
+	# caisses, fûts, sacs de grain le long des murs
+	var wood := P.mat(Color(0.45, 0.33, 0.2), 0.85)
+	for k4 in 6:
+		P.box(g, Vector3(1.0, 1.0, 1.0), Vector3(x0 + 7.0 + k4 * 1.1, 0.55, z0 + 1.0), wood)
+	for k5 in 5:
+		P.cyl(g, 0.4, 1.0, Vector3(x1 - 1.0, 0.55, z0 + 2.0 + k5 * 0.9), P.mat(Color(0.35, 0.2, 0.1), 0.8))
+	_click_area(g, Vector3(cx, 1.5, z0 + 1.5), Vector3(x1 - x0, 3.0, 2.0), func(): open_office("production"))
 
 
 const PARKING_EXT_PRICE := 3500.0
@@ -7365,6 +7571,8 @@ func loc_grid(loc: String) -> Array:
 		g[0] = -12
 	if loc == "entrepot" and wh_ext:
 		g[2] = -21
+	if loc == "entrepot" and brewery:
+		g = BREWERY_GRID.duplicate()                  # l'entrepôt de production a déménagé dans la brasserie
 	return g
 
 
@@ -8876,7 +9084,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -8929,6 +9137,7 @@ func load_game() -> bool:
 	stand_tir = bool(d.get("stand_tir", false)) and annex_level >= 1
 	casino = bool(d.get("casino", false))
 	wh_ext = bool(d.get("wh_ext", false))
+	brewery = bool(d.get("brasserie", false))
 	wh_auto = bool(d.get("wh_auto", true))
 	wh_max = {}
 	var wm = d.get("wh_max", {})

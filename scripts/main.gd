@@ -3689,13 +3689,30 @@ func _move_vehicles(dt: float) -> void:
 				else:
 					n2.position.x = move_toward(n2.position.x, t["stop"], 9.0 * dt)
 					if is_equal_approx(n2.position.x, t["stop"]):
-						t["state"] = "unload"
+						t["state"] = "dock_in" if t.has("dock") else "unload"
 						t["t"] = 2.5
+			"dock_in":
+				# il tourne dans la voie de service et descend jusqu'au quai de chargement de la brasserie
+				n2.rotation.y = lerp_angle(n2.rotation.y, -PI / 2.0, minf(1.0, dt * 4.0))
+				n2.position.z = move_toward(n2.position.z, BREWERY_DOCK_Z, 7.0 * dt)
+				P.spin_wheels(n2, 7.0 * dt)
+				if is_equal_approx(n2.position.z, BREWERY_DOCK_Z):
+					t["state"] = "unload"
+					t["t"] = 2.5
+					t["after"] = "dock_out"
+			"dock_out":
+				# il remonte en marche arrière jusqu'à State Street, puis repart vers l'ouest
+				n2.position.z = move_toward(n2.position.z, LANE_W, 5.0 * dt)
+				P.spin_wheels(n2, 5.0 * dt)
+				if is_equal_approx(n2.position.z, LANE_W):
+					n2.rotation.y = PI
+					t["end"] = WEST_END
+					t["state"] = "out"
 			"unload":
 				t["t"] -= dt
 				if t["t"] <= 0.0:
 					_unload(t)
-					t["state"] = "out"
+					t["state"] = String(t.get("after", "out"))
 			"out":
 				n2.position.x = move_toward(n2.position.x, t["end"], 9.0 * dt)
 				if is_equal_approx(n2.position.x, t["end"]):
@@ -3774,6 +3791,7 @@ func place_order() -> void:
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
 	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0}
+	_route_to_brewery(td)
 	trucks.append(td)
 	empire.maybe_ambush(td)
 	xp_gain("commande")
@@ -3841,6 +3859,7 @@ func _auto_restock_wh(force := false) -> void:
 	book("matieres", -tot)
 	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
+	_route_to_brewery(td)
 	trucks.append(td)
 	empire.maybe_ambush(td)
 	stat_add("commandes")
@@ -7333,6 +7352,17 @@ func brewery_price() -> float:
 	return snappedf(25000.0 * era_price_mult(), 500.0)
 
 
+const BREWERY_DOCK_X := 62.8              # la voie de service, entre la brasserie et le quai du port
+const BREWERY_DOCK_Z := 33.5
+
+
+func _route_to_brewery(td: Dictionary) -> void:
+	# une fois la brasserie construite, les livraisons de l'entrepôt vont au quai de chargement du hangar
+	if brewery and String(td.get("dest", "")) == "entrepot":
+		td["stop"] = BREWERY_DOCK_X
+		td["dock"] = true
+
+
 func buy_brewery() -> void:
 	if brewery or not warehouse_owned or money < brewery_price():
 		return
@@ -7502,7 +7532,9 @@ func _build_brewery() -> void:
 		var sp := Vector3(x0 - 2.2, 0, z0 + 11.5 + s * 3.5)
 		P.cyl(g, 1.6, 9.0, sp + Vector3(0, 4.5, 0), tin)
 		P.cyl(g, 1.65, 1.2, sp + Vector3(0, 9.6, 0), tin_d, 0.3)
-	P.box(g, Vector3(2.0, 1.1, z1 - z0 - 6.0), Vector3(x1 + 1.0, 0.55, cz), P.mat(Color(0.5, 0.48, 0.44), 0.95))
+	P.box(g, Vector3(1.2, 1.1, z1 - z0 - 6.0), Vector3(x1 + 0.6, 0.55, cz), P.mat(Color(0.5, 0.48, 0.44), 0.95))
+	# la voie de service qui descend de State Street jusqu'au quai
+	P.box(g, Vector3(3.2, 0.03, z1 - 10.0), Vector3(BREWERY_DOCK_X, 0.02, (z1 + 10.0) / 2.0), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
 	for dz2 in [-5.0, 2.0]:
 		P.box(g, Vector3(0.1, 3.8, 3.6), Vector3(x1 + 0.08, 2.9, cz + dz2), tin_d)
 	# caisses, fûts, sacs de grain le long des murs

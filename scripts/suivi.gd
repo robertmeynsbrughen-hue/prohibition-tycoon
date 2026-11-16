@@ -232,11 +232,13 @@ func tab_chronicle(c: VBoxContainer, with_btn := true) -> void:
 		if int(e["y"]) != y:
 			y = int(e["y"])
 			c.add_child(main._lbl("— %d —" % y, 18, GOLD))
-		var row: Label = main._lbl("%s   %s  %s" % [e["date"], e["icon"], e["txt"]], 14, CREAM)
+		var row: Label = main._lbl("", 14, CREAM)
+		row.text = "%s   %s  %s" % [e["date"], e["icon"], e["txt"]]       # tel qu'écrit à l'époque (le nom de l'agent d'alors)
 		row.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.add_child(row)
 		if String(e.get("sub", "")) != "":
-			var sl: Label = main._lbl("               " + String(e["sub"]), 12, MUTED)
+			var sl: Label = main._lbl("", 12, MUTED)
+			sl.text = "               " + String(e["sub"])
 			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.add_child(sl)
 

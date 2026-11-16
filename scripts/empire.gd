@@ -67,6 +67,7 @@ var kane_discredit := 0        # Kane discrédité jusqu'à ce jour
 var press_jury := 0.0          # bonus d'acquittement offert par la presse
 var stv_year := 0              # année du dernier « 14 février »
 var pending_funerals: Array = []   # morts à enterrer
+var agent_gen := 0               # 0 : Walter Kane ; 1, 2… : ses successeurs après une mutation
 var pending_driveby := ""       # vendetta : mitraillage de Joe's programmé
 var city := "chicago"           # ville affichée sur la carte
 var cities_open: Array = ["chicago"]
@@ -1554,7 +1555,11 @@ func press_campaign(id: String) -> void:
 				evidence = 30.0
 				trial = {}
 				kane_discredit = int(main.day) + 15
-				main.headline("L'AGENT KANE MUTÉ EN ALASKA", "Après la publication de photos embarrassantes prises dans un établissement de nuit, l'%s a été réaffecté « à sa demande » au bureau de Juneau. Son successeur reprend le dossier à zéro." % E.FED_AGENT)
+				# la Une parle encore de l'ancien agent (elle est écrite avant le changement), puis son successeur prend le dossier
+				var old_agent: String = main.agent_name()
+				var new_agent: String = main.agent_name_at(agent_gen + 1)
+				main.headline("L'AGENT %s MUTÉ EN ALASKA" % old_agent.split(" ")[1].to_upper(), "Après la publication de photos embarrassantes prises dans un établissement de nuit, l'agent spécial %s a été réaffecté « à sa demande » au bureau de Juneau. Son successeur, l'agent spécial %s, reprend le dossier à zéro." % [old_agent, new_agent])
+				agent_gen += 1
 			else:
 				evidence = minf(100.0, evidence + 20.0)
 				main.headline("KANE PORTE PLAINTE POUR CHANTAGE", "L'%s affirme avoir été piégé et produit le photographe, arrêté hier soir. « Ils paieront », a-t-il déclaré." % E.FED_AGENT)
@@ -4932,7 +4937,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 func save_data() -> Dictionary:
 	return {"xp": xp, "level": level, "points": points, "heir_points": heir_points, "skills": skills, "districts": districts, "rivals": rivals,
 		"men": men, "next_man_id": next_man_id, "dirty": dirty, "fronts": fronts, "evidence": evidence,
-		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "casinos": casinos, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
+		"fed_active": fed_active, "log": log_lines, "missions": missions, "armory": armory, "boss": boss, "cars": owned_cars, "boss_car": boss_car, "car_mods": car_mods, "morning_car": morning_car, "city": city, "cities": cities_open, "trial": trial, "convictions": convictions, "pending_driveby": pending_driveby, "funerals": pending_funerals, "agent_gen": agent_gen, "press_cd": press_cd, "parrain": parrain, "parrain_share": parrain_share, "collection": collection, "first_bottle": first_bottle, "first_brew": first_brew, "brothels": brothels, "casinos": casinos, "kane_discredit": kane_discredit, "press_jury": press_jury, "stv_year": stv_year}
 
 
 func load_data(d: Dictionary) -> void:
@@ -4990,6 +4995,9 @@ func load_data(d: Dictionary) -> void:
 	stv_year = int(d.get("stv_year", 0))
 	pending_driveby = String(d.get("pending_driveby", ""))
 	pending_funerals = []
+	agent_gen = int(d.get("agent_gen", 0))
+	if not d.has("agent_gen") and int(d.get("kane_discredit", 0)) > 0:
+		agent_gen = 1                     # ancienne sauvegarde : Kane avait déjà été muté en Alaska
 	for fn in d.get("funerals", []):
 		pending_funerals.append(String(fn))
 	trial = {}

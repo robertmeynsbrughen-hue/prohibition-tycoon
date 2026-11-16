@@ -5347,7 +5347,29 @@ func _np_car_news(ink: Color) -> void:
 	tv.add_child(_wrap("Prix : %s." % String(pick["prix"]), 13, Color(0.45, 0.08, 0.06), 390))
 
 
+## l'agent fédéral qui suit le dossier : Walter Kane, puis ses successeurs s'il est muté (empire.agent_gen)
+const AGENT_NAMES := ["Walter Kane", "Harold Pruitt", "Frank Mallory", "Raymond Coyle", "Thomas Whitcomb"]
+
+
+func agent_name() -> String:
+	return agent_name_at(0 if empire == null else int(empire.agent_gen))
+
+
+func agent_name_at(g: int) -> String:
+	return String(AGENT_NAMES[clampi(g, 0, AGENT_NAMES.size() - 1)])
+
+
+## remplace « Kane » par le nom de l'agent en poste dans les textes du jeu
+func agent_fix(s: String) -> String:
+	if empire == null or int(empire.agent_gen) <= 0 or s.find("ane") < 0:
+		return s
+	var full := agent_name()
+	var sur: String = full.split(" ")[1]
+	return s.replace("Walter Kane", full).replace("KANE", sur.to_upper()).replace("Kane", sur)
+
+
 func _newspaper(e: Dictionary) -> void:
+	# (les Unes sont déjà adaptées à l'agent en poste au moment où elles sont écrites, dans headline)
 	if not ui.has("paper"):
 		return
 	var dd: Array = e["date"]
@@ -6277,6 +6299,10 @@ func _build_dialog() -> void:
 
 
 func _event_dialog(title: String, text: String, options: Array) -> void:
+	title = agent_fix(title)
+	text = agent_fix(text)
+	for o in options:
+		o[0] = agent_fix(String(o[0]))
 	if ui["dialog"].visible:
 		# une autre décision est déjà à l'écran : celle-ci attendra son tour
 		dialog_queue.append([title, text, options])
@@ -6454,6 +6480,8 @@ func campaign_act() -> int:
 
 
 func headline(titre: String, texte: String) -> void:
+	titre = agent_fix(titre)
+	texte = agent_fix(texte)
 	# une « Une » du journal : affichée tout de suite, ou mise en file si un autre journal est ouvert
 	var e := {"date": cal_date(), "titre": titre, "texte": texte, "edition": "ÉDITION SPÉCIALE"}
 	if suivi != null:
@@ -10376,7 +10404,7 @@ func _style(bg: Color, border: Color) -> StyleBoxFlat:
 
 func _lbl(text: String, size := 16, col := CREAM) -> Label:
 	var l := Label.new()
-	l.text = text
+	l.text = agent_fix(text)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	if size >= 18 and title_font != null:
@@ -10388,7 +10416,7 @@ func _lbl(text: String, size := 16, col := CREAM) -> Label:
 
 func _btn(text: String, cb: Callable, size := 15) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = agent_fix(text)
 	if ui_font != null:
 		b.add_theme_font_override("font", ui_font)
 	b.add_theme_font_size_override("font_size", size)
@@ -11541,6 +11569,7 @@ func _fixed(l: Control, w: float) -> Control:
 
 
 func _wrap(text: String, size: int, col: Color, w := 930.0) -> Control:
+	text = agent_fix(text)
 	if size == 12:
 		size = 13                                   # les descriptions grises étaient trop petites
 	if text != "" and _has_digit(text):
@@ -12372,6 +12401,7 @@ func _toggle_panel_details() -> void:
 
 
 func show_banner(t: String) -> void:
+	t = agent_fix(t)
 	if empire != null:
 		empire.show_msg(t)
 	banner_hist.push_front([date_text(), int(hour()), int(fmod(game_min, 60.0)), t])

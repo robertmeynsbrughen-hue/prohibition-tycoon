@@ -117,6 +117,8 @@ func unlock(id: String) -> void:
 	got[id] = "%02d/%02d/%d" % [int(dt[2]), int(dt[1]), int(dt[0])]
 	_save()
 	main.show_banner("🏆 Succès débloqué : %s — %s" % [a[1], a[2]])
+	if main.suivi != null:
+		main.suivi.note("🏆", "Succès : %s" % a[1], String(a[2]))
 	main.play_sfx("cash", -4.0)
 	if Engine.has_singleton("Steam"):
 		var st = Engine.get_singleton("Steam")

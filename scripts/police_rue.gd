@@ -279,6 +279,9 @@ func _start() -> void:
 	until_day = _day() + randi_range(1, 3)
 	stakeouts += 1
 	_refresh_watch()
+	main.auto_pause("un agent du FBI s'installe en planque à la pension Lorraine")
+	if main.suivi != null:
+		main.suivi.note_first("planque", "🕵", "Le FBI installe sa première planque en face de Joe's")
 	main.play_sfx("horn", -14.0)
 	if main.police_prot():
 		_cop_choice()

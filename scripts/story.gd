@@ -350,6 +350,9 @@ func _show_end(title: String, text: String, col: Color, buttons: Array) -> void:
 		c.queue_free()
 	for b in buttons:
 		ui["end_btns"].add_child(main._btn(b[0], b[1], 17))
+	if main.suivi != null:
+		main.suivi.note("👑", title)
+		ui["end_btns"].add_child(main._btn("📖 La chronique de la famille", main.suivi.open_book, 17))
 	ui["dim"].visible = true
 	ui["end"].visible = true
 	main.speed_mult = 0.0

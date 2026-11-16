@@ -84,10 +84,12 @@ func _update() -> void:
 	if slush != null:
 		slush.visible = snowy
 	if laundry != null:
-		laundry.visible = not wet and not snowy and season != "hiver"
+		laundry.visible = not wet and not snowy and season != "hiver" and not bool(main.far_view)
+	if posters != null and is_instance_valid(posters):
+		posters.visible = not bool(main.far_view)
 	var h: float = main.hour()
 	if pigeons != null:
-		pigeons.visible = h >= 6.0 and h < 20.0 and not wet and not snowy
+		pigeons.visible = h >= 6.0 and h < 20.0 and not wet and not snowy and not bool(main.far_view)
 	# fumée plus épaisse en hiver
 	for sm in main.smokes.duplicate():
 		if not is_instance_valid(sm):

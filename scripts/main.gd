@@ -53,6 +53,7 @@ const POLICE_RUE := preload("res://scripts/police_rue.gd")
 const AMBIANCE := preload("res://scripts/ambiance.gd")
 const DETECTIVE := preload("res://scripts/detective.gd")
 const SPX := preload("res://scripts/affaires_speciales.gd")
+const SUIVI := preload("res://scripts/suivi.gd")
 const TRIBUNAL := preload("res://scripts/tribunal.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
@@ -219,6 +220,8 @@ var mobilier                         # bancs, bornes, boîtes aux lettres, voitu
 var flics                            # planque du FBI, patrouilles, enveloppes, courses-poursuites (police_rue.gd)
 var ambiance                         # toits, silhouettes, feuilles mortes, neige, guirlandes, affiches (ambiance.gd)
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
+var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
+var far_view := false                # caméra très dézoomée : les petits détails de la rue sont masqués
 var spx                              # casino flottant, aéroport Midway, fausse monnaie (affaires_speciales.gd)
 var court                            # le palais de justice et l'audience du procès fédéral (tribunal.gd)
 var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
@@ -506,6 +509,9 @@ func _ready() -> void:
 	spx = SPX.new()
 	add_child(spx)
 	spx.setup(self, empire)
+	suivi = SUIVI.new()
+	add_child(suivi)
+	suivi.setup(self, empire)
 	court = TRIBUNAL.new()
 	add_child(court)
 	court.setup(self, empire)
@@ -3075,6 +3081,7 @@ func _process(delta: float) -> void:
 	if booting:
 		return
 	_camera_process(delta)
+	_lod_tick()
 	if in_title:
 		cam_target_rot += delta * 0.06
 	_ghost_process()
@@ -3153,7 +3160,7 @@ func _advance_time(gdt: float) -> void:
 		var cp_txt: String = coups.on_day()
 		var q_txt: String = qrt.on_day()
 		update_veteran_sign()
-		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, flics, det, spx, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ]:
+		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, flics, det, spx, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ, suivi]:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
@@ -3421,10 +3428,11 @@ const SIDE_STATES := ["side_walk", "deco_in", "flane"]
 func _spawn_passerby(anywhere: bool) -> void:
 	# la limite ne compte que les passants de State Street et les clients de Joe's
 	# (les promeneurs de Maxwell Street et les clients des speakeasies ont leur propre limite)
-	if _count_people(SIDE_STATES, false) > 75:
+	var cap := int(75.0 * passants_mult())
+	if _count_people(SIDE_STATES, false) > cap:
 		# des personnages supprimés ailleurs peuvent rester dans la liste et bloquer l'arrivée des passants
 		people = people.filter(func(x): return is_instance_valid(x) and not x.is_queued_for_deletion())
-	if _count_people(SIDE_STATES, false) > 75:
+	if _count_people(SIDE_STATES, false) > cap:
 		return
 	var ct := _pick_ctype()
 	var cd: Dictionary = D.CLIENTS[ct]
@@ -4412,6 +4420,7 @@ func _police_raid() -> void:
 	# un sergent du commissariat de Maxwell Street prévient : une enveloppe et la descente tombe ailleurs
 	if bribes != null and not in_title:
 		raid_tip_pending = true
+		auto_pause("une descente se prépare")
 		bribes.offer("Le tuyau du sergent de garde", "Un sergent du commissariat de Maxwell Street passe par la porte de service : la brigade des mœurs prépare une descente chez Joe's dans l'heure. Pour le prix d'une enveloppe, le mandat pourrait viser « le mauvais bar ».",
 			bribes.price(maxf(150.0, float(money) * 0.06), "sergent"), "sergent", _raid_avoided, _raid_now, "Laisser venir la descente")
 		return
@@ -4426,6 +4435,10 @@ func _raid_avoided() -> void:
 
 func _raid_now() -> void:
 	raid_tip_pending = false
+	auto_pause("descente de police chez Joe's")
+	stat_add("descentes")
+	if suivi != null:
+		suivi.note_first("descente", "🚨", "Première descente de police chez Joe's", "Descente de police chez Joe's")
 	play_sfx("siren", -4.0)
 	if empire.fed_active:
 		empire.evidence = minf(100.0, empire.evidence + 6.0)
@@ -4805,7 +4818,7 @@ func _apply_weather() -> void:
 		road_mat.roughness = 0.12 if wet else 0.9
 		road_mat.metallic = 0.25 if wet else 0.0
 		walk_mat.roughness = 0.35 if wet else 0.9
-	env.ssr_enabled = wet
+	env.ssr_enabled = wet and String(options.get("qualite", "haute")) == "haute"
 	env.ssr_max_steps = 48
 	if puddles != null:
 		puddles.visible = wet
@@ -5414,7 +5427,7 @@ const FLANE_ROUTES := [
 
 
 func _spawn_flaneur() -> void:
-	if view_level != 0 or _count_people(["flane"], true) > 45:
+	if view_level != 0 or _count_people(["flane"], true) > int(45.0 * passants_mult()):
 		return
 	var p = _make_walker(_pick_ctype())
 	p.state = "flane"
@@ -6125,6 +6138,8 @@ func campaign_act() -> int:
 func headline(titre: String, texte: String) -> void:
 	# une « Une » du journal : affichée tout de suite, ou mise en file si un autre journal est ouvert
 	var e := {"date": cal_date(), "titre": titre, "texte": texte, "edition": "ÉDITION SPÉCIALE"}
+	if suivi != null:
+		suivi.note("📰", titre, texte)
 	if ui.has("paper") and (ui["paper"].visible or ui["dialog"].visible):
 		news_queue.append(e)
 	else:
@@ -6721,7 +6736,7 @@ func back_to_title() -> void:
 # ------------------------------------------------------------------ options (enregistrées dans user://options.json)
 
 func _load_options() -> void:
-	options = {"musique": 0.8, "sons": 0.9, "filtre": true, "qualite": "haute", "plein_ecran": false, "radio": true}
+	options = {"musique": 0.8, "sons": 0.9, "filtre": true, "qualite": "haute", "plein_ecran": false, "radio": true, "pause_auto": true}
 	if FileAccess.file_exists("user://options.json"):
 		var f := FileAccess.open("user://options.json", FileAccess.READ)
 		if f != null:
@@ -6749,6 +6764,10 @@ func _apply_options() -> void:
 	env.ssil_enabled = q == "haute"
 	env.glow_enabled = q != "basse"
 	sun.shadow_enabled = q != "basse"
+	sun.directional_shadow_max_distance = 220.0 if q == "haute" else 110.0
+	if q != "haute":
+		env.ssr_enabled = false
+	_lod_tick(true)
 	get_viewport().msaa_3d = Viewport.MSAA_2X if q == "haute" else Viewport.MSAA_DISABLED
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q == "haute" else 2048, true)
 	for k in weather_fx:
@@ -6800,6 +6819,7 @@ func _build_options() -> void:
 	var qh := HBoxContainer.new()
 	v.add_child(qh)
 	ui["q_btns"] = {}
+	v.add_child(_lbl("Basse : sans ombres ni reflets, moitié moins de passants. Moyenne : ombres proches seulement, pas de reflets sur la chaussée mouillée, 3/4 des passants.", 12, MUTED))
 	for q in [["basse", "Basse (PC modestes)"], ["moyenne", "Moyenne"], ["haute", "Haute"]]:
 		var qid: String = q[0]
 		var qb := _btn(q[1], func(): _pick_quality(qid), 14)
@@ -6813,6 +6833,12 @@ func _build_options() -> void:
 	film.focus_mode = Control.FOCUS_NONE
 	film.toggled.connect(func(on): _set_option("filtre", on))
 	v.add_child(film)
+	var pau := CheckBox.new()
+	pau.text = "Pause automatique sur les événements importants (descente, procès, attaque, planque du FBI)"
+	pau.button_pressed = bool(options.get("pause_auto", true))
+	pau.focus_mode = Control.FOCUS_NONE
+	pau.toggled.connect(func(on): _set_option("pause_auto", on))
+	v.add_child(pau)
 	var rad := CheckBox.new()
 	rad.text = "Radio : le journal du matin lu à l'antenne (voix de l'ordinateur)"
 	rad.button_pressed = bool(options.get("radio", true))
@@ -9753,7 +9779,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -9904,7 +9930,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)
@@ -10324,6 +10350,12 @@ func _build_ui() -> void:
 	var bell := _btn("🔔", _toggle_banner_hist, 12)
 	bell.tooltip_text = "Les 20 derniers messages"
 	bh.add_child(bell)
+	var alb := _btn("⚠", func(): suivi.show_alerts(), 12)
+	alb.add_theme_color_override("font_color", Color(1.0, 0.35, 0.28))
+	alb.add_theme_color_override("font_hover_color", Color(1.0, 0.5, 0.4))
+	alb.visible = false
+	bh.add_child(alb)
+	ui["alert_btn"] = alb
 	# l'historique des messages, sous le panneau du haut
 	var hp := _panel(layer)
 	hp.position = Vector2(12, 118)
@@ -11838,6 +11870,35 @@ func _launch(o: Dictionary) -> void:
 
 func set_speed(s: float) -> void:
 	speed_mult = s
+
+
+## met le jeu en pause tout seul sur un événement important (option « Pause automatique »)
+func auto_pause(why: String) -> void:
+	if in_title or booting or not bool(options.get("pause_auto", true)) or speed_mult <= 0.0:
+		return
+	set_speed(0.0)
+	show_banner("⏸ Pause automatique : %s." % why)
+
+
+func passants_mult() -> float:
+	var q := String(options.get("qualite", "haute"))
+	return 1.0 if q == "haute" else (0.75 if q == "moyenne" else 0.5)
+
+
+## caméra très dézoomée : on masque les petits détails (bornes, bancs, scènes de rue, affiches)
+func _lod_tick(force := false) -> void:
+	if cam == null:
+		return
+	var q := String(options.get("qualite", "haute"))
+	var lim := 44.0 if q == "haute" else (38.0 if q == "moyenne" else 32.0)
+	var far := cam.size > lim and not in_title
+	if far == far_view and not force:
+		return
+	far_view = far
+	if vie_rue != null and vie_rue.node != null and is_instance_valid(vie_rue.node):
+		vie_rue.node.visible = not far
+	if mobilier != null:
+		mobilier.set_far(far)
 
 
 func _update_ui(delta: float) -> void:

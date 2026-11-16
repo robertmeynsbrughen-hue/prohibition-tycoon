@@ -100,6 +100,7 @@ func _schedule() -> void:
 func _build() -> void:
 	node = Node3D.new()
 	node.name = "VieDeRue"
+	node.visible = not bool(main.far_view)
 	main.level0.add_child(node)
 	scenes.clear()
 	pigeons.clear()

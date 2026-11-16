@@ -383,6 +383,7 @@ func _kill_man(m: Dictionary, why: String) -> void:
 	if fed_active:
 		evidence = minf(100.0, evidence + 2.0)
 	men.erase(m)
+	main.stat_add("hommes_perdus")
 	_log("%s %s." % [m["nom"], why])
 	pending_funerals.append(String(m["nom"]))
 
@@ -409,6 +410,7 @@ func _arrest(m: Dictionary, where: String) -> String:
 		days = maxi(2, int(days / 2))
 	m["poste"] = "prison"
 	m["jusqu"] = int(main.day) + days
+	main.stat_add("arrestations")
 	_log("%s arrêté à %s (%d jours)." % [m["nom"], where, days])
 	update_guards()
 	return "%s a été arrêté : %d jours de prison, sauf caution (Famille → Hommes de main)." % [m["nom"], days]
@@ -1396,6 +1398,8 @@ func buy_release() -> void:
 
 
 func _prison_day() -> void:
+	if boss_in_prison():
+		main.stat_add("jours_prison")
 	if not boss_in_prison():
 		if int(boss.get("prison", 0)) == int(main.day):
 			boss["prison"] = 0
@@ -2030,6 +2034,7 @@ func on_day() -> String:
 		main.money -= fee
 		main.book("blanchiment", -fee)
 		dirty -= amt
+		main.stat_add("blanchi", int(amt))
 		add_xp("verre", amt / 50.0)
 		var to_acc := minf((amt - fee) * parrain_share, maxf(0.0, main.money))
 		main.money -= to_acc
@@ -2438,7 +2443,10 @@ func _rival_attacks_district(r: String, k: String) -> void:
 	if main.org != null:
 		def *= float(main.org.def_mult(k))
 	var nm: String = E.DISTRICTS[k]["nom"]
+	main.auto_pause("%s attaque %s" % [String(E.RIVALS[r]["nom"]), nm])
 	if atk > def:
+		if main.suivi != null:
+			main.suivi.note("💥", "%s nous prend %s" % [String(E.RIVALS[r]["nom"]), nm])
 		districts[k]["owner"] = r
 		districts[k]["defense"] = 3
 		if not is_legal_bar(k):
@@ -3984,6 +3992,7 @@ const FAM_CATS := [
 	["legal", "L'empire légal", [["o_commerces", "Commerces & usines"], ["l_quartier", "Quartier & fêtes"], ["bourse", "Bourse & immobilier"], ["strip", "Las Vegas"], ["o_marque", "Marque"], ["l_blanchi", "Blanchiment & façades"], ["o_finances", "Comptes"]]],
 	["outremer", "Outre-mer", [["m_transat", "Commerce transatlantique"], ["m_suisse", "Suisse"], ["allemagne", "Allemagne"], ["m_italie", "Italie & Sicile"]]],
 	["loi", "La loi", [["menaces", "Fédéraux & fisc"], ["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
+	["suivi", "Suivi", [["s_courbes", "Courbes"], ["s_chronique", "Chronique de la famille"], ["s_stats", "Statistiques"]]],
 ]
 # onglets regroupés : chaque partie garde son contenu d'origine, sous un intertitre
 const PARTS := {
@@ -4159,6 +4168,12 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			_tab_boss(c)
 		"marche":
 			_tab_market(c)
+		"s_courbes":
+			main.suivi.tab_curves(c)
+		"s_chronique":
+			main.suivi.tab_chronicle(c)
+		"s_stats":
+			main.suivi.tab_stats(c)
 		"reseau":
 			pol.tab_network(c)
 			if main.bribes != null:

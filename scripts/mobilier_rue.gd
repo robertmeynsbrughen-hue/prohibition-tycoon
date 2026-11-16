@@ -12,6 +12,7 @@ const Y := 0.15                      # dessus des trottoirs
 var main
 var node: Node3D
 var cars_node: Node3D
+var smalls: Array = []               # petits objets masqués quand la caméra est très loin
 var cars_year := -1
 var _t := 0.0
 var m_red: Material
@@ -41,6 +42,7 @@ func _process(delta: float) -> void:
 
 
 func _build() -> void:
+	smalls = []
 	node = Node3D.new()
 	node.name = "MobilierUrbain"
 	main.level0.add_child(node)
@@ -102,6 +104,8 @@ func _item(kind: String, p: Vector3, rot: float) -> void:
 	g.position = p
 	g.rotation.y = rot
 	node.add_child(g)
+	smalls.append(g)
+	g.visible = not bool(main.far_view)
 	match kind:
 		"borne":
 			# bouche d'incendie rouge
@@ -140,6 +144,12 @@ func _item(kind: String, p: Vector3, rot: float) -> void:
 			for lx2 in [-0.7, 0.7]:
 				P.box(g, Vector3(0.06, 0.45, 0.4), Vector3(lx2, 0.22, -0.05), m_iron)
 				P.box(g, Vector3(0.06, 0.45, 0.04), Vector3(lx2, 0.62, -0.26), m_iron)
+
+
+func set_far(far: bool) -> void:
+	for g in smalls:
+		if is_instance_valid(g):
+			(g as Node3D).visible = not far
 
 
 func _tree(p: Vector3, s := 1.0) -> void:

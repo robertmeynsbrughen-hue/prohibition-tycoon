@@ -85,11 +85,21 @@ static func _tail(car: Node3D, pos: Vector3) -> void:
 	P.box(car, Vector3(0.04, 0.08, 0.1), pos, P.emissive(Color(0.9, 0.1, 0.06), 0.4))
 
 
-## vitrage + toit : une bulle de verre, et un toit peint par-dessus (berlines arrondies)
+## l'habitacle : vitres latérales, pare-brise et lunette inclinés, toit plat peint (plus de dôme en « soucoupe »)
 static func _bubble(car: Node3D, size: Vector3, pos: Vector3, roof: Material, roof_scale := 0.86) -> void:
-	# la bulle vitrée monte de size.y / 2 ; le toit la coiffe à partir de la moitié de sa hauteur
-	_ell(car, size, pos, _glass(), true)
-	_ell(car, Vector3(size.x * roof_scale, size.y * 0.5 + 0.04, size.z * 1.02), pos + Vector3(-size.x * 0.03, size.y * 0.25, 0), roof, true)
+	var gl := size.x * 0.62
+	var gh := size.y * 0.36
+	var gw := size.z * 0.86
+	var base := pos.y
+	P.box(car, Vector3(gl, gh, gw), Vector3(pos.x, base + gh / 2.0, 0), _glass())
+	P.box(car, Vector3(gl * roof_scale + 0.25, 0.08, gw + 0.04), Vector3(pos.x - 0.05, base + gh + 0.04, 0), roof)
+	# pare-brise penché vers l'arrière, lunette arrière fuyante, montant central peint
+	var ws := P.box(car, Vector3(0.05, gh * 1.25, gw - 0.04), Vector3(pos.x + gl / 2.0 + gh * 0.3, base + gh / 2.0, 0), _glass())
+	ws.rotation.z = 0.6
+	var rw := P.box(car, Vector3(0.05, gh * 1.35, gw - 0.04), Vector3(pos.x - gl / 2.0 - gh * 0.4, base + gh / 2.0, 0), roof)
+	rw.rotation.z = -0.75
+	for z in [-gw / 2.0, gw / 2.0]:
+		P.box(car, Vector3(0.07, gh, 0.05), Vector3(pos.x, base + gh / 2.0, z), roof)
 
 
 # ------------------------------------------------------------------ Citroën 2CV (1949) : le « parapluie sur quatre roues »
@@ -108,9 +118,12 @@ static func _2cv(car: Node3D, body: Material) -> void:
 		rib.rotation.z = -0.18
 	P.box(car, Vector3(0.05, 0.3, 0.6), Vector3(1.86, 0.72, 0), P.mat(Color(0.75, 0.75, 0.72), 0.4))   # la calandre aux chevrons
 	# la cabine haute et bombée, toit en toile roulé
-	_ell(car, Vector3(2.4, 1.3, 1.36), Vector3(-0.35, 0.9, 0), _glass(), true)
-	_ell(car, Vector3(2.2, 0.7, 1.39), Vector3(-0.4, 1.22, 0), body, true)
-	P.box(car, Vector3(1.4, 0.04, 0.8), Vector3(-0.35, 1.56, 0), P.mat(Color(0.12, 0.12, 0.12), 0.9))   # la toile
+	# la cabine haute, aux flancs droits, toit en toile roulé
+	P.box(car, Vector3(1.9, 0.55, 1.24), Vector3(-0.4, 1.17, 0), _glass())
+	for px in [0.55, -0.4, -1.35]:
+		P.box(car, Vector3(0.08, 0.55, 1.28), Vector3(px, 1.17, 0), body)
+	P.box(car, Vector3(2.05, 0.08, 1.3), Vector3(-0.4, 1.48, 0), body)
+	P.box(car, Vector3(1.4, 0.05, 0.9), Vector3(-0.35, 1.54, 0), P.mat(Color(0.12, 0.12, 0.12), 0.9))   # la toile
 	# ailes rondes à l'avant, jupes sur les roues arrière
 	for wz in [-0.6, 0.6]:
 		_ell(car, Vector3(1.1, 0.55, 0.38), Vector3(1.18, 0.62, wz), body, true)

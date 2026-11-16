@@ -1692,6 +1692,11 @@ func _pavilions(g: Node3D, x0: float, x1: float, front_z: float, seed_v: int) ->
 		for side in [-1.0, 1.0]:
 			var r := P.box(n, Vector3(w + 0.7, 0.16, slope), Vector3(0, rtop + sin(pitch) * slope / 2.0, hz + side * half / 2.0), rm)
 			r.rotation.x = side * pitch
+			# la neige sur le toit, visible seulement quand il neige
+			var sn := P.box(n, Vector3(w + 0.6, 0.05, slope - 0.1), Vector3(0, rtop + sin(pitch) * slope / 2.0 + 0.11, hz + side * half / 2.0), _deco_mat("neige_toit"))
+			sn.rotation.x = side * pitch
+			sn.add_to_group("state_street_roof_snow")
+			sn.visible = weather == "neige"
 		# pignons triangulaires (approchés par des marches)
 		for gx in [-w / 2.0 + 0.01, w / 2.0 - 0.01]:
 			for st in 4:
@@ -4841,6 +4846,13 @@ func _build_weather() -> void:
 	var sm := P.mat(Color(0.95, 0.96, 1.0, 0.75), 0.9)
 	# le parc d'en face de la villa sous la neige, le lac gelé
 	P.box(snow_cover, Vector3(PARK_X1 - PARK_X0, 0.02, PARK_Z1 - PARK_Z0), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.125, (PARK_Z0 + PARK_Z1) / 2.0), sm)
+	# toute la campagne autour (sous les rues, qui restent déneigées), les jardins des pavillons, la villa et ses pelouses
+	var smo := P.mat(Color(0.93, 0.94, 0.98), 0.9)
+	P.box(snow_cover, Vector3(460.0, 0.02, 320.0), Vector3(-80.0, -0.1, 0.0), smo)
+	P.box(snow_cover, Vector3(-108.6 + 230.0, 0.02, 14.0), Vector3((-230.0 - 108.6) / 2.0, 0.04, 12.2 + 7.0), smo)               # pavillons à l'ouest du parc
+	P.box(snow_cover, Vector3(PARK_X1 + 2.0 + 230.0, 0.02, 14.0), Vector3((-230.0 + PARK_X1 + 2.0) / 2.0, 0.04, PARK_Z1 + 9.0 + 7.0), smo)   # pavillons de Lakeside Avenue
+	P.box(snow_cover, Vector3(69.0, 0.02, 47.0), Vector3(-85.0 + 1.5, 0.09, -47.0 - 9.5), smo)      # le parc de la villa Bellavista
+	P.box(snow_cover, Vector3(24.0, 0.02, 31.5), Vector3(-85.0 + 4.0, 0.09, -47.0 + 29.75), smo)    # l'allée d'honneur
 	for span in _free_spans(WEST_END, 60.0, [[D.CROSS_X - 3.0, D.CROSS_X + 3.0]]):
 		var width: float = span[1] - span[0]
 		var center: float = (span[0] + span[1]) / 2.0

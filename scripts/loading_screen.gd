@@ -21,19 +21,20 @@ render_mode unshaded;
 
 uniform sampler2D artwork : source_color, filter_linear;
 uniform float viewport_aspect = 1.777778;
-uniform float artwork_aspect = 2.512783;
+uniform float artwork_aspect = 1.902874;
 
 void fragment() {
 	const vec3 ink = vec3(0.032, 0.049, 0.074);
-	float span = 0.86 * viewport_aspect / artwork_aspect;
-	vec2 sample_uv = vec2(0.512 + (UV.x - 0.70) * span, 0.48 + (UV.y - 0.50) * 0.86);
+	float ratio = viewport_aspect / artwork_aspect;
+	vec2 span = vec2(max(1.0, ratio), max(1.0, 1.0 / ratio));
+	vec2 sample_uv = (UV - vec2(0.5)) * span + vec2(0.5);
 	vec3 picture = texture(artwork, clamp(sample_uv, vec2(0.0), vec2(1.0))).rgb;
-	bool inside = sample_uv.x >= 0.0 && sample_uv.x <= 1.0;
-	float reveal = smoothstep(0.16, 0.59, UV.x) * (inside ? 1.0 : 0.0);
-	float edge = smoothstep(0.79, 1.0, UV.x) * 0.38;
-	float shadow = 0.27 * smoothstep(0.6, 1.0, UV.y) + 0.25 * (1.0 - smoothstep(0.0, 0.22, UV.y));
-	vec3 grade = pow(picture, vec3(0.76)) * vec3(1.10, 1.00, 1.05) + vec3(0.009, 0.014, 0.026);
-	COLOR = vec4(mix(ink, grade, reveal * (1.0 - edge) * (1.0 - shadow)), COLOR.a);
+	vec2 edge = min(sample_uv, vec2(1.0) - sample_uv);
+	float frame = smoothstep(0.0, 0.045, edge.x) * smoothstep(0.0, 0.045, edge.y);
+	float title_band = smoothstep(0.20, 0.31, UV.y) * (1.0 - smoothstep(0.54, 0.67, UV.y));
+	float reveal = smoothstep(0.08, mix(0.37, 0.52, title_band), UV.x);
+	vec3 grade = pow(picture, vec3(0.86)) * vec3(1.06, 1.01, 1.08) + vec3(0.008, 0.014, 0.022);
+	COLOR = vec4(mix(ink, grade, frame * reveal), COLOR.a);
 }
 """
 
@@ -82,7 +83,7 @@ func _draw() -> void:
 	var left := canvas.x * 0.088
 	_draw_octane(Vector2(left, 68))
 	var top := canvas.y * (0.318 if show_progress else 0.235)
-	_draw_tracked(Vector2(left, top), "CHICAGO  /  1930", 22, 3.5, GOLD)
+	_draw_tracked(Vector2(left, top), "CHICAGO  /  1950", 22, 3.5, GOLD)
 	var title := "STATE STREET"
 	var title_size := 73
 	draw_string(TITLE_FONT, Vector2(left - 3, top + 84), title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size, CREAM)

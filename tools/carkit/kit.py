@@ -3,20 +3,24 @@
 import numpy as np, json, struct, math
 
 MATS = {
-    "Carrosserie":  ([0.1, 0.1, 0.12], 0.5, 0.3, None),
-    "Carrosserie2": ([0.6, 0.55, 0.45], 0.5, 0.3, None),
-    "Chrome":       ([0.62, 0.64, 0.67], 0.9, 0.18, None),
-    "Verre":        ([0.12, 0.17, 0.21], 0.2, 0.08, None),
-    "Caoutchouc":   ([0.022, 0.023, 0.027], 0.0, 0.9, None),
+    "Carrosserie":  ([0.1, 0.1, 0.12], 0.18, 0.32, None),
+    "Carrosserie2": ([0.6, 0.55, 0.45], 0.18, 0.35, None),
+    "Chrome":       ([0.62, 0.64, 0.67], 0.78, 0.24, None),
+    "Verre":        ([0.055, 0.082, 0.105], 0.22, 0.15, None),
+    "Joint":        ([0.020, 0.022, 0.025], 0.0, 0.78, None),
+    "Caoutchouc":   ([0.025, 0.026, 0.028], 0.0, 0.83, None),
+    "Gomme sombre": ([0.014, 0.015, 0.017], 0.0, 0.91, None),
+    "Acier":        ([0.19, 0.20, 0.21], 0.58, 0.44, None),
     "Noir":         ([0.015, 0.018, 0.022], 0.2, 0.6, None),
     "Jante":        ([0.25, 0.26, 0.28], 0.6, 0.4, None),
     "Flanc blanc":  ([0.85, 0.84, 0.8], 0.0, 0.7, None),
     "Cuir":         ([0.42, 0.22, 0.1], 0.0, 0.7, None),
     "Bois":         ([0.42, 0.28, 0.14], 0.0, 0.8, None),
+    "Bois clair":   ([0.49, 0.32, 0.17], 0.0, 0.86, None),
     "Toile":        ([0.3, 0.31, 0.2], 0.0, 0.95, None),
     "Blanc":        ([0.85, 0.85, 0.82], 0.1, 0.5, None),
-    "Optiques":     ([0.95, 0.85, 0.6], 0.2, 0.2, [1.0, 0.85, 0.55]),
-    "Feux":         ([0.6, 0.03, 0.02], 0.2, 0.3, [0.9, 0.05, 0.03]),
+    "Optiques":     ([0.83, 0.76, 0.59], 0.24, 0.25, [0.13, 0.10, 0.06]),
+    "Feux":         ([0.48, 0.025, 0.014], 0.12, 0.30, [0.18, 0.012, 0.005]),
     "Email":        ([0.7, 0.05, 0.05], 0.3, 0.3, None),
 }
 
@@ -71,16 +75,16 @@ def loft(part, stations, mat="Carrosserie", n=14, matfn=None, cap=True):
                 mid = (a + b + c + d) / 4.0
                 nrm = np.cross(c - a, b - d)
                 m = matfn(mid, nrm / (np.linalg.norm(nrm) + 1e-9)) or mat
-            part.quad(m, a, b, c, d)
+            part.quad(m, a, d, c, b)
     if cap:
         for S, rev in ((secs[0], True), (secs[-1], False)):
             ctr = sum(S) / len(S)
             for k in range(n):
                 a, b = S[k], S[(k + 1) % n]
                 if rev:
-                    part.tri(mat, ctr, b, a)
-                else:
                     part.tri(mat, ctr, a, b)
+                else:
+                    part.tri(mat, ctr, b, a)
     return secs
 
 
@@ -126,6 +130,8 @@ def cyl(part, m, c, r, h, axis="x", n=12, r2=None):
     """Cylindre (ou cône si r2) le long d'un axe."""
     c = np.array(c, float); r2 = r if r2 is None else r2
     ax = {"x": 0, "y": 1, "z": 2}[axis]; o = [i for i in range(3) if i != ax]
+    if axis == "y":
+        o.reverse()
     ring = []
     for k in range(n):
         t = 2 * math.pi * k / n
@@ -184,17 +190,22 @@ def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chro
     """Roue séparée (nœud pivot au moyeu) : pneu, jante, rayons ou enjoliveur."""
     w = Part(name, (xc, r, zc))
     side = 1 if zc > 0 else -1
-    # A faceted shoulder breaks the silhouette at each sidewall.
-    shoulder = width * 0.18
-    rings = [(r * 0.89, -width / 2), (r, -width / 2 + shoulder),
-             (r, width / 2 - shoulder), (r * 0.89, width / 2)]
+    # Flanc bombé et deux rainures autour de la bande de roulement.
+    half = width / 2
+    rings = [(r * 0.86, -half), (r * 0.957, -half * 0.91),
+             (r, -half * 0.64), (r, -half * 0.35),
+             (r * 0.984, -half * 0.26), (r, -half * 0.15),
+             (r, half * 0.15), (r * 0.984, half * 0.26),
+             (r, half * 0.35), (r, half * 0.64),
+             (r * 0.957, half * 0.91), (r * 0.86, half)]
     profiles = [[(radius * math.cos(2 * math.pi * i / n),
                   radius * math.sin(2 * math.pi * i / n), z)
                  for i in range(n)] for radius, z in rings]
-    for inner, outer in zip(profiles, profiles[1:]):
+    for band, (inner, outer) in enumerate(zip(profiles, profiles[1:])):
         for i in range(n):
             j = (i + 1) % n
-            w.quad("Caoutchouc", inner[i], inner[j], outer[j], outer[i])
+            tread = band in (3, 4, 6, 7) or (style == "militaire" and band in (2, 5, 8) and i % 2)
+            w.quad("Gomme sombre" if tread else "Caoutchouc", inner[i], inner[j], outer[j], outer[i])
     for profile, (_, z) in zip((profiles[0], profiles[-1]), (rings[0], rings[-1])):
         for i in range(n):
             j = (i + 1) % n
@@ -211,11 +222,17 @@ def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chro
             box(w, "Chrome", (0, 0, side * (width / 2 + 0.012)), (r * 1.22, 0.012, 0.012), rz=a)
         cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.01)), r * 0.16, 0.06, "z", 8)
     elif style == "disque":
-        cyl(w, hub, (0, 0, side * 0.012), r * 0.66, width + 0.012, "z", n)
-        cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.015)), r * 0.3, 0.03, "z", 10, r * 0.18)
+        cyl(w, "Acier", (0, 0, side * (half + 0.009)), r * 0.64, 0.014, "z", n)
+        cyl(w, hub, (0, 0, side * (half + 0.022)), r * 0.49, 0.022, "z", n, r * (0.48 if side > 0 else 0.50))
+        ell(w, "Chrome", (0, 0, side * (half + 0.035)), (r * 0.28, r * 0.28, 0.032), 10, 4)
     elif style == "militaire":
         cyl(w, "Carrosserie", (0, 0, side * 0.012), r * 0.6, width + 0.012, "z", 10)
         cyl(w, "Noir", (0, 0, side * (width / 2 + 0.01)), r * 0.15, 0.04, "z", 8)
+    if style != "rayons":
+        for k in range(5):
+            a = 2 * math.pi * k / 5
+            cyl(w, "Acier", (r * 0.36 * math.cos(a), r * 0.36 * math.sin(a),
+                             side * (half + 0.035)), r * 0.044, 0.014, "z", 6)
     return w
 
 
@@ -225,10 +242,16 @@ def wheels4(xf, xr, track, r, **kw):
 
 
 def headlight(part, x, y, z, r=0.13, stalk=True, faired=False):
-    ell(part, "Chrome", (x, y, z), (r * 0.9, r, r), 10, 6)
-    cyl(part, "Optiques", (x + r * 0.75, y, z), r * 0.82, 0.03, "x", 10)
+    ell(part, "Chrome" if stalk else "Acier", (x - r * 0.10, y, z), (r * 0.82, r, r), 10, 5)
+    lamp_lens(part, x + r * 0.65, y, z, r * 0.83)
     if stalk:
         box(part, "Chrome", (x - 0.02, y - r - 0.08, z), (0.04, 0.18, 0.04))
+
+
+def lamp_lens(part, x, y, z, r):
+    """Cercle serti et verre bombé, sans texture ni matériau transparent."""
+    cyl(part, "Chrome", (x, y, z), r * 1.12, 0.025, "x", 12, r * 1.06)
+    ell(part, "Optiques", (x + 0.010, y, z), (r * 0.25, r, r), 12, 4)
 
 
 def grille_horseshoe(part, x, yb, yt, w, bars=7, rz=0.0):
@@ -335,35 +358,47 @@ def export_glb(path, parts, mat_override=None):
 def windows(part, panes, y0, y1, wz, frame=True, inset=0.004, slant=0.0):
     """Vitres latérales serties de chrome, posées sur les flancs de l'habitacle (des deux côtés).
     panes : [(x0, x1)] ; slant : décalage du haut des montants vers l'arrière (inclinaison)."""
-    for z in (wz + inset, -wz - inset):
+    for side in (-1, 1):
+        z = side * (wz + inset)
         for x0, x1 in panes:
-            xc = (x0 + x1) / 2
-            box(part, "Verre", (xc, (y0 + y1) / 2, z), (x1 - x0, y1 - y0, 0.01))
-            if frame:
-                box(part, "Chrome", (xc, y1 + 0.012, z), (x1 - x0 + 0.03, 0.022, 0.016))
-                box(part, "Chrome", (xc, y0 - 0.012, z), (x1 - x0 + 0.03, 0.022, 0.016))
-                box(part, "Chrome", (x0 - 0.012, (y0 + y1) / 2, z), (0.022, y1 - y0, 0.016))
-                box(part, "Chrome", (x1 + 0.012, (y0 + y1) / 2, z), (0.022, y1 - y0, 0.016))
+            corner = min(0.048, (x1 - x0) * 0.17)
+            frame_points = [(x0, y0 + corner, z), (x0 + corner, y0, z), (x1 - corner, y0, z),
+                            (x1, y0 + corner, z), (x1 + slant, y1 - corner, z),
+                            (x1 + slant - corner, y1, z), (x0 + slant + corner, y1, z),
+                            (x0 + slant, y1 - corner, z)]
+            center = np.mean(frame_points, axis=0)
+            pane = [np.array(point) * 0.94 + center * 0.06 for point in frame_points]
+            if side < 0:
+                frame_points.reverse()
+                pane.reverse()
+            for i, point in enumerate(pane):
+                j = (i + 1) % len(pane)
+                part.tri("Verre", center, point, pane[j])
+                if frame:
+                    part.quad("Joint", frame_points[i], frame_points[j], pane[j], point)
 
 
 def windshield(part, x, y0, y1, wz, rz=0.0, split=False):
-    box(part, "Verre", (x, (y0 + y1) / 2, 0), (0.012, y1 - y0, 2 * wz), rz=rz)
-    box(part, "Chrome", (x, y1 + 0.01, 0), (0.02, 0.022, 2 * wz + 0.02), rz=rz)
-    box(part, "Chrome", (x, y0 - 0.01, 0), (0.02, 0.022, 2 * wz + 0.02), rz=rz)
-    if split:
-        box(part, "Chrome", (x + 0.005, (y0 + y1) / 2, 0), (0.02, y1 - y0, 0.025), rz=rz)
+    offset = math.sin(rz) * (y1 - y0) * 0.5
+    windshield_slope(part, x + offset, y0, x - offset, y1, wz, split=split, out=0.005)
 
 
 def windshield_slope(part, xa, ya, xb, yb, wz, split=False, out=0.012):
     """Pare-brise posé sur la pente de l'habitacle : de (xa, ya) en bas devant à (xb, yb) en haut derrière."""
     dx, dy = xb - xa, yb - ya
-    L = math.hypot(dx, dy); rz = math.atan2(-dx, dy)
-    nx, ny = dy / L, -dx / L          # normale vers l'avant/le haut
-    if nx < 0:
-        nx, ny = -nx, -ny
-    c = ((xa + xb) / 2 + nx * out, (ya + yb) / 2 + ny * out, 0)
-    box(part, "Verre", c, (0.012, L * 0.92, 2 * wz), rz=rz)
-    for t in (0.04, 0.96):
-        box(part, "Chrome", (xa + dx * t + nx * out, ya + dy * t + ny * out, 0), (0.02, 0.025, 2 * wz + 0.02), rz=rz)
+    length = math.hypot(dx, dy)
+    nx, ny = dy / length, -dx / length
+
+    def position(t, z, extra=0.0):
+        return (xa + dx * t + nx * (out + extra), ya + dy * t + ny * (out + extra), z)
+
+    border = (position(0, -wz), position(0, wz), position(1, wz * 0.86), position(1, -wz * 0.86))
+    pane = (position(0.04, -wz * 0.962), position(0.04, wz * 0.962),
+            position(0.96, wz * 0.84), position(0.96, -wz * 0.84))
+    part.quad("Verre", *reversed(pane))
+    for i in range(4):
+        j = (i + 1) % 4
+        part.quad("Chrome", border[j], border[i], pane[i], pane[j])
     if split:
-        box(part, "Chrome", (c[0] + nx * 0.006, c[1] + ny * 0.006, 0), (0.016, L * 0.92, 0.025), rz=rz)
+        part.quad("Chrome", position(0, 0.013, 0.002), position(0, -0.013, 0.002),
+                  position(1, -0.013, 0.002), position(1, 0.013, 0.002))

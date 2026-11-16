@@ -60,11 +60,28 @@ def hood_louvers(B, x0, n, y, z, h=0.18, step=0.12, mat="Noir"):
             box(B, mat, (x0 + i * step, y, zz), (0.05, h, 0.012))
 
 def bumper(B, x, y, w, mat="Chrome", d=0.08, h=0.09):
-    box(B, mat, (x, y, 0), (d, h, 2 * w))
+    direction = 1 if x > 0 else -1
+    sweep = min(0.14, w * 0.17) if mat == "Chrome" else 0.025
+    corners = (-w, -w * 0.82, -w * 0.46, w * 0.46, w * 0.82, w)
+    sections = []
+    for z in corners:
+        edge = abs(z) / w
+        px = x - direction * sweep * edge ** 3
+        hh = h * (0.5 - 0.15 * edge ** 4)
+        hd = d * (0.5 - 0.10 * edge ** 4)
+        sections.append([(px - hd, y - hh, z), (px + hd, y - hh, z),
+                         (px + hd, y + hh, z), (px - hd, y + hh, z)])
+    for a, b in zip(sections, sections[1:]):
+        for i in range(4):
+            j = (i + 1) % 4
+            B.quad(mat, a[i], a[j], b[j], b[i])
+    B.quad(mat, *reversed(sections[0]))
+    B.quad(mat, *sections[-1])
 
 def taillights(B, x, y, z, s=(0.04, 0.09, 0.07)):
     for zz in (z, -z):
-        box(B, "Feux", (x, y, zz), s)
+        box(B, "Acier", (x, y, zz), (s[0] * 0.75, s[1] + 0.025, s[2] + 0.025))
+        ell(B, "Feux", (x - s[0] * 0.37, y, zz), (s[0] * 0.30, s[1] / 2, s[2] / 2), 8, 4)
 
 def spare(B, x, y, z, r=0.33, axis="x", mat="Carrosserie"):
     cyl(B, "Caoutchouc", (x, y, z), r, 0.17, axis, 14)
@@ -75,7 +92,8 @@ def door_seams(B, xs, y0, y1, wz, handles=True):
         for z in (wz + 0.004, -wz - 0.004):
             box(B, "Noir", (x, (y0 + y1) / 2, z), (0.012, y1 - y0, 0.01))
             if handles:
-                box(B, "Chrome", (x + 0.1, y1 - 0.08, z * 1.01), (0.09, 0.02, 0.02))
+                box(B, "Joint", (x + 0.094, y1 - 0.08, z * 1.006), (0.122, 0.033, 0.018))
+                box(B, "Chrome", (x + 0.103, y1 - 0.075, z * 1.021), (0.108, 0.018, 0.03))
 
 def arches(keys_x, base_yb, wheels, r, gap=0.06, step=0.1):
     """Bas de caisse relevé au-dessus des roues (passages de roue des années 40-50)."""
@@ -98,11 +116,11 @@ def slab(B, prof, wheels, r, w, wt, wb, e=4.0, mat="Carrosserie", gap=0.06):
     """Caisse « ponton » d'une seule pièce : prof = [(x, yb_base, yt)] ; les passages de roue sont creusés."""
     x0, x1 = prof[0][0], prof[-1][0]
     keys = []
-    for x, yb in arches((x0, x1), 0.0, wheels, r, gap):
+    for x, yb in arches((x0, x1), 0.0, wheels, r, gap, step=0.12):
         ybase = interp([(p[0], p[1]) for p in prof], x, 1)
         yt = interp([(p[0], p[2]) for p in prof], x, 1)
         ww = interp([(p[0], p[3] if len(p) > 3 else w) for p in prof], x, 1)
-        keys.append((x, max(yb, ybase), yt, ww, ww * wt / w, ww * wb / w))
+        keys.append((x, min(max(yb, ybase), yt - 0.045), yt, ww, ww * wt / w, ww * wb / w))
     return body(B, keys, mat, n=14, e=e)
 
 def greenhouse(B, x0, x1, yb, yt, w, wt, mat="Carrosserie", slope_f=0.25, slope_r=0.3, e=5.0):
@@ -245,7 +263,13 @@ def truck():
     for i, (x, z) in enumerate([(-2.2, 0.35), (-2.2, -0.35), (-1.6, 0.35), (-1.6, -0.35), (-1.0, 0.0)]):
         box(C, "Bois", (x, 0.98, z), (0.5, 0.45, 0.5))
         box(C, "Noir", (x, 0.98, z), (0.52, 0.04, 0.52))
-    cyl(C, "Bois", (-0.45, 1.05, 0.35), 0.24, 0.6, "y", 10); cyl(C, "Bois", (-0.45, 1.05, -0.35), 0.24, 0.6, "y", 10)
+        for offset in (-0.17, 0.17):
+            box(C, "Bois clair", (x, 1.213, z + offset), (0.51, 0.018, 0.07))
+    for z in (-0.35, 0.35):
+        cyl(C, "Bois", (-0.45, 1.05, z), 0.24, 0.60, "y", 10)
+        for y in (0.82, 1.22):
+            cyl(C, "Acier", (-0.45, y, z), 0.247, 0.04, "y", 10)
+        cyl(C, "Bois clair", (-0.45, 1.352, z), 0.215, 0.018, "y", 10)
     return [B, C] + wheels4(xf, xr, tr, r, style="disque")
 
 # ================================================================== années 40
@@ -351,7 +375,7 @@ def fifties(name, xf=1.45, xr=-1.5, tr=0.72, r=0.36, front=2.45, tail=-2.55, bel
         for z in (w * 0.875 + 0.01, -w * 0.875 - 0.01):
             cyl(B, "Verre", (cab[0] + 0.25, belt + 0.25, z), 0.09, 0.01, "z", 10)
             cyl(B, "Chrome", (cab[0] + 0.25, belt + 0.25, z * 0.999), 0.11, 0.008, "z", 10)
-    windshield_slope(B, cab[1] - 0.02, belt + 0.04, cab[1] - 0.29, roof - 0.04, w * 0.7)
+    windshield_slope(B, cab[1] + 0.035, belt + 0.04, cab[1] - 0.24, roof - 0.04, w * 0.69, out=0.026)
     if wrap:
         for z in (w * 0.82, -w * 0.82):
             box(B, "Verre", (cab[1] - 0.25, belt + 0.25, z), (0.25, 0.32, 0.012), ry=0.6 if z > 0 else -0.6)
@@ -382,15 +406,16 @@ def fifties(name, xf=1.45, xr=-1.5, tr=0.72, r=0.36, front=2.45, tail=-2.55, bel
     lights = [0.5, 0.72] if quad else [0.62]
     for zz in lights:
         for z in (w * zz, -w * zz):
-            cyl(B, "Chrome", (front - 0.02, belt - 0.12, z), 0.1, 0.06, "x", 10)
-            cyl(B, "Optiques", (front + 0.02, belt - 0.12, z), 0.085, 0.02, "x", 10)
+            lamp_lens(B, front + 0.016, belt - 0.12, z, 0.088)
     # ailerons et feux arrière
     if fins > 0:
         for z in (w * 0.88, -w * 0.88):
             body(B, [(tail - 0.02, belt - 0.05, belt + fins, 0.06, 0.03, 0.06, ), (tail + 0.9, belt - 0.05, belt + 0.02, 0.06, 0.03, 0.06)], "Carrosserie", n=8, e=3.0, zc=z)
     for k in range(tails):
         for z in (w * (0.75 - 0.22 * k), -w * (0.75 - 0.22 * k)):
-            cyl(B, "Feux", (tail - 0.02, belt - 0.15 + (fins * 0.5 if fins and k == 0 else 0), z), 0.07, 0.05, "x", 10)
+            y = belt - 0.15 + (fins * 0.5 if fins and k == 0 else 0)
+            cyl(B, "Chrome", (tail - 0.024, y, z), 0.078, 0.028, "x", 10)
+            ell(B, "Feux", (tail - 0.047, y, z), (0.028, 0.065, 0.065), 8, 4)
     if hump:
         cyl(B, "Carrosserie", (tail + 0.45, belt + 0.02, 0), 0.33, 0.08, "y", 16)
     if scoop:
@@ -528,25 +553,26 @@ def bmw327():
     # bande de couleur claire le long de la caisse (bicolore), et ailes de la seconde couleur
     for z in (0.6, -0.6):
         box(B, "Carrosserie2", (-0.6, 0.78, z * 1.02), (2.4, 0.08, 0.012))
-    for z in (tr, -tr):
-        fender(B, xf, z, r, 0.4, front=0.6, rear=0.45, drop_f=0.18, drop_r=0.35, mat="Carrosserie2", ybase=0.44, thick=0.12)
-        fender(B, xr, z, r, 0.4, front=0.45, rear=0.6, drop_f=0.3, drop_r=0.2, mat="Carrosserie2", ybase=0.44, thick=0.12)
-        # jupes de roues arrière (roues partiellement carénées)
-        box(B, "Carrosserie2", (xr, 0.5, z * 1.0 + (0.21 if z > 0 else -0.21)), (0.78, 0.36, 0.02))
-        box(B, "Chrome", (xr, 0.32, z * 1.0 + (0.212 if z > 0 else -0.212)), (0.7, 0.025, 0.02))
+    for side in (-1, 1):
+        z = side * tr
+        fender(B, xf, z, r, 0.38, front=0.42, rear=0.40, drop_f=0.18, drop_r=0.35,
+               mat="Carrosserie2", e=2.45, ybase=0.42, thick=0.105)
+        fender(B, xr, z, r, 0.39, front=0.34, rear=0.52, drop_f=0.3, drop_r=0.2,
+               mat="Carrosserie2", e=2.5, ybase=0.42, thick=0.11)
     # habitacle ouvert : pare-brise, sièges en cuir, capote repliée derrière les sièges
     windshield(B, 0.15, 1.02, 1.38, 0.5, rz=0.18)
-    box(B, "Cuir", (-0.55, 0.98, 0), (0.85, 0.12, 1.0))
-    box(B, "Cuir", (-0.85, 1.15, 0), (0.14, 0.32, 1.0))
-    box(B, "Cuir", (-0.1, 1.12, 0.3), (0.14, 0.26, 0.38)); box(B, "Cuir", (-0.1, 1.12, -0.3), (0.14, 0.26, 0.38))
+    for z in (-0.24, 0.24):
+        ell(B, "Cuir", (-0.47, 0.987, z), (0.32, 0.086, 0.212), 8, 4)
+        body(B, [(-0.92, 0.97, 1.20, 0.20, 0.16, 0.19),
+                 (-0.80, 0.94, 1.23, 0.21, 0.18, 0.20),
+                 (-0.72, 0.97, 1.16, 0.19, 0.15, 0.18)], "Cuir", n=8, zc=z)
     cyl(B, "Toile", (-1.15, 1.08, 0), 0.16, 1.12, "z", 10)
     box(B, "Toile", (-1.28, 1.02, 0), (0.28, 0.14, 1.1))
     cyl(B, "Noir", (0.35, 1.05, 0.0), 0.15, 0.03, "x", 12)                     # volant
     # calandre en deux haricots verticaux, phares intégrés aux ailes
     kidney(B, 2.08, 0.6, 0.98, half_gap=0.03, w=0.07, tilt=-0.08)
     for z in (0.42, -0.42):
-        cyl(B, "Chrome", (1.88, 0.82, z), 0.11, 0.08, "x", 10)
-        cyl(B, "Optiques", (1.93, 0.82, z), 0.09, 0.02, "x", 10)
+        lamp_lens(B, 1.925, 0.82, z, 0.085)
     hood_louvers(B, 0.9, 6, 0.8, 0.41, h=0.1, step=0.1, mat="Chrome")
     bumper(B, 2.3, 0.45, tr + 0.12, h=0.07)
     bumper(B, -2.15, 0.48, tr + 0.08, h=0.07)
@@ -594,8 +620,7 @@ def roadster(name, front, tail, xf, xr, tr, belt, w, r=0.34, grille="ovale", kid
     elif grille == "large":
         grille_rect(B, front + 0.01, gy - 0.1, gy + 0.08, w * 0.7, 9)
     for z in (w * 0.68, -w * 0.68):
-        cyl(B, "Chrome", (front - 0.05, belt - 0.12, z), 0.1, 0.06, "x", 10)
-        cyl(B, "Optiques", (front - 0.01, belt - 0.12, z), 0.085, 0.02, "x", 10)
+        lamp_lens(B, front - 0.018, belt - 0.12, z, 0.087)
     for z in (w + 0.005, -w - 0.005):
         box(B, "Chrome", ((front + tail) / 2 + 0.2, belt - 0.2, z), (front - tail - 1.3, 0.02, 0.012))
         if porthole:
@@ -658,14 +683,52 @@ def silverwraith():
 def aston2l():
     return roadster("aston2l", 2.1, -2.05, 1.25, -1.2, 0.66, 0.86, 0.8, grille="ovale")
 
+def gmünd(cabriolet):
+    B = Part("Carrosserie")
+    axles = (1.1, -1.1)
+    r, track = (0.34 if cabriolet else 0.36), 0.62
+    # Capot bas au centre, ailes plus hautes et poupe plongeante.
+    slab(B, [(-1.95, 0.42, 0.58, 0.53), (-1.56, 0.34, 0.76, 0.72),
+             (-0.95, 0.32, 0.88, 0.81), (0.40, 0.31, 0.87, 0.79),
+             (0.95, 0.34, 0.78, 0.77), (1.60, 0.39, 0.67, 0.69),
+             (1.95, 0.44, 0.55, 0.50)],
+         axles, r, 0.81, 0.69, 0.74, e=3.1, gap=0.045)
+    for side in (-1, 1):
+        z = side * 0.59
+        body(B, [(0.67, 0.66, 0.83, 0.12, 0.10, 0.11),
+                 (1.06, 0.67, 0.91, 0.19, 0.15, 0.16),
+                 (1.49, 0.65, 0.86, 0.17, 0.12, 0.15),
+                 (1.75, 0.59, 0.73, 0.11, 0.09, 0.10)], n=10, e=2.3, zc=z)
+        lamp_lens(B, 1.64, 0.765, z, 0.097)
+    if cabriolet:
+        windshield_slope(B, 0.41, 0.85, 0.18, 1.19, 0.50, split=True)
+        for side in (-1, 1):
+            z = side * 0.255
+            box(B, "Cuir", (-0.32, 0.89, z), (0.49, 0.12, 0.40))
+            box(B, "Cuir", (-0.57, 1.01, z), (0.14, 0.34, 0.40), rz=0.18)
+        cyl(B, "Toile", (-0.80, 0.94, 0), 0.107, 0.92, "z", 10)
+    else:
+        body(B, [(-1.61, 0.73, 0.80, 0.55, 0.48, 0.51),
+                 (-1.06, 0.80, 1.04, 0.60, 0.48, 0.57),
+                 (-0.68, 0.82, 1.24, 0.61, 0.47, 0.59),
+                 (-0.20, 0.83, 1.27, 0.60, 0.46, 0.57),
+                 (0.11, 0.82, 1.21, 0.59, 0.44, 0.56),
+                 (0.45, 0.81, 0.89, 0.54, 0.50, 0.53)], n=14, e=3.0, step=0.20)
+        windshield_slope(B, 0.43, 0.90, 0.12, 1.209, 0.48, split=True, out=0.027)
+        windows(B, [(-0.65, 0.22)], 0.91, 1.13, 0.565, slant=-0.15)
+        windows(B, [(-0.94, -0.69)], 0.91, 1.065, 0.55, slant=0.09)
+    bumper(B, 1.943, 0.47, 0.55, d=0.08, h=0.071)
+    bumper(B, -1.943, 0.46, 0.55, d=0.08, h=0.071)
+    taillights(B, -1.899, 0.585, 0.46, (0.07, 0.07, 0.11))
+    door_seams(B, [-0.56], 0.46, 0.86, 0.789)
+    return [B] + wheels4(*axles, track, r, style="disque")
+
+
 def porsche356():
-    parts = fifties("porsche356", front=1.95, tail=-1.95, xf=1.1, xr=-1.1, tr=0.62, cab=(-0.55, 0.25), roof=1.25, belt=0.78, w=0.8,
-                    grille="aucune", fastback=True, panes=[(-0.35, 0.05)], roof_mat="Carrosserie", wrap=False)
-    box(parts[0], "Chrome", (0.12, 1.02, 0), (0.18, 0.4, 0.025), rz=-0.9)      # pare-brise en deux parties
-    return parts
+    return gmünd(False)
 
 def porsche356c():
-    return roadster("porsche356c", 1.95, -1.95, 1.1, -1.1, 0.62, 0.78, 0.8, grille="aucune")
+    return gmünd(True)
 
 def aureliab20():
     return fifties("aureliab20", front=2.15, tail=-2.15, xf=1.3, xr=-1.25, tr=0.66, cab=(-0.6, 0.3), roof=1.32, belt=0.84, w=0.84,

@@ -84,6 +84,9 @@ func _schedule() -> void:
 			vis = false
 		if winter and not bool(sc["winter"]):
 			vis = false
+		# le stand de hot-dogs et le cireur achetés dans le Quartier prennent la place de la charrette et du cireur ambulants
+		if main.qrt != null and ((k == "hotdogs" and main.qrt.owned.has("hotdog")) or (k == "cireur" and main.qrt.owned.has("cireur"))):
+			vis = false
 		(sc["node"] as Node3D).visible = vis
 	# la charrette du laitier passe une fois par matin, de 5 h à 7 h, tant qu'il y a encore des chevaux en ville
 	var y: int = int(main.cal_date()[0])
@@ -145,12 +148,12 @@ func _build() -> void:
 	_person(sh, sp + Vector3(0, -0.15, -0.75), 0.0, Color(0.38, 0.3, 0.2), "cap", Color(0.2, 0.18, 0.15), true, 0.85)
 	P.box(sh, Vector3(0.35, 0.25, 0.25), sp + Vector3(0.5, 0.12, -0.6), P.mat(Color(0.25, 0.15, 0.08), 0.6))
 	# ---- deux groupes qui bavardent (ouvriers en journée, gens chics le soir)
-	_group("bavards_jour", Vector3(25.5, 0.15, SOUTH_Z), 7.5, 18.0, [Color(0.35, 0.33, 0.3), Color(0.3, 0.27, 0.22), Color(0.4, 0.36, 0.3)], "cap")
+	_group("bavards_jour", Vector3(36.0, 0.15, SOUTH_Z), 7.5, 18.0, [Color(0.35, 0.33, 0.3), Color(0.3, 0.27, 0.22), Color(0.4, 0.36, 0.3)], "cap")
 	_group("bavards_soir", Vector3(-31.0, 0.15, SOUTH_Z), 18.0, 23.5, [Color(0.08, 0.08, 0.1), Color(0.5, 0.12, 0.18), Color(0.12, 0.12, 0.16)], "fedora")
 	_group("bavards_maxwell", Vector3(D.CROSS_X - 4.8, 0.15, -9.0), 9.0, 21.0, [Color(0.28, 0.22, 0.16), Color(0.22, 0.24, 0.3)], "fedora", PI / 2.0)
 	# ---- les gamins et leur marelle tracée à la craie
 	var kd := _scene("gamins", 10.0, 18.5, false, false)
-	var kp := Vector3(12.8, 0.155, 11.2)
+	var kp := Vector3(30.8, 0.155, 11.2)
 	var chalk := P.mat(Color(0.95, 0.95, 0.9), 0.9)
 	for i in 6:
 		var cx := kp.x - 2.0 + i * 0.6

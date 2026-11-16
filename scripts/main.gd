@@ -726,7 +726,9 @@ func _build_street() -> void:
 		w = s[1] - s[0]
 		mx = (s[0] + s[1]) / 2.0
 		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 0.4), walk)
-		P.box(g, Vector3(w, 0.2, 3.0), Vector3(mx, 0.05, 10.6), walk)
+		# trottoir d'en face : coupé là où Lakeside Avenue rejoint State Street
+		for ss in _free_spans(float(s[0]), float(s[1]), [[LINK_X0, LINK_X1]]):
+			P.box(g, Vector3(float(ss[1]) - float(ss[0]), 0.2, 3.0), Vector3((float(ss[0]) + float(ss[1])) / 2.0, 0.05, 10.6), walk)
 		w = s[1] - maxf(s[0], -60.0)
 		mx = (s[1] + maxf(s[0], -60.0)) / 2.0
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz + 4.0), walk)
@@ -762,7 +764,7 @@ func _build_street() -> void:
 	var main_excl := [[-12.4, 22.5], [36.3, 47.0], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [22.5, 36.3]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
-	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [-43.6, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6]]):   # + lots sud des commerces
+	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [PARK_X1, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6]]):   # + lots sud des commerces ; rien entre le parc et la rue de liaison
 		var x: float = s[0]
 		while float(s[1]) - x > 1.0:
 			var w2 := minf(randf_range(7.0, 11.0), float(s[1]) - x)
@@ -1195,6 +1197,8 @@ func _build_impasse(walk: Material) -> void:
 
 
 # ------------------------------------------------------------------ le parc en face de la villa Bellavista
+const LINK_X0 := -44.0                  # la rue qui relie Lakeside Avenue (les pavillons) à State Street
+const LINK_X1 := -38.0
 const PARK_X0 := -108.0
 const PARK_X1 := -50.6                 # s'arrête avant les façades basses et le kiosque à journaux
 const PARK_Z0 := 12.2
@@ -1516,6 +1520,7 @@ func _build_outskirts(cols: Array) -> void:
 	for wz2 in [az - 3.8, az + 3.8]:
 		P.box(g, Vector3(PARK_X1 + 3.0 - far, 0.2, 1.6), Vector3((far + PARK_X1 + 3.0) / 2.0, 0.05, wz2), walk)
 	_pavilions(g, far, PARK_X1 + 2.0, az + 4.6, 1946)
+	_build_link_road(g, az)
 	var hedge := P.mat(Color(0.13, 0.31, 0.14), 0.95)
 	P.box(g, Vector3(PARK_X1 - PARK_X0, 0.9, 0.7), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.45, PARK_Z1 - 0.35), hedge)
 	# un bois derrière la villa et au bout de la ruelle
@@ -1543,6 +1548,40 @@ func _build_outskirts(cols: Array) -> void:
 			NAT.leaf(g, 1.3 * s, tp + Vector3(1.0 * s, 3.0 * s, 0.5 * s), gc.lightened(0.06))
 	# derrière le bois, au nord-ouest : d'autres immeubles, pour fermer l'horizon
 	_bg_row(g, far, -120.0, -14.0, 1.0, cols, 8.0, 18.0, 30.0)
+
+
+func _build_link_road(g: Node3D, az: float) -> void:
+	# entre le parc et la concession Hudson : une rue qui descend de State Street jusqu'à Lakeside Avenue
+	var walk := walk_mat
+	var road := road_mat
+	var yellow := P.mat(Color(0.75, 0.68, 0.45))
+	var z0 := 12.1                    # bord du trottoir sud de State Street
+	var z1 := az - 3.0                # bord nord de Lakeside Avenue
+	var cxr := (LINK_X0 + LINK_X1) / 2.0
+	# la chaussée (au-dessus du bitume général, pour la netteté) et Lakeside Avenue prolongée jusqu'à elle
+	P.box(g, Vector3(LINK_X1 - LINK_X0, 0.1, z1 - z0 + 3.0), Vector3(cxr, -0.055, (z0 + z1) / 2.0), road)
+	P.box(g, Vector3(LINK_X1 + 1.5 - PARK_X1 - 3.0, 0.1, 6.0), Vector3((PARK_X1 + 3.0 + LINK_X1 + 1.5) / 2.0, -0.06, az), road)
+	# trottoirs : à l'ouest, un large trottoir jusqu'au parc (le kiosque y reste) ; à l'est, le long de la concession
+	P.box(g, Vector3(LINK_X0 - PARK_X1, 0.2, z1 - z0 - 0.8), Vector3((PARK_X1 + LINK_X0) / 2.0, 0.05, (z0 + z1 - 0.8) / 2.0), walk)
+	P.box(g, Vector3(1.5, 0.2, z1 - z0 - 0.8), Vector3(LINK_X1 + 0.75, 0.05, (z0 + z1 - 0.8) / 2.0), walk)
+	# les trottoirs de Lakeside Avenue continuent jusqu'au carrefour (côté sud : jusqu'au bout)
+	P.box(g, Vector3(LINK_X0 - PARK_X1 - 3.0, 0.2, 1.6), Vector3((PARK_X1 + 3.0 + LINK_X0) / 2.0, 0.05, az - 3.8), walk)
+	P.box(g, Vector3(LINK_X1 + 1.5 - PARK_X1 - 3.0, 0.2, 1.6), Vector3((PARK_X1 + 3.0 + LINK_X1 + 1.5) / 2.0, 0.05, az + 3.8), walk)
+	# marquage au milieu de la rue, passage piéton au débouché sur State Street
+	var zz := z0 + 3.0
+	while zz < z1 - 1.0:
+		P.box(g, Vector3(0.15, 0.02, 2.0), Vector3(cxr, 0.0, zz), yellow)
+		zz += 5.0
+	var zebra := P.mat(Color(0.8, 0.78, 0.72), 0.4)
+	for i in 6:
+		P.box(g, Vector3(0.5, 0.02, 2.2), Vector3(LINK_X0 + 0.6 + i * 0.95, 0.0, z0 + 1.4), zebra)
+	# des réverbères le long du trottoir ouest, et une plaque de rue
+	for lz in [z0 + 5.0, z0 + 13.0, z1 - 3.0]:
+		_lamp(Vector3(LINK_X0 - 0.8, 0.15, lz))
+	var pole := P.mat(Color(0.12, 0.12, 0.12), 0.5)
+	P.cyl(g, 0.05, 2.6, Vector3(LINK_X1 + 0.9, 1.45, z0 + 0.6), pole)
+	var sg := P.label(g, "LAKESIDE AVE", Vector3(LINK_X1 + 0.9, 2.65, z0 + 0.6), 26, Color(0.95, 0.95, 0.9))
+	sg.pixel_size = 0.006
 
 
 func _pavilions(g: Node3D, x0: float, x1: float, front_z: float, seed_v: int) -> void:

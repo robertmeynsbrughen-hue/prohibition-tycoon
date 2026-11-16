@@ -1333,13 +1333,15 @@ func witness_action(i: int, how: String) -> void:
 	refresh()
 
 
-func _verdict() -> void:
+func _verdict(won_in := -1) -> void:
+	# won_in : -1 = on tire au sort ici ; 0 / 1 = le verdict déjà tiré (l'audience a été jouée au tribunal)
 	var ch := trial_chance()
 	main.dyn.use_photos_at_trial()
 	trial = {}
 	press_jury = 0.0
 	main.dyn.jury_bonus = 0.0
-	if randf() < ch:
+	var won: bool = (randf() < ch) if won_in < 0 else won_in == 1
+	if won:
 		evidence = 25.0
 		add_xp("proces")
 		main.stat_add("acquittements")
@@ -1986,8 +1988,14 @@ func on_day() -> String:
 	_hospital_prison_day()
 	_prison_day()
 	_valentine_check()
-	if not trial.is_empty() and int(main.day) >= int(trial["jour"]):
-		_verdict()
+	if not trial.is_empty() and int(main.day) >= int(trial["jour"]) and not bool(trial.get("audience", false)):
+		if main.court != null:
+			# le cortège arrive au palais de justice, l'audience se joue, puis le verdict s'applique
+			trial["audience"] = true
+			var won := randf() < trial_chance()
+			main.court.play_trial(won, _verdict.bind(1 if won else 0))
+		else:
+			_verdict()
 	# racket
 	var rk := 0.0
 	for k in owned():
@@ -4901,6 +4909,7 @@ func load_data(d: Dictionary) -> void:
 	if typeof(tr) == TYPE_DICTIONARY and tr.has("jour") and tr.has("temoins"):
 		trial = tr
 		trial["jures"] = int(trial.get("jures", 0))
+		trial.erase("audience")             # une audience interrompue par une sauvegarde reprendra
 		if not LAWYERS.has(String(trial.get("avocat", ""))):
 			trial["avocat"] = "commis"
 	for cc in d.get("cities", []):

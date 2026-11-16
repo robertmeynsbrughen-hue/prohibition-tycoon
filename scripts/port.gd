@@ -79,8 +79,9 @@ func _build() -> void:
 	P.box(crane, Vector3(0.05, 6.0, 0.05), Vector3(12.2, 8.6, 0), iron)
 	P.box(crane, Vector3(0.8, 0.5, 0.8), Vector3(12.2, 5.5, 0), iron)
 	# hangar de transit en tôle, caisses et fûts sur le quai
-	P.box(g, Vector3(6.0, 5.0, 16.0), Vector3(67.0, 2.65, 22.0), P.metal(Color(0.42, 0.44, 0.42), 0.6))
-	var sh := P.label(g, "PORT DE CHICAGO · QUAI 7", Vector3(70.05, 4.4, 22.0), 34, Color(0.95, 0.92, 0.82))
+	# (au nord de State Street, à côté du parking : au sud, il bouchait l'accès des camions à la brasserie)
+	P.box(g, Vector3(5.4, 5.0, 8.4), Vector3(67.3, 2.65, -7.4), P.metal(Color(0.42, 0.44, 0.42), 0.6))
+	var sh := P.label(g, "PORT DE CHICAGO · QUAI 7", Vector3(70.05, 4.4, -7.4), 26, Color(0.95, 0.92, 0.82))
 	sh.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	sh.rotation.y = PI / 2.0
 	sh.pixel_size = 0.008

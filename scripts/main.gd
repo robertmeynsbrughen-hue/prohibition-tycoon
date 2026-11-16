@@ -7484,7 +7484,13 @@ func _build_brewery() -> void:
 	for j in nside:
 		P.box(g, Vector3(0.08, 7.0, 0.48), Vector3(x0, 3.5, z0 + 0.25 + j * 0.5), tin if j % 2 == 0 else tin_d)
 	P.box(g, Vector3(x1 - x0, 1.0, 0.12), Vector3(cx, 0.5, z1), tin_d)
-	P.box(g, Vector3(0.12, 1.0, z1 - z0), Vector3(x1, 0.5, cz), tin_d)
+	# muret est, coupé devant la porte de chargement ouverte (face au quai des camions)
+	var door_z := BREWERY_DOCK_Z
+	var door_w := 4.4
+	var za := door_z - door_w / 2.0
+	var zb := door_z + door_w / 2.0
+	P.box(g, Vector3(0.12, 1.0, za - z0), Vector3(x1, 0.5, (z0 + za) / 2.0), tin_d)
+	P.box(g, Vector3(0.12, 1.0, z1 - zb), Vector3(x1, 0.5, (zb + z1) / 2.0), tin_d)
 	# l'ossature en acier : poteaux et fermes en treillis (le toit est retiré pour la vue en coupe)
 	for k in 8:
 		var fx := x0 + 0.5 + k * (x1 - x0 - 1.0) / 7.0
@@ -7535,8 +7541,43 @@ func _build_brewery() -> void:
 	P.box(g, Vector3(1.2, 1.1, z1 - z0 - 6.0), Vector3(x1 + 0.6, 0.55, cz), P.mat(Color(0.5, 0.48, 0.44), 0.95))
 	# la voie de service qui descend de State Street jusqu'au quai
 	P.box(g, Vector3(3.2, 0.03, z1 - 10.0), Vector3(BREWERY_DOCK_X, 0.02, (z1 + 10.0) / 2.0), P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0))
-	for dz2 in [-5.0, 2.0]:
-		P.box(g, Vector3(0.1, 3.8, 3.6), Vector3(x1 + 0.08, 2.9, cz + dz2), tin_d)
+	# une porte à rideau fermée plus au nord...
+	P.box(g, Vector3(0.1, 3.8, 3.6), Vector3(x1 + 0.08, 2.9, door_z - 6.0), tin_d)
+	# ...et la grande porte de chargement, rideau relevé : montants, linteau, tambour enroulé, lumière qui sort
+	var yel := P.mat(Color(0.85, 0.68, 0.15), 0.6)
+	for pz3 in [za - 0.15, zb + 0.15]:
+		P.box(g, Vector3(0.35, 4.6, 0.3), Vector3(x1 + 0.1, 2.3, pz3), steel)
+		for st in 5:
+			P.box(g, Vector3(0.37, 0.3, 0.32), Vector3(x1 + 0.1, 0.35 + st * 0.6, pz3), yel if st % 2 == 0 else steel)
+	P.box(g, Vector3(0.35, 0.4, door_w + 0.6), Vector3(x1 + 0.1, 4.75, door_z), steel)
+	var drum := P.cyl(g, 0.38, door_w, Vector3(x1 + 0.35, 4.3, door_z), tin_d)
+	drum.rotation.x = PI / 2.0
+	for sl in 3:
+		P.box(g, Vector3(0.06, 0.16, door_w - 0.1), Vector3(x1 + 0.12, 3.95 - sl * 0.18, door_z), tin if sl % 2 == 0 else tin_d)
+	P.box(g, Vector3(0.6, 0.3, 0.5), Vector3(x1 + 0.3, 5.05, door_z), P.mat(Color(0.12, 0.12, 0.13), 0.6))
+	P.sphere(g, 0.18, Vector3(x1 + 0.45, 4.95, door_z), P.emissive(Color(1.0, 0.85, 0.55), 2.2))
+	P.light(g, Vector3(x1 + 1.6, 3.6, door_z), 8.0, Color(1.0, 0.85, 0.6), 1.2)
+	var ql := P.label(g, "QUAI DE CHARGEMENT", Vector3(x1 + 0.3, 5.3, door_z), 26, Color(0.95, 0.85, 0.5))
+	ql.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	ql.rotation.y = PI / 2.0
+	ql.pixel_size = 0.007
+	# l'entrée de la voie de service sur State Street : deux piliers et un portail grand ouvert
+	var gate_z := 12.6
+	for gx in [BREWERY_DOCK_X - 2.1, BREWERY_DOCK_X + 2.1]:
+		P.box(g, Vector3(0.5, 2.4, 0.5), Vector3(gx, 1.2, gate_z), brick)
+		P.box(g, Vector3(0.62, 0.18, 0.62), Vector3(gx, 2.48, gate_z), P.mat(Color(0.75, 0.72, 0.65), 0.8))
+		var side := -1.0 if gx < BREWERY_DOCK_X else 1.0
+		var leaf := Node3D.new()
+		leaf.position = Vector3(gx + side * 0.25, 0, gate_z)
+		leaf.rotation.y = side * PI * 0.45
+		g.add_child(leaf)
+		P.box(leaf, Vector3(1.9, 0.06, 0.06), Vector3(-side * 0.95, 1.8, 0), steel)
+		P.box(leaf, Vector3(1.9, 0.06, 0.06), Vector3(-side * 0.95, 0.35, 0), steel)
+		for b2 in 7:
+			P.box(leaf, Vector3(0.04, 1.6, 0.04), Vector3(-side * (0.15 + b2 * 0.27), 1.08, 0), steel)
+	# marquage jaune au sol : la voie des camions jusqu'à la porte
+	for lx3 in [BREWERY_DOCK_X - 1.5, BREWERY_DOCK_X + 1.5]:
+		P.box(g, Vector3(0.12, 0.02, z1 - 13.0), Vector3(lx3, 0.04, (z1 + 13.0) / 2.0), yellow)
 	# caisses, fûts, sacs de grain le long des murs
 	var wood := P.mat(Color(0.45, 0.33, 0.2), 0.85)
 	for k4 in 6:

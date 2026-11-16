@@ -3945,6 +3945,7 @@ func _build_ui() -> void:
 	var mp = main._panel(left)
 	mp.add_theme_stylebox_override("panel", main._sbox(Color(0.05, 0.04, 0.03, 0.5), Color(0.79, 0.64, 0.29, 0.35), 1, 6, 10, 6))
 	mp.custom_minimum_size = Vector2(320, 0)
+	mp.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN     # garde sa largeur, même quand l'alerte du camion (plus large) est affichée
 	mp.visible = false
 	mp.mouse_filter = Control.MOUSE_FILTER_PASS
 	ui["missions"] = mp
@@ -3964,6 +3965,7 @@ func _build_ui() -> void:
 	main._collapsible(mv, 1)
 	var op = main._panel(left)
 	op.custom_minimum_size = Vector2(400, 0)
+	op.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	op.visible = false
 	ui["offer"] = op
 	var ov := VBoxContainer.new()

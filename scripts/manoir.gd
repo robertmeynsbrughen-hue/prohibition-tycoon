@@ -854,6 +854,13 @@ func _guest_effect(guest: String) -> String:
 			return " Le commissaire est l'invité d'honneur : une semaine de protection policière offerte."
 		"maire":
 			main.civ.dossier = minf(100.0, float(main.civ.dossier) + 50.0)
+			if gift_watch and main.eur != null and int(main.eur.use_watches(1)) == 1:
+				# une montre suisse en or glissée au dessert : le maire est presque à nous
+				main.civ.dossier = minf(100.0, float(main.civ.dossier) + 30.0)
+				if String(main.civ.relation) in ["ennemi", "neutre", ""]:
+					main.civ.relation = "neutre"
+				gift_watch = false
+				return " Le maire est l'invité d'honneur et repart avec une montre suisse en or au poignet : dossier %d %%." % int(main.civ.dossier)
 			if String(main.civ.relation) == "ennemi":
 				main.civ.relation = "neutre"
 			return " Le maire est l'invité d'honneur : les photos de la soirée valent de l'or (dossier %d %%)." % int(main.civ.dossier)
@@ -864,6 +871,9 @@ func _guest_effect(guest: String) -> String:
 			l["loyaute"] = 100.0
 			return " %s a dîné en tête-à-tête avec le Parrain : il a compris le message. Ambition 0, loyauté 100." % String(l.get("nom", role))
 	return ""
+
+
+var gift_watch := false             # offrir une montre suisse au maire lors du prochain dîner
 
 
 func _party_end() -> void:
@@ -910,6 +920,13 @@ func tab(c: VBoxContainer) -> void:
 		gb.tooltip_text = block if block != "" else String(GUESTS[g][1])
 		c.add_child(gb)
 		c.add_child(main._wrap("   " + String(GUESTS[g][1]), 11, MUTED))
+		if g == "maire" and main.eur != null and int(main.eur.watches) > 0:
+			var wc := CheckBox.new()
+			wc.text = "   ⌚ Lui offrir une montre suisse en or (dossier +30 de plus) · %d en stock" % int(main.eur.watches)
+			wc.button_pressed = gift_watch
+			wc.focus_mode = Control.FOCUS_NONE
+			wc.toggled.connect(func(on): gift_watch = on)
+			c.add_child(wc)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Le garage du Parrain (%d / %d places)" % [shown.size(), SLOTS], 17, GOLD))
 	var list := choices()

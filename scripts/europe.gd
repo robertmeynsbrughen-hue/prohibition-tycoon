@@ -62,6 +62,8 @@ var manor := false
 var account := false            # compte numéroté ouvert
 var exp_wh := false             # l'entrepôt « EU Export Limited Inc. », sur Maxwell Street
 var exp_stock := {}             # marchandise -> lots en stock
+var watches := 0                # montres suisses en stock à l'entrepôt (arrivées de Genève, negoce.gd)
+const NEG := preload("res://scripts/negoce.gd")
 var exp_node: Node3D
 var exp_patrol: Array = []      # gardes qui patrouillent dedans
 var clipper := false           # le Boeing 314 Clipper de la famille (hydravion transatlantique)
@@ -476,6 +478,50 @@ func camorra_deal() -> void:
 
 
 # ------------------------------------------------------------------ l'entrepôt « EU Export Limited Inc. »
+
+## une montre revendue aux bijoutiers de la 47e rue (argent sale)
+func watch_unit() -> float:
+	return NEG.WATCH_USD / 100.0 * float(main.era_price_mult())
+
+
+## une montre offerte vaut plus que son prix de gros : c'est une belle pièce, en or, qu'on ne peut pas tracer
+func watch_gift_value() -> float:
+	return watch_unit() * 1.5
+
+
+func sell_watches(n: int) -> void:
+	n = mini(n, watches)
+	if n <= 0:
+		return
+	var v := watch_unit() * n * randf_range(0.9, 1.1)
+	watches -= n
+	main.money += v
+	main.book("europe", v)
+	emp.dirty_income(v)
+	if main.neg != null:
+		main.neg.watch_earned = float(main.neg.watch_earned) + v
+	main.show_banner("%d montre(s) suisse(s) écoulée(s) chez les bijoutiers de la 47e rue : +%s (argent sale)." % [n, main._usd(v)])
+	emp.refresh()
+
+
+func use_watches(n: int) -> int:
+	var k := mini(n, watches)
+	watches -= k
+	return k
+
+
+func _watch_panel(c: VBoxContainer) -> void:
+	if watches <= 0:
+		return
+	var r := _row(c)
+	r.add_child(main._fixed(main._lbl("⌚ Montres suisses : %d en stock (≈ %s pièce)" % [watches, main._usd(watch_unit())], 13, GOLD), 330))
+	for n in [1, 10, 100]:
+		var nn: int = n
+		var b = main._btn("Vendre %d" % n, func(): sell_watches(nn), 12)
+		b.disabled = watches < n
+		r.add_child(b)
+	c.add_child(main._wrap("Sinon, garde-les : une montre en or pour le maire à un dîner de la villa, ou quelques-unes glissées dans une enveloppe quand l'argent sale manque.", 11, MUTED))
+
 
 func exp_cap() -> int:
 	return EXP_CAPS[clampi(exp_lvl, 0, EXP_CAPS.size() - 1)]
@@ -946,6 +992,7 @@ func _exp_panel(c: VBoxContainer) -> void:
 		r.add_child(b2)
 		return
 	c.add_child(main._lbl("Stock : %d / %d lots · gardes %s/jour" % [exp_total(), exp_cap(), main._usd(exp_guard_cost())], 14, CREAM))
+	_watch_panel(c)
 	if exp_lvl < EXP_UP.size():
 		var up_txt: String = ["Agrandir l'entrepôt : caisses sur trois niveaux, un chariot élévateur (%d lots)", "Installer des racks de stockage verticaux jusqu'à la verrière (%d lots)"][exp_lvl] % EXP_CAPS[exp_lvl + 1]
 		var ub = main._btn("%s · %s" % [up_txt, main._usd(exp_up_price())], upgrade_exp, 13)
@@ -1176,7 +1223,7 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_lvl": exp_lvl, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route, "clipper_back": clipper_back, "ship_back": ship_back}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_lvl": exp_lvl, "montres": watches, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route, "clipper_back": clipper_back, "ship_back": ship_back}
 
 
 func load_data(d: Dictionary) -> void:
@@ -1216,6 +1263,7 @@ func load_data(d: Dictionary) -> void:
 	clipper = bool(d.get("clipper", false))
 	sel_route = String(d.get("route", "armee"))
 	exp_stock = {}
+	watches = int(d.get("montres", 0))
 	var es = d.get("exp_stock", {})
 	if typeof(es) == TYPE_DICTIONARY:
 		for g in es:

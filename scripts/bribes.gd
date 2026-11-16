@@ -41,9 +41,22 @@ func price(base: float, contact := "") -> float:
 ## propose un pot-de-vin dans une fenêtre d'événement
 ## ok : ce qui se passe si l'enveloppe est acceptée · no : le problème suit son cours (refus, ou enveloppe ratée)
 func offer(title: String, text: String, cost: float, contact: String, ok: Callable, no: Callable, no_label: String, ok_label := "Graisser la patte") -> void:
-	main._event_dialog(title, text, [
-		["%s · %s sale (%d %%)" % [ok_label, main._usd(cost), int((1.0 - risk(contact)) * 100)], func(): attempt(cost, contact, ok, no)],
-		[no_label, no]])
+	var opts: Array = [["%s · %s sale (%d %%)" % [ok_label, main._usd(cost), int((1.0 - risk(contact)) * 100)], func(): attempt(cost, contact, ok, no)]]
+	# des montres suisses en stock : compléter une enveloppe trop maigre, ou en glisser une pour mettre toutes les chances de son côté
+	var e = main.eur
+	if e != null and int(e.watches) > 0:
+		var wv: float = e.watch_gift_value()
+		var dc: float = main.dirty_cash()
+		if dc < cost:
+			var n := int(ceil((cost - dc) / wv))
+			if n <= int(e.watches):
+				opts.append(["%s · %s sale + %d montre(s) suisse(s) (%d %%)" % [ok_label, main._usd(maxf(0.0, cost - n * wv)), n, int((1.0 - risk(contact)) * 100)],
+					func(): attempt_w(maxf(0.0, cost - n * wv), n, contact, ok, no, 1.0)])
+		else:
+			opts.append(["%s · %s sale + une montre en or (%d %%)" % [ok_label, main._usd(cost), int((1.0 - risk(contact) * 0.5) * 100)],
+				func(): attempt_w(cost, 1, contact, ok, no, 0.5)])
+	opts.append([no_label, no])
+	main._event_dialog(title, text, opts)
 
 
 func risk(contact: String) -> float:
@@ -65,6 +78,31 @@ func attempt(cost: float, contact: String, ok: Callable, no: Callable) -> bool:
 		no.call()
 		return false
 	paid += 1
+	ok.call()
+	emp.refresh()
+	return true
+
+
+## enveloppe complétée par des montres suisses de l'entrepôt EU Export
+func attempt_w(cash: float, n: int, contact: String, ok: Callable, no: Callable, risk_mult: float) -> bool:
+	var e = main.eur
+	if e == null or int(e.watches) < n or main.dirty_cash() < cash:
+		main.show_banner("Pas assez d'argent sale ni de montres pour l'enveloppe.")
+		no.call()
+		return false
+	e.use_watches(n)
+	if cash > 0.0:
+		main.pay_dirty(cash)
+		main.book("corruption", -cash)
+	main.xp_gain("pot_de_vin")
+	if randf() < risk(contact) * risk_mult:
+		failed += 1
+		emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
+		main.show_banner("L'enveloppe et la montre ont été refusées… et signalées. Dossier fédéral +5.")
+		no.call()
+		return false
+	paid += 1
+	main.show_banner("%d montre(s) suisse(s) ont changé de poignet." % n)
 	ok.call()
 	emp.refresh()
 	return true

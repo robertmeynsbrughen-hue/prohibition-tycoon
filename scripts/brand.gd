@@ -298,6 +298,8 @@ func _sign() -> void:
 	main.level0.add_child(sign_node)
 	var l := Label3D.new()
 	l.text = "%s DISTILLING Co." % brand_name.to_upper()
+	if main.brewery and main.hq != null and String(main.hq.mode) != "":
+		l.visible = false             # l'ancien entrepôt a sa propre enseigne (ancien_entrepot.gd)
 	l.font_size = 64
 	l.pixel_size = 0.006
 	l.position = Vector3(17.0, 5.35, -12.75)      # en haut du mur du fond de l'entrepôt (WH_X = 17)

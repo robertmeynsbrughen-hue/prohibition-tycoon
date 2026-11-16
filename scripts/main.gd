@@ -50,6 +50,7 @@ const PORT := preload("res://scripts/port.gd")
 const VIE_RUE := preload("res://scripts/vie_rue.gd")
 const MOBILIER := preload("res://scripts/mobilier_rue.gd")
 const POLICE_RUE := preload("res://scripts/police_rue.gd")
+const AMBIANCE := preload("res://scripts/ambiance.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
 const EUR := preload("res://scripts/europe.gd")
@@ -213,6 +214,7 @@ var port                             # le port sur le lac Michigan et le Santa R
 var vie_rue                          # crieur, marchand de hot-dogs, pigeons, gamins, musicien… (vie_rue.gd)
 var mobilier                         # bancs, bornes, boîtes aux lettres, voitures garées des autres rues (mobilier_rue.gd)
 var flics                            # planque du FBI, patrouilles, enveloppes, courses-poursuites (police_rue.gd)
+var ambiance                         # toits, silhouettes, feuilles mortes, neige, guirlandes, affiches (ambiance.gd)
 var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
 var eur                              # colis pour l'Europe, compte suisse, or et manoir (europe.gd)
 var apg                              # l'Europe d'après-guerre (apres_guerre.gd)
@@ -261,6 +263,9 @@ var daily_news_on := true
 var advisor_on := true
 var deco_mats := {}
 var shop_neons: Array = []
+var smokes: Array = []
+var roof_spots: Array = []            # toits des immeubles de la ville : {c, w, d, front} (antennes, linge, pigeons : ambiance.gd)
+var window_people: Array = []         # silhouettes derrière les fenêtres : {pos, mat}
 var smoke_count := 0
 var dialog_queue: Array = []
 var bar_target := {"gin": 40, "whisky": 40, "rhum": 20, "biere": 30, "bourbon": 15}   # stock souhaité au bar (bouteilles)
@@ -486,6 +491,9 @@ func _ready() -> void:
 	flics = POLICE_RUE.new()
 	add_child(flics)
 	flics.setup(self, empire)
+	ambiance = AMBIANCE.new()
+	add_child(ambiance)
+	ambiance.setup(self)
 	bribes = BRIBES.new()
 	add_child(bribes)
 	bribes.setup(self, empire)
@@ -926,7 +934,11 @@ func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> vo
 		for c in ncols:
 			var wx := cx - w / 2.0 + (c + 0.5) * w / ncols
 			var wy := 2.4 + f * 2.6
-			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, wy, front_z + 0.02), _win_mat(0.45))
+			var wm := _win_mat(0.45)
+			P.box(g, Vector3(0.8, 1.2, 0.06), Vector3(wx, wy, front_z + 0.02), wm)
+			# une silhouette derrière certaines fenêtres allumées (elle passe de temps en temps)
+			if wm != window_dark_mat and randf() < 0.18:
+				window_people.append({"pos": Vector3(wx, wy, front_z + 0.055), "mat": wm})
 			P.box(g, Vector3(1.0, 0.08, 0.14), Vector3(wx, wy - 0.66, front_z + 0.07), _deco_mat("pierre_claire"))
 	P.box(g, Vector3(w * 0.7, 1.4, 0.06), Vector3(cx, 0.95, front_z + 0.03), window_lit_mat if randf() < 0.6 else window_dark_mat)
 	# boutique au rez-de-chaussée : auvent rayé et enseigne
@@ -954,6 +966,7 @@ func _building(cx: float, w: float, h: float, col: Color, front_z := -1.2) -> vo
 			_smoke(Vector3(chx, roof + 1.3, chz))
 	if h > 9.0 and randf() < 0.45:
 		_water_tower(Vector3(cx + randf_range(-w * 0.25, w * 0.25), roof, front_z - randf_range(4.0, 7.0)))
+	roof_spots.append({"c": Vector3(cx, roof, front_z - depth / 2.0), "w": w, "d": depth, "front": front_z})
 
 
 func _awning(p: Vector3, w: float) -> void:
@@ -1040,6 +1053,7 @@ func _smoke(p: Vector3, parent: Node3D = null) -> void:
 	pt.amount = 24
 	pt.lifetime = 5.0
 	pt.position = p
+	smokes.append(pt)                         # plus épaisse en hiver (ambiance.gd)
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.3, 1, 0)
 	pm.spread = 12.0
@@ -1799,6 +1813,47 @@ func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> voi
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			cb.call()
 	)
+	# liseré doré autour de ce qui est cliquable, au survol de la souris
+	a.mouse_entered.connect(_hover_on.bind(a, size))
+	a.mouse_exited.connect(_hover_off.bind(a))
+
+
+var hover_mat: StandardMaterial3D
+
+
+func _hover_on(a: Area3D, size: Vector3) -> void:
+	if build_on or not is_instance_valid(a):
+		return
+	var o: Node3D = a.get_node_or_null("Contour")
+	if o == null:
+		if hover_mat == null:
+			hover_mat = P.emissive(Color(1.0, 0.82, 0.4), 2.2)
+			hover_mat.no_depth_test = true
+			hover_mat.render_priority = 2
+		o = Node3D.new()
+		o.name = "Contour"
+		a.add_child(o)
+		var hx := size.x / 2.0
+		var hy := size.y / 2.0
+		var hz := size.z / 2.0
+		var t := 0.05
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				P.box(o, Vector3(size.x, t, t), Vector3(0, sy * hy, sz * hz), hover_mat)
+			for sx in [-1.0, 1.0]:
+				P.box(o, Vector3(t, t, size.z), Vector3(sx * hx, sy * hy, 0), hover_mat)
+		for sx2 in [-1.0, 1.0]:
+			for sz2 in [-1.0, 1.0]:
+				P.box(o, Vector3(t, size.y, t), Vector3(sx2 * hx, 0, sz2 * hz), hover_mat)
+	o.visible = true
+
+
+func _hover_off(a: Area3D) -> void:
+	if not is_instance_valid(a):
+		return
+	var o: Node3D = a.get_node_or_null("Contour")
+	if o != null:
+		o.visible = false
 
 
 # ================================================================== LE BAR (coque fixe)
@@ -2685,6 +2740,14 @@ func _build_camera() -> void:
 
 
 func set_level(l: int) -> void:
+	if view_level != l and ui.has("fade"):
+		# fondu au noir très court entre le rez-de-chaussée et le sous-sol
+		var f: ColorRect = ui["fade"]
+		f.visible = true
+		f.color.a = 0.85
+		var tw := create_tween()
+		tw.tween_property(f, "color:a", 0.0, 0.35)
+		tw.tween_callback(func(): f.visible = false)
 	view_level = l
 	etage_view = false
 	if etage_node != null and is_instance_valid(etage_node):
@@ -2781,9 +2844,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif build_on:
 				toggle_build()
 			else:
+				# Échap ferme ce qui est ouvert ; si rien n'est ouvert, il ouvre (ou ferme) le menu
+				var any_open: bool = bool(ui["office"].visible) or bool(empire._visible())
 				close_office()
 				empire.close()
-				ui["menu"].visible = false
+				if any_open:
+					ui["menu"].visible = false
+				else:
+					_toggle_menu()
 		elif ke.keycode == KEY_M:
 			empire.toggle("carte")
 		elif ke.keycode == KEY_K:
@@ -3191,6 +3259,9 @@ func _day_night() -> void:
 		env.adjustment_saturation = 0.88
 	else:
 		env.background_color = Color(0.55, 0.68, 0.85).lerp(Color(0.03, 0.04, 0.09), n)
+		# aube et crépuscule : le ciel rosit et s'orange quand le soleil est bas
+		var tw_k := clampf(1.0 - absf(elev) * 3.2, 0.0, 1.0) * (0.0 if weather != "clair" else 1.0)
+		env.background_color = env.background_color.lerp(Color(0.92, 0.5, 0.36), tw_k * 0.55)
 		# nuit bleutée mais lisible : on distingue toujours les façades et les toits
 		env.ambient_light_color = Color(0.75, 0.75, 0.8).lerp(Color(0.42, 0.5, 0.78), n)
 		env.ambient_light_energy = lerpf(0.55, 0.52, n)
@@ -3212,6 +3283,11 @@ func _day_night() -> void:
 	env.fog_enabled = view_level == 0
 	env.fog_light_color = env.background_color.lerp(Color(0.12, 0.15, 0.24), n * 0.5)
 	street_lamp_glass.emission_energy_multiplier = lerpf(0.08, 2.8, n)
+	# phares et feux arrière des voitures qui roulent
+	if head_mat != null:
+		head_mat.emission_energy_multiplier = lerpf(0.0, 3.0, n)
+		tail_mat.emission_energy_multiplier = lerpf(0.2, 2.6, n)
+		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, n * 0.45 if view_level == 0 else 0.0)
 	for l in lamps.duplicate():
 		if not is_instance_valid(l):
 			lamps.erase(l)
@@ -3225,7 +3301,9 @@ func _day_night() -> void:
 			shop_neons.erase(e)
 			continue
 		var sc: Color = e["col"]
-		var k := (0.3 + n * 0.8) * (0.25 if e["flick"] and randf() < 0.04 else 1.0)
+		# une enseigne sur cinq grésille : de petites coupures, plus marquées la nuit
+		var fl: bool = bool(e["flick"]) or (e["label"] as Node).get_instance_id() % 5 == 0
+		var k := (0.3 + n * 0.8) * (0.25 if fl and randf() < (0.06 if n > 0.5 else 0.02) else 1.0)
 		e["label"].modulate = Color(sc.r * k, sc.g * k, sc.b * k, 1.0)
 	for s in neon_signs.duplicate():
 		if not is_instance_valid(s):
@@ -3630,6 +3708,7 @@ func _spawn_car() -> void:
 	else:
 		# les modèles suivent l'époque : les nouveautés arrivent, les vieilles voitures disparaissent peu à peu
 		c = street_car(street_model(), level0, pos, rot, rc)
+	car_lights(c)
 	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
 	if randf() < 0.05 and view_level == 0:
 		play_sfx("horn", -12.0)
@@ -3815,6 +3894,44 @@ func _move_taxis(dt: float) -> void:
 		car.position += dir * step
 		car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
 		P.spin_wheels(car, step)
+
+
+var head_mat: StandardMaterial3D
+var tail_mat: StandardMaterial3D
+var beam_mat: StandardMaterial3D
+
+
+func car_lights(c: Node3D, length := 4.6) -> void:
+	# deux phares, deux feux rouges, et une flaque de lumière devant le capot (visibles la nuit)
+	if head_mat == null:
+		head_mat = P.emissive(Color(1.0, 0.95, 0.75), 0.0)
+		tail_mat = P.emissive(Color(1.0, 0.1, 0.06), 0.2)
+		var gr := Gradient.new()
+		gr.set_color(0, Color(1, 1, 1, 1))
+		gr.set_color(1, Color(1, 1, 1, 0))
+		var tex := GradientTexture2D.new()
+		tex.gradient = gr
+		tex.fill = GradientTexture2D.FILL_RADIAL
+		tex.fill_from = Vector2(0.0, 0.5)
+		tex.fill_to = Vector2(1.0, 0.5)
+		beam_mat = StandardMaterial3D.new()
+		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		beam_mat.albedo_texture = tex
+		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, 0.0)
+	var hx := length / 2.0
+	for sz in [-0.62, 0.62]:
+		P.sphere(c, 0.11, Vector3(hx - 0.05, 0.78, sz), head_mat)
+		P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(-hx + 0.05, 0.85, sz), tail_mat)
+	var beam := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(6.0, 3.2)
+	beam.mesh = pm
+	beam.material_override = beam_mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam.position = Vector3(hx + 3.0, 0.04, 0)
+	c.add_child(beam)
 
 
 func _fade_vehicle(c: Dictionary, a: float) -> void:
@@ -4651,9 +4768,11 @@ func _build_weather() -> void:
 	level0.add_child(puddles)
 	var pm2 := P.mat(Color(0.05, 0.06, 0.08), 0.02)
 	pm2.metallic = 0.6
-	for i in 26:
+	for i in 60:
 		var pz: float = [randf_range(2.2, 8.8), randf_range(D.BACK_Z - 2.5, D.BACK_Z + 2.5), randf_range(-30.0, 30.0)][i % 3]
-		var px: float = randf_range(-44.0, 44.0) if i % 3 != 2 else D.CROSS_X + randf_range(-2.5, 2.5)
+		var px: float = randf_range(-108.0, 56.0) if i % 3 != 2 else D.CROSS_X + randf_range(-2.5, 2.5)
+		if i % 3 == 0 and i % 2 == 0:
+			px = randf_range(-12.0, 12.0)                   # devant Joe's, sous les néons
 		var pd := P.cyl(puddles, randf_range(0.5, 1.4), 0.02, Vector3(px, 0.005, pz), pm2)
 		pd.scale = Vector3(1.0, 1.0, randf_range(0.5, 1.0))
 	puddles.visible = false
@@ -5349,6 +5468,7 @@ func _add_route_car(c: Node3D, wp: Array, extra: Dictionary) -> Dictionary:
 	var d0: Vector3 = (Vector3(wp[1]) - Vector3(wp[0])).normalized()
 	c.position = wp[0]
 	c.rotation.y = atan2(-d0.z, d0.x)
+	car_lights(c, 7.0 if extra.has("stop_every") else 4.6)
 	var rc := {"node": c, "wp": wp, "i": 1}
 	rc.merge(extra, true)
 	route_cars.append(rc)
@@ -5453,6 +5573,7 @@ func _spawn_route_car() -> void:
 		wp = [Vector3(56.0, 0, LANE_W), Vector3(-49.0, 0, LANE_W), Vector3(-49.0, 0, az - 1.5), Vector3(-112.0, 0, az - 1.5)]
 	var d0: Vector3 = (wp[1] - wp[0]).normalized()
 	var c: Node3D = street_car(street_model(), level0, wp[0], atan2(-d0.z, d0.x), civilian_traffic_color())
+	car_lights(c)
 	route_cars.append({"node": c, "wp": wp, "i": 1})
 
 
@@ -7961,6 +8082,7 @@ func _build_brewery() -> void:
 	P.box(g, Vector3(5.2, 0.2, 4.2), Vector3(x0 + 2.8, 3.3, z0 + 2.3), P.mat(Color(0.3, 0.2, 0.15), 0.8))
 	P.cyl(g, 0.9, 16.0, Vector3(x0 - 2.0, 8.0, z0 + 2.0), brick, 0.7)
 	P.cyl(g, 0.8, 0.5, Vector3(x0 - 2.0, 16.1, z0 + 2.0), P.mat(Color(0.2, 0.2, 0.2), 0.7), 0.8)
+	_smoke(Vector3(x0 - 2.0, 16.6, z0 + 2.0), g)          # la cheminée de la brasserie fume
 	var wt := Vector3(x0 - 3.0, 0, z0 + 6.5)
 	for a in 4:
 		P.box(g, Vector3(0.2, 9.0, 0.2), wt + Vector3(cos(a * PI / 2.0 + PI / 4.0) * 1.5, 4.5, sin(a * PI / 2.0 + PI / 4.0) * 1.5), steel)
@@ -10177,6 +10299,13 @@ func _build_ui() -> void:
 	ui["xp"].custom_minimum_size = Vector2(110, 8)
 	ui["xp"].size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bh.add_child(ui["xp"])
+	var fade := ColorRect.new()
+	fade.color = Color(0, 0, 0, 0)
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade.visible = false
+	layer.add_child(fade)
+	ui["fade"] = fade
 	var bell := _btn("🔔", _toggle_banner_hist, 12)
 	bell.tooltip_text = "Les 20 derniers messages"
 	bh.add_child(bell)
@@ -10238,8 +10367,6 @@ func _build_ui() -> void:
 	hb.add_child(VSeparator.new())
 	hb.add_child(_btn("Famille (M)", func(): empire.toggle("carte"), 15))
 	hb.add_child(_btn("Boss (K)", func(): empire.toggle("boss"), 15))
-	hb.add_child(VSeparator.new())
-	hb.add_child(_btn("Menu", _toggle_menu, 15))
 
 	# ---------- panneau de droite : le bar (tableau de bord compact)
 	var panel := _panel(layer)

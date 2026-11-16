@@ -447,7 +447,26 @@ func _factory_launder() -> String:
 	return "usines : %s blanchis (frais %s)" % [main._usd(fl_today), main._usd(fee_total)]
 
 
+var marquee: Label3D
+const FILMS := {1930: "ALL QUIET ON THE WESTERN FRONT", 1931: "LITTLE CAESAR", 1932: "SCARFACE", 1933: "KING KONG",
+	1934: "IT HAPPENED ONE NIGHT", 1935: "TOP HAT", 1936: "MODERN TIMES", 1937: "SNOW WHITE", 1938: "ANGELS WITH DIRTY FACES",
+	1939: "GONE WITH THE WIND", 1940: "THE GRAPES OF WRATH", 1941: "CITIZEN KANE", 1942: "CASABLANCA", 1943: "FOR WHOM THE BELL TOLLS",
+	1944: "DOUBLE INDEMNITY", 1945: "MILDRED PIERCE", 1946: "THE BIG SLEEP", 1947: "MIRACLE ON 34TH STREET", 1948: "KEY LARGO",
+	1949: "WHITE HEAT", 1950: "SUNSET BOULEVARD", 1951: "A STREETCAR NAMED DESIRE", 1952: "SINGIN' IN THE RAIN", 1953: "ROMAN HOLIDAY",
+	1954: "ON THE WATERFRONT", 1955: "REBEL WITHOUT A CAUSE", 1956: "THE TEN COMMANDMENTS", 1957: "THE BRIDGE ON THE RIVER KWAI",
+	1958: "VERTIGO", 1959: "SOME LIKE IT HOT", 1960: "PSYCHO", 1961: "WEST SIDE STORY", 1962: "LAWRENCE OF ARABIA",
+	1963: "THE GREAT ESCAPE", 1964: "GOLDFINGER", 1965: "THE SOUND OF MUSIC"}
+
+
+func film_of_year() -> String:
+	# le film à l'affiche suit l'année en cours
+	var y: int = clampi(int(main.cal_date()[0]), 1930, 1965)
+	return String(FILMS.get(y, "SCARFACE"))
+
+
 func on_day() -> String:
+	if marquee != null and is_instance_valid(marquee):
+		marquee.text = "CE SOIR : " + film_of_year()
 	var made := 0
 	var sold := 0.0
 	var fl_txt := _factory_launder()
@@ -867,7 +886,8 @@ func _details(n: Node3D, id: String, x: float, w: float, h: float, fz: float) ->
 			bulbs.emission_energy_multiplier = 2.0
 			for i in 12:
 				P.box(n, Vector3(0.08, 0.08, 0.08), Vector3(x - w * 0.42 + i * w * 0.075, 2.28, fz + 1.42), bulbs)
-			var t := P.label(n, "CE SOIR : SCARFACE", Vector3(x, 2.6, fz + 1.43), 30, Color(0.95, 0.9, 0.75))
+			var t := P.label(n, "CE SOIR : " + film_of_year(), Vector3(x, 2.6, fz + 1.43), 30, Color(0.95, 0.9, 0.75))
+			marquee = t
 			t.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			t.no_depth_test = false
 			t.pixel_size = 0.004

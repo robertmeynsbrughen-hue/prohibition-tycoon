@@ -6919,139 +6919,56 @@ func _build_title() -> void:
 	layer.layer = 9
 	add_child(layer)
 	ui["title_layer"] = layer
-	var tex := _splash_texture()
-	if tex != null:
-		layer.add_child(_cover_rect(tex))
-	else:
-		var dim := ColorRect.new()
-		dim.color = Color(0.03, 0.025, 0.02, 0.55)
-		dim.anchor_right = 1.0
-		dim.anchor_bottom = 1.0
-		layer.add_child(dim)
-	var p := _panel(layer)
-	# le menu en bas à gauche, sous le logo : le titre et l'illustration de l'affiche restent visibles
-	p.anchor_left = 0.04
-	p.anchor_right = 0.04
-	p.anchor_top = 1.0
-	p.anchor_bottom = 1.0
-	p.offset_bottom = -28.0
-	p.grow_horizontal = Control.GROW_DIRECTION_END
-	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.custom_minimum_size = Vector2(460, 0)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	p.add_child(v)
-	if tex == null:
-		var t1 := _lbl("PROHIBITION TYCOON", 46, GOLD)
-		t1.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(t1)
-	var t2 := _lbl("Chicago, 1930 — l'alcool coule à flots, la loi regarde ailleurs", 15, CREAM)
-	t2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(t2)
-	v.add_child(HSeparator.new())
+	var backdrop := LoadingScreen.new()
+	backdrop.show_progress = false
+	layer.add_child(backdrop)
+	var panel := _panel(layer)
+	panel.anchor_left = 0.088
+	panel.anchor_right = 0.088
+	panel.anchor_top = 1.0
+	panel.anchor_bottom = 1.0
+	panel.offset_bottom = -61.0
+	panel.grow_horizontal = Control.GROW_DIRECTION_END
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.custom_minimum_size = Vector2(460, 0)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
-	v.add_child(body)
+	panel.add_child(body)
 	ui["title_body"] = body
 	_title_main()
 
 
-# ------------------------------------------------------------------ l'affiche : écran de chargement et fond du menu
+# ------------------------------------------------------------------ écran de chargement
 
-const SPLASH_PATH := "res://assets/ui/splash.png"
+const LoadingScreen := preload("res://scripts/loading_screen.gd")
 var loading_layer: CanvasLayer
-var loading_bar: ProgressBar
-var loading_lbl: Label
-
-
-func _splash_texture() -> Texture2D:
-	if ResourceLoader.exists(SPLASH_PATH):
-		var t = load(SPLASH_PATH)
-		if t is Texture2D:
-			return t
-	var img := Image.load_from_file(SPLASH_PATH)
-	if img == null or img.is_empty():
-		return null
-	return ImageTexture.create_from_image(img)
-
-
-func _cover_rect(tex: Texture2D) -> TextureRect:
-	var tr := TextureRect.new()
-	tr.texture = tex
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	tr.anchor_right = 1.0
-	tr.anchor_bottom = 1.0
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return tr
+var loading_screen: LoadingScreen
 
 
 func _show_loading() -> void:
 	loading_layer = CanvasLayer.new()
 	loading_layer.layer = 120
 	add_child(loading_layer)
-	var bg := ColorRect.new()
-	bg.color = Color(0.02, 0.03, 0.06)
-	bg.anchor_right = 1.0
-	bg.anchor_bottom = 1.0
-	loading_layer.add_child(bg)
-	var tex := _splash_texture()
-	if tex != null:
-		loading_layer.add_child(_cover_rect(tex))
-	# la barre de chargement, en bas de l'écran
-	var box := VBoxContainer.new()
-	box.anchor_left = 0.2
-	box.anchor_right = 0.8
-	box.anchor_top = 1.0
-	box.anchor_bottom = 1.0
-	box.offset_top = -86.0
-	box.offset_bottom = -30.0
-	box.add_theme_constant_override("separation", 6)
-	loading_layer.add_child(box)
-	loading_lbl = Label.new()
-	loading_lbl.text = "Chargement…"
-	loading_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	loading_lbl.add_theme_color_override("font_color", Color(0.93, 0.89, 0.78))
-	loading_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	loading_lbl.add_theme_constant_override("outline_size", 6)
-	loading_lbl.add_theme_font_size_override("font_size", 18)
-	box.add_child(loading_lbl)
-	loading_bar = ProgressBar.new()
-	loading_bar.min_value = 0.0
-	loading_bar.max_value = 1.0
-	loading_bar.value = 0.03
-	loading_bar.show_percentage = false
-	loading_bar.custom_minimum_size = Vector2(0, 16)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.05, 0.06, 0.1, 0.85)
-	back.border_color = Color(0.91, 0.78, 0.45)
-	back.set_border_width_all(2)
-	back.set_corner_radius_all(3)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.91, 0.72, 0.3)
-	fill.set_corner_radius_all(2)
-	loading_bar.add_theme_stylebox_override("background", back)
-	loading_bar.add_theme_stylebox_override("fill", fill)
-	box.add_child(loading_bar)
+	loading_screen = LoadingScreen.new()
+	loading_layer.add_child(loading_screen)
 
 
 func _load_step(v: float, txt: String) -> void:
-	if loading_bar != null:
-		loading_bar.value = v
-		loading_lbl.text = txt
+	if is_instance_valid(loading_screen):
+		loading_screen.set_progress(v, txt)
 	await get_tree().process_frame
 
 
 func _hide_loading() -> void:
-	if loading_layer == null or not is_instance_valid(loading_layer):
+	if not is_instance_valid(loading_layer):
 		return
-	var lay := loading_layer
+	var layer := loading_layer
+	var screen := loading_screen
 	loading_layer = null
-	var tw := create_tween()
-	for c in lay.get_children():
-		if c is CanvasItem:
-			tw.parallel().tween_property(c, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(lay.queue_free)
+	loading_screen = null
+	var fade := create_tween()
+	fade.tween_property(screen, "modulate:a", 0.0, 0.5)
+	fade.tween_callback(layer.queue_free)
 
 
 func _title_clear() -> VBoxContainer:

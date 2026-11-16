@@ -10945,6 +10945,17 @@ func _build_dev_menu() -> void:
 	h4.add_child(_btn("Donner", _dev_give, 13))
 	v.add_child(h4)
 	v.add_child(_btn("+5 de chaque arme dans l'armurerie", _dev_armory, 12))
+	v.add_child(_btn("⏩ +1 jour (24 h passent, heure par heure)", _dev_next_day, 12))
+
+
+## avance de 24 h, une heure à la fois : chaque heure et le changement de jour de 6 h se déclenchent normalement
+func _dev_next_day() -> void:
+	if in_title:
+		return
+	for k in 24:
+		_advance_time(60.0)
+	show_banner("⏩ Dev : 24 heures plus tard, %s." % date_text())
+	_refresh_office()
 
 
 func _dev_mp(mode: String) -> void:

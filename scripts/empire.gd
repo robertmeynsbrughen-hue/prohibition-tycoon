@@ -867,7 +867,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 
 func mission_lines_all() -> Array:
 	var extra: Array = pol.run_lines() if pol != null else []
-	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq, main.det]:
+	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq, main.det, main.spx]:
 		if mod != null:
 			extra.append_array(mod.mission_lines())
 	return sort_by_end(extra)
@@ -918,6 +918,8 @@ func _show_missions() -> void:
 		extra.append_array(main.hq.mission_lines())
 	if main.det != null:
 		extra.append_array(main.det.mission_lines())
+	if main.spx != null:
+		extra.append_array(main.spx.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
@@ -3984,7 +3986,7 @@ const PARTS := {
 	"f_orga": [["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"]],
 	"f_parrain": [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["chroniques", "Fêtes, prison & audiences"]],
 	"f_comm": [["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"]],
-	"a_contre": [["contrebande", "Contrebande"], ["trafics", "Trafics"]],
+	"a_contre": [["contrebande", "Contrebande"], ["trafics", "Trafics"], ["lac", "Casino flottant"], ["midway", "Aéroport Midway"], ["fausse", "Fausse monnaie"]],
 	"a_voit": [["garage", "Garage de la famille"], ["recel_garage", "Garage de recel & concession"]],
 	"l_quartier": [["o_quartier", "Quartier & charité"], ["fetes", "Fêtes du quartier"]],
 	"l_blanchi": [["finances", "Argent sale & fédéraux"], ["affaires", "Affaires (après 1933)"], ["trattoria", "Trattoria Mamma Rosa (QG)"]],
@@ -4204,6 +4206,12 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			main.det.tab(c)
 		"trafics":
 			main.traf.tab(c)
+		"lac":
+			main.spx.tab_boat(c)
+		"midway":
+			main.spx.tab_air(c)
+		"fausse":
+			main.spx.tab_fake(c)
 		"annees40":
 			main.f40.tab(c)
 		"coups":

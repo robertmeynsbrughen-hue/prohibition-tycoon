@@ -3909,6 +3909,67 @@ func _drop_taxi_client(car: Node3D) -> void:
 	people.append(p)
 
 
+## les véhicules qui roulent sur la carte (circulation, itinéraires, taxis, camions)
+func _vehicle_nodes() -> Array:
+	var out: Array = []
+	for c in cars:
+		out.append(c["node"])
+	for rc in route_cars:
+		out.append(rc["node"])
+	for tx in taxis:
+		out.append(tx["node"])
+	for t in trucks:
+		out.append(t["node"])
+	return out
+
+
+var _veh_cache: Array = []
+var _veh_frame := -1
+
+
+## un véhicule de même sens juste devant, dans la même file ? on attend (plus de voitures qui se traversent)
+func _blocked(n: Node3D, gap := 6.0) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	var f := Engine.get_process_frames()
+	if f != _veh_frame:
+		_veh_frame = f
+		_veh_cache = _vehicle_nodes()
+	var fwd := n.global_transform.basis.x
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		return false
+	fwd = fwd.normalized()
+	for m in _veh_cache:
+		if m == n or not is_instance_valid(m):
+			continue
+		var rel: Vector3 = (m as Node3D).position - n.position
+		rel.y = 0.0
+		var ahead := rel.dot(fwd)
+		if ahead <= 0.5 or ahead > gap:
+			continue
+		if (rel - fwd * ahead).length() > 1.3:
+			continue
+		var mf := (m as Node3D).global_transform.basis.x
+		mf.y = 0.0
+		if mf.normalized().dot(fwd) > 0.3:
+			return true
+	return false
+
+
+## la file vers l'ouest est-elle libre derrière (à l'est de) x ? pour un taxi qui quitte le trottoir
+func _lane_clear(x: float, lane_z: float) -> bool:
+	for m in _vehicle_nodes():
+		if not is_instance_valid(m):
+			continue
+		var p: Vector3 = (m as Node3D).position
+		if absf(p.z - lane_z) < 1.3 and p.x > x - 2.0 and p.x < x + 14.0:
+			var mf := (m as Node3D).global_transform.basis.x
+			if mf.x < -0.3:
+				return false
+	return true
+
+
 func _move_taxis(dt: float) -> void:
 	for tx in taxis.duplicate():
 		var car: Node3D = tx["node"]
@@ -3917,6 +3978,10 @@ func _move_taxis(dt: float) -> void:
 			continue
 		if float(tx["t"]) > 0.0:
 			tx["t"] = float(tx["t"]) - dt                  # arrêté le long du trottoir, le temps de payer la course
+			continue
+		if bool(tx.get("dropped", false)) and int(tx["i"]) == 2 and not _lane_clear(car.position.x, LANE_W):
+			continue                                       # il met son clignotant et attend un trou dans la circulation
+		if _blocked(car):
 			continue
 		var wp: Array = tx["wp"]
 		var i := int(tx["i"])
@@ -4040,7 +4105,7 @@ func _move_vehicles(dt: float) -> void:
 	_move_route_cars(dt)
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
-		var d: float = c["speed"] * dt
+		var d: float = 0.0 if _blocked(n) else c["speed"] * dt
 		if c["axis"] == "z":
 			n.position.z += c["dir"] * d
 		else:
@@ -4056,9 +4121,18 @@ func _move_vehicles(dt: float) -> void:
 	for t in trucks.duplicate():
 		var n2: Node3D = t["node"]
 		var before := n2.position.x
+		if t.has("z_to") and String(t["state"]) in ["in", "out"]:
+			n2.position.z = move_toward(n2.position.z, float(t["z_to"]), 2.0 * dt)       # il se range dans sa file
+		elif bool(t.get("east_lane", false)) and String(t["state"]) in ["in", "out"]:
+			# vers l'est, il roule dans la file sud et ne traverse vers le trottoir de Joe's qu'au dernier moment
+			var near_stop: bool = String(t["state"]) == "in" and absf(n2.position.x - float(t["stop"])) < 8.0
+			n2.position.z = move_toward(n2.position.z, TRUCK_Z if near_stop else 7.0, 2.5 * dt)
+		if String(t["state"]) in ["in", "out"] and _blocked(n2):
+			continue
 		match t["state"]:
 			"in":
-				if t.has("ambush_x") and n2.position.x >= float(t["ambush_x"]):
+				var west_bound := float(t["stop"]) < n2.position.x
+				if t.has("ambush_x") and ((not west_bound and n2.position.x >= float(t["ambush_x"])) or (west_bound and n2.position.x <= float(t["ambush_x"]))):
 					t["state"] = "ambush"
 					empire.start_ambush(t)
 				else:
@@ -4164,12 +4238,13 @@ func place_order() -> void:
 	pay_dirty(contra)
 	book("matieres", -tot)
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
-	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
+	# il arrive de l'est, dans la file de droite (le long du trottoir de Joe's), et repart vers l'ouest
+	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
 	car_lights(truck, TRUCK_LEN)
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": 58.0}
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": WEST_END}
 	_route_to_brewery(td)
 	trucks.append(td)
-	empire.maybe_ambush(td)
+	empire.maybe_ambush(td, 24.0, 45.0)          # sur State Street, à l'est de l'entrepôt (le camion vient de l'est)
 	xp_gain("commande")
 	stat_add("commandes")
 	cart.clear()
@@ -4233,12 +4308,12 @@ func _auto_restock_wh(force := false) -> void:
 		tot += item_price(k2) * int(order[k2])
 	money -= tot
 	book("matieres", -tot)
-	var truck := P.truck(level0, Vector3(WEST_END, 0, TRUCK_Z), 0.0, true)
+	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
 	car_lights(truck, TRUCK_LEN)
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": 58.0, "auto": true}
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": WEST_END, "auto": true}
 	_route_to_brewery(td)
 	trucks.append(td)
-	empire.maybe_ambush(td)
+	empire.maybe_ambush(td, 24.0, 45.0)          # sur State Street, à l'est de l'entrepôt (le camion vient de l'est)
 	stat_add("commandes")
 	show_banner("Réappro automatique de l'entrepôt : %d unités commandées (%s)%s." % [_units_of(order), _usd(tot), (" — incomplet : " + ", ".join(short)) if not short.is_empty() else ""])
 
@@ -4332,7 +4407,7 @@ func dispatch_speak_truck(k: String, bottles: int, load := {}) -> void:
 	var x0 := WH_X + 1.0 if warehouse_owned else 3.0
 	var truck := P.truck(level0, Vector3(x0, 0, TRUCK_Z), 0.0, true, Color(0.2, 0.25, 0.35))
 	car_lights(truck, TRUCK_LEN)
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0}
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0, "z_to": 7.0}
 	trucks.append(td)
 	empire.maybe_ambush(td, 22.0, 45.0)
 	# un bar légal en territoire ennemi : la famille du quartier guette tes camions
@@ -5845,6 +5920,8 @@ func _move_route_cars(dt: float) -> void:
 		if float(rc.get("wait", 0.0)) > 0.0:
 			rc["wait"] = float(rc["wait"]) - dt
 			continue
+		if not rc.has("siren") and _blocked(car):
+			continue                                   # il attend que la voiture de devant avance
 		var tgt: Vector3 = wp[i]
 		var to := tgt - car.position
 		to.y = 0.0

@@ -303,6 +303,30 @@ func import_car(im: Dictionary, parent: Node3D, pos: Vector3, rot: float) -> Nod
 	return P.glb_car(m, parent, pos, rot, im["col"], P.NO_COL2)
 
 
+func daily_sales() -> int:
+	return clampi(1 + int(showroom.size() / 6.0), 1, 4)
+
+
+func _sold(sv: float) -> void:
+	main.money += sv
+	main.book("recel", sv)
+	if main.com != null:
+		main.com.declare(sv)
+	earned += sv
+
+
+## solder une voiture de la vitrine tout de suite, à −25 %, pour faire de la place
+func clearance(id: String) -> void:
+	if not showroom.has(id):
+		return
+	showroom.erase(id)
+	var sv := float(IMPORTS[id]["vente"]) * _era() * 0.75
+	_sold(sv)
+	main.show_banner("%s soldée à un client pressé : +%s." % [IMPORTS[id]["nom"], main._usd(sv)])
+	refresh_visuals()
+	emp.refresh()
+
+
 func on_day() -> String:
 	if level == 0:
 		return ""
@@ -312,14 +336,13 @@ func on_day() -> String:
 	var rk := _atelier_risk()
 	if rk != "":
 		out.append(rk)
-	if not showroom.is_empty():
+	# plus le parking est plein, plus les vendeurs se démènent : 1 voiture par jour, jusqu'à 4 quand il déborde
+	for k in daily_sales():
+		if showroom.is_empty():
+			break
 		var id: String = showroom.pop_front()
 		var sv := float(IMPORTS[id]["vente"]) * _era() * randf_range(0.95, 1.1)
-		main.money += sv
-		main.book("recel", sv)
-		if main.com != null:
-			main.com.declare(sv)
-		earned += sv
+		_sold(sv)
 		out.append("%s vendue en concession %s" % [IMPORTS[id]["nom"], main._usd(sv)])
 	refresh_visuals()
 	return ", ".join(out)
@@ -1008,7 +1031,16 @@ func tab(c: VBoxContainer) -> void:
 		if e == null or not bool(e.account):
 			c.add_child(main._lbl("Il faut un compte en Suisse.", 12, MUTED))
 		else:
-			c.add_child(main._wrap("Commandées à Genève et payées en francs suisses, elles arrivent en %d jours et se vendent en vitrine, une par jour, en argent propre. En vitrine : %d." % [SEA_DAYS + 3, showroom.size()], 12, MUTED))
+			c.add_child(main._wrap("Commandées à Genève et payées en francs suisses, elles arrivent en %d jours et se vendent en argent propre : une par jour, jusqu'à 4 par jour quand le parking déborde. En stock : %d (%d vente(s) par jour en ce moment)." % [SEA_DAYS + 3, showroom.size(), daily_sales()], 12, MUTED))
+			if not showroom.is_empty():
+				var counts := {}
+				for sid in showroom:
+					counts[sid] = int(counts.get(sid, 0)) + 1
+				var rs := _row(c)
+				rs.add_child(main._lbl("Solder (−25 %%) :", 12, MUTED))
+				for sid2 in counts:
+					var cid: String = sid2
+					rs.add_child(main._btn("%s ×%d" % [String(IMPORTS[cid]["nom"]).split(" (")[0].split(" «")[0], int(counts[cid])], func(): clearance(cid), 11))
 			for id in IMPORTS:
 				var iid: String = id
 				var im: Dictionary = IMPORTS[id]

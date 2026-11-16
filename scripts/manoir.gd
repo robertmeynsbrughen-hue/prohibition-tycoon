@@ -320,6 +320,9 @@ func refresh_visuals() -> void:
 			var pos: Vector3 = SPOTS[i]
 			var rot := 0.25 if pos.x < 0.0 else PI - 0.25
 			var k := String(key)
+			if k == String(main.parrain_away_key):
+				i += 1                                     # le Parrain est parti avec : sa place reste vide
+				continue
 			if k.begins_with("g:"):
 				main.make_car(k.substr(2), node, pos, rot)
 			elif k.begins_with("c:"):
@@ -491,9 +494,17 @@ func _west_garden(stone: Material, stone_d: Material, marble: Material, hedge: M
 
 
 # ---- le retour du soir : la voiture du Parrain remonte State Street jusqu'au portail
+var _driving := false
+
+
+func is_driving_home() -> bool:
+	return _driving
+
+
 func drive_home(car: Node3D, from_parking: bool) -> void:
 	if car == null or not is_instance_valid(car):
 		return
+	_driving = true
 	var wps: Array = []
 	if from_parking:
 		wps = [Vector3(32.5, 0, -26.6), Vector3(-18.2, 0, -26.6), Vector3(-18.2, 0, 5.4)]
@@ -509,7 +520,15 @@ func drive_home(car: Node3D, from_parking: bool) -> void:
 		tw.tween_property(car, "rotation:y", ang, 0.5)
 		tw.tween_property(car, "position", w, to.length() / 9.0)
 		cur = w
+	tw.tween_callback(_car_back)
 	tw.tween_callback(car.queue_free)
+
+
+func _car_back() -> void:
+	# la voiture est rentrée dans la cour : elle reprend sa place
+	_driving = false
+	main.parrain_away_key = ""
+	refresh_visuals()
 
 
 # ---- les réceptions

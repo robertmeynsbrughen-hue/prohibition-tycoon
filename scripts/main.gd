@@ -8235,7 +8235,13 @@ func _arrival_process(dt: float) -> void:
 			mnr.drive_home(parked_parrain, parking)        # il rentre à la villa Bellavista
 		else:
 			parked_parrain.queue_free()
+			parrain_away_key = ""
 		parked_parrain = null
+	elif h >= 23.0 and parrain_away_key != "" and arrival.is_empty() and (parked_parrain == null or not is_instance_valid(parked_parrain)) and (mnr == null or not mnr.is_driving_home()):
+		# le Parrain n'est pas revenu en voiture (blessé, parti en Suisse…) : la voiture retrouve sa place
+		parrain_away_key = ""
+		if mnr != null and bool(mnr.owned):
+			mnr.refresh_visuals()
 	if arrival.is_empty() and arrival_day != day and h >= 6.5 and h < 9.0:
 		arrival_day = day
 		if not (empire.boss_wounded() or empire.boss_in_prison() or empire.scene.get("boss", false) or empire.boss_on_mission() or _boss_on_vacation()):
@@ -8266,6 +8272,9 @@ func _arrival_process(dt: float) -> void:
 	car.rotation.y = lerp_angle(car.rotation.y, atan2(-dir.z, dir.x), minf(1.0, dt * 6.0))
 
 
+var parrain_away_key := ""           # la voiture que le Parrain a prise ce matin ("g:<id>" / "c:<id>") : absente de la cour de la villa
+
+
 func _start_arrival() -> void:
 	if parked_parrain != null and is_instance_valid(parked_parrain):
 		parked_parrain.queue_free()
@@ -8282,8 +8291,13 @@ func _start_arrival() -> void:
 		rot = -PI / 2.0
 	if choices.is_empty():
 		car = make_car(String(empire.boss_car), level0, start, rot)
+		parrain_away_key = "g:" + String(empire.boss_car)
 	else:
-		car = _coll_car(String(choices[randi() % choices.size()]), level0, start, rot)
+		var pick := String(choices[randi() % choices.size()])
+		car = _coll_car(pick, level0, start, rot)
+		parrain_away_key = "c:" + pick
+	if home:
+		mnr.refresh_visuals()                          # sa place reste vide dans la cour jusqu'au soir
 	var wp := []
 	if home:
 		wp = [Vector3(start.x, 0, 7.0)]

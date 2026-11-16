@@ -37,7 +37,10 @@ const P := preload("res://scripts/props.gd")
 const PERSON := preload("res://scripts/person.gd")
 const EXP_PRICE := 25000.0
 const EXP_CAP := 80                         # lots stockés au maximum
-var EXP_CAP_VAL := EXP_CAP                  # accessible depuis les autres scripts
+var EXP_CAP_VAL := EXP_CAP                  # accessible depuis les autres scripts (suit les agrandissements)
+const EXP_CAPS := [80, 160, 300]            # capacité selon le niveau : d'origine, agrandi, racks verticaux
+const EXP_UP := [15000.0, 40000.0]          # prix des deux agrandissements (× l'époque)
+var exp_lvl := 0
 const EXP_NAME := "EU EXPORT LIMITED INC."
 const GOLD_USD_KG := 1125.0                 # 35 $ l'once : le prix officiel
 const MANOR_CHF := 380000.0
@@ -474,6 +477,32 @@ func camorra_deal() -> void:
 
 # ------------------------------------------------------------------ l'entrepôt « EU Export Limited Inc. »
 
+func exp_cap() -> int:
+	return EXP_CAPS[clampi(exp_lvl, 0, EXP_CAPS.size() - 1)]
+
+
+func exp_up_price() -> float:
+	return EXP_UP[clampi(exp_lvl, 0, EXP_UP.size() - 1)] * float(main.era_price_mult())
+
+
+func upgrade_exp() -> void:
+	if not exp_wh or exp_lvl >= EXP_UP.size():
+		return
+	var cost := exp_up_price()
+	if float(main.money) + float(main.dirty_cash()) < cost:
+		return
+	main.pay_dirty_first(cost)
+	main.book("europe", -cost)
+	exp_lvl += 1
+	EXP_CAP_VAL = exp_cap()
+	build_exp(false)
+	if exp_lvl == 1:
+		main.show_banner("%s agrandi : les caisses montent sur trois niveaux et un chariot élévateur fait la navette. Capacité %d lots." % [EXP_NAME, exp_cap()])
+	else:
+		main.show_banner("%s : des racks d'acier montent jusqu'à la verrière, cinq niveaux de palettes. Capacité %d lots." % [EXP_NAME, exp_cap()])
+	emp.refresh()
+
+
 func exp_total() -> int:
 	var n := 0
 	for g in exp_stock:
@@ -505,7 +534,7 @@ func stock_price(g: String) -> float:
 
 
 func stock_buy(g: String, n: int) -> void:
-	n = mini(n, EXP_CAP - exp_total())
+	n = mini(n, exp_cap() - exp_total())
 	var cost := stock_price(g) * n
 	if not exp_wh or n <= 0 or float(main.money) + float(main.dirty_cash()) < cost:
 		return
@@ -573,6 +602,13 @@ func build_exp(rise := false) -> void:
 		P.box(g, Vector3(0.2, 0.15, 0.3), Vector3(-4.75, 3.9, wz), cord)
 		P.sphere(g, 0.12, Vector3(-4.95, 3.8, wz), P.emissive(Color(1.0, 0.85, 0.55), 2.5))
 		P.light(g, Vector3(-5.6, 3.6, wz), 6.0, Color(1.0, 0.85, 0.6), 1.0)
+	if exp_lvl >= 1:
+		_forklift(g, Vector3(-2.4, 0, 4.0), 0.4)
+	rack_slots = []
+	if exp_lvl >= 2:
+		# racks d'acier : un long le long du mur nord, un le long du mur est, cinq niveaux jusqu'à la verrière
+		rack_slots.append_array(_rack(g, Vector3(-3.6, 0, -5.35), 7, true))
+		rack_slots.append_array(_rack(g, Vector3(3.85, 0, -3.9), 8, false))
 	var crates := Node3D.new()
 	crates.name = "Caisses"
 	g.add_child(crates)
@@ -611,16 +647,90 @@ func _fill_crates() -> void:
 	for ch in cr.get_children():
 		ch.queue_free()
 	var cols := {"cigarettes": Color(0.6, 0.45, 0.25), "nylon": Color(0.75, 0.6, 0.6), "cafe": Color(0.35, 0.22, 0.12), "sucre": Color(0.85, 0.82, 0.75), "penicilline": Color(0.85, 0.85, 0.9)}
-	var i := 0
+	# au sol : 2 niveaux de caisses (3 une fois agrandi) ; le reste du stock remplit les racks, en proportion
+	var floor_max := 40 if exp_lvl == 0 else 60
+	var z0 := -4.8 if exp_lvl < 2 else -3.7
+	var x0 := 2.6 if exp_lvl < 2 else 2.2
+	var total := exp_total()
+	var share := float(total) / float(maxi(1, exp_cap()))
+	var on_floor := mini(floor_max, int(round(share * floor_max * 0.6))) if exp_lvl >= 2 else mini(floor_max, total)
+	var order: Array = []
 	for g in exp_stock:
-		for k in mini(int(exp_stock[g]), 12):
-			if i >= 40:
-				break
-			var x := 2.6 - float(i % 4) * 1.1
-			var z := -4.8 + float(int(i / 4) % 5) * 1.0
-			var y := 0.45 + float(int(i / 20)) * 0.9
-			P.box(cr, Vector3(0.9, 0.8, 0.9), Vector3(x, y, z if i < 20 else z), P.mat(cols.get(g, Color(0.5, 0.4, 0.3)), 0.8))
-			i += 1
+		for k in int(exp_stock[g]):
+			order.append(g)
+	var i := 0
+	for g2 in order:
+		if i >= on_floor:
+			break
+		var x := x0 - float(i % 4) * 1.1
+		var z := z0 + float(int(i / 4.0) % 5) * 1.0
+		var y := 0.45 + float(int(i / 20.0)) * 0.9
+		P.box(cr, Vector3(0.9, 0.8, 0.9), Vector3(x, y, z), P.mat(cols.get(g2, Color(0.5, 0.4, 0.3)), 0.8))
+		i += 1
+	if exp_lvl >= 2 and not rack_slots.is_empty():
+		var n_rack := mini(rack_slots.size(), int(round(share * rack_slots.size())))
+		for k2 in n_rack:
+			var g3: String = order[(k2 * 7) % maxi(1, order.size())] if not order.is_empty() else ""
+			var sp: Array = rack_slots[(k2 * 13) % rack_slots.size()]
+			P.box(cr, Vector3(0.8, 0.7, 0.8), sp[0] + Vector3(0, 0.4, 0), P.mat(cols.get(g3, Color(0.5, 0.4, 0.3)), 0.8))
+			P.box(cr, Vector3(0.9, 0.1, 0.9), sp[0] + Vector3(0, 0.0, 0), P.mat(Color(0.55, 0.42, 0.26), 0.9))   # la palette
+
+
+var rack_slots: Array = []         # [position] des emplacements de palettes dans les racks
+
+
+## un rack de stockage : montants bleus, lisses orange, cinq niveaux ; renvoie les emplacements de palettes
+func _rack(g: Node3D, o: Vector3, bays: int, along_x: bool) -> Array:
+	var blue := P.metal(Color(0.12, 0.24, 0.5), 0.5)
+	var orange := P.metal(Color(0.9, 0.42, 0.08), 0.5)
+	var deck := P.metal(Color(0.55, 0.56, 0.58), 0.6)
+	var bay := 1.0
+	var depth := 0.95
+	var levels := [0.12, 1.2, 2.3, 3.4, 4.5]
+	var out: Array = []
+	var ax := Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	var dp := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+	for b in bays + 1:
+		for side in [-0.5, 0.5]:
+			var pos: Vector3 = o + ax * (b * bay) + dp * (side * depth) + Vector3(0, 2.75, 0)
+			P.box(g, Vector3(0.08, 5.5, 0.08), pos, blue)
+	for lv in levels:
+		var y: float = lv
+		for side2 in [-0.5, 0.5]:
+			var bm := P.box(g, Vector3(bays * bay, 0.1, 0.06) if along_x else Vector3(0.06, 0.1, bays * bay), o + ax * (bays * bay / 2.0) + dp * (side2 * depth) + Vector3(0, y, 0), orange)
+			bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if y > 0.5:
+			P.box(g, Vector3(bays * bay, 0.03, depth) if along_x else Vector3(depth, 0.03, bays * bay), o + ax * (bays * bay / 2.0) + Vector3(0, y + 0.05, 0), deck)
+		for b2 in bays:
+			out.append([o + ax * (b2 * bay + bay / 2.0) + Vector3(0, y + 0.1, 0)])
+	return out
+
+
+## le chariot élévateur jaune, fourches levées avec une palette
+func _forklift(g: Node3D, p: Vector3, rot: float) -> void:
+	var f := Node3D.new()
+	f.position = p
+	f.rotation.y = rot
+	g.add_child(f)
+	var yellow := P.metal(Color(0.9, 0.7, 0.1), 0.5)
+	var black := P.mat(Color(0.05, 0.05, 0.05), 0.6)
+	P.box(f, Vector3(1.4, 0.7, 0.9), Vector3(0, 0.55, 0), yellow)
+	P.box(f, Vector3(0.5, 0.5, 0.8), Vector3(-0.45, 1.15, 0), yellow)
+	for wx in [-0.45, 0.45]:
+		for wz in [-0.45, 0.45]:
+			var w := P.cyl(f, 0.2, 0.15, Vector3(wx, 0.2, wz), black)
+			w.rotation.x = PI / 2.0
+	for sx in [-0.2, 0.2]:
+		P.box(f, Vector3(0.06, 2.4, 0.06), Vector3(0.75, 1.2, sx), black)
+	for fz in [-0.2, 0.2]:
+		P.box(f, Vector3(0.9, 0.05, 0.1), Vector3(1.2, 0.9, fz), P.metal(Color(0.3, 0.3, 0.3), 0.5))
+	P.box(f, Vector3(0.9, 0.1, 0.9), Vector3(1.2, 0.98, 0), P.mat(Color(0.55, 0.42, 0.26), 0.9))
+	P.box(f, Vector3(0.8, 0.7, 0.8), Vector3(1.2, 1.38, 0), P.mat(Color(0.6, 0.45, 0.25), 0.8))
+	var roof := P.box(f, Vector3(0.8, 0.05, 0.85), Vector3(-0.2, 2.1, 0), black)
+	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for rx in [-0.55, 0.15]:
+		P.box(f, Vector3(0.05, 1.0, 0.05), Vector3(rx, 1.6, 0.38), black)
+		P.box(f, Vector3(0.05, 1.0, 0.05), Vector3(rx, 1.6, -0.38), black)
 
 
 func _process(_delta: float) -> void:
@@ -826,7 +936,7 @@ func _row(c: Control) -> HBoxContainer:
 func _exp_panel(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🏭 %s" % EXP_NAME, 18, GOLD))
 	if not exp_wh:
-		c.add_child(main._wrap("Un deuxième entrepôt, sur Maxwell Street, sous une façade d'import-export transatlantique : on y stocke la marchandise pour l'Europe (cigarettes, bas nylon, café, sucre, pénicilline), achetée en gros 15 %% moins cher quand l'argent est là. Les colis puisent d'abord dedans. Quatre gardes devant la porte, deux qui patrouillent à l'intérieur (%s par jour). Capacité : %d lots." % [main._usd(exp_guard_cost()), EXP_CAP], 12, MUTED))
+		c.add_child(main._wrap("Un deuxième entrepôt, sur Maxwell Street, sous une façade d'import-export transatlantique : on y stocke la marchandise pour l'Europe (cigarettes, bas nylon, café, sucre, pénicilline), achetée en gros 15 %% moins cher quand l'argent est là. Les colis puisent d'abord dedans. Quatre gardes devant la porte, deux qui patrouillent à l'intérieur (%s par jour). Capacité : %d lots." % [main._usd(exp_guard_cost()), exp_cap()], 12, MUTED))
 		var r := _row(c)
 		var b1 = main._btn("Acheter · %s propres" % main._usd(EXP_PRICE), func(): buy_exp(false), 13)
 		b1.disabled = main.money < EXP_PRICE
@@ -835,7 +945,15 @@ func _exp_panel(c: VBoxContainer) -> void:
 		b2.disabled = main.dirty_cash() < EXP_PRICE
 		r.add_child(b2)
 		return
-	c.add_child(main._lbl("Stock : %d / %d lots · gardes %s/jour" % [exp_total(), EXP_CAP, main._usd(exp_guard_cost())], 14, CREAM))
+	c.add_child(main._lbl("Stock : %d / %d lots · gardes %s/jour" % [exp_total(), exp_cap(), main._usd(exp_guard_cost())], 14, CREAM))
+	if exp_lvl < EXP_UP.size():
+		var up_txt: String = ["Agrandir l'entrepôt : caisses sur trois niveaux, un chariot élévateur (%d lots)", "Installer des racks de stockage verticaux jusqu'à la verrière (%d lots)"][exp_lvl] % EXP_CAPS[exp_lvl + 1]
+		var ub = main._btn("%s · %s" % [up_txt, main._usd(exp_up_price())], upgrade_exp, 13)
+		ub.disabled = float(main.money) + float(main.dirty_cash()) < exp_up_price()
+		ub.tooltip_text = "Payé d'abord en argent sale, puis en argent propre."
+		c.add_child(ub)
+	else:
+		c.add_child(main._lbl("Entrepôt au maximum : racks verticaux installés.", 12, MUTED))
 	for g in GOODS:
 		var gg: String = g
 		var r2 := _row(c)
@@ -846,7 +964,7 @@ func _exp_panel(c: VBoxContainer) -> void:
 			for n in [1, 5]:
 				var nn: int = n
 				var bb = main._btn("+%d" % n, func(): stock_buy(gg, nn), 12)
-				bb.disabled = exp_total() >= EXP_CAP or float(main.money) + float(main.dirty_cash()) < stock_price(g) * n
+				bb.disabled = exp_total() >= exp_cap() or float(main.money) + float(main.dirty_cash()) < stock_price(g) * n
 				r2.add_child(bb)
 
 
@@ -1058,7 +1176,7 @@ func _shipping() -> int:
 
 func save_data() -> Dictionary:
 	return {"contact": contact, "camorra": camorra, "parcels": parcels, "chf": chf, "gold_ch": gold_ch, "gold_us": gold_us, "ships": ships,
-		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route, "clipper_back": clipper_back, "ship_back": ship_back}
+		"manor": manor, "vac_until": vac_until, "vac_ev": vac_ev, "vac_drop": vac_drop, "goodwill": goodwill, "gw_cd": gw_cd, "sent": sent, "earned": earned, "compte": account, "exp_wh": exp_wh, "exp_lvl": exp_lvl, "exp_stock": exp_stock, "clipper": clipper, "route": sel_route, "clipper_back": clipper_back, "ship_back": ship_back}
 
 
 func load_data(d: Dictionary) -> void:
@@ -1093,6 +1211,8 @@ func load_data(d: Dictionary) -> void:
 	sel_goods = {}
 	account = bool(d.get("compte", false)) or chf > 0.0 or manor
 	exp_wh = bool(d.get("exp_wh", false))
+	exp_lvl = clampi(int(d.get("exp_lvl", 0)), 0, EXP_CAPS.size() - 1)
+	EXP_CAP_VAL = exp_cap()
 	clipper = bool(d.get("clipper", false))
 	sel_route = String(d.get("route", "armee"))
 	exp_stock = {}

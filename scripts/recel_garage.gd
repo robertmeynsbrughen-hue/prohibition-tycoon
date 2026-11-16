@@ -483,19 +483,33 @@ func _import_lot() -> void:
 		return
 	var asphalt := P.tmat(Color(0.2, 0.2, 0.2), "asphalte", 3.0)
 	var steel := P.metal(Color(0.5, 0.52, 0.55), 0.4)
-	# le bitume, les places tracées (10 le long de la rue, 3 derrière la concession)
+	# concession agrandie : le terrain le long de State Street (libéré par la tonnellerie, le barbier et la boulangerie),
+	# celui qui longe la rue du parc et celui derrière la vitrine
+	az0 = 12.5
 	P.box(g, Vector3(ax1 - ax0, 0.08, az1 - az0), Vector3((ax0 + ax1) / 2.0, 0.02, (az0 + az1) / 2.0), asphalt)
+	P.box(g, Vector3(-22.3 - ax1, 0.08, 21.3 - az0), Vector3((ax1 - 22.3) / 2.0, 0.02, (az0 + 21.3) / 2.0), asphalt)
 	P.box(g, Vector3(4.6, 0.08, az1 - 33.4), Vector3(-33.9, 0.02, (33.4 + az1) / 2.0), asphalt)
 	var slots: Array = []
-	for k in 10:
-		var sz := 20.2 + k * 2.55
-		P.box(g, Vector3(4.6, 0.02, 0.1), Vector3(-39.6, 0.07, sz - 1.27), white)
+	# 9 places en épi face à State Street, capot vers la rue (la vitrine extérieure de la concession)
+	for k0 in 9:
+		var fx := -42.1 + k0 * 2.35
+		P.box(g, Vector3(0.1, 0.02, 4.8), Vector3(fx - 1.17, 0.07, 16.6), white)
+		slots.append([Vector3(fx, 0.06, 16.4), PI / 2.0])
+	P.box(g, Vector3(0.1, 0.02, 4.8), Vector3(-42.1 + 9 * 2.35 - 1.17, 0.07, 16.6), white)
+	# 9 places le long de la rue du parc
+	for k in 9:
+		var sz := 22.6 + k * 2.45
+		P.box(g, Vector3(4.6, 0.02, 0.1), Vector3(-39.6, 0.07, sz - 1.22), white)
 		slots.append([Vector3(-39.4, 0.06, sz), 0.0])
-	for k2 in 3:
-		var sx := -35.6 + k2 * 1.6
-		slots.append([Vector3(sx + 0.2, 0.06, 39.5), PI / 2.0])
-	for k3 in 4:
-		P.box(g, Vector3(0.1, 0.02, 4.6), Vector3(-36.4 + k3 * 1.6 + 0.0, 0.07, 39.5), white)
+	# 4 places derrière la vitrine (deux colonnes, deux rangs)
+	for k2 in 2:
+		for r2 in 2:
+			slots.append([Vector3(-35.1 + k2 * 2.4, 0.06, 36.4 + r2 * 5.4), PI / 2.0])
+	P.box(g, Vector3(0.1, 0.02, 10.8), Vector3(-33.9, 0.07, 39.1), white)
+	# chaînes basses le long du trottoir de State Street
+	for bx in 11:
+		P.cyl(g, 0.06, 0.6, Vector3(-43.2 + bx * 2.08, 0.32, 12.7), steel)
+	P.box(g, Vector3(20.9, 0.03, 0.03), Vector3(-32.8, 0.5, 12.7), P.metal(Color(0.7, 0.6, 0.3), 0.3))
 	# grillage côté rue, avec le portail ouvert (l'entrée par la rue qui longe le parc), deux lampadaires
 	for fz in [[az0, 25.6], [29.4, az1]]:
 		var z0f: float = fz[0]

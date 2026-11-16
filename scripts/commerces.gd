@@ -22,10 +22,10 @@ const LOTS := {
 	"garage": [26.0, 6.8, 4.2],
 	"cinema": [43.8, 6.8, 5.6],          # échangé avec le terrain Malone (main.gd), plus haut pour son enseigne
 	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
-	"tonnellerie": [-40.0, 7.0, 3.6, "sud"],
+	"tonnellerie": [47.4, 7.0, 3.6, "sud"],       # déplacée : la concession Hudson a pris la place (recel_garage.gd)
 	"moulin": [40.0, 7.0, 3.6, "sud"],
-	"coiffeur": [-32.0, 6.6, 3.6, "sud"],
-	"boulangerie": [-25.0, 5.8, 3.6, "sud"],
+	"coiffeur": [-2.75, 6.6, 3.6, "sud"],
+	"boulangerie": [-9.0, 5.8, 3.6, "sud"],
 	"restaurant": [24.0, 6.6, 3.8, "sud"],
 	"pompes": [32.0, 6.6, 3.8, "sud"],
 }

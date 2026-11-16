@@ -9,6 +9,7 @@ const E := preload("res://scripts/empire_data.gd")
 const PERSON := preload("res://scripts/person.gd")
 const ACT := preload("res://scripts/activites.gd")
 const VG := preload("res://scripts/villa_garage.gd")
+const NAT := preload("res://scripts/nature.gd")
 const GOLD := Color(0.91, 0.78, 0.45)
 const CREAM := Color(0.93, 0.89, 0.78)
 const MUTED := Color(0.66, 0.6, 0.48)
@@ -338,6 +339,7 @@ func refresh_visuals() -> void:
 	node = Node3D.new()
 	node.position = POS
 	main.level0.add_child(node)
+	_import_lot()
 	var brick := P.tmat(Color(0.47, 0.27, 0.2), "brique", 2.0)
 	var dark := P.mat(Color(0.12, 0.1, 0.09), 0.8)
 	var conc := P.mat(Color(0.42, 0.41, 0.39), 0.95)
@@ -455,6 +457,86 @@ func refresh_visuals() -> void:
 
 
 # ---- niveau 3 : la concession, sur le terrain voisin au nord (l'ancienne salle de boxe), grande vitrine sur Maxwell Street
+func _import_lot() -> void:
+	# derrière la concession, jusqu'à la rue qui longe le parc : le parking des voitures importées qui attendent
+	# d'être vendues (celles qui ne tiennent pas dans la vitrine). Sans concession : un jardinet clôturé.
+	var g := Node3D.new()
+	g.name = "ParkingImport"
+	g.position = -POS                                   # coordonnées du monde
+	node.add_child(g)
+	var ax0 := -43.5
+	var ax1 := -36.2
+	var az0 := 18.6
+	var az1 := 45.0
+	var white := P.mat(Color(0.92, 0.9, 0.86), 0.7)
+	if not concession():
+		var grass: Material = NAT.grass(Color(0.28, 0.42, 0.2), false)
+		P.box(g, Vector3(ax1 - ax0, 0.12, az1 - az0), Vector3((ax0 + ax1) / 2.0, 0.0, (az0 + az1) / 2.0), grass)
+		P.box(g, Vector3(4.6, 0.12, az1 - 33.4), Vector3(-33.9, 0.0, (33.4 + az1) / 2.0), grass)
+		for k in int((az1 - az0) / 0.35):
+			P.box(g, Vector3(0.06, 0.8, 0.08), Vector3(ax0 + 0.12, 0.45, az0 + 0.2 + k * 0.35), white)
+		P.box(g, Vector3(0.05, 0.06, az1 - az0), Vector3(ax0 + 0.12, 0.65, (az0 + az1) / 2.0), white)
+		for tp in [Vector3(-40.0, 0, 24.0), Vector3(-39.5, 0, 33.0), Vector3(-34.0, 0, 40.0)]:
+			P.cyl(g, 0.18, 2.4, tp + Vector3(0, 1.2, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
+			NAT.leaf(g, 1.8, tp + Vector3(0, 3.3, 0), Color(0.2, 0.42, 0.18))
+			NAT.leaf(g, 1.2, tp + Vector3(0.7, 2.8, 0.8), Color(0.24, 0.46, 0.2))
+		return
+	var asphalt := P.tmat(Color(0.2, 0.2, 0.2), "asphalte", 3.0)
+	var steel := P.metal(Color(0.5, 0.52, 0.55), 0.4)
+	# le bitume, les places tracées (10 le long de la rue, 3 derrière la concession)
+	P.box(g, Vector3(ax1 - ax0, 0.08, az1 - az0), Vector3((ax0 + ax1) / 2.0, 0.02, (az0 + az1) / 2.0), asphalt)
+	P.box(g, Vector3(4.6, 0.08, az1 - 33.4), Vector3(-33.9, 0.02, (33.4 + az1) / 2.0), asphalt)
+	var slots: Array = []
+	for k in 10:
+		var sz := 20.2 + k * 2.55
+		P.box(g, Vector3(4.6, 0.02, 0.1), Vector3(-39.6, 0.07, sz - 1.27), white)
+		slots.append([Vector3(-39.4, 0.06, sz), 0.0])
+	for k2 in 3:
+		var sx := -35.6 + k2 * 1.6
+		slots.append([Vector3(sx + 0.2, 0.06, 39.5), PI / 2.0])
+	for k3 in 4:
+		P.box(g, Vector3(0.1, 0.02, 4.6), Vector3(-36.4 + k3 * 1.6 + 0.0, 0.07, 39.5), white)
+	# grillage côté rue, avec le portail ouvert (l'entrée par la rue qui longe le parc), deux lampadaires
+	for fz in [[az0, 25.6], [29.4, az1]]:
+		var z0f: float = fz[0]
+		var z1f: float = fz[1]
+		P.box(g, Vector3(0.05, 1.6, z1f - z0f), Vector3(ax0 + 0.1, 0.95, (z0f + z1f) / 2.0), P.mat(Color(0.55, 0.57, 0.6, 0.55), 0.5))
+		var n_posts := int((z1f - z0f) / 2.5) + 1
+		for p in n_posts:
+			P.box(g, Vector3(0.08, 1.8, 0.08), Vector3(ax0 + 0.1, 0.9, z0f + p * (z1f - z0f) / maxf(1.0, n_posts - 1)), steel)
+	var gate := P.box(g, Vector3(0.05, 1.5, 3.6), Vector3(ax0 + 1.8, 0.9, 27.5), steel)
+	gate.rotation.y = PI * 0.42
+	# deux lampadaires (propres au parking : il est reconstruit chaque jour, pas question de les ajouter à ceux de la ville)
+	for lz in [22.0, 38.0]:
+		P.cyl(g, 0.07, 4.2, Vector3(ax1 - 0.4, 2.1, lz), P.mat(Color(0.1, 0.1, 0.1), 0.5))
+		P.sphere(g, 0.22, Vector3(ax1 - 0.4, 4.3, lz), main.street_lamp_glass if main.street_lamp_glass != null else P.emissive(Color(1.0, 0.85, 0.55), 1.5))
+	# l'enseigne au-dessus de l'entrée
+	P.cyl(g, 0.07, 3.6, Vector3(ax0 + 0.2, 1.8, 25.4), steel)
+	P.cyl(g, 0.07, 3.6, Vector3(ax0 + 0.2, 1.8, 29.6), steel)
+	P.box(g, Vector3(0.12, 0.9, 4.4), Vector3(ax0 + 0.2, 3.85, 27.5), P.mat(Color(0.06, 0.1, 0.16), 0.5))
+	var sl := _lbl3(g, "HUDSON · KOWALSKI & FILS\nVOITURES D'IMPORT", Vector3(ax0 + 0.12, 3.85, 27.5), 30, Color(1.0, 0.85, 0.5), -PI / 2.0, 0.006)
+	main.shop_neons.append({"label": sl, "col": Color(2.4, 1.9, 1.0), "flick": false})
+	# les voitures en attente : tout ce qui ne tient pas dans la vitrine (deux places)
+	var i := 0
+	for sid in showroom.slice(2):
+		if i >= slots.size():
+			break
+		var im: Dictionary = IMPORTS.get(String(sid), {})
+		if im.is_empty():
+			continue
+		var sp: Array = slots[i]
+		P.glb_car(String(im["model"]), g, sp[0], float(sp[1]), im["col"], P.NO_COL2)
+		i += 1
+	# une étiquette de prix sur le pare-brise de la première, et un vendeur qui fait le tour
+	if i > 0:
+		var v = PERSON.new()
+		g.add_child(v)
+		v.setup(main, "passant", Color(0.2, 0.22, 0.3), Color(0.12, 0.12, 0.12), "fedora")
+		v.state = "idle"
+		v.position = Vector3(-37.0, 0.06, 21.5)
+		v.rotation.y = -PI / 2.0
+
+
 func _showroom() -> void:
 	var h := Node3D.new()
 	h.position = Vector3(-2.25, 0, -12.0)            # 13,5 m sur 11 m, de x = -9 à 4,5 et de z = -5,5 à 5,5

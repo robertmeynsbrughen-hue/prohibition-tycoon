@@ -1580,19 +1580,7 @@ func _build_link_road(g: Node3D, az: float) -> void:
 	P.box(g, Vector3(1.3, 0.2, 45.0 - z0), Vector3(ex, 0.05, (z0 + 45.0) / 2.0), walk)
 	# le trottoir sud de l'avenue passe devant le carrefour
 	P.box(g, Vector3(LINK_X1 - LINK_X0, 0.2, 1.6), Vector3(cxr, 0.05, az + 3.8), walk)
-	# jardinet clôturé entre la rue, la concession Hudson et le garage Kowalski (plus de bitume nu)
-	var gx0 := LINK_X1 + 1.3
-	var grass := NAT.grass(Color(0.28, 0.42, 0.2), false)
-	P.box(g, Vector3(-36.2 - gx0, 0.12, 45.0 - 18.6), Vector3((gx0 - 36.2) / 2.0, 0.0, (18.6 + 45.0) / 2.0), grass)
-	P.box(g, Vector3(4.6, 0.12, 45.0 - 33.4), Vector3(-33.9, 0.0, (33.4 + 45.0) / 2.0), grass)
-	var picket := P.mat(Color(0.92, 0.9, 0.84), 0.7)
-	for k in int((45.0 - 18.6) / 0.35):
-		P.box(g, Vector3(0.06, 0.8, 0.08), Vector3(gx0 + 0.12, 0.45, 18.8 + k * 0.35), picket)
-	P.box(g, Vector3(0.05, 0.06, 45.0 - 18.6), Vector3(gx0 + 0.12, 0.65, (18.6 + 45.0) / 2.0), picket)
-	for tp in [Vector3(-40.0, 0, 24.0), Vector3(-39.5, 0, 33.0), Vector3(-34.0, 0, 40.0)]:
-		P.cyl(g, 0.18, 2.4, tp + Vector3(0, 1.2, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
-		NAT.leaf(g, 1.8, tp + Vector3(0, 3.3, 0), Color(0.2, 0.42, 0.18))
-		NAT.leaf(g, 1.2, tp + Vector3(0.7, 2.8, 0.8), Color(0.24, 0.46, 0.2))
+	# entre la rue, la concession Hudson et le garage Kowalski : jardinet, ou parking des voitures importées (recel_garage.gd)
 	# marquage au milieu de la rue, passage piéton au débouché sur State Street
 	var zz := z0 + 3.0
 	while zz < az - 4.0:

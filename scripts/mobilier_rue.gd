@@ -74,19 +74,16 @@ func _build() -> void:
 	for it4 in [[-100.0, "boite"], [-95.0, "borne"], [-73.0, "borne"]]:
 		_item(String(it4[1]), Vector3(float(it4[0]), Y, 1.4), 0.0)
 	# ---- la rue de liaison : bancs face à la chaussée, arbres en bacs, une bouche d'incendie
-	for bz2 in [20.0, 30.0]:
-		_item("banc_e", Vector3(-45.0, Y, bz2), PI / 2.0)
-	for tz in [16.5, 25.0, 33.5]:
-		_tree(Vector3(-48.5, Y, tz))
-	_item("borne", Vector3(-37.4, Y, 24.0), -PI / 2.0)
-	_item("poubelle", Vector3(-37.4, Y, 18.0), -PI / 2.0)
+	_item("borne", Vector3(-44.5, Y, 24.0), -PI / 2.0)
+	_item("poubelle", Vector3(-44.5, Y, 31.0), -PI / 2.0)
+	_item("boite", Vector3(-44.5, Y, 35.0), -PI / 2.0)
 	# ---- Lakeside Avenue : bancs le long du parc, arbres et boîtes aux lettres devant les pavillons
 	var az: float = 40.4              # Lakeside Avenue (PARK_Z1 + 4,4 dans main.gd)
 	for bx2 in [-96.0, -81.0, -66.0, -54.0]:
 		_item("banc_s", Vector3(bx2, Y, az - 4.2), 0.0)
 	for tx in [-104.0, -92.0, -80.0, -68.0, -56.0]:
 		_tree(Vector3(tx, Y, az + 3.4))
-	for it5 in [[-98.0, "boite"], [-86.0, "borne"], [-62.0, "poubelle"], [-41.0, "borne"]]:
+	for it5 in [[-98.0, "boite"], [-86.0, "borne"], [-62.0, "poubelle"], [-46.0, "borne"]]:
 		_item(String(it5[1]), Vector3(float(it5[0]), Y, az + 3.4), PI)
 
 

@@ -10,7 +10,7 @@ const GREEN := Color(0.55, 0.9, 0.5)
 
 # x sur le trottoir sud ; jour = recette propre par jour ; service = ce que ça apporte au quartier
 const SHOPS := {
-	"kiosque":  {"nom": "Kiosque à journaux", "x": -47.0, "prix": 250.0, "jour": 18.0, "passants": 0.03, "col": Color(0.2, 0.35, 0.25), "service": "les habitants lisent les nouvelles (une Une favorable de temps en temps)"},
+	"kiosque":  {"nom": "Kiosque à journaux", "x": -60.0, "prix": 250.0, "jour": 18.0, "passants": 0.03, "col": Color(0.2, 0.35, 0.25), "service": "les habitants lisent les nouvelles (une Une favorable de temps en temps)"},
 	"cireur":   {"nom": "Cireur de chaussures", "x": -9.5, "prix": 120.0, "jour": 9.0, "passants": 0.02, "col": Color(0.45, 0.25, 0.12), "service": "un gamin du quartier gagne sa vie (et ouvre l'œil pour toi)"},
 	"hotdog":   {"nom": "Stand de hot-dogs", "x": 9.0, "prix": 300.0, "jour": 22.0, "passants": 0.04, "col": Color(0.75, 0.2, 0.12), "service": "les ouvriers mangent pour pas cher"},
 	"fleuriste": {"nom": "Fleuriste", "x": 15.0, "prix": 350.0, "jour": 20.0, "passants": 0.03, "col": Color(0.35, 0.55, 0.3), "service": "des fleurs pour les mariages, les fêtes… et les enterrements"},

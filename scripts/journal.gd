@@ -67,10 +67,10 @@ func paper_price() -> float:
 
 
 func buy_paper() -> void:
-	if paper or main.money < paper_price():
+	if paper or main.dirty_cash() < paper_price():
 		return
-	main.money -= paper_price()
-	main.book("achats", -paper_price())
+	main.pay_dirty(paper_price())
+	main.book("corruption", -paper_price())
 	paper = true
 	main.headline("LE « CHICAGO EVENING STAR » CHANGE DE MAINS", "Un homme d'affaires discret rachète le quotidien du soir. « La ligne éditoriale ne changera pas », promet le nouveau propriétaire.")
 	emp.refresh()
@@ -81,11 +81,11 @@ func order_cost() -> float:
 
 
 func can_order() -> bool:
-	return paper and _day() >= next_order and main.money >= order_cost()
+	return paper and _day() >= next_order and main.dirty_cash() >= order_cost()
 
 
 func _order_paid(weight: float) -> void:
-	main.money -= order_cost()
+	main.pay_dirty(order_cost())
 	main.book("corruption", -order_cost())
 	next_order = _day() + ORDER_CD
 	abus = minf(100.0, abus + weight)
@@ -308,16 +308,16 @@ func tab_press(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("📰 Le Chicago Evening Star", 22, GOLD))
 	if not paper:
 		c.add_child(main._wrap("Le quotidien du soir est à vendre. Propriétaire, tu pourras commander une « Une » tous les %d jours : calmer la police, salir un rival ou le maire, vanter ta marque. Mais la rédaction n'est pas aveugle : abuse, et un journaliste intègre risque de démissionner et de tout révéler." % ORDER_CD, 13, MUTED))
-		var b = main._btn("Racheter le journal · %s (argent propre)" % main._usd(paper_price()), buy_paper, 15)
-		b.disabled = main.money < paper_price()
+		var b = main._btn("Racheter le journal · %s (argent sale)" % main._usd(paper_price()), buy_paper, 15)
+		b.disabled = main.dirty_cash() < paper_price()
 		c.add_child(b)
 		return
 	c.add_child(main._lbl("Malaise à la rédaction : %d / 100%s" % [int(abus), " · ⚠ un journaliste menace de parler" if abus >= 50.0 else ""], 15, RED if abus >= 50.0 else CREAM))
 	if _day() < next_order:
 		c.add_child(main._lbl("Prochaine « Une » possible le jour %d." % next_order, 13, MUTED))
 		return
-	c.add_child(main._wrap("Une « Une » coûte %s (frais de rédaction). Le malaise retombe d'un point par jour." % main._usd(order_cost()), 12, MUTED))
-	var ok: bool = main.money >= order_cost()
+	c.add_child(main._wrap("Une « Une » coûte %s d'argent sale (frais de rédaction). Le malaise retombe d'un point par jour." % main._usd(order_cost()), 12, MUTED))
+	var ok: bool = main.dirty_cash() >= order_cost()
 	var b1 = main._btn("Calmer le jeu : « un quartier tranquille » (pression −15)", order_calm, 13)
 	b1.disabled = not ok
 	c.add_child(b1)

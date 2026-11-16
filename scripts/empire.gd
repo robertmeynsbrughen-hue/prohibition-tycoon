@@ -1284,9 +1284,10 @@ func hire_lawyer(id: String) -> void:
 	if trial.is_empty():
 		return
 	var cost := float(LAWYERS[id]["prix"]) * float(main.era_price_mult())
-	if main.money < cost or float(LAWYERS[id]["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"]):
+	if main.dirty_cash() < cost or float(LAWYERS[id]["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"]):
 		return
-	main.money -= cost
+	main.pay_dirty(cost)                     # les avocats de la famille se paient en liquide
+	main.book("corruption", -cost)
 	trial["avocat"] = id
 	main.show_banner("%s prend ton dossier en main." % LAWYERS[id]["nom"])
 	refresh()
@@ -1442,11 +1443,11 @@ func _trial_panel(c: VBoxContainer) -> void:
 			continue
 		var cost := float(ld["prix"]) * float(main.era_price_mult())
 		var b = main._btn("%s · %s (+%d %%)" % [ld["nom"], main._usd(cost), int(float(ld["bonus"]) * 100)], func(): hire_lawyer(lid), 13)
-		b.disabled = main.money < cost or float(ld["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"])
+		b.disabled = main.dirty_cash() < cost or float(ld["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"])
 		lh.add_child(b)
 	c.add_child(lh)
 	var jb = main._btn("Acheter un juré (%d / 6) · %s (+5 %%, 15 %% de risque qu'il parle)" % [int(trial["jures"]), main._usd(juror_cost())], bribe_juror, 13)
-	jb.disabled = int(trial["jures"]) >= 6 or main.money < juror_cost()
+	jb.disabled = int(trial["jures"]) >= 6 or main.dirty_cash() < juror_cost()
 	c.add_child(jb)
 	c.add_child(main._lbl("Témoins à charge", 15, GOLD))
 	var etats := {"libre": "prêt à témoigner", "muet": "a perdu la mémoire (+10 %)", "disparu": "a disparu (+15 %)", "protege": "sous protection fédérale (−5 %)"}

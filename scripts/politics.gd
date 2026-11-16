@@ -1243,7 +1243,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 			var kk: String = k
 			var price := _dip_price(r, float(E.DISTRICTS[k]["richesse"]) * 300.0)
 			var bb = main._btn("Racheter %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(price)], func(): dip_buy(rr, kk), 13)
-			bb.disabled = eo < 10.0 or main.money < price
+			bb.disabled = eo < 10.0 or main.dirty_cash() < price
 			h2.add_child(bb)
 		c.add_child(h2)
 		c.add_child(main._lbl("Seuils : trêve à −20, rachat de quartier à +10, alliance à +20, mariage à +45.", 11, MUTED))

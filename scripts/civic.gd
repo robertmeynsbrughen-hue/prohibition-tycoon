@@ -475,7 +475,7 @@ func tab(c: VBoxContainer) -> void:
 			r.add_child(main._fixed(main._lbl(String(campaign[side]), 13, CREAM), 220))
 			for amt in [500.0, 2000.0]:
 				var a: float = amt
-				var b = main._btn("Don %s" % main._usd(a * era()), func(): donate(sd, a), 12)
+				var b = main._btn("Don %s (propre)" % main._usd(a * era()), func(): donate(sd, a), 12)
 				b.disabled = main.money < a * era()
 				r.add_child(b)
 			var sb = main._btn("Le salir · %s" % main._usd(150.0 * era()), func(): smear(sd), 12)
@@ -506,7 +506,7 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(r3)
 	var r4 := HBoxContainer.new()
 	var hb = main._btn("Le faire disparaître · %s (2 hommes libres) : énorme pression, FBI, élection anticipée" % main._usd(hit_cost()), hit, 12)
-	hb.disabled = emp.men_at("libre").size() < 2 or main.money < hit_cost()
+	hb.disabled = emp.men_at("libre").size() < 2 or main.dirty_cash() < hit_cost()
 	r4.add_child(hb)
 	c.add_child(r4)
 	if holiday != "":

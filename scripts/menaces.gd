@@ -108,7 +108,7 @@ func _audit(t: int) -> void:
 	if main.pol.has_lt("comptable"):
 		opts.append(["Envoyer ton comptable (60 %% : ramené à 30 %%)", func(): _audit_answer(due, 1)])
 	opts.append(["Acheter l'inspecteur (40 %% en sale, 25 %% de risque)", func(): _audit_answer(due, 2)])
-	opts.append(["Contester avec des avocats (%s, 50 %%)" % main._usd(due * 0.15), func(): _audit_answer(due, 3)])
+	opts.append(["Contester avec des avocats (%s en sale, 50 %%)" % main._usd(due * 0.15), func(): _audit_answer(due, 3)])
 	main._event_dialog("Contrôle fiscal", txt, opts)
 
 
@@ -137,8 +137,8 @@ func _audit_answer(due: float, ch: int) -> void:
 			else:
 				main.show_banner("L'inspecteur a trouvé tes comptes « parfaitement en ordre ».")
 		_:
-			main.money -= due * 0.15
-			main.book("impots", -due * 0.15)
+			main.pay_dirty_first(due * 0.15)     # les avocats, payés en liquide
+			main.book("corruption", -due * 0.15)
 			if randf() < 0.5:
 				main.show_banner("Tes avocats ont fait annuler le redressement pour vice de procédure.")
 			else:

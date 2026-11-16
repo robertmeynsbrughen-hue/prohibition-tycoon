@@ -32,6 +32,18 @@ const IMPORTS := {
 	"mgtd":   {"nom": "MG TD (roadster anglais)", "chf": 7000.0, "vente": 2400.0, "annee": [1950, 1, 1], "model": "ferrari166", "col": Color(0.15, 0.3, 0.2)},
 	"jaguar": {"nom": "Jaguar XK120", "chf": 14000.0, "vente": 4800.0, "annee": [1949, 6, 1], "model": "jaguarxk120", "col": Color(0.82, 0.8, 0.74)},
 	"merc":   {"nom": "Mercedes-Benz 180 « Ponton »", "chf": 12000.0, "vente": 4000.0, "annee": [1953, 9, 1], "model": "adenauer300", "col": Color(0.2, 0.22, 0.25)},
+	"aston2l": {"nom": "Aston Martin 2-Litre", "chf": 16000.0, "vente": 5400.0, "annee": [1948, 9, 1], "model": "aston2l", "col": Color(0.14, 0.24, 0.36)},
+	"porsche": {"nom": "Porsche 356", "chf": 13000.0, "vente": 4400.0, "annee": [1950, 4, 1], "model": "porsche356", "col": Color(0.62, 0.64, 0.64)},
+	"astondb2": {"nom": "Aston Martin DB2", "chf": 20000.0, "vente": 6800.0, "annee": [1950, 6, 1], "model": "astondb2", "col": Color(0.12, 0.26, 0.17)},
+	"aurelia": {"nom": "Lancia Aurelia B20 GT", "chf": 15000.0, "vente": 5100.0, "annee": [1951, 5, 1], "model": "aureliab20", "col": Color(0.28, 0.31, 0.34)},
+	"bmw501": {"nom": "BMW 501 « Ange baroque »", "chf": 11000.0, "vente": 3700.0, "annee": [1952, 10, 1], "model": "bmw501", "col": Color(0.1, 0.1, 0.12)},
+	"bentley": {"nom": "Bentley R-Type", "chf": 24000.0, "vente": 8100.0, "annee": [1952, 6, 1], "model": "bentleyrc", "col": Color(0.32, 0.34, 0.37)},
+	"300sl":  {"nom": "Mercedes-Benz 300 SL « Papillon »", "chf": 38000.0, "vente": 12800.0, "annee": [1955, 1, 1], "model": "mercedes300sl", "col": Color(0.62, 0.64, 0.67)},
+	"cloud":  {"nom": "Rolls-Royce Silver Cloud", "chf": 42000.0, "vente": 14200.0, "annee": [1955, 5, 1], "model": "rollscloud", "col": Color(0.06, 0.06, 0.07)},
+	"bmw503": {"nom": "BMW 503", "chf": 30000.0, "vente": 10000.0, "annee": [1956, 6, 1], "model": "bmw503", "col": Color(0.75, 0.72, 0.66)},
+	"bmw507": {"nom": "BMW 507 roadster", "chf": 40000.0, "vente": 13500.0, "annee": [1957, 1, 1], "model": "bmw507", "col": Color(0.85, 0.85, 0.83)},
+	"ferrari": {"nom": "Ferrari 250 GT", "chf": 50000.0, "vente": 16800.0, "annee": [1958, 1, 1], "model": "ferrari250", "col": Color(0.6, 0.03, 0.03)},
+	"356c":   {"nom": "Porsche 356 C", "chf": 18000.0, "vente": 6000.0, "annee": [1963, 9, 1], "model": "porsche356c", "col": Color(0.8, 0.76, 0.64)},
 }
 
 var main

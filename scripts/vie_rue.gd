@@ -151,6 +151,20 @@ func _build() -> void:
 	_group("bavards_jour", Vector3(36.0, 0.15, SOUTH_Z), 7.5, 18.0, [Color(0.35, 0.33, 0.3), Color(0.3, 0.27, 0.22), Color(0.4, 0.36, 0.3)], "cap")
 	_group("bavards_soir", Vector3(-31.0, 0.15, SOUTH_Z), 18.0, 23.5, [Color(0.08, 0.08, 0.1), Color(0.5, 0.12, 0.18), Color(0.12, 0.12, 0.16)], "fedora")
 	_group("bavards_maxwell", Vector3(D.CROSS_X - 4.8, 0.15, -9.0), 9.0, 21.0, [Color(0.28, 0.22, 0.16), Color(0.22, 0.24, 0.3)], "fedora", PI / 2.0)
+	# ---- la ruelle O'Leary : l'échoppe du cireur, des voisins qui causent, quelqu'un au téléphone
+	var as_ := _scene("cireur_ruelle", 7.5, 19.0, false)
+	var ap := Vector3(12.5, 0.15, D.BACK_Z - 4.3)                 # trottoir sud de la ruelle, tourné vers la caméra
+	P.box(as_, Vector3(1.6, 2.2, 0.08), ap + Vector3(0, 1.1, -0.55), P.mat(Color(0.3, 0.2, 0.12), 0.7))      # la planche du fond
+	P.box(as_, Vector3(1.8, 0.1, 1.2), ap + Vector3(0, 2.25, -0.1), P.mat(Color(0.2, 0.35, 0.25), 0.7))      # l'auvent
+	var sl := P.label(as_, "SHINE 5¢", ap + Vector3(0, 1.85, -0.5), 30, Color(0.95, 0.85, 0.5))
+	sl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sl.pixel_size = 0.005
+	P.box(as_, Vector3(0.9, 0.5, 0.6), ap + Vector3(0, 0.25, -0.2), wood)
+	_person(as_, ap + Vector3(0, 0.45, -0.2), 0.0, Color(0.25, 0.2, 0.15), "fedora", Color(0.1, 0.1, 0.1), true)
+	_person(as_, ap + Vector3(0, -0.15, 0.55), PI, Color(0.32, 0.3, 0.25), "cap", Color(0.2, 0.18, 0.15), true, 0.85)
+	_group("bavards_ruelle", Vector3(-31.0, 0.15, D.BACK_Z - 4.4), 8.0, 21.0, [Color(0.3, 0.3, 0.28), Color(0.45, 0.2, 0.18)], "none")
+	var ph := _scene("telephone", 9.0, 23.0, false)
+	_person(ph, Vector3(-5.0, 0.15, D.BACK_Z - 4.3), PI, Color(0.4, 0.32, 0.22), "fedora")
 	# ---- les gamins et leur marelle tracée à la craie
 	var kd := _scene("gamins", 10.0, 18.5, false, false)
 	var kp := Vector3(30.8, 0.155, 11.2)

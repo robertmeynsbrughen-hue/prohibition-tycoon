@@ -3624,7 +3624,7 @@ func _spawn_car() -> void:
 	var rot := 0.0 if dir > 0.0 else PI
 	if street_closed:
 		r = 0.9                                       # seulement la ruelle
-	if r > 0.85:
+	if r > 0.76:                                      # la ruelle O'Leary voit passer un peu plus de monde
 		pos = Vector3(-55.0 * dir, 0, D.BACK_Z + (1.5 if dir > 0.0 else -1.5))
 	elif r > 0.6:
 		axis = "z"
@@ -5273,6 +5273,11 @@ const FLANE_ROUTES := [
 	[Vector3(-111.0, 0, 44.0), Vector3(-44.2, 0, 44.0), Vector3(-44.2, 0, 10.6), Vector3(40.0, 0, 10.6)],
 	# le long du parc, côté pavillons
 	[Vector3(-52.0, 0, 36.4), Vector3(-111.0, 0, 36.4)],
+	# la ruelle O'Leary, sur ses deux trottoirs
+	[Vector3(-58.0, 0, D.BACK_Z + 4.1), Vector3(58.0, 0, D.BACK_Z + 4.1)],
+	[Vector3(58.0, 0, D.BACK_Z + 3.7), Vector3(-58.0, 0, D.BACK_Z + 3.7)],
+	[Vector3(-58.0, 0, D.BACK_Z - 3.9), Vector3(58.0, 0, D.BACK_Z - 3.9)],
+	[Vector3(58.0, 0, D.BACK_Z - 4.2), Vector3(-58.0, 0, D.BACK_Z - 4.2)],
 	# le quai du port
 	[Vector3(72.0, 0, -45.0), Vector3(72.0, 0, 40.0)],
 	[Vector3(71.2, 0, 40.0), Vector3(71.2, 0, -45.0)],

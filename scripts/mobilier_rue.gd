@@ -64,6 +64,16 @@ func _build() -> void:
 			P.box(node, Vector3(0.7, 0.55, 0.6), Vector3(ax + 1.5, Y + 0.28, bz + 3.4), m_wood)
 	for ax2 in [-45.0, -8.0, 22.0, 40.0]:
 		_item("borne" if int(ax2) % 2 == 0 else "poubelle", Vector3(ax2, Y, bz - 3.3), PI)
+	# ---- la ruelle O'Leary : réverbères des deux côtés, arbres d'alignement, une cabine téléphonique
+	for lx in [-50.0, -26.0, 24.0, 46.0]:
+		main._lamp(Vector3(lx, Y, bz + 3.4))
+	for lx2 in [-42.0, -28.0, -2.0, 18.0, 38.0, 52.0]:
+		main._lamp(Vector3(lx2, Y, bz - 3.4))
+	for tx2 in [-52.0, -34.0, 6.0, 28.0, 46.0]:
+		_tree(Vector3(tx2, Y, bz - 4.0), 0.75)
+	for tx3 in [-44.0, 36.0, 52.0]:
+		_tree(Vector3(tx3, Y, bz + 4.2), 0.75)
+	_phone_booth(Vector3(-5.0, Y, bz - 4.3))
 	# ---- le trottoir d'en face de State Street, au bord de la chaussée
 	for it3 in [[-57.0, "borne"], [-27.0, "borne"], [18.5, "boite"], [24.0, "poubelle"], [42.0, "borne"], [52.0, "journaux"]]:
 		_item(String(it3[1]), Vector3(float(it3[0]), Y, 9.5), PI)
@@ -132,13 +142,36 @@ func _item(kind: String, p: Vector3, rot: float) -> void:
 				P.box(g, Vector3(0.06, 0.45, 0.04), Vector3(lx2, 0.62, -0.26), m_iron)
 
 
-func _tree(p: Vector3) -> void:
+func _tree(p: Vector3, s := 1.0) -> void:
 	# un arbre d'alignement dans son bac de pierre
-	P.box(node, Vector3(1.1, 0.35, 1.1), p + Vector3(0, 0.17, 0), P.mat(Color(0.62, 0.58, 0.5), 0.9))
-	P.box(node, Vector3(0.95, 0.05, 0.95), p + Vector3(0, 0.36, 0), P.mat(Color(0.25, 0.18, 0.12), 0.95))
-	P.cyl(node, 0.12, 2.2, p + Vector3(0, 1.4, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
-	NAT.leaf(node, 1.3, p + Vector3(0, 3.0, 0), Color(0.2, 0.4, 0.17))
-	NAT.leaf(node, 0.9, p + Vector3(0.5, 2.6, 0.3), Color(0.24, 0.44, 0.19))
+	P.box(node, Vector3(1.1, 0.35, 1.1) * s, p + Vector3(0, 0.17 * s, 0), P.mat(Color(0.62, 0.58, 0.5), 0.9))
+	P.box(node, Vector3(0.95 * s, 0.05, 0.95 * s), p + Vector3(0, 0.36 * s, 0), P.mat(Color(0.25, 0.18, 0.12), 0.95))
+	P.cyl(node, 0.12 * s, 2.2 * s, p + Vector3(0, 1.4 * s, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
+	NAT.leaf(node, 1.3 * s, p + Vector3(0, 3.0 * s, 0), Color(0.2, 0.4, 0.17))
+	NAT.leaf(node, 0.9 * s, p + Vector3(0.5, 2.6, 0.3) * s, Color(0.24, 0.44, 0.19))
+
+
+func _phone_booth(p: Vector3) -> void:
+	# cabine téléphonique en bois verni, vitrée, avec son enseigne éclairée « TELEPHONE »
+	var g := Node3D.new()
+	g.position = p
+	node.add_child(g)
+	var wood := P.mat(Color(0.35, 0.2, 0.1), 0.5)
+	var glass := P.mat(Color(0.75, 0.85, 0.95, 0.3), 0.1)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for cx in [-0.45, 0.45]:
+		for cz in [-0.45, 0.45]:
+			P.box(g, Vector3(0.1, 2.3, 0.1), Vector3(cx, 1.15, cz), wood)
+	P.box(g, Vector3(1.0, 0.25, 1.0), Vector3(0, 2.38, 0), wood)
+	P.box(g, Vector3(1.0, 0.35, 1.0), Vector3(0, 0.18, 0), wood)
+	for side in [[Vector3(0.9, 1.8, 0.03), Vector3(0, 1.25, 0.47)], [Vector3(0.9, 1.8, 0.03), Vector3(0, 1.25, -0.47)], [Vector3(0.03, 1.8, 0.9), Vector3(0.47, 1.25, 0)], [Vector3(0.03, 1.8, 0.9), Vector3(-0.47, 1.25, 0)]]:
+		P.box(g, side[0], side[1], glass)
+	P.box(g, Vector3(0.3, 0.4, 0.12), Vector3(0, 1.5, -0.38), P.mat(Color(0.1, 0.1, 0.1), 0.4))
+	P.box(g, Vector3(0.9, 0.18, 0.03), Vector3(0, 2.25, 0.5), P.emissive(Color(0.95, 0.92, 0.75), 1.4))
+	var l := P.label(g, "TELEPHONE", Vector3(0, 2.25, 0.53), 24, Color(0.15, 0.2, 0.45))
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.pixel_size = 0.004
+	P.light(g, Vector3(0, 2.0, 0), 3.0, Color(1.0, 0.9, 0.7), 0.6)
 
 
 func _build_cars() -> void:

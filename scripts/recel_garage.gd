@@ -1036,8 +1036,10 @@ func tab(c: VBoxContainer) -> void:
 				var counts := {}
 				for sid in showroom:
 					counts[sid] = int(counts.get(sid, 0)) + 1
-				var rs := _row(c)
-				rs.add_child(main._lbl("Solder (−25 %%) :", 12, MUTED))
+				c.add_child(main._lbl("Solder tout de suite (−25 %) :", 12, MUTED))
+				var rs := HFlowContainer.new()             # passe à la ligne si beaucoup de modèles
+				rs.add_theme_constant_override("h_separation", 6)
+				c.add_child(rs)
 				for sid2 in counts:
 					var cid: String = sid2
 					rs.add_child(main._btn("%s ×%d" % [String(IMPORTS[cid]["nom"]).split(" (")[0].split(" «")[0], int(counts[cid])], func(): clearance(cid), 11))

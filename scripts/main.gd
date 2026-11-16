@@ -12472,6 +12472,6 @@ func _usd_short(v: float) -> String:
 
 
 func _usd(v: float) -> String:
-	var neg := v < 0.0
+	var is_neg := v < 0.0
 	var s := "%.2f" % absf(v)
-	return ("-" if neg else "") + "$" + s.replace(".", ",")
+	return ("-" if is_neg else "") + "$" + s.replace(".", ",")

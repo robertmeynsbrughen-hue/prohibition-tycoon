@@ -46,6 +46,7 @@ var _progress := 0.0
 var _message := "Chargement…"
 var _background_material := ShaderMaterial.new()
 var _octane_mark: ImageTexture
+var _studio_credit_font := FontVariation.new()
 
 
 static func _texture(path: String) -> Texture2D:
@@ -73,6 +74,8 @@ static func _font(path: String) -> Font:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP if show_progress else Control.MOUSE_FILTER_IGNORE
+	_studio_credit_font.base_font = DETAIL_FONT
+	_studio_credit_font.variation_embolden = 0.3
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var mark := Image.new()
 	if mark.load_svg_from_string(OCTANE_MARK_SVG % OCTANE_BLUE, 4.0) == OK:
@@ -136,7 +139,7 @@ func _draw() -> void:
 	var prefix := "By "
 	draw_string(DETAIL_FONT, credit_text, prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, CREAM)
 	credit_text.x += DETAIL_FONT.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
-	draw_string(DETAIL_FONT, credit_text, "Octane Code Games", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(OCTANE_BLUE))
+	draw_string(_studio_credit_font, credit_text, "Octane Code Games", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(OCTANE_BLUE))
 	if show_progress:
 		_draw_progress(Vector2(left + 1, canvas.y - 110), minf(432.0, canvas.x - left * 2.0))
 

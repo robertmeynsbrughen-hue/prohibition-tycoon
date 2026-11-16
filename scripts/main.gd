@@ -1571,7 +1571,7 @@ func _build_outskirts(cols: Array) -> void:
 	for mx in range(int(far) + 2, int(WEST_END), 6):
 		P.box(g, Vector3(2.5, 0.02, 0.15), Vector3(mx, 0.01, 7.4), yellow)
 	# côté nord : des immeubles de rapport, de la villa jusqu'au bout de la rue
-	_fill_buildings([[far, -94.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)
+	_fill_buildings([[far, -117.0]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)   # s'arrête avant le palais de justice (x −116 à −96, tribunal.gd)
 	# côté sud, à l'ouest du parc : des maisons de brique tournées vers la rue
 	_pavilions(g, far, PARK_X0 - 0.6, 12.2, 1931)
 	# Lakeside Avenue au sud du parc, et ses maisons de grès brun face aux arbres

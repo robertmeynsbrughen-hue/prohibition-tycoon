@@ -502,8 +502,15 @@ func tab(c: VBoxContainer) -> void:
 		var r3 := _row(c)
 		for v in [5000.0, 20000.0, 50000.0]:
 			var vv: float = v
-			var bl = main._btn(main._usd(v), func(): loan_back(vv), 12)
-			bl.disabled = y < 1955.0 or float(e.chf) < v * float(e.rate()) * 1.03
+			var need: float = v * float(e.rate()) * (1.0 if main.zur != null and main.zur.fee_free() else 1.03)
+			var bl = main._btn("Rapatrier %s · %s CHF" % [main._usd(v), e._chf(need)], func(): loan_back(vv), 12)
+			bl.disabled = y < 1955.0 or float(e.chf) < need
+			if y < 1955.0:
+				bl.tooltip_text = "Possible à partir de 1955."
+			elif float(e.chf) < need:
+				bl.tooltip_text = "Il manque %s CHF sur le compte suisse (tu as %s CHF)." % [e._chf(need - float(e.chf)), e._chf(float(e.chf))]
+			else:
+				bl.tooltip_text = "Prélevé sur le compte suisse ; rentre en argent propre."
 			r3.add_child(bl)
 	else:
 		c.add_child(main._lbl("Il faut un compte en Suisse.", 12, MUTED))

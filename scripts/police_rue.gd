@@ -15,7 +15,9 @@ const E := preload("res://scripts/empire_data.gd")
 const PERSON := preload("res://scripts/person.gd")
 
 const ROOM := Vector3(4.0, 0, 15.5)       # la chambre de la pension Lorraine, en face de Joe's (x 1-7, z 12,5-18,5)
-const CAR_POS := Vector3(4.0, 0, 8.6)     # la berline, le long du trottoir d'en face
+const CAR_POS := Vector3(9.0, 0, 15.6)    # la berline, sur le parking de la pension, capot tourné vers Joe's
+const LOT_X0 := 7.6                      # le parking de la pension Lorraine (x 7,6 → 20,2 ; z 12,4 → 18,6)
+const LOT_X1 := 20.2
 
 var main
 var emp
@@ -128,8 +130,41 @@ func _build() -> void:
 	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 	sg.pixel_size = 0.006
 	main._click_area(node, Vector3(0, 1.5, 0), Vector3(6.0, 3.0, 6.0), _on_click_room)
+	_build_lot()
 	watch = null
 	_refresh_watch()
+
+
+func _build_lot() -> void:
+	# le parking des clients de la pension, à côté : quelques voitures, et la place du FBI quand il se planque
+	var lot := Node3D.new()
+	lot.name = "ParkingLorraine"
+	lot.position = -ROOM
+	node.add_child(lot)
+	var asphalt := P.tmat(Color(0.19, 0.18, 0.18), "asphalte", 3.0)
+	var white := P.mat(Color(0.85, 0.85, 0.8), 0.6)
+	var cx := (LOT_X0 + LOT_X1) / 2.0
+	P.box(lot, Vector3(LOT_X1 - LOT_X0, 0.06, 6.2), Vector3(cx, 0.03, 15.5), asphalt)
+	for k in 6:
+		P.box(lot, Vector3(0.1, 0.02, 4.4), Vector3(LOT_X0 + 0.1 + k * 2.6, 0.07, 16.2), white)
+	# bordure et petite haie côté brasserie, poteaux d'éclairage
+	P.box(lot, Vector3(LOT_X1 - LOT_X0, 0.25, 0.25), Vector3(cx, 0.12, 18.5), P.mat(Color(0.6, 0.58, 0.52), 0.9))
+	P.box(lot, Vector3(LOT_X1 - LOT_X0 - 0.4, 0.7, 0.5), Vector3(cx, 0.45, 18.9), P.mat(Color(0.14, 0.3, 0.15), 0.95))
+	P.box(lot, Vector3(0.25, 0.25, 6.0), Vector3(LOT_X1 - 0.1, 0.12, 15.5), P.mat(Color(0.6, 0.58, 0.52), 0.9))
+	# l'entrée depuis State Street : le trottoir abaissé, et l'enseigne
+	P.box(lot, Vector3(2.6, 0.03, 3.0), Vector3(18.8, 0.16, 10.6), asphalt)
+	P.cyl(lot, 0.07, 3.2, Vector3(17.2, 1.75, 12.6), P.mat(Color(0.12, 0.12, 0.12), 0.5))
+	P.box(lot, Vector3(2.2, 0.8, 0.1), Vector3(17.2, 3.3, 12.6), P.mat(Color(0.1, 0.18, 0.32), 0.6))
+	var sl := P.label(lot, "PENSION LORRAINE\nPARKING CLIENTS", Vector3(17.2, 3.3, 12.67), 26, Color(0.95, 0.9, 0.7))
+	sl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sl.pixel_size = 0.005
+	main.shop_neons.append({"label": sl, "col": Color(2.2, 1.9, 1.2), "flick": false})
+	# des voitures de clients (la première place, côté pension, reste libre pour la berline du FBI)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1934
+	for sx in [11.6, 14.2, 16.8]:
+		if rng.randf() < 0.7:
+			main.street_car(main.street_model(), lot, Vector3(sx + 0.3, 0, 15.6), PI / 2.0, main.civilian_traffic_color())
 
 
 func _refresh_watch() -> void:
@@ -194,14 +229,14 @@ func _build_watch() -> void:
 		P.cyl(watch, 0.05, 0.08, Vector3(-1.3 + c * 0.15, 0.87, 1.0), P.mat(Color(0.9, 0.9, 0.88), 0.4))
 	P.light(watch, Vector3(-1.2, 2.0, 0.5), 5.0, Color(1.0, 0.85, 0.6), 1.3)
 	# la berline noire garée en face de Joe's (gyrophare bleu éteint), un troisième agent qui fume contre l'aile
-	var car: Node3D = main.street_car(main.street_model(), watch, CAR_POS - ROOM, PI, Color(0.03, 0.03, 0.035))
+	var car: Node3D = main.street_car(main.street_model(), watch, CAR_POS - ROOM, PI / 2.0, Color(0.03, 0.03, 0.035))
 	P.box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.mat(Color(0.1, 0.2, 0.6), 0.4))
 	main._click_area(car, Vector3(0, 1.0, 0), Vector3(4.6, 2.0, 2.0), _on_click_room)
 	var a3 = PERSON.new()
 	watch.add_child(a3)
 	a3.setup(main, "passant", Color(0.16, 0.16, 0.18), Color(0.1, 0.1, 0.1), "fedora")
 	a3.state = "idle"
-	a3.position = CAR_POS - ROOM + Vector3(0.6, 0.15, 1.6)
+	a3.position = CAR_POS - ROOM + Vector3(-1.2, 0.05, -1.4)
 	a3.rotation.y = PI
 	# l'étiquette au-dessus de la pension : on comprend tout de suite ce qui se passe
 	tag = P.label(watch, "", Vector3(0, 5.0, 0), 34, Color(0.6, 0.75, 1.0))

@@ -75,7 +75,7 @@ func _build() -> void:
 		_tree(Vector3(tx3, Y, bz + 4.2), 0.75)
 	_phone_booth(Vector3(-5.0, Y, bz - 4.3))
 	# ---- le trottoir d'en face de State Street, au bord de la chaussée
-	for it3 in [[-57.0, "borne"], [-27.0, "borne"], [18.5, "boite"], [24.0, "poubelle"], [42.0, "borne"], [52.0, "journaux"]]:
+	for it3 in [[-57.0, "borne"], [-27.0, "borne"], [11.0, "boite"], [24.0, "poubelle"], [42.0, "borne"], [52.0, "journaux"]]:
 		_item(String(it3[1]), Vector3(float(it3[0]), Y, 9.5), PI)
 	# ---- State Street devant la villa et le parc : bancs tournés vers la rue, poubelles, bornes
 	for bxp in [-102.0, -90.0, -78.0, -66.0]:

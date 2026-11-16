@@ -105,11 +105,17 @@ func _build() -> void:
 	# la chapelle au fond, toit à deux pans, croix, porte de bois
 	var ch := Vector3(GATE_X, 0, BACK_Z + 3.4)
 	P.box(node, Vector3(4.6, 4.2, 5.0), ch + Vector3(0, 2.1, 0), stone)
-	for sd in [-1.0, 1.0]:
-		var rf := P.box(node, Vector3(5.0, 0.18, 3.3), ch + Vector3(0, 4.85, sd * 1.25), P.mat(Color(0.24, 0.26, 0.28), 0.8))
-		rf.rotation.x = -sd * 0.65
-	P.box(node, Vector3(0.12, 1.1, 0.12), ch + Vector3(0, 6.1, 2.4), stone)
-	P.box(node, Vector3(0.6, 0.12, 0.12), ch + Vector3(0, 6.3, 2.4), stone)
+	# toit à deux pans : faîtage de l'avant vers l'arrière, pignon triangulaire sur la façade (la croix au sommet)
+	var slate := P.mat(Color(0.24, 0.26, 0.28), 0.8)
+	for sx in [-1.0, 1.0]:
+		var rf := P.box(node, Vector3(3.1, 0.18, 5.4), ch + Vector3(sx * 1.19, 5.09, 0), slate)
+		rf.rotation.z = -sx * 0.65
+	for gz in [2.5, -2.5]:
+		for st in 6:
+			var gw := 4.6 * (1.0 - (st + 0.5) / 6.0)
+			P.box(node, Vector3(gw, 0.3, 0.14), ch + Vector3(0, 4.35 + st * 0.3, gz), stone)
+	P.box(node, Vector3(0.12, 1.1, 0.12), ch + Vector3(0, 6.45, 2.5), stone)
+	P.box(node, Vector3(0.6, 0.12, 0.12), ch + Vector3(0, 6.65, 2.5), stone)
 	P.box(node, Vector3(1.2, 2.2, 0.08), ch + Vector3(0, 1.1, 2.52), P.mat(Color(0.3, 0.18, 0.1), 0.7))
 	var rose := P.cyl(node, 0.5, 0.06, ch + Vector3(0, 3.3, 2.53), P.emissive(Color(0.9, 0.6, 0.3), 0.6))
 	rose.rotation.x = PI / 2.0

@@ -3309,7 +3309,7 @@ func _day_night() -> void:
 	if head_mat != null:
 		head_mat.emission_energy_multiplier = lerpf(0.0, 3.0, n)
 		tail_mat.emission_energy_multiplier = lerpf(0.2, 2.6, n)
-		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, n * 0.45 if view_level == 0 else 0.0)
+		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, n * 0.4 if view_level == 0 else 0.0)
 	for l in lamps.duplicate():
 		if not is_instance_valid(l):
 			lamps.erase(l)
@@ -3922,6 +3922,7 @@ func _move_taxis(dt: float) -> void:
 var head_mat: StandardMaterial3D
 var tail_mat: StandardMaterial3D
 var beam_mat: StandardMaterial3D
+var beam_mesh: ArrayMesh            # un cône de lumière en V, étroit au phare, large et fondu au loin
 
 
 func car_lights(c: Node3D, length := 4.6) -> void:
@@ -3929,32 +3930,61 @@ func car_lights(c: Node3D, length := 4.6) -> void:
 	if head_mat == null:
 		head_mat = P.emissive(Color(1.0, 0.95, 0.75), 0.0)
 		tail_mat = P.emissive(Color(1.0, 0.1, 0.06), 0.2)
-		var gr := Gradient.new()
-		gr.set_color(0, Color(1, 1, 1, 1))
-		gr.set_color(1, Color(1, 1, 1, 0))
-		var tex := GradientTexture2D.new()
-		tex.gradient = gr
-		tex.fill = GradientTexture2D.FILL_RADIAL
-		tex.fill_from = Vector2(0.0, 0.5)
-		tex.fill_to = Vector2(1.0, 0.5)
 		beam_mat = StandardMaterial3D.new()
 		beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		beam_mat.albedo_texture = tex
+		beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		beam_mat.vertex_color_use_as_albedo = true
 		beam_mat.albedo_color = Color(1.0, 0.9, 0.65, 0.0)
+		beam_mesh = _beam_cone()
 	var hx := length / 2.0
 	for sz in [-0.62, 0.62]:
 		P.sphere(c, 0.11, Vector3(hx - 0.05, 0.78, sz), head_mat)
 		P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(-hx + 0.05, 0.85, sz), tail_mat)
-	var beam := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(6.0, 3.2)
-	beam.mesh = pm
-	beam.material_override = beam_mat
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	beam.position = Vector3(hx + 3.0, 0.04, 0)
-	c.add_child(beam)
+	# un faisceau par phare, qui part du pare-chocs et s'ouvre légèrement vers l'extérieur
+	for bz in [-0.62, 0.62]:
+		var beam := MeshInstance3D.new()
+		beam.mesh = beam_mesh
+		beam.material_override = beam_mat
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam.position = Vector3(hx - 0.1, 0.04, bz)
+		beam.rotation.y = -0.07 if bz > 0.0 else 0.07
+		c.add_child(beam)
+
+
+## cône plat sur la chaussée : bandes (bord, centre, bord), lumineux au centre et près du phare, nul sur les bords et au bout
+func _beam_cone() -> ArrayMesh:
+	var rows := [[0.0, 0.25, 0.85], [1.6, 0.9, 0.6], [3.6, 1.9, 0.3], [5.6, 2.8, 0.1], [7.0, 3.3, 0.0]]
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	for rw in rows:
+		var x: float = rw[0]
+		var hw: float = rw[1] * 0.5
+		var a: float = rw[2]
+		verts.append(Vector3(x, 0, -hw))
+		cols.append(Color(1, 1, 1, 0.0))
+		verts.append(Vector3(x, 0, 0))
+		cols.append(Color(1, 1, 1, a))
+		verts.append(Vector3(x, 0, hw))
+		cols.append(Color(1, 1, 1, 0.0))
+	var idx := PackedInt32Array()
+	for i in rows.size() - 1:
+		var o := i * 3
+		for j in 2:
+			var a0 := o + j
+			var a1 := o + j + 1
+			var b0 := o + 3 + j
+			var b1 := o + 3 + j + 1
+			idx.append_array([a0, b0, a1, a1, b0, b1])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
 
 
 func _fade_vehicle(c: Dictionary, a: float) -> void:

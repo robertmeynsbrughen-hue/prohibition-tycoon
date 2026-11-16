@@ -182,7 +182,12 @@ def fender(part, xc, zc, r, width, front=0.5, rear=0.5, gap=0.07, thick=0.1, dro
             y = r - (-dx - R) / max(rear, 1e-3) * drop_r
         if ybase is not None:
             y = max(y, ybase)
-        keys.append({"x": x, "yb": y - thick * 0.4, "yt": y + thick, "w": width / 2, "wt": width / 2 * 0.85, "wb": width / 2, "e": e, "zc": zc})
+        # Amincit les extrémités et garde le galbe au-dessus du pneu.
+        tip = min(1.0, min(i, steps - i) / max(steps * 0.22, 1.0))
+        span = width * (0.32 + 0.18 * tip)
+        rise = thick * (0.29 + 0.71 * tip)
+        keys.append({"x": x, "yb": y - rise * 0.36, "yt": y + rise,
+                     "w": span, "wt": span * 0.79, "wb": span * 0.96, "e": e, "zc": zc})
     loft(part, keys, mat, n)
 
 
@@ -254,6 +259,24 @@ def lamp_lens(part, x, y, z, r):
     ell(part, "Optiques", (x + 0.010, y, z), (r * 0.25, r, r), 12, 4)
 
 
+def steering_wheel(part, x, y, z, radius):
+    """Jante ouverte, moyeu et trois rayons visibles dans les cabriolets."""
+    n = 10
+    outer = [(x - 0.32 * radius * math.sin(k * math.tau / n),
+              y + radius * math.sin(k * math.tau / n),
+              z + radius * math.cos(k * math.tau / n)) for k in range(n)]
+    center = np.array((x, y, z))
+    rim = [np.array(point) for point in outer]
+    inset = [center + (point - center) * 0.81 for point in rim]
+    for i in range(n):
+        j = (i + 1) % n
+        part.quad("Noir", rim[i], rim[j], inset[j], inset[i])
+    for index in (1, 5, 8):
+        spoke = inset[index]
+        part.tri("Acier", center + (0, 0.012, 0), spoke, center - (0, 0.012, 0))
+    cyl(part, "Noir", (x, y, z), radius * 0.21, 0.036, "x", 8)
+
+
 def grille_horseshoe(part, x, yb, yt, w, bars=7, rz=0.0):
     """Calandre en fer à cheval (style Bugatti / années 30)."""
     cy = (yb + yt) / 2; h = (yt - yb) / 2
@@ -264,16 +287,16 @@ def grille_horseshoe(part, x, yb, yt, w, bars=7, rz=0.0):
         box(part, "Chrome", (x + 0.055, cy, z), (0.012, h * 1.6, 0.012))
 
 
-def grille_rect(part, x, yb, yt, w, bars=9, horiz=False, frame=0.03, rz=0.0):
+def grille_rect(part, x, yb, yt, w, bars=9, horiz=False, frame=0.03, rz=0.0, z=0.0):
     cy = (yb + yt) / 2; h = yt - yb
-    box(part, "Chrome", (x, cy, 0), (0.05, h + frame * 2, 2 * w + frame * 2), rz=rz)
-    box(part, "Noir", (x + 0.012, cy, 0), (0.05, h, 2 * w), rz=rz)
+    box(part, "Chrome", (x, cy, z), (0.05, h + frame * 2, 2 * w + frame * 2), rz=rz)
+    box(part, "Noir", (x + 0.012, cy, z), (0.05, h, 2 * w), rz=rz)
     if horiz:
         for i in range(bars):
-            box(part, "Chrome", (x + 0.03, yb + h * (i + 0.5) / bars, 0), (0.015, 0.012, 2 * w), rz=rz)
+            box(part, "Chrome", (x + 0.03, yb + h * (i + 0.5) / bars, z), (0.02, 0.012, 2 * w), rz=rz)
     else:
         for i in range(bars):
-            box(part, "Chrome", (x + 0.03, cy, -w + 2 * w * (i + 0.5) / bars), (0.015, h, 0.012), rz=rz)
+            box(part, "Chrome", (x + 0.03, cy, z - w + 2 * w * (i + 0.5) / bars), (0.02, h, 0.012), rz=rz)
 
 
 # ------------------------------------------------------------------ export GLB
@@ -402,3 +425,88 @@ def windshield_slope(part, xa, ya, xb, yb, wz, split=False, out=0.012):
     if split:
         part.quad("Chrome", position(0, 0.013, 0.002), position(0, -0.013, 0.002),
                   position(1, -0.013, 0.002), position(1, 0.013, 0.002))
+
+
+def glazed_roof(part, start, end, roof_start, roof_end, belt, height, width, crown,
+                panes, mat="Carrosserie", split=False, wrap=False, porthole=False):
+    """Un pavillon et des vitres construits sur les mêmes pans, avec les montants dans la tôle."""
+    roof_y = height - 0.085
+    roof_w = width * crown
+    lower = np.array([(start, belt, -width), (end, belt, -width),
+                      (end, belt, width), (start, belt, width)])
+    upper = np.array([(roof_start, roof_y, -roof_w), (roof_end, roof_y, -roof_w),
+                      (roof_end, roof_y, roof_w), (roof_start, roof_y, roof_w)])
+    top = upper.copy()
+    top[:, 0] += (0.075, -0.075, -0.075, 0.075)
+    top[:, 1] = height
+    top[:, 2] *= 0.87
+
+    def panel(edge, lo, hi, bottom, cap, material):
+        following = (edge + 1) % len(lower)
+
+        def point(u, v):
+            foot = lower[edge] * (1 - u) + lower[following] * u
+            head = upper[edge] * (1 - u) + upper[following] * u
+            return foot * (1 - v) + head * v
+
+        part.quad(material, point(lo, bottom), point(lo, cap),
+                  point(hi, cap), point(hi, bottom))
+
+    crown_vertices = []
+    for edge in range(4):
+        following = (edge + 1) % 4
+        leading_tip = top[edge] * 0.88 + top[following] * 0.12
+        trailing_tip = top[edge] * 0.12 + top[following] * 0.88
+        leading_tip[2] *= 0.972
+        trailing_tip[2] *= 0.972
+        crown_vertices.extend([leading_tip, trailing_tip])
+        part.quad(mat, upper[edge], leading_tip, trailing_tip, upper[following])
+        is_side = edge % 2 == 0
+        if is_side:
+            spans = []
+            for x0, x1 in panes:
+                u0 = min(0.92, max(0.08, (x0 - start) / (end - start)))
+                u1 = min(0.94, max(u0 + 0.035, (x1 - start) / (end - start)))
+                spans.append((u0, u1) if edge == 0 else (1 - u1, 1 - u0))
+            spans.sort()
+        elif edge == 1 and split:
+            spans = [(0.10, 0.485), (0.515, 0.90)]
+        else:
+            margin = (0.045 if wrap else 0.095) if edge == 1 else 0.19
+            spans = [(margin, 1 - margin)]
+        bottom = 0.45 if edge == 3 and roof_start - start > 0.58 else 0.16
+        cap = 0.91
+        panel(edge, 0, 1, 0, bottom, mat)
+        panel(edge, 0, 1, cap, 1, mat)
+        last = 0.0
+        for lo, hi in spans:
+            lo = max(last, lo)
+            if hi - lo <= 0.02:
+                continue
+            if lo > last:
+                panel(edge, last, lo, bottom, cap, mat)
+            rim = "Chrome" if not is_side else "Joint"
+            panel(edge, lo, lo + 0.009, bottom, cap, rim)
+            panel(edge, hi - 0.009, hi, bottom, cap, rim)
+            panel(edge, lo + 0.009, hi - 0.009, bottom, bottom + 0.028, rim)
+            panel(edge, lo + 0.009, hi - 0.009, cap - 0.024, cap, rim)
+            panel(edge, lo + 0.009, hi - 0.009, bottom + 0.028, cap - 0.024, "Verre")
+            last = hi
+        panel(edge, last, 1, bottom, cap, mat)
+        if porthole and is_side and spans:
+            rear_pier = spans[0][0] if edge == 0 else 1 - spans[-1][1]
+            if rear_pier > 0.17:
+                factor = rear_pier * 0.46
+                x = start + (end - start) * factor
+                x += (roof_start - start) * 0.50
+                y = (belt + roof_y) / 2
+                z = (width + roof_w) / 2 * (-1 if edge == 0 else 1)
+                cyl(part, "Chrome", (x, y, z * 1.012), 0.079, 0.024, "z", 10)
+                cyl(part, "Verre", (x, y, z * 1.032), 0.061, 0.023, "z", 10)
+    crest = np.mean(crown_vertices, axis=0)
+    crest[1] += 0.019
+    for i, vertex in enumerate(crown_vertices):
+        next_index = (i + 1) % len(crown_vertices)
+        part.tri(mat, crest, crown_vertices[next_index], vertex)
+        if i % 2:
+            part.tri(mat, upper[next_index // 2], crown_vertices[next_index], vertex)

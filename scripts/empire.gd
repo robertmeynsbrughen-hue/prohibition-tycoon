@@ -867,7 +867,7 @@ func _resolve_mission(ms: Dictionary) -> void:
 
 func mission_lines_all() -> Array:
 	var extra: Array = pol.run_lines() if pol != null else []
-	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq]:
+	for mod in [main.eur, main.exports, main.neg, main.chr, main.vg, main.rg, main.hq, main.det]:
 		if mod != null:
 			extra.append_array(mod.mission_lines())
 	return sort_by_end(extra)
@@ -916,6 +916,8 @@ func _show_missions() -> void:
 		extra.append_array(main.rg.mission_lines())
 	if main.hq != null:
 		extra.append_array(main.hq.mission_lines())
+	if main.det != null:
+		extra.append_array(main.det.mission_lines())
 	for mh in men:
 		if mh["poste"] == "hopital":
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
@@ -3976,7 +3978,7 @@ const PARTS := {
 	"j_stock": [["o_catalogue", "Catalogue du fournisseur"], ["o_stocks", "Stocks"]],
 	"j_equipe": [["o_personnel", "Personnel"], ["o_cabaret", "Cabaret"]],
 	"j_salle": [["o_decor", "Décoration"], ["o_pub", "Publicité"]],
-	"f_hommes": [["hommes", "Hommes de main"], ["marche", "Armurerie (marché noir)"]],
+	"f_hommes": [["hommes", "Hommes de main"], ["marche", "Armurerie (marché noir)"], ["detective", "Détective privé"]],
 	"f_orga": [["organigramme", "Organigramme"], ["lieutenants", "Lieutenants"]],
 	"f_parrain": [["boss", "Profil & compétences"], ["parrain", "Compte du Parrain & collection"], ["chroniques", "Fêtes, prison & audiences"]],
 	"f_comm": [["dynastie", "Famille & Commission"], ["presidence", "Présidence (en test)"]],
@@ -4196,6 +4198,8 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			pol.tab_business(c)
 		"parrain":
 			_tab_parrain(c)
+		"detective":
+			main.det.tab(c)
 		"trafics":
 			main.traf.tab(c)
 		"annees40":

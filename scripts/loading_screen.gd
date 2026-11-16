@@ -9,15 +9,15 @@ var DETAIL_FONT: Font = _font("res://assets/fonts/PoiretOne-Regular.ttf")
 const GOLD := Color("e2bf80")
 const CREAM := Color("f3e6ce")
 const BRASS := Color("8d6842")
-# Le monogramme de l’affiche Octane Code Games, sans le cartouche du studio.
-const OCTANE_WHITE := [Vector2(0, 149), Vector2(33, 37), Vector2(76, 0), Vector2(174, 0),
-	Vector2(199, 31), Vector2(189, 68), Vector2(147, 68), Vector2(155, 37), Vector2(87, 37),
-	Vector2(67, 54), Vector2(42, 140), Vector2(138, 140), Vector2(127, 180), Vector2(22, 180)]
-const OCTANE_BLUE := [Vector2(75, 203), Vector2(104, 101), Vector2(141, 67), Vector2(243, 67),
-	Vector2(266, 98), Vector2(258, 126), Vector2(212, 126), Vector2(217, 107), Vector2(145, 107),
-	Vector2(121, 195), Vector2(193, 195), Vector2(199, 175), Vector2(244, 175), Vector2(237, 201),
-	Vector2(198, 234), Vector2(98, 234)]
-const OCTANE_ACCENT := [Vector2(156, 122), Vector2(183, 122), Vector2(175, 149), Vector2(148, 149)]
+const OCTANE_BLUE := "#008ff0"
+const OCTANE_MARK_SIZE := Vector2(50, 44)
+const OCTANE_MARK_SVG := """
+<svg xmlns="http://www.w3.org/2000/svg" width="50" height="44" viewBox="-4 -4 274 242">
+  <path fill="%s" d="M75 203 104 101 141 67H243L266 98 258 126H212L217 107H145L121 195H193L199 175H244L237 201 198 234H98Z"/>
+  <path fill="#f1f3f6" d="M0 149 33 37 76 0H174L199 31 189 68H147L155 37H87L67 54 42 140H138L127 180H22Z"/>
+  <path fill="#f7c632" d="M156 122H183L175 149H148Z"/>
+</svg>
+"""
 const BACKDROP_SHADER := """
 shader_type canvas_item;
 render_mode unshaded;
@@ -45,6 +45,7 @@ var show_progress := true
 var _progress := 0.0
 var _message := "Chargement…"
 var _background_material := ShaderMaterial.new()
+var _octane_mark: ImageTexture
 
 
 static func _texture(path: String) -> Texture2D:
@@ -72,6 +73,12 @@ static func _font(path: String) -> Font:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP if show_progress else Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var mark := Image.new()
+	if mark.load_svg_from_string(OCTANE_MARK_SVG % OCTANE_BLUE, 4.0) == OK:
+		mark.fix_alpha_edges()
+		mark.generate_mipmaps()
+		_octane_mark = ImageTexture.create_from_image(mark)
 	var background := ColorRect.new()
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.show_behind_parent = true
@@ -123,19 +130,15 @@ func _draw() -> void:
 	draw_string(DETAIL_FONT, Vector2(left + 1, top + 181), "Du bar clandestin à l’empire familial.",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 29, CREAM)
 	var credit := Vector2(left + 1, top + 204)
-	_draw_octane(credit)
-	draw_string(DETAIL_FONT, credit + Vector2(62, 28), "By Octane Code Games",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 25, CREAM)
+	if _octane_mark != null:
+		draw_texture_rect(_octane_mark, Rect2(credit, OCTANE_MARK_SIZE), false)
+	var credit_text := credit + Vector2(62, 28)
+	var prefix := "By "
+	draw_string(DETAIL_FONT, credit_text, prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, CREAM)
+	credit_text.x += DETAIL_FONT.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+	draw_string(DETAIL_FONT, credit_text, "Octane Code Games", HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color(OCTANE_BLUE))
 	if show_progress:
 		_draw_progress(Vector2(left + 1, canvas.y - 110), minf(432.0, canvas.x - left * 2.0))
-
-
-func _draw_octane(origin: Vector2) -> void:
-	for shape in [[OCTANE_BLUE, Color("008ff0")], [OCTANE_WHITE, Color("f1f3f6")], [OCTANE_ACCENT, Color("f7c632")]]:
-		var points := PackedVector2Array()
-		for vertex: Vector2 in shape[0]:
-			points.append(origin + vertex * 0.182)
-		draw_colored_polygon(points, shape[1])
 
 
 func _draw_frame(canvas: Vector2) -> void:

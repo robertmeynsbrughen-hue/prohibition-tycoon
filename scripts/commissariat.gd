@@ -28,6 +28,7 @@ var main
 var node: Node3D
 var cars := {}                       # "joe" / "villa" -> {node, out, moving, light, blink}
 var _t := 0.0
+var _pmodel := "?"                   # le modèle de la voiture pie : on reconstruit quand la police change de voitures
 
 
 func setup(m) -> void:
@@ -44,6 +45,10 @@ func _process(delta: float) -> void:
 	if _t > 0.0:
 		return
 	_t = 0.5
+	if main.police_model() != _pmodel and _cars_home():
+		node.queue_free()
+		node = null
+		return
 	var prot: bool = main.police_prot()
 	# planque du FBI en face : les flics de la protection ont décampé (police_rue.gd)
 	if main.flics != null and main.flics.cops_away():
@@ -51,6 +56,13 @@ func _process(delta: float) -> void:
 	var villa: bool = prot and main.mnr != null and bool(main.mnr.owned)
 	_want("joe", prot)
 	_want("villa", villa)
+
+
+func _cars_home() -> bool:
+	for k in cars:
+		if bool(cars[k]["out"]) or bool(cars[k]["moving"]):
+			return false
+	return true
 
 
 func _want(k: String, out: bool) -> void:
@@ -240,7 +252,8 @@ func _build() -> void:
 		cop.state = "idle"
 		cop.position = Vector3(cx + ax, 0.6, FRONT_Z + 1.5)
 	# les deux voitures : la voiture pie (pour Joe's) et la berline banalisée (pour la villa)
-	var pie: Node3D = P.police_car(g, SPOT_JOE, -PI / 2.0)
+	var pie: Node3D = main.make_police_car(g, SPOT_JOE, -PI / 2.0)
+	_pmodel = main.police_model()
 	var pie_l: OmniLight3D = pie.get_meta("siren_light") if pie.has_meta("siren_light") else null
 	var ban: Node3D = P.glb_car("sedan", g, SPOT_VILLA, -PI / 2.0, Color(0.03, 0.03, 0.035))
 	var low := ban != null

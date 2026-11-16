@@ -5595,7 +5595,7 @@ func _spawn_patrol_pass(fbi: bool) -> void:
 	if fbi:
 		c = make_fbi_car(wp[0], PI)
 	else:
-		c = P.police_car(level0, wp[0], PI)
+		c = make_police_car(level0, wp[0], PI)
 		if flics != null:
 			waved = flics.on_patrol_pass()
 	# on peut cliquer sur la voiture qui passe (enveloppe à l'agent ; le FBI ne se corrompt pas)
@@ -5603,6 +5603,68 @@ func _spawn_patrol_pass(fbi: bool) -> void:
 		_click_area(c, Vector3(0, 1.0, 0), Vector3(4.6, 2.2, 2.2), flics.click_car.bind(fbi))
 	var siren := fbi or (randf() < 0.3 and not waved)
 	_add_route_car(c, wp, {"speed": 6.5, "siren": true} if siren else {"speed": 6.5})
+
+
+# la voiture de patrouille change tous les 5 ans (comme les vraies flottes de la police de Chicago)
+const POLICE_ERAS := [[0, ""], [1935, "ford_v8"], [1940, "lincoln40"], [1945, "ford41"], [1950, "mercury49"], [1955, "belair55"], [1960, "impala58"], [1965, "impala64"]]
+
+
+func police_model() -> String:
+	var y := int(cal_date()[0])
+	var m := ""
+	for e in POLICE_ERAS:
+		if y >= int(e[0]):
+			m = String(e[1])
+	return m
+
+
+## voiture de police de l'époque : berline noire (toit ou flancs blancs sur les modèles bicolores), « POLICE » sur les portières, gyrophare rouge
+func make_police_car(parent: Node3D, pos: Vector3, rot: float) -> Node3D:
+	var m: String = police_model()
+	if m == "":
+		return P.police_car(parent, pos, rot)
+	var c: Node3D = street_car(m, parent, pos, rot, Color(0.04, 0.04, 0.05))
+	var bb := _local_aabb(c)
+	var top := bb.end.y if bb.size.y > 0.5 else 1.7
+	var zw := maxf(absf(bb.position.z), absf(bb.end.z)) if bb.size.z > 0.5 else 0.8
+	for z in [-zw, zw]:
+		var t := Label3D.new()
+		t.text = "POLICE"
+		t.font_size = 44
+		t.pixel_size = 0.006
+		t.modulate = Color(0.95, 0.95, 0.9)
+		t.outline_size = 6
+		t.outline_modulate = Color(0.05, 0.05, 0.08)
+		t.position = Vector3(-0.3, top * 0.5, z + (0.03 if z > 0.0 else -0.03))
+		t.rotation.y = 0.0 if z > 0.0 else PI
+		c.add_child(t)
+	var siren := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, top + 0.08, 0), P.emissive(Color(1, 0.1, 0.05), 0.0))
+	c.set_meta("siren", siren)
+	c.set_meta("siren_light", P.light(c, Vector3(-0.3, top + 0.5, 0), 6.0, Color(1, 0.15, 0.1), 0.0))
+	return c
+
+
+## boîte englobante d'un modèle, dans son propre repère (pour poser gyrophare et inscriptions à la bonne hauteur)
+func _local_aabb(root: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		if n is GeometryInstance3D and not (n is Label3D):
+			var t := Transform3D.IDENTITY
+			var cur: Node = n
+			while cur != root and cur != null:
+				t = (cur as Node3D).transform * t
+				cur = cur.get_parent()
+			var bb: AABB = t * (n as GeometryInstance3D).get_aabb()
+			if first:
+				out = bb
+				first = false
+			else:
+				out = out.merge(bb)
+	return out
 
 
 func make_fbi_car(pos: Vector3, rot: float) -> Node3D:
@@ -5621,10 +5683,10 @@ func _spawn_chase() -> void:
 	var wp := _westbound_route(turn)
 	var thief: Node3D = street_car(street_model(), level0, wp[0], PI, civilian_traffic_color())
 	_add_route_car(thief, wp, {"speed": 14.0})
-	var cop: Node3D = P.police_car(level0, wp[0], PI)
+	var cop: Node3D = make_police_car(level0, wp[0], PI)
 	_add_route_car(cop, wp.duplicate(), {"speed": 14.5, "siren": true, "delay": 1.6})
 	if randf() < 0.5:
-		var cop2: Node3D = P.police_car(level0, wp[0], PI)
+		var cop2: Node3D = make_police_car(level0, wp[0], PI)
 		_add_route_car(cop2, wp.duplicate(), {"speed": 14.0, "siren": true, "delay": 3.0})
 	play_sfx("siren", -10.0)
 
@@ -5769,7 +5831,7 @@ func _hourly() -> void:
 	if stops:
 		# répit après une visite : plus court quand la pression est forte
 		patrol_cooldown = game_min + 60.0 * lerpf(30.0, 8.0, clampf(heat / 100.0, 0.0, 1.0))
-	var car := P.police_car(level0, Vector3(58, 0, LANE_W), PI)
+	var car := make_police_car(level0, Vector3(58, 0, LANE_W), PI)
 	patrol = {"node": car, "state": "stop" if stops else "pass", "cop": null, "t": 0.0, "mode": "drink" if after else "bribe", "seat": ""}
 
 

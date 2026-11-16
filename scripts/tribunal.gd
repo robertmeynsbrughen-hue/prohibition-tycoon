@@ -223,7 +223,7 @@ func _car_for(kind: String) -> Node3D:
 		"fbi":
 			return main.make_fbi_car(start, PI)
 		"police":
-			var pc: Node3D = P.police_car(street, start, PI)
+			var pc: Node3D = main.make_police_car(street, start, PI)
 			return pc
 		"boss":
 			return main.make_car(String(emp.boss_car), street, start, PI)

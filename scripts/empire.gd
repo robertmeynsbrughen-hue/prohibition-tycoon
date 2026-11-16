@@ -1347,6 +1347,49 @@ func witness_action(i: int, how: String) -> void:
 	refresh()
 
 
+## acquitté : le patron rentre chez Joe's et peut offrir une tournée générale
+const ROUND_GLASSES := 40
+
+
+func _round_offer() -> void:
+	if main.in_title:
+		return
+	var have := 0
+	for sp in main.verres:
+		have += int(main.verres[sp])
+	var missing := maxi(0, ROUND_GLASSES - have)
+	var extra := snappedf(missing * 0.5 * float(main.era_price_mult()), 5.0)
+	var txt := "Le patron de Joe's pousse la porte du bar, encore en costume d'audience. La salle se lève et applaudit. Quelqu'un crie : « C'est la fête ! »\n\nUne tournée générale : %d verres offerts%s. Le quartier en parlera pendant des jours : clients +35 %% pendant deux jours, réputation en hausse, et tes hommes boivent à ta santé (loyauté +5). La police, elle, n'aimera pas le bruit (pression +5)." % [ROUND_GLASSES, (" (dont %d achetés au comptoir d'en face, %s)" % [missing, main._usd(extra)]) if missing > 0 else " pris dans ton stock"]
+	main._event_dialog("🥂 Tournée générale ?", txt, [
+		["Offrir la tournée générale" + ((" · %s" % main._usd(extra)) if extra > 0.0 else ""), _round_given.bind(extra)],
+		["Rentrer discrètement", func(): main.show_banner("Le patron serre quelques mains et monte à son bureau. Pas de vagues.")]])
+
+
+func _round_given(extra: float) -> void:
+	# les verres partent du stock du bar, en commençant par ceux qu'on a le plus
+	var left := ROUND_GLASSES
+	var order: Array = main.verres.keys()
+	order.sort_custom(func(a, b): return int(main.verres[a]) > int(main.verres[b]))
+	for sp in order:
+		var t := mini(left, int(main.verres[sp]))
+		main.verres[sp] = int(main.verres[sp]) - t
+		left -= t
+	if extra > 0.0:
+		main.pay_dirty_first(extra)
+		main.book("evenements", -extra)
+	main.storage_dirty = true
+	main.reputation = minf(1.5, float(main.reputation) + 0.05)
+	main.heat = minf(100.0, float(main.heat) + 5.0)
+	for m in men:
+		m["loyaute"] = minf(100.0, float(m["loyaute"]) + 5.0)
+	main.mods.append({"titre": "TOURNÉE GÉNÉRALE DU PATRON", "until": int(main.day) + 2, "effets": {"clients": 1.35, "tolerance": 1.1}})
+	main.play_sfx("cash", -4.0)
+	main.show_banner("🥂 Tournée générale chez Joe's ! On trinque à l'acquittement jusqu'au bout de la nuit.")
+	if main.suivi != null:
+		main.suivi.note("🥂", "Tournée générale chez Joe's pour fêter l'acquittement")
+	refresh()
+
+
 func _verdict(won_in := -1) -> void:
 	# won_in : -1 = on tire au sort ici ; 0 / 1 = le verdict déjà tiré (l'audience a été jouée au tribunal)
 	var ch := trial_chance()
@@ -1363,6 +1406,7 @@ func _verdict(won_in := -1) -> void:
 		main.reputation = minf(1.5, float(main.reputation) + 0.1)
 		_log("Acquitté au procès fédéral.")
 		refresh()
+		main.get_tree().create_timer(1.2, true).timeout.connect(_round_offer)
 		return
 	convictions += 1
 	var fine := maxf(400.0, main.money * 0.25)

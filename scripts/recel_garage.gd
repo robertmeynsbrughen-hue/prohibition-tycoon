@@ -27,23 +27,20 @@ const MAKEUP_DAYS := 3
 const SEA_DAYS := 7
 const SHIP_MAX := 4
 const DESTS := {"naples": {"nom": "Naples", "mult": 1.0}, "marseille": {"nom": "Marseille", "mult": 0.95}}
+const EUC := preload("res://scripts/voitures_eu.gd")
 const IMPORTS := {
-	"vw":     {"nom": "Volkswagen Coccinelle", "chf": 4500.0, "vente": 1600.0, "annee": [1949, 1, 1], "model": "sedan", "col": Color(0.45, 0.5, 0.55)},
-	"mgtd":   {"nom": "MG TD (roadster anglais)", "chf": 7000.0, "vente": 2400.0, "annee": [1950, 1, 1], "model": "ferrari166", "col": Color(0.15, 0.3, 0.2)},
+	"vw":     {"nom": "Volkswagen Coccinelle", "chf": 4500.0, "vente": 1600.0, "annee": [1949, 1, 1], "model": "eu:beetle", "col": Color(0.45, 0.5, 0.55)},
+	"mgtd":   {"nom": "MG TD (roadster anglais)", "chf": 7000.0, "vente": 2400.0, "annee": [1950, 1, 1], "model": "eu:mgtd", "col": Color(0.15, 0.3, 0.2)},
 	"jaguar": {"nom": "Jaguar XK120", "chf": 14000.0, "vente": 4800.0, "annee": [1949, 6, 1], "model": "jaguarxk120", "col": Color(0.82, 0.8, 0.74)},
 	"merc":   {"nom": "Mercedes-Benz 180 « Ponton »", "chf": 12000.0, "vente": 4000.0, "annee": [1953, 9, 1], "model": "adenauer300", "col": Color(0.2, 0.22, 0.25)},
-	"aston2l": {"nom": "Aston Martin 2-Litre", "chf": 16000.0, "vente": 5400.0, "annee": [1948, 9, 1], "model": "aston2l", "col": Color(0.14, 0.24, 0.36)},
-	"porsche": {"nom": "Porsche 356", "chf": 13000.0, "vente": 4400.0, "annee": [1950, 4, 1], "model": "porsche356", "col": Color(0.62, 0.64, 0.64)},
-	"astondb2": {"nom": "Aston Martin DB2", "chf": 20000.0, "vente": 6800.0, "annee": [1950, 6, 1], "model": "astondb2", "col": Color(0.12, 0.26, 0.17)},
-	"aurelia": {"nom": "Lancia Aurelia B20 GT", "chf": 15000.0, "vente": 5100.0, "annee": [1951, 5, 1], "model": "aureliab20", "col": Color(0.28, 0.31, 0.34)},
-	"bmw501": {"nom": "BMW 501 « Ange baroque »", "chf": 11000.0, "vente": 3700.0, "annee": [1952, 10, 1], "model": "bmw501", "col": Color(0.1, 0.1, 0.12)},
-	"bentley": {"nom": "Bentley R-Type", "chf": 24000.0, "vente": 8100.0, "annee": [1952, 6, 1], "model": "bentleyrc", "col": Color(0.32, 0.34, 0.37)},
-	"300sl":  {"nom": "Mercedes-Benz 300 SL « Papillon »", "chf": 38000.0, "vente": 12800.0, "annee": [1955, 1, 1], "model": "mercedes300sl", "col": Color(0.62, 0.64, 0.67)},
-	"cloud":  {"nom": "Rolls-Royce Silver Cloud", "chf": 42000.0, "vente": 14200.0, "annee": [1955, 5, 1], "model": "rollscloud", "col": Color(0.06, 0.06, 0.07)},
-	"bmw503": {"nom": "BMW 503", "chf": 30000.0, "vente": 10000.0, "annee": [1956, 6, 1], "model": "bmw503", "col": Color(0.75, 0.72, 0.66)},
-	"bmw507": {"nom": "BMW 507 roadster", "chf": 40000.0, "vente": 13500.0, "annee": [1957, 1, 1], "model": "bmw507", "col": Color(0.85, 0.85, 0.83)},
-	"ferrari": {"nom": "Ferrari 250 GT", "chf": 50000.0, "vente": 16800.0, "annee": [1958, 1, 1], "model": "ferrari250", "col": Color(0.6, 0.03, 0.03)},
-	"356c":   {"nom": "Porsche 356 C", "chf": 18000.0, "vente": 6000.0, "annee": [1963, 9, 1], "model": "porsche356c", "col": Color(0.8, 0.76, 0.64)},
+	"4cv":    {"nom": "Renault 4CV", "chf": 3800.0, "vente": 1350.0, "annee": [1948, 6, 1], "model": "eu:4cv", "col": Color(0.82, 0.74, 0.5)},
+	"traction": {"nom": "Citroën Traction Avant 11 CV", "chf": 6500.0, "vente": 2300.0, "annee": [1948, 1, 1], "model": "eu:traction", "col": Color(0.04, 0.04, 0.05)},
+	"landrover": {"nom": "Land Rover Series I", "chf": 7500.0, "vente": 2600.0, "annee": [1949, 1, 1], "model": "eu:landrover", "col": Color(0.33, 0.42, 0.3)},
+	"2cv":    {"nom": "Citroën 2CV", "chf": 3200.0, "vente": 1150.0, "annee": [1949, 10, 1], "model": "eu:2cv", "col": Color(0.56, 0.58, 0.6)},
+	"healey": {"nom": "Austin-Healey 100", "chf": 12000.0, "vente": 4100.0, "annee": [1953, 10, 1], "model": "eu:healey", "col": Color(0.6, 0.74, 0.84)},
+	"ds":     {"nom": "Citroën DS 19 « la Déesse »", "chf": 16000.0, "vente": 5500.0, "annee": [1955, 10, 1], "model": "eu:ds", "col": Color(0.86, 0.82, 0.7)},
+	"fiat500": {"nom": "Fiat Nuova 500", "chf": 2800.0, "vente": 1000.0, "annee": [1957, 7, 1], "model": "eu:fiat500", "col": Color(0.55, 0.74, 0.84)},
+	"mini":   {"nom": "Austin Mini", "chf": 3000.0, "vente": 1100.0, "annee": [1959, 9, 1], "model": "eu:mini", "col": Color(0.72, 0.1, 0.1)},
 }
 
 var main
@@ -296,6 +293,14 @@ func on_hour() -> void:
 		refresh_visuals()
 		if emp.has_method("_show_missions"):
 			emp._show_missions()
+
+
+## une voiture d'import : les modèles européens à part (voitures_eu.gd), sinon un modèle .glb
+func import_car(im: Dictionary, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
+	var m := String(im["model"])
+	if m.begins_with("eu:"):
+		return EUC.build(m.substr(3), parent, pos, rot, im["col"])
+	return P.glb_car(m, parent, pos, rot, im["col"], P.NO_COL2)
 
 
 func on_day() -> String:
@@ -599,7 +604,7 @@ func _import_lot() -> void:
 		if im.is_empty():
 			continue
 		var sp: Array = slots[i]
-		P.glb_car(String(im["model"]), g, sp[0], float(sp[1]), im["col"], P.NO_COL2)
+		import_car(im, g, sp[0], float(sp[1]))
 		i += 1
 	# une étiquette de prix sur le pare-brise de la première, et un vendeur qui fait le tour
 	if i > 0:
@@ -673,7 +678,7 @@ func _showroom() -> void:
 		var im: Dictionary = IMPORTS.get(String(sid), {})
 		if im.is_empty():
 			continue
-		P.glb_car(String(im["model"]), h, Vector3(3.6, 0.07, -3.0 + shown * 6.0), PI / 2.0 + (0.3 if shown == 0 else -0.3), im["col"], P.NO_COL2)
+		import_car(im, h, Vector3(3.6, 0.07, -3.0 + shown * 6.0), PI / 2.0 + (0.3 if shown == 0 else -0.3))
 		shown += 1
 	# cordons de velours sur poteaux dorés autour du plateau
 	for a in 10:

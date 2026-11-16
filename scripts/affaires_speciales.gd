@@ -81,9 +81,10 @@ func band_price() -> float:
 
 
 func buy_boat() -> void:
-	if boat or main.money < boat_price():
+	# un casino clandestin : il ne se paie qu'en argent sale
+	if boat or main.dirty_cash() < boat_price():
 		return
-	main.money -= boat_price()
+	main.pay_dirty(boat_price())
 	main.book("achats", -boat_price())
 	boat = true
 	main.headline("UN CASINO SUR LE LAC", "Le vieux vapeur « Lakeshore Queen » a été repeint, illuminé et amarré au port de Chicago. Chaque soir, il prend le large au-delà des eaux de l'État… où la police de Chicago n'a plus rien à dire.")
@@ -221,8 +222,8 @@ func tab_boat(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🛳 Le casino flottant", 18, GOLD))
 	c.add_child(main._wrap("Un vieux vapeur à roues, repeint et illuminé, amarré au port. Chaque soir à 21 h 30, il emmène les joueurs au large, au-delà des eaux de l'État où la police de Chicago ne peut rien, et rentre avant l'aube. Recette en argent sale, meilleure l'été. Risques : les tempêtes (il reste à quai, ou casse une roue) et les garde-côtes fédéraux (recette saisie).", 12, MUTED))
 	if not boat:
-		var b: Button = main._btn("Racheter le Lakeshore Queen · %s" % main._usd(boat_price()), buy_boat, 15)
-		b.disabled = main.money < boat_price()
+		var b: Button = main._btn("Racheter le Lakeshore Queen · %s d'argent sale" % main._usd(boat_price()), buy_boat, 15)
+		b.disabled = main.dirty_cash() < boat_price()
 		c.add_child(b)
 		return
 	if _day() < boat_damaged_until:

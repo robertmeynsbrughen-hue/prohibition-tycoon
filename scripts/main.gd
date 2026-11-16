@@ -1814,7 +1814,7 @@ func _win_mat(lit_chance: float) -> Material:
 	return window_eve_mat if r < 0.75 else window_late_mat
 
 
-func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> void:
+func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable, hover := true) -> void:
 	var a := Area3D.new()
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -1834,7 +1834,9 @@ func _click_area(parent: Node, pos: Vector3, size: Vector3, cb: Callable) -> voi
 		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			cb.call()
 	)
-	# liseré doré autour de ce qui est cliquable, au survol de la souris
+	# liseré doré autour de ce qui est cliquable, au survol de la souris (pas sur les objets déplaçables)
+	if not hover:
+		return
 	a.mouse_entered.connect(_hover_on.bind(a, size))
 	a.mouse_exited.connect(_hover_off.bind(a))
 
@@ -2238,7 +2240,7 @@ func place_object(type: String, loc: String, cell: Vector2i, rot: int, pay: bool
 		o["still"] = {"recipe": "gin", "running": false, "t": 0.0, "auto": true}
 		o["bottle"] = _still_bottle(node, 3.1 if type == "colonne" else 2.7)
 		var oid: int = o["id"]
-		_click_area(node, Vector3(0, 1.0, 0), Vector3(2.0, 2.2, 2.0), func(): _select_from_click(oid))
+		_click_area(node, Vector3(0, 1.0, 0), Vector3(2.0, 2.2, 2.0), func(): _select_from_click(oid), false)
 	placed.append(o)
 	return o
 

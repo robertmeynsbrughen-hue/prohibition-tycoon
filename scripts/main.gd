@@ -8886,7 +8886,7 @@ func _build_garage() -> void:
 	level0.add_child(n)
 	malone_node = n
 	malone_lot = rg != null and rg.concession()
-	var cx := 41.6
+	var cx := 34.9                    # échangé avec le cinéma (commerces.gd), qui est passé à x = 43,8
 	if malone_lot:
 		_build_used_lot(n, cx)
 		return

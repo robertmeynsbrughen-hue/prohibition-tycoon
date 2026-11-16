@@ -20,7 +20,7 @@ const LOTS := {
 	"malterie": [-31.0, 5.7, 6.0],
 	"verrerie": [-25.0, 5.7, 5.5],
 	"garage": [26.0, 6.8, 4.2],
-	"cinema": [33.1, 6.8, 4.4],
+	"cinema": [43.8, 6.8, 5.6],          # échangé avec le terrain Malone (main.gd), plus haut pour son enseigne
 	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
 	"tonnellerie": [-40.0, 7.0, 3.6, "sud"],
 	"moulin": [40.0, 7.0, 3.6, "sud"],
@@ -720,6 +720,8 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 			else:
 				main.open_office("commerces"))
 		return n
+	if id == "cinema":
+		_cinema_blade(n, x, w, h, fz, mine)
 	# fenêtres d'étage
 	var floors := int((h - 2.6) / 2.4)
 	for fl in floors:
@@ -754,6 +756,57 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 		l.outline_size = 0
 	main._click_area(n, Vector3(x, 1.5, fz - 0.5), Vector3(w, 3.0, 1.6), func(): main.open_office("commerces"))
 	return n
+
+
+func _cinema_blade(n: Node3D, x: float, w: float, h: float, fz: float, lit: bool) -> void:
+	# la grande enseigne verticale « PARADIS » en drapeau sur la façade, un fronton Art déco, des affiches éclairées
+	var dark := P.mat(Color(0.1, 0.08, 0.07), 0.6)
+	var gold := P.metal(Color(0.85, 0.65, 0.3), 0.35)
+	# fronton à gradins au-dessus de la corniche
+	for k in 3:
+		P.box(n, Vector3(w * (0.7 - k * 0.2), 0.45, 0.4), Vector3(x, h + 0.55 + k * 0.45, fz - 0.2), P.tmat(Color(0.55, 0.22, 0.18), "brique"))
+		P.box(n, Vector3(w * (0.7 - k * 0.2) + 0.1, 0.08, 0.45), Vector3(x, h + 0.78 + k * 0.45, fz - 0.2), gold)
+	# l'enseigne-drapeau, perpendiculaire à la façade (lisible depuis la rue et depuis la caméra)
+	var bx := x + w * 0.36
+	P.box(n, Vector3(0.18, 5.2, 1.1), Vector3(bx, h - 0.2, fz + 0.75), dark)
+	P.box(n, Vector3(0.22, 5.3, 0.06), Vector3(bx, h - 0.2, fz + 1.3), gold)
+	P.box(n, Vector3(0.22, 0.06, 1.15), Vector3(bx, h + 2.42, fz + 0.75), gold)
+	P.box(n, Vector3(0.22, 0.06, 1.15), Vector3(bx, h - 2.82, fz + 0.75), gold)
+	for side in [-1.0, 1.0]:
+		var l := P.label(n, "P\nA\nR\nA\nD\nI\nS", Vector3(bx + side * 0.1, h - 0.2, fz + 0.75), 72, Color(1.0, 0.35, 0.6) if lit else Color(0.4, 0.3, 0.32))
+		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		l.rotation.y = side * PI / 2.0
+		l.pixel_size = 0.0085
+		l.line_spacing = -18.0
+		l.no_depth_test = false
+		if lit:
+			main.shop_neons.append({"label": l, "col": Color(2.6, 0.5, 1.4), "flick": false})
+	if not lit:
+		return
+	# des ampoules qui « courent » le long de l'enseigne et sous la marquise
+	var a := P.emissive(Color(1.0, 0.82, 0.45), 2.5)
+	var b := P.emissive(Color(1.0, 0.82, 0.45), 0.2)
+	for i in 14:
+		var bz := fz + 0.2 + (i % 2) * 1.1
+		P.sphere(n, 0.06, Vector3(bx, h + 2.2 - int(i / 2) * 0.7, bz), a if i % 4 < 2 else b)
+	for i2 in 16:
+		P.sphere(n, 0.055, Vector3(x - w * 0.45 + i2 * w * 0.06, 2.28, fz + 1.42), a if i2 % 2 == 0 else b)
+	var tm := Timer.new()
+	tm.wait_time = 0.35
+	tm.autostart = true
+	n.add_child(tm)
+	tm.timeout.connect(_chase_bulbs.bind(a, b))
+	# deux vitrines d'affiches éclairées de part et d'autre de l'entrée
+	for px in [x - w * 0.36, x - w * 0.1]:
+		P.box(n, Vector3(0.9, 1.3, 0.08), Vector3(px, 1.2, fz + 0.06), gold)
+		P.box(n, Vector3(0.75, 1.15, 0.04), Vector3(px, 1.2, fz + 0.11), P.emissive(Color(0.85, 0.75, 0.55), 0.8))
+	P.light(n, Vector3(x, 3.0, fz + 2.0), 7.0, Color(1.0, 0.75, 0.5), 1.4)
+
+
+func _chase_bulbs(a: StandardMaterial3D, b: StandardMaterial3D) -> void:
+	var t := a.emission_energy_multiplier
+	a.emission_energy_multiplier = b.emission_energy_multiplier
+	b.emission_energy_multiplier = t
 
 
 func _awning(parent: Node3D, p: Vector3, w: float, col: Color) -> void:

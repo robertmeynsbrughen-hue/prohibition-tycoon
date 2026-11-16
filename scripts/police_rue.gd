@@ -229,8 +229,9 @@ func _build_watch() -> void:
 		P.cyl(watch, 0.05, 0.08, Vector3(-1.3 + c * 0.15, 0.87, 1.0), P.mat(Color(0.9, 0.9, 0.88), 0.4))
 	P.light(watch, Vector3(-1.2, 2.0, 0.5), 5.0, Color(1.0, 0.85, 0.6), 1.3)
 	# la berline noire garée en face de Joe's (gyrophare bleu éteint), un troisième agent qui fume contre l'aile
-	var car: Node3D = main.street_car(main.street_model(), watch, CAR_POS - ROOM, PI / 2.0, Color(0.03, 0.03, 0.035))
-	P.box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.mat(Color(0.1, 0.2, 0.6), 0.4))
+	var car: Node3D = main.street_car(main.fbi_model(), watch, CAR_POS - ROOM, PI / 2.0, Color(0.03, 0.03, 0.035))
+	var bb: AABB = main._local_aabb(car)
+	P.box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, (bb.end.y if bb.size.y > 0.5 else 1.87) + 0.08, 0), P.mat(Color(0.1, 0.2, 0.6), 0.4))
 	main._click_area(car, Vector3(0, 1.0, 0), Vector3(4.6, 2.0, 2.0), _on_click_room)
 	var a3 = PERSON.new()
 	watch.add_child(a3)

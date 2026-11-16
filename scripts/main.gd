@@ -5668,13 +5668,27 @@ func _local_aabb(root: Node3D) -> AABB:
 
 
 func make_fbi_car(pos: Vector3, rot: float) -> Node3D:
-	# berline noire du Bureau, gyrophare bleu sur le toit
-	var c: Node3D = street_car(street_model(), level0, pos, rot, Color(0.03, 0.03, 0.035))
-	var sm := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.emissive(Color(0.15, 0.35, 1.0), 0.3))
+	# berline noire du Bureau, gyrophare bleu sur le toit ; la flotte change tous les 5 ans (un modèle à part, pas celui de la police)
+	var c: Node3D = street_car(fbi_model(), level0, pos, rot, Color(0.03, 0.03, 0.035))
+	var bb := _local_aabb(c)
+	var top := bb.end.y if bb.size.y > 0.5 else 1.85
+	var sm := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, top + 0.08, 0), P.emissive(Color(0.15, 0.35, 1.0), 0.3))
 	sm.material_override = P.emissive(Color(0.15, 0.35, 1.0), 0.3)
 	c.set_meta("siren", sm)
-	c.set_meta("siren_light", P.light(c, Vector3(-0.3, 2.4, 0), 6.0, Color(0.2, 0.4, 1.0), 0.0))
+	c.set_meta("siren_light", P.light(c, Vector3(-0.3, top + 0.5, 0), 6.0, Color(0.2, 0.4, 1.0), 0.0))
 	return c
+
+
+func fbi_model() -> String:
+	var y := int(cal_date()[0])
+	var m := "sedan"
+	for e in FBI_ERAS:
+		if y >= int(e[0]):
+			m = String(e[1])
+	return m
+
+
+const FBI_ERAS := [[0, "sedan"], [1935, "packard"], [1940, "ford41"], [1945, "lincoln40"], [1950, "hudson51"], [1955, "continental56"], [1960, "continental61"]]
 
 
 func _spawn_chase() -> void:

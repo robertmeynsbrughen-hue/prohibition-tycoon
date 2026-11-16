@@ -123,7 +123,7 @@ func _build() -> void:
 	P.box(boy, Vector3(0.3, 0.04, 0.22), Vector3(0.18, 1.1, 0.28), white)
 	# ---- la charrette du marchand de hot-dogs, en face de Joe's
 	var hd := _scene("hotdogs", 10.0, 21.5, false)
-	var hp := Vector3(6.5, 0.15, 10.9)
+	var hp := Vector3(12.0, 0.15, 10.9)
 	P.box(hd, Vector3(1.8, 0.9, 0.9), hp + Vector3(0, 0.65, 0), white)
 	P.box(hd, Vector3(1.85, 0.12, 0.95), hp + Vector3(0, 1.15, 0), P.metal(Color(0.7, 0.7, 0.72), 0.3))
 	for wx in [-0.6, 0.6]:

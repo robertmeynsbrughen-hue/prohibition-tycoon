@@ -49,6 +49,7 @@ const COMM := preload("res://scripts/commissariat.gd")
 const PORT := preload("res://scripts/port.gd")
 const VIE_RUE := preload("res://scripts/vie_rue.gd")
 const MOBILIER := preload("res://scripts/mobilier_rue.gd")
+const POLICE_RUE := preload("res://scripts/police_rue.gd")
 const BRIBES := preload("res://scripts/bribes.gd")
 const NAT := preload("res://scripts/nature.gd")
 const EUR := preload("res://scripts/europe.gd")
@@ -211,6 +212,7 @@ var bribes                           # pots-de-vin ponctuels (bribes.gd)
 var port                             # le port sur le lac Michigan et le Santa Rosalia (port.gd)
 var vie_rue                          # crieur, marchand de hot-dogs, pigeons, gamins, musicien… (vie_rue.gd)
 var mobilier                         # bancs, bornes, boîtes aux lettres, voitures garées des autres rues (mobilier_rue.gd)
+var flics                            # planque du FBI, patrouilles, enveloppes, courses-poursuites (police_rue.gd)
 var comm                             # le commissariat de Maxwell Street et ses deux voitures (commissariat.gd)
 var eur                              # colis pour l'Europe, compte suisse, or et manoir (europe.gd)
 var apg                              # l'Europe d'après-guerre (apres_guerre.gd)
@@ -481,6 +483,9 @@ func _ready() -> void:
 	mobilier = MOBILIER.new()
 	add_child(mobilier)
 	mobilier.setup(self)
+	flics = POLICE_RUE.new()
+	add_child(flics)
+	flics.setup(self, empire)
 	bribes = BRIBES.new()
 	add_child(bribes)
 	bribes.setup(self, empire)
@@ -774,7 +779,7 @@ func _build_street() -> void:
 	var main_excl := [[-12.4, 22.5], [36.3, 47.0], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [22.5, 36.3]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
-	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [PARK_X1, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6]]):   # + lots sud des commerces ; rien entre le parc et la rue de liaison
+	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [PARK_X1, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6], [0.6, 7.4]]):   # [0,6 ; 7,4] : la pension Lorraine (police_rue.gd)   # + lots sud des commerces ; rien entre le parc et la rue de liaison
 		var x: float = s[0]
 		while float(s[1]) - x > 1.0:
 			var w2 := minf(randf_range(7.0, 11.0), float(s[1]) - x)
@@ -3077,7 +3082,7 @@ func _advance_time(gdt: float) -> void:
 		var cp_txt: String = coups.on_day()
 		var q_txt: String = qrt.on_day()
 		update_veteran_sign()
-		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ]:
+		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, flics, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ]:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
@@ -5184,6 +5189,8 @@ func focus_annex() -> void:
 func salon_open() -> bool:
 	if annex_level < 2 or closed_until > 0.0 or int(staff["hotesse"]) <= 0:
 		return false
+	if flics != null and flics.lying_low():
+		return false
 	var h := hour()
 	return h >= 20.0 or h < 4.0
 
@@ -5224,7 +5231,7 @@ func _salon_enter(p) -> void:
 	today["visites"] += 1
 	empire.dirty_income(price)
 	xp_gain("visite")
-	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult() * trait_avg("hotesse", "discretion") * salon_mult("heat"))
+	heat = minf(100.0, heat + D.SALON_HEAT * heat_mult() * trait_avg("hotesse", "discretion") * salon_mult("heat") * (flics.heat_x() if flics != null else 1.0))
 	salon_slots.append({"end": game_min + D.SALON_TIME * randf_range(0.8, 1.3), "ctype": p.ctype})
 	_float_text(p.global_position + Vector3(0, 2.2, 0), "Salon Rouge +%s" % _usd(price), Color(1, 0.5, 0.65))
 	_remove(p)
@@ -5337,7 +5344,10 @@ func _special_traffic(gdt: float) -> void:
 	if cal_date()[0] >= 1935 and randf() < gdt / 840.0 * hot:
 		_spawn_patrol_pass(true)
 	if randf() < gdt / (1080.0 if (h >= 6.0 and h < 21.0) else 600.0):
-		_spawn_chase()
+		if flics != null:
+			flics.random_chase()
+		else:
+			_spawn_chase()
 
 
 func _westbound_route(turn_right: bool) -> Array:
@@ -5404,15 +5414,28 @@ func _spawn_patrol_pass(fbi: bool) -> void:
 	# puis continue tout droit ou prend à droite dans Maxwell Street
 	var wp := _westbound_route(randf() < 0.5)
 	var c: Node3D
+	var waved := false
 	if fbi:
-		c = street_car(street_model(), level0, wp[0], PI, Color(0.03, 0.03, 0.035))
-		var sm := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.emissive(Color(0.15, 0.35, 1.0), 0.3))
-		sm.material_override = P.emissive(Color(0.15, 0.35, 1.0), 0.3)
-		c.set_meta("siren", sm)
-		c.set_meta("siren_light", P.light(c, Vector3(-0.3, 2.4, 0), 6.0, Color(0.2, 0.4, 1.0), 0.0))
+		c = make_fbi_car(wp[0], PI)
 	else:
 		c = P.police_car(level0, wp[0], PI)
-	_add_route_car(c, wp, {"speed": 6.5, "siren": true} if fbi or randf() < 0.3 else {"speed": 6.5})
+		if flics != null:
+			waved = flics.on_patrol_pass()
+	# on peut cliquer sur la voiture qui passe (enveloppe à l'agent ; le FBI ne se corrompt pas)
+	if flics != null:
+		_click_area(c, Vector3(0, 1.0, 0), Vector3(4.6, 2.2, 2.2), flics.click_car.bind(fbi))
+	var siren := fbi or (randf() < 0.3 and not waved)
+	_add_route_car(c, wp, {"speed": 6.5, "siren": true} if siren else {"speed": 6.5})
+
+
+func make_fbi_car(pos: Vector3, rot: float) -> Node3D:
+	# berline noire du Bureau, gyrophare bleu sur le toit
+	var c: Node3D = street_car(street_model(), level0, pos, rot, Color(0.03, 0.03, 0.035))
+	var sm := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.emissive(Color(0.15, 0.35, 1.0), 0.3))
+	sm.material_override = P.emissive(Color(0.15, 0.35, 1.0), 0.3)
+	c.set_meta("siren", sm)
+	c.set_meta("siren_light", P.light(c, Vector3(-0.3, 2.4, 0), 6.0, Color(0.2, 0.4, 1.0), 0.0))
+	return c
 
 
 func _spawn_chase() -> void:
@@ -5481,6 +5504,8 @@ func _move_route_cars(dt: float) -> void:
 		if dist <= step:
 			car.position = tgt
 			rc["i"] = i + 1
+			if int(rc.get("hold_i", -1)) == i:
+				rc["wait"] = float(rc.get("hold", 10.0))          # il s'arrête là un moment (la descente du FBI)
 			continue
 		var dir := to / dist
 		car.position += dir * step
@@ -7157,6 +7182,8 @@ func men_free_count() -> int:
 func casino_open() -> bool:
 	if not casino or closed_until > 0.0:
 		return false
+	if flics != null and flics.lying_low():
+		return false
 	var h := hour()
 	return h >= 20.0 or h < 4.0
 
@@ -7235,7 +7262,7 @@ func _casino_hour() -> void:
 	today["casino"] = float(today.get("casino", 0.0)) + gain
 	empire.dirty_income(gain)
 	if not pol.law("jeux"):
-		heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")))
+		heat = minf(100.0, heat + 0.18 * casino_tables.size() * heat_mult() * float(decor_val("heat")) * (flics.heat_x() if flics != null else 1.0))
 	xp_gain("tripot")
 	if view_level == 1:
 		_float_text(Vector3(2.5, D.BASE_Y + 2.6, -8.5), "Casino +%s" % _usd(gain), Color(0.6, 1, 0.5))
@@ -9529,6 +9556,8 @@ func buy_stand_tir() -> void:
 func tripot_open() -> bool:
 	if not tripot or closed_until > 0.0:
 		return false
+	if flics != null and flics.lying_low():
+		return false
 	var h := hour()
 	return h >= 21.0 or h < 3.0
 
@@ -9557,7 +9586,7 @@ func _tripot_hour() -> void:
 	today["salon"] += rake
 	empire.dirty_income(rake)
 	if not pol.law("jeux"):
-		heat = minf(100.0, heat + 0.3 * heat_mult())
+		heat = minf(100.0, heat + 0.3 * heat_mult() * (flics.heat_x() if flics != null else 1.0))
 	xp_gain("tripot")
 	if view_level == 0:
 		_float_text(Vector3(-1.2, 2.2, D.ANNEX_Z + 2.6), "Tripot +%s" % _usd(rake), Color(0.6, 1, 0.5))
@@ -9575,7 +9604,7 @@ func save_game() -> void:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
 	var f := FileAccess.open(save_path, FileAccess.WRITE)
 	if f == null:
@@ -9726,7 +9755,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)
@@ -11815,6 +11844,11 @@ func show_banner(t: String) -> void:
 
 
 func _banner_now(t: String) -> void:
+	# un bilan trop long ne recouvre plus tout l'écran : le début ici, le texte complet dans l'historique 🔔
+	if t.length() > 190:
+		var cut := t.substr(0, 180)
+		var sp := cut.rfind(" ")
+		t = (cut.substr(0, sp) if sp > 120 else cut) + "… (la suite : 🔔)"
 	ui["banner"].text = t
 	banner_t = 6.0
 	ui["banner"].modulate.a = 1.0

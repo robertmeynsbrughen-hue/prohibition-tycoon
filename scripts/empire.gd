@@ -849,7 +849,12 @@ func _resolve_mission(ms: Dictionary) -> void:
 		_log("Racket réussi à %s." % nm)
 	else:
 		var msg := "Mission ratée : les commerçants de %s ont appelé la police et tes hommes ont dû filer." % nm
-		if randf() < 0.3:
+		var chased := false
+		if main.flics != null and int(main.view_level) == 0 and randf() < 0.4:
+			# la course-poursuite passe devant Joe's : au joueur de décider s'il cache son homme
+			chased = true
+			main.flics.my_man_chase(team[randi() % team.size()], nm)
+		if not chased and randf() < 0.3:
 			var victim: Dictionary = team[randi() % team.size()]
 			msg += " " + _arrest(victim, nm)
 		main.heat = minf(100.0, float(main.heat) + 8.0)
@@ -3382,6 +3387,13 @@ func _heist_result() -> void:
 		else:
 			main.show_banner("Le braquage tourne mal : l'escorte de %s riposte et le camion s'échappe.%s" % [rn, dead_txt])
 		_log("Braquage raté contre %s." % rn)
+		if main.flics != null and randf() < 0.4:
+			var free_men: Array = []
+			for fm in men:
+				if not String(fm["poste"]) in ["prison", "hopital", "mort"]:
+					free_men.append(fm)
+			if not free_men.is_empty():
+				main.flics.my_man_chase(free_men[randi() % free_men.size()], "la route de %s" % rn)
 	main.heat = minf(100.0, float(main.heat) + 8.0)
 	update_guards()
 

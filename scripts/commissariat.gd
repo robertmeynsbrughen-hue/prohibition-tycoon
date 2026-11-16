@@ -45,6 +45,9 @@ func _process(delta: float) -> void:
 		return
 	_t = 0.5
 	var prot: bool = main.police_prot()
+	# planque du FBI en face : les flics de la protection ont décampé (police_rue.gd)
+	if main.flics != null and main.flics.cops_away():
+		prot = false
 	var villa: bool = prot and main.mnr != null and bool(main.mnr.owned)
 	_want("joe", prot)
 	_want("villa", villa)

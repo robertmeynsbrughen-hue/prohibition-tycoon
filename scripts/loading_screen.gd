@@ -120,12 +120,12 @@ func _draw() -> void:
 	var rule := Vector2(left + 337, baseline - 10)
 	draw_line(rule, Vector2(left + title_width - 4, rule.y), BRASS, 1.0, true)
 	_diamond(Vector2(left + title_width, rule.y), 4.5, GOLD)
-	var credit := Vector2(left + 1, top + 151)
+	draw_string(DETAIL_FONT, Vector2(left + 1, top + 181), "Du bar clandestin à l’empire familial.",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 29, CREAM)
+	var credit := Vector2(left + 1, top + 204)
 	_draw_octane(credit)
 	draw_string(DETAIL_FONT, credit + Vector2(62, 28), "By Octane Code Games",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 25, CREAM)
-	draw_string(DETAIL_FONT, Vector2(left + 1, top + 232), "Du bar clandestin à l’empire familial.",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 29, CREAM)
 	if show_progress:
 		_draw_progress(Vector2(left + 1, canvas.y - 110), minf(432.0, canvas.x - left * 2.0))
 

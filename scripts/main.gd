@@ -119,6 +119,8 @@ var ads_active: Array = []
 var taxis: Array = []                # taxis qui déposent un client devant Joe's : {node, wp, i, t, sign}
 var route_cars: Array = []           # voitures qui tournent (Lakeside Ave ↔ State Street) : {node, wp, i}
 var route_acc := 0.0
+var garbage_day := -1                # le camion-poubelle passe une fois par jour, vers 6 h
+var tow_next_ms := -1                # la dépanneuse : environ une fois par heure réelle
 var flane_acc := 0.0
 var taxi_acc := 0.0
 var car_news_seen: Array = []        # voitures déjà présentées dans la rubrique automobile du journal
@@ -3271,6 +3273,7 @@ func _spawn(gdt: float) -> void:
 	if route_acc >= 1.0:
 		route_acc = 0.0
 		_spawn_route_car()
+	_special_traffic(gdt)
 	# des promeneurs sur les autres trottoirs (ils n'entrent nulle part : ils animent la ville)
 	flane_acc += gdt * rate * 0.8
 	while flane_acc >= 1.0:
@@ -5283,6 +5286,133 @@ func _spawn_flaneur() -> void:
 	p.go(pts)
 
 
+func _route_siren(rc: Dictionary) -> void:
+	# gyrophare qui clignote (rouge pour la police, bleu pour le FBI)
+	if not rc.has("siren"):
+		return
+	var car: Node3D = rc["node"]
+	var on := int(Time.get_ticks_msec() / 220) % 2 == 0
+	if car.has_meta("siren"):
+		var sm: MeshInstance3D = car.get_meta("siren")
+		if sm.material_override is StandardMaterial3D:
+			(sm.material_override as StandardMaterial3D).emission_energy_multiplier = 5.0 if on else 0.3
+	if car.has_meta("siren_light"):
+		var sl: OmniLight3D = car.get_meta("siren_light")
+		sl.light_energy = 3.0 if on else 0.2
+
+
+func _special_traffic(gdt: float) -> void:
+	# des passages qui racontent la ville : éboueurs à l'aube, dépanneuse, patrouilles, FBI, course-poursuite
+	if street_closed or view_level != 0 or in_title:
+		return
+	var h := hour()
+	if h >= 6.0 and h < 6.5 and garbage_day != int(day):
+		garbage_day = int(day)
+		_spawn_garbage_truck()
+	var now := Time.get_ticks_msec()
+	if tow_next_ms < 0:
+		tow_next_ms = now + randi_range(10, 25) * 60000
+	elif now >= tow_next_ms and speed_mult > 0.0:
+		tow_next_ms = now + int(3600000.0 * randf_range(0.8, 1.2))
+		_spawn_tow_truck()
+	var hot := 1.0 + float(heat) / 50.0
+	if randf() < gdt / 360.0 * hot:
+		_spawn_patrol_pass(false)
+	if cal_date()[0] >= 1935 and randf() < gdt / 840.0 * hot:
+		_spawn_patrol_pass(true)
+	if randf() < gdt / (1080.0 if (h >= 6.0 and h < 21.0) else 600.0):
+		_spawn_chase()
+
+
+func _westbound_route(turn_right: bool) -> Array:
+	# devant Joe's vers l'ouest ; au carrefour de Maxwell Street, tout droit ou à droite (vers le nord)
+	if turn_right:
+		return [Vector3(56.0, 0, LANE_W), Vector3(D.CROSS_X + 1.5, 0, LANE_W), Vector3(D.CROSS_X + 1.5, 0, -56.0)]
+	return [Vector3(56.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)]
+
+
+func _add_route_car(c: Node3D, wp: Array, extra: Dictionary) -> Dictionary:
+	var d0: Vector3 = (Vector3(wp[1]) - Vector3(wp[0])).normalized()
+	c.position = wp[0]
+	c.rotation.y = atan2(-d0.z, d0.x)
+	var rc := {"node": c, "wp": wp, "i": 1}
+	rc.merge(extra, true)
+	route_cars.append(rc)
+	return rc
+
+
+func _spawn_garbage_truck() -> void:
+	# le camion-benne de la ville, à l'aube, qui s'arrête tous les dix mètres
+	var wp := [Vector3(WEST_END, 0, 7.0), Vector3(58.0, 0, 7.0)]
+	var t: Node3D = P.truck(level0, wp[0], 0.0, false, Color(0.25, 0.35, 0.22))
+	var body := Node3D.new()
+	t.add_child(body)
+	P.box(body, Vector3(3.2, 1.7, 2.0), Vector3(-1.4, 1.75, 0), P.metal(Color(0.3, 0.42, 0.26), 0.6))
+	P.box(body, Vector3(0.3, 1.5, 1.9), Vector3(-3.1, 1.6, 0), P.metal(Color(0.2, 0.28, 0.18), 0.6))
+	var l := P.label(body, "CITY OF CHICAGO\nSANITATION", Vector3(-1.4, 1.9, 1.02), 30, Color(0.95, 0.92, 0.7))
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.pixel_size = 0.006
+	for sz in [-1.15, 1.15]:
+		var bm = PERSON.new()
+		body.add_child(bm)
+		bm.setup(self, "passant", Color(0.35, 0.33, 0.25), Color(0.25, 0.22, 0.18), "cap")
+		bm.state = "idle"
+		bm.position = Vector3(-3.4, 0.35, sz * 0.7)
+		bm.rotation.y = -PI / 2.0
+	_add_route_car(t, wp, {"speed": 3.0, "stop_every": 10.0})
+
+
+func _spawn_tow_truck() -> void:
+	# une dépanneuse qui remorque une voiture en panne (ou une voiture « mal garée »)
+	var east := randf() < 0.5
+	var wp := [Vector3(WEST_END, 0, 7.0), Vector3(58.0, 0, 7.0)] if east else [Vector3(56.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)]
+	var t: Node3D = P.truck(level0, wp[0], 0.0, false, Color(0.75, 0.55, 0.1))
+	var crane := Node3D.new()
+	t.add_child(crane)
+	var steel := P.metal(Color(0.15, 0.15, 0.16), 0.4)
+	P.box(crane, Vector3(0.25, 2.2, 0.25), Vector3(-1.8, 1.9, 0), steel)
+	var boom := P.box(crane, Vector3(2.0, 0.18, 0.18), Vector3(-2.6, 2.7, 0), steel)
+	boom.rotation.z = -0.5
+	P.box(crane, Vector3(0.04, 1.2, 0.04), Vector3(-3.4, 1.8, 0), steel)
+	var l := P.label(crane, "GARAGE O'MALLEY · DÉPANNAGE", Vector3(0.8, 1.6, 1.0), 26, Color(0.1, 0.08, 0.05))
+	l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	l.pixel_size = 0.005
+	# la voiture remorquée, l'avant soulevé, accrochée derrière
+	var towed: Node3D = street_car(street_model(), crane, Vector3(-5.9, 0.35, 0), 0.0, civilian_traffic_color())
+	towed.rotation.z = 0.12
+	_add_route_car(t, wp, {"speed": 5.0})
+
+
+func _spawn_patrol_pass(fbi: bool) -> void:
+	# une voiture de police (ou une berline noire du FBI, gyrophare bleu) passe devant Joe's,
+	# puis continue tout droit ou prend à droite dans Maxwell Street
+	var wp := _westbound_route(randf() < 0.5)
+	var c: Node3D
+	if fbi:
+		c = street_car(street_model(), level0, wp[0], PI, Color(0.03, 0.03, 0.035))
+		var sm := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.95, 0), P.emissive(Color(0.15, 0.35, 1.0), 0.3))
+		sm.material_override = P.emissive(Color(0.15, 0.35, 1.0), 0.3)
+		c.set_meta("siren", sm)
+		c.set_meta("siren_light", P.light(c, Vector3(-0.3, 2.4, 0), 6.0, Color(0.2, 0.4, 1.0), 0.0))
+	else:
+		c = P.police_car(level0, wp[0], PI)
+	_add_route_car(c, wp, {"speed": 6.5, "siren": true} if fbi or randf() < 0.3 else {"speed": 6.5})
+
+
+func _spawn_chase() -> void:
+	# course-poursuite : un fuyard à toute allure, la police quelques secondes derrière, sirène hurlante
+	var turn := randf() < 0.45
+	var wp := _westbound_route(turn)
+	var thief: Node3D = street_car(street_model(), level0, wp[0], PI, civilian_traffic_color())
+	_add_route_car(thief, wp, {"speed": 14.0})
+	var cop: Node3D = P.police_car(level0, wp[0], PI)
+	_add_route_car(cop, wp.duplicate(), {"speed": 14.5, "siren": true, "delay": 1.6})
+	if randf() < 0.5:
+		var cop2: Node3D = P.police_car(level0, wp[0], PI)
+		_add_route_car(cop2, wp.duplicate(), {"speed": 14.0, "siren": true, "delay": 3.0})
+	play_sfx("siren", -10.0)
+
+
 func _spawn_route_car() -> void:
 	if street_closed or view_level != 0 or route_cars.size() >= 4:
 		return
@@ -5311,11 +5441,27 @@ func _move_route_cars(dt: float) -> void:
 			car.queue_free()
 			route_cars.erase(rc)
 			continue
+		_route_siren(rc)
+		# départ différé (la police démarre quelques secondes après le fuyard)
+		if float(rc.get("delay", 0.0)) > 0.0:
+			rc["delay"] = float(rc["delay"]) - dt
+			_fade_vehicle(rc, 0.0)
+			continue
+		# arrêts (le camion-poubelle vide les poubelles tous les quelques mètres)
+		if float(rc.get("wait", 0.0)) > 0.0:
+			rc["wait"] = float(rc["wait"]) - dt
+			continue
 		var tgt: Vector3 = wp[i]
 		var to := tgt - car.position
 		to.y = 0.0
 		var dist := to.length()
-		var step := 7.5 * dt * (0.55 if dist < 4.0 and i < wp.size() - 1 else 1.0)     # il ralentit dans les virages
+		var spd := float(rc.get("speed", 7.5))
+		var step := spd * dt * (0.55 if dist < 4.0 and i < wp.size() - 1 else 1.0)     # il ralentit dans les virages
+		if rc.has("stop_every"):
+			rc["odo"] = float(rc.get("odo", 0.0)) + step
+			if float(rc["odo"]) >= float(rc["stop_every"]):
+				rc["odo"] = 0.0
+				rc["wait"] = 2.5
 		if dist <= step:
 			car.position = tgt
 			rc["i"] = i + 1

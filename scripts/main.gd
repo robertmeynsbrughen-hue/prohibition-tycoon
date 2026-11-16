@@ -1321,8 +1321,8 @@ func _build_park() -> void:
 	var leaves := [P.mat(Color(0.16, 0.36, 0.14), 0.95), P.mat(Color(0.2, 0.42, 0.16), 0.95), P.mat(Color(0.25, 0.4, 0.13), 0.95)]
 	var willow := P.mat(Color(0.38, 0.52, 0.2), 0.95)
 	var fir := P.mat(Color(0.1, 0.26, 0.15), 0.95)
-	var trees := [[-105.0, 14.5, 0], [-104.5, 22.0, 0], [-106.0, 34.0, 3], [-97.0, 34.5, 0], [-90.0, 18.0, 0], [-81.0, 16.0, 0], [-77.0, 14.5, 3],
-		[-60.0, 14.3, 0], [-54.5, 16.6, 0], [-54.0, 23.0, 3], [-55.0, 21.8, 0], [-66.0, 24.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
+	var trees := [[-105.0, 14.5, 0], [-104.5, 22.0, 0], [-106.0, 34.0, 3], [-97.0, 34.5, 0], [-91.5, 14.6, 0], [-81.0, 16.0, 0], [-77.0, 14.5, 3],
+		[-60.0, 14.3, 0], [-54.5, 16.6, 0], [-54.0, 23.0, 3], [-55.0, 21.8, 0], [-71.5, 26.5, 0], [-68.5, 35.0, 0], [-56.5, 35.0, 3], [-77.0, 35.2, 0],
 		[-74.5, 25.5, 1], [-92.5, 24.8, 1], [-95.5, 33.0, 1], [-73.0, 33.8, 1], [-107.0, 27.0, 3], [-86.0, 15.0, 0], [-63.0, 20.0 + 15.0, 0]]
 	for tr in trees:
 		var tp := Vector3(float(tr[0]), 0, float(tr[1]))
@@ -1349,6 +1349,7 @@ func _build_park() -> void:
 		P.box(g, Vector3(3.0, 0.15, 1.4), Vector3(fb, 0.07, PARK_Z0 + 2.2), P.mat(Color(0.3, 0.2, 0.14), 0.95))
 		for fi in 10:
 			P.sphere(g, 0.14, Vector3(fb - 1.3 + fi * 0.29, 0.2, PARK_Z0 + 1.9 + (fi % 2) * 0.6), flowers[fi % 3])
+	_park_extras(g, gravel, stone, hedge, water, flowers)
 	# réverbères le long des allées
 	for lp2 in [Vector3(-67.6, 0, 16.0), Vector3(-100.0, 0, 18.8), Vector3(-90.0, 0, 18.8), Vector3(-78.0, 0, 18.8), Vector3(-58.0, 0, 18.8),
 			Vector3(-62.4, 0, 27.0), Vector3(-99.6, 0, 26.0)]:
@@ -1356,6 +1357,77 @@ func _build_park() -> void:
 
 
 # ------------------------------------------------------------------ au-delà de la villa : la ville continue
+func _park_extras(g: Node3D, gravel: Material, stone: Material, hedge: Material, water: Material, flowers: Array) -> void:
+	# le parc embelli : bandes de tonte, bordures d'allées, fontaine au carrefour, massifs fleuris,
+	# roseaux et pierres au bord du lac, arbres en fleurs, poubelles et une statue
+	var stripe := P.mat(Color(0.25, 0.44, 0.19), 0.95)
+	for k in 12:
+		if k % 2 == 0:
+			P.box(g, Vector3(PARK_X1 - PARK_X0 - 1.4, 0.062, 1.9), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.0, PARK_Z0 + 1.2 + k * 1.98), stripe)
+	# bordures de pierre le long de la grande allée et de l'allée d'entrée
+	var edge := P.mat(Color(0.78, 0.75, 0.68), 0.9)
+	for ez in [18.95, 21.05]:
+		P.box(g, Vector3(52.0, 0.1, 0.12), Vector3(-78.0, 0.05, ez), edge)
+	for ex in [-67.25, -64.75]:
+		P.box(g, Vector3(0.12, 0.1, 6.6), Vector3(ex, 0.05, PARK_Z0 + 3.3), edge)
+	# la fontaine au carrefour de l'entrée et de la grande allée
+	var fc := Vector3(-66.0, 0, 20.0)
+	P.cyl(g, 2.2, 0.5, fc + Vector3(0, 0.25, 0), stone)
+	P.cyl(g, 1.9, 0.08, fc + Vector3(0, 0.48, 0), water)
+	P.cyl(g, 0.3, 1.3, fc + Vector3(0, 0.9, 0), stone)
+	P.cyl(g, 0.8, 0.18, fc + Vector3(0, 1.55, 0), stone, 0.5)
+	var jet := P.mat(Color(0.75, 0.88, 0.95, 0.55), 0.1)
+	jet.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	P.cyl(g, 0.05, 1.0, fc + Vector3(0, 2.1, 0), jet, 0.02)
+	P.sphere(g, 0.35, fc + Vector3(0, 2.6, 0), jet)
+	# massifs fleuris ronds le long de la grande allée
+	var soil := P.mat(Color(0.3, 0.2, 0.14), 0.95)
+	for bcz in [Vector3(-96.5, 0, 17.6), Vector3(-62.0, 0, 16.8), Vector3(-70.0, 0, 22.8)]:
+		var bc: Vector3 = bcz
+		P.cyl(g, 1.3, 0.14, bc + Vector3(0, 0.07, 0), soil)
+		P.cyl(g, 1.38, 0.12, bc + Vector3(0, 0.06, 0), edge, 1.38)
+		for fi in 14:
+			var a := fi * TAU / 14.0
+			var rr := 0.45 + 0.5 * float(fi % 2)
+			P.sphere(g, 0.16, bc + Vector3(cos(a) * rr, 0.24, sin(a) * rr), flowers[fi % flowers.size()])
+		P.sphere(g, 0.35, bc + Vector3(0, 0.35, 0), hedge)
+	# roseaux et pierres sur les rives du lac
+	var reed := P.mat(Color(0.42, 0.5, 0.22), 0.9)
+	var cat := P.mat(Color(0.35, 0.22, 0.12), 0.9)
+	for rp in [Vector3(-91.0, 0, 33.0), Vector3(-94.3, 0, 30.0), Vector3(-88.0, 0, 35.2), Vector3(-80.5, 0, 34.6), Vector3(-73.4, 0, 28.6)]:
+		for k2 in 7:
+			var o := Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.6, 0.6))
+			var hh := randf_range(0.7, 1.2)
+			P.cyl(g, 0.025, hh, rp + o + Vector3(0, hh / 2.0, 0), reed)
+			if k2 % 3 == 0:
+				P.cyl(g, 0.05, 0.18, rp + o + Vector3(0, hh, 0), cat)
+	for sp in [Vector3(-77.2, 0.08, 25.6), Vector3(-90.8, 0.08, 25.4), Vector3(-95.0, 0.08, 28.0), Vector3(-82.0, 0.08, 35.8)]:
+		var st := P.sphere(g, 0.45, sp, stone)
+		st.scale = Vector3(1.4, 0.55, 1.0)
+	# deux cerisiers en fleurs et un bouleau
+	var bark := P.mat(Color(0.32, 0.22, 0.16), 0.95)
+	var pink := P.mat(Color(0.95, 0.72, 0.8), 0.9)
+	for cp in [Vector3(-97.5, 0, 24.5), Vector3(-58.5, 0, 23.5)]:
+		P.cyl(g, 0.2, 2.0, cp + Vector3(0, 1.0, 0), bark, 0.14)
+		P.sphere(g, 1.5, cp + Vector3(0, 2.9, 0), pink)
+		P.sphere(g, 1.0, cp + Vector3(0.9, 2.5, 0.3), pink)
+		P.sphere(g, 0.9, cp + Vector3(-0.7, 2.6, -0.5), pink)
+	var birch := Vector3(-57.0, 0, 29.5)
+	P.cyl(g, 0.14, 4.0, birch + Vector3(0, 2.0, 0), P.mat(Color(0.92, 0.9, 0.86), 0.8), 0.09)
+	P.sphere(g, 1.2, birch + Vector3(0, 4.2, 0), P.mat(Color(0.5, 0.65, 0.25), 0.9))
+	# une statue sur son socle, face à l'entrée
+	var sc := Vector3(-66.0, 0, 26.6)
+	P.box(g, Vector3(1.4, 1.4, 1.4), sc + Vector3(0, 0.7, 0), stone)
+	var bronze := P.metal(Color(0.32, 0.38, 0.3), 0.5)
+	P.cyl(g, 0.28, 1.2, sc + Vector3(0, 2.0, 0), bronze, 0.22)
+	P.sphere(g, 0.2, sc + Vector3(0, 2.8, 0), bronze)
+	var arm := P.box(g, Vector3(0.12, 0.12, 0.8), sc + Vector3(0.25, 2.5, -0.25), bronze)
+	arm.rotation.x = 0.8
+	# poubelles à côté des bancs
+	for bin in [Vector3(-92.0, 0, 21.6), Vector3(-75.0, 0, 21.6)]:
+		P.cyl(g, 0.25, 0.75, bin + Vector3(0, 0.38, 0), P.metal(Color(0.15, 0.25, 0.18), 0.6))
+
+
 func _build_outskirts(cols: Array) -> void:
 	# plus de vide autour de la villa et du parc : un sol partout, State Street qui file vers l'ouest,
 	# des immeubles des deux côtés, une avenue et des maisons au sud du parc, un bois derrière la villa
@@ -1377,13 +1449,13 @@ func _build_outskirts(cols: Array) -> void:
 	# côté nord : des immeubles de rapport, de la villa jusqu'au bout de la rue
 	_fill_buildings([[far, -94.5]], -1.2, 7.0, 14.0, Vector2(0.0, 0.0), cols)
 	# côté sud, à l'ouest du parc : des maisons de brique tournées vers la rue
-	_bg_row(g, far, PARK_X0 - 0.6, 12.2, -1.0, cols, 6.0, 11.0)
+	_pavilions(g, far, PARK_X0 - 0.6, 12.2, 1931)
 	# Lakeside Avenue au sud du parc, et ses maisons de grès brun face aux arbres
 	var az := PARK_Z1 + 4.4
 	P.box(g, Vector3(PARK_X1 + 3.0 - far, 0.1, 6.0), Vector3((far + PARK_X1 + 3.0) / 2.0, -0.06, az), road)
 	for wz2 in [az - 3.8, az + 3.8]:
 		P.box(g, Vector3(PARK_X1 + 3.0 - far, 0.2, 1.6), Vector3((far + PARK_X1 + 3.0) / 2.0, 0.05, wz2), walk)
-	_bg_row(g, far, PARK_X1 + 2.0, az + 4.6, -1.0, [Color(0.42, 0.28, 0.2), Color(0.5, 0.36, 0.26), Color(0.36, 0.22, 0.17)], 9.0, 13.0)
+	_pavilions(g, far, PARK_X1 + 2.0, az + 4.6, 1946)
 	var hedge := P.mat(Color(0.13, 0.31, 0.14), 0.95)
 	P.box(g, Vector3(PARK_X1 - PARK_X0, 0.9, 0.7), Vector3((PARK_X0 + PARK_X1) / 2.0, 0.45, PARK_Z1 - 0.35), hedge)
 	# un bois derrière la villa et au bout de la ruelle
@@ -1409,6 +1481,101 @@ func _build_outskirts(cols: Array) -> void:
 			P.sphere(g, 1.3 * s, tp + Vector3(1.0 * s, 3.0 * s, 0.5 * s), m)
 	# derrière le bois, au nord-ouest : d'autres immeubles, pour fermer l'horizon
 	_bg_row(g, far, -120.0, -14.0, 1.0, cols, 8.0, 18.0, 30.0)
+
+
+func _pavilions(g: Node3D, x0: float, x1: float, front_z: float, seed_v: int) -> void:
+	# une rangée de pavillons de banlieue tournés vers le nord (la rue ou le parc) :
+	# bardage clair, toit à deux pans, porche à colonnes, pelouse, barrière blanche, allée, parfois une voiture
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var sidings := [Color(0.93, 0.91, 0.85), Color(0.86, 0.9, 0.93), Color(0.88, 0.93, 0.85), Color(0.95, 0.9, 0.72), Color(0.92, 0.84, 0.8), Color(0.8, 0.84, 0.88)]
+	var roofs := [Color(0.42, 0.18, 0.15), Color(0.3, 0.32, 0.35), Color(0.2, 0.3, 0.24), Color(0.36, 0.26, 0.2)]
+	var white := P.mat(Color(0.95, 0.94, 0.9), 0.7)
+	var lawn := P.mat(Color(0.3, 0.5, 0.22), 0.95)
+	var path_m := P.mat(Color(0.7, 0.67, 0.6), 0.9)
+	var hedge := P.mat(Color(0.15, 0.34, 0.15), 0.95)
+	var flowers := [P.mat(Color(0.9, 0.25, 0.3), 0.8), P.mat(Color(0.98, 0.85, 0.3), 0.8), P.mat(Color(0.7, 0.4, 0.85), 0.8), P.mat(Color(0.98, 0.98, 0.98), 0.8)]
+	var x := x0
+	while x1 - x > 7.0:
+		var lot := minf(rng.randf_range(9.0, 11.5), x1 - x)
+		var cx := x + lot / 2.0
+		var n := Node3D.new()
+		n.position = Vector3(cx, 0, front_z)
+		n.rotation.y = PI                              # façade vers le nord (−z)
+		g.add_child(n)
+		# terrain : pelouse, barrière blanche, allée
+		P.box(n, Vector3(lot - 0.2, 0.05, 14.0), Vector3(0, 0.0, -7.0), lawn)
+		for k in int(lot / 0.5):
+			if absf(-lot / 2.0 + 0.25 + k * 0.5 + 1.2) < 0.7:
+				continue                               # le portillon
+			P.box(n, Vector3(0.08, 0.7, 0.05), Vector3(-lot / 2.0 + 0.25 + k * 0.5, 0.35, -0.3), white)
+		P.box(n, Vector3(lot - 0.2, 0.06, 0.05), Vector3(0, 0.55, -0.3), white)
+		P.box(n, Vector3(1.0, 0.03, 4.2), Vector3(-1.2, 0.04, -2.4), path_m)
+		# la maison
+		var w := rng.randf_range(6.0, minf(7.5, lot - 2.5))
+		var d := rng.randf_range(5.5, 6.5)
+		var h := rng.randf_range(2.8, 3.4) * (1.6 if rng.randf() < 0.35 else 1.0)
+		var hz := -4.5 - d / 2.0
+		var siding: Color = sidings[rng.randi() % sidings.size()]
+		var roof_c: Color = roofs[rng.randi() % roofs.size()]
+		P.box(n, Vector3(w, 0.5, d), Vector3(0, 0.25, hz), P.mat(Color(0.5, 0.47, 0.43), 0.9))
+		P.box(n, Vector3(w, h, d), Vector3(0, 0.5 + h / 2.0, hz), P.mat(siding, 0.85))
+		# bardage : fines lignes horizontales sur la façade
+		for k2 in int(h / 0.35):
+			P.box(n, Vector3(w + 0.02, 0.03, 0.02), Vector3(0, 0.7 + k2 * 0.35, hz + d / 2.0 + 0.01), P.mat(siding.darkened(0.12), 0.85))
+		# toit à deux pans (faîtage parallèle à la rue)
+		var pitch := 0.62
+		var half := d / 2.0 + 0.4
+		var slope := half / cos(pitch)
+		var rtop := 0.5 + h
+		var rm := P.mat(roof_c, 0.8)
+		for side in [-1.0, 1.0]:
+			var r := P.box(n, Vector3(w + 0.7, 0.16, slope), Vector3(0, rtop + sin(pitch) * slope / 2.0, hz + side * half / 2.0), rm)
+			r.rotation.x = side * pitch
+		# pignons triangulaires (approchés par des marches)
+		for gx in [-w / 2.0 + 0.01, w / 2.0 - 0.01]:
+			for st in 4:
+				var gw := d * (1.0 - (st + 0.5) / 4.0)
+				P.box(n, Vector3(0.05, sin(pitch) * half / 4.0, gw), Vector3(gx, rtop + (st + 0.5) * sin(pitch) * half / 4.0, hz), P.mat(siding, 0.85))
+		# cheminée de brique
+		P.box(n, Vector3(0.6, 1.6, 0.6), Vector3(w / 2.0 - 1.0, rtop + 0.8, hz - 0.8), P.tmat(Color(0.5, 0.28, 0.2), "brique", 1.0))
+		# porche : dalle, colonnes, petit toit, porte et fenêtres
+		var fz := hz + d / 2.0
+		P.box(n, Vector3(2.8, 0.45, 1.6), Vector3(-1.2, 0.22, fz + 0.8), white)
+		for px in [-2.4, 0.0]:
+			P.box(n, Vector3(0.14, 2.1, 0.14), Vector3(px, 1.5, fz + 1.45), white)
+		P.box(n, Vector3(3.0, 0.14, 1.8), Vector3(-1.2, 2.6, fz + 0.85), rm)
+		P.box(n, Vector3(0.9, 1.9, 0.05), Vector3(-1.2, 1.45, fz + 0.03), P.mat(Color(0.35, 0.18, 0.12) if rng.randf() < 0.5 else Color(0.15, 0.25, 0.4), 0.7))
+		for wx in [-w / 2.0 + 0.9, w / 2.0 - 1.4, 0.9]:
+			if wx > w / 2.0 - 0.8 or wx < -w / 2.0 + 0.6:
+				continue
+			P.box(n, Vector3(1.0, 1.2, 0.05), Vector3(wx, 1.9, fz + 0.03), window_lit_mat if rng.randf() < 0.45 else window_dark_mat)
+			P.box(n, Vector3(0.3, 1.2, 0.04), Vector3(wx - 0.68, 1.9, fz + 0.04), P.mat(roof_c.darkened(0.1), 0.8))
+			P.box(n, Vector3(0.3, 1.2, 0.04), Vector3(wx + 0.68, 1.9, fz + 0.04), P.mat(roof_c.darkened(0.1), 0.8))
+		if h > 3.6:
+			for wx2 in [-w / 4.0, w / 4.0]:
+				P.box(n, Vector3(0.9, 1.0, 0.05), Vector3(wx2, 0.5 + h * 0.72, fz + 0.03), window_lit_mat if rng.randf() < 0.4 else window_dark_mat)
+		# massifs et haie basse devant la maison, boîte aux lettres
+		for fx in range(3):
+			var bx := w / 2.0 - 0.6 - fx * 0.9
+			if absf(bx + 1.2) < 1.5:
+				continue
+			P.sphere(n, 0.4, Vector3(bx, 0.35, fz + 0.45), hedge)
+			P.sphere(n, 0.12, Vector3(bx + 0.15, 0.7, fz + 0.6), flowers[rng.randi() % flowers.size()])
+		P.box(n, Vector3(0.06, 1.0, 0.06), Vector3(1.8 - lot / 2.0 + 0.4, 0.5, -0.1), white)
+		P.box(n, Vector3(0.25, 0.22, 0.4), Vector3(1.8 - lot / 2.0 + 0.4, 1.1, -0.1), P.mat(Color(0.2, 0.25, 0.35), 0.6))
+		# allée de garage et, parfois, la voiture de la famille
+		if lot - w > 3.4:
+			var dx := w / 2.0 + (lot / 2.0 - w / 2.0) / 2.0
+			P.box(n, Vector3(2.4, 0.03, 9.0), Vector3(dx, 0.04, -4.6), path_m)
+			if rng.randf() < 0.55:
+				P.sedan(n, Vector3(dx, 0, -4.4), sidings[rng.randi() % sidings.size()].darkened(0.45), PI / 2.0)
+		# un arbre au fond ou sur le côté
+		if rng.randf() < 0.6:
+			var tp := Vector3(rng.randf_range(-lot / 2.0 + 1.0, lot / 2.0 - 1.0), 0, -12.0)
+			P.cyl(n, 0.22, 2.4, tp + Vector3(0, 1.2, 0), P.mat(Color(0.3, 0.22, 0.15), 0.95))
+			P.sphere(n, 1.7, tp + Vector3(0, 3.4, 0), P.mat(Color(0.18, 0.38, 0.15), 0.95))
+		x += lot
 
 
 func _bg_row(g: Node3D, x0: float, x1: float, front_z: float, face: float, cols: Array, hmin: float, hmax: float, depth := 10.0) -> void:

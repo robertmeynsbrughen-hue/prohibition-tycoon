@@ -109,7 +109,6 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
 	_draw_frame(canvas)
 	var left := canvas.x * 0.088
-	_draw_octane(Vector2(left, 68))
 	var top := canvas.y * (0.318 if show_progress else 0.235)
 	_draw_tracked(Vector2(left, top), "CHICAGO  /  1950", 22, 3.5, GOLD)
 	var title := "STATE STREET"
@@ -121,7 +120,11 @@ func _draw() -> void:
 	var rule := Vector2(left + 337, baseline - 10)
 	draw_line(rule, Vector2(left + title_width - 4, rule.y), BRASS, 1.0, true)
 	_diamond(Vector2(left + title_width, rule.y), 4.5, GOLD)
-	draw_string(DETAIL_FONT, Vector2(left + 1, top + 188), "Du bar clandestin à l’empire familial.",
+	var credit := Vector2(left + 1, top + 151)
+	_draw_octane(credit)
+	draw_string(DETAIL_FONT, credit + Vector2(62, 28), "By Octane Code Games",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 25, CREAM)
+	draw_string(DETAIL_FONT, Vector2(left + 1, top + 232), "Du bar clandestin à l’empire familial.",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 29, CREAM)
 	if show_progress:
 		_draw_progress(Vector2(left + 1, canvas.y - 110), minf(432.0, canvas.x - left * 2.0))
@@ -131,7 +134,7 @@ func _draw_octane(origin: Vector2) -> void:
 	for shape in [[OCTANE_BLUE, Color("008ff0")], [OCTANE_WHITE, Color("f1f3f6")], [OCTANE_ACCENT, Color("f7c632")]]:
 		var points := PackedVector2Array()
 		for vertex: Vector2 in shape[0]:
-			points.append(origin + vertex * 0.166)
+			points.append(origin + vertex * 0.182)
 		draw_colored_polygon(points, shape[1])
 
 

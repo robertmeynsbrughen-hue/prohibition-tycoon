@@ -429,9 +429,12 @@ func _process(delta: float) -> void:
 		police_watch = null
 	# la réception commence à 20 h : les invités arrivent en limousine
 	if party_day == int(main.day) and host_away() != "":
+		main.show_banner("Réception annulée : %s" % host_away())
 		party_day = -1
 		_party_end()
-	if party_day == int(main.day) and h >= 20.0 and party_nodes.is_empty():
+	# les invités arrivent dès 20 h (et même après minuit si on a sauté la soirée en accéléré)
+	if party_day == int(main.day) and (h >= 20.0 or h < 6.0) and _party_live() == 0:
+		_party_end()
 		_party_arrivals()
 
 
@@ -778,7 +781,8 @@ func throw_party(guest := "") -> void:
 	main.reputation = minf(1.5, float(main.reputation) + 0.03)
 	main.headline("SOIRÉE DE GALA À LA VILLA BELLAVISTA", "Des limousines jusqu'au bout de State Street, un orchestre dans la cour d'honneur et du champagne jusqu'à l'aube. On a reconnu un juge, deux échevins et la moitié du milieu de Chicago.")
 	main.show_banner("Réception ce soir à 20 h : les familles apprécient l'invitation (opinion +6)." + gmsg)
-	if float(main.hour()) >= 20.0 or float(main.hour()) < 3.0:
+	if float(main.hour()) >= 20.0 or float(main.hour()) < 6.0:
+		_party_end()
 		_party_arrivals()
 	emp.refresh()
 
@@ -874,6 +878,15 @@ func _guest_effect(guest: String) -> String:
 
 
 var gift_watch := false             # offrir une montre suisse au maire lors du prochain dîner
+
+
+func _party_live() -> int:
+	# des nœuds de la réception encore là ? (une réception précédente peut avoir laissé des références mortes)
+	var n := 0
+	for pn in party_nodes:
+		if is_instance_valid(pn):
+			n += 1
+	return n
 
 
 func _party_end() -> void:

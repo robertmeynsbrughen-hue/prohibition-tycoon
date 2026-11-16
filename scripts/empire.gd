@@ -888,7 +888,8 @@ func _show_missions() -> void:
 			extra.append("Hôpital : %s · sortie le jour %d" % [mh["nom"], int(mh.get("jusqu", 0))])
 		elif mh["poste"] == "prison":
 			extra.append("Prison : %s · libéré le jour %d (caution : Famille → Hommes de main)" % [mh["nom"], int(mh.get("jusqu", 0))])
-	p.visible = not missions.is_empty() or not extra.is_empty()
+	# masqué quand la fenêtre de la Famille est ouverte : le tableau de bord liste déjà tout
+	p.visible = (not missions.is_empty() or not extra.is_empty()) and not (ui.has("win") and ui["win"].visible)
 	if not p.visible:
 		return
 	var lines := extra.duplicate()
@@ -898,6 +899,13 @@ func _show_missions() -> void:
 		var pct := int(clampf(1.0 - left / span, 0.0, 1.0) * 100.0)
 		var mfmt := "Racket à %s · le boss et %d homme(s)" if bool(ms.get("boss", false)) else "Racket à %s · %d homme(s)"
 		lines.append((mfmt + " · retour dans %d h %02d (%d %%)") % [E.DISTRICTS[ms["k"]]["nom"], _mission_team(ms).size(), int(left / 60), left % 60, pct])
+	# au plus 8 lignes, les plus proches d'abord : le reste est dans le tableau de bord
+	var more := lines.size() - 8
+	if more > 0:
+		lines = lines.slice(0, 8)
+		lines.append("… et %d autre(s) : voir ★ Bord" % more)
+	for i in lines.size():
+		lines[i] = "• " + String(lines[i])
 	ui["missions_text"].text = "\n".join(lines)
 
 
@@ -3828,14 +3836,19 @@ func _build_ui() -> void:
 	left.position = Vector2(12, 118)
 	left.add_theme_constant_override("separation", 8)
 	layer.add_child(left)
+	# « Missions en cours » : panneau discret et étroit (il ne doit pas gêner la fenêtre de la Famille en 1920 × 1080)
 	var mp = main._panel(left)
-	mp.custom_minimum_size = Vector2(400, 0)
+	mp.add_theme_stylebox_override("panel", main._sbox(Color(0.05, 0.04, 0.03, 0.5), Color(0.79, 0.64, 0.29, 0.35), 1, 6, 10, 6))
+	mp.custom_minimum_size = Vector2(320, 0)
 	mp.visible = false
+	mp.mouse_filter = Control.MOUSE_FILTER_PASS
 	ui["missions"] = mp
 	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 2)
 	mp.add_child(mv)
-	mv.add_child(main._lbl("Missions en cours", 16, GOLD))
-	ui["missions_text"] = main._wrap("", 13, CREAM, 380)
+	mv.add_child(main._lbl("Missions en cours", 14, Color(0.91, 0.78, 0.45, 0.9)))
+	ui["missions_text"] = main._wrap("", 12, Color(0.93, 0.89, 0.8, 0.92), 300)
+	ui["missions_text"].add_theme_constant_override("line_spacing", -1)
 	mv.add_child(ui["missions_text"])
 	main._collapsible(mv, 1)
 	var op = main._panel(left)
@@ -3967,11 +3980,13 @@ func open(t: String) -> void:
 	ui["win"].visible = true
 	main.close_office()
 	refresh()
+	_show_missions()
 
 
 func close() -> void:
 	if ui.has("win"):
 		ui["win"].visible = false
+		_show_missions()
 
 
 func toggle(t: String) -> void:

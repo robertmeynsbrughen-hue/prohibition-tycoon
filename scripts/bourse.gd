@@ -36,6 +36,17 @@ var props := {}                 # immeuble -> prix d'achat
 var tips := {}                  # action -> {jusqu, drift}
 var pump := {}                  # action -> {jusqu, krach}
 var crashes: Array = []         # krachs déjà passés
+var crisis_until := -1            # la ville souffre de la crise jusqu'à ce jour (sauf plan de sauvetage)
+var crisis_name := ""
+var rescued := 0.0                # dollars donnés à la ville pendant les crises
+# [année, titre, effet sur les cours, mois, texte]
+const CRASHES := [
+	[1937, "LE KRACH DE 1937", 0.75, 8, "Wall Street rechute : les usines licencient à nouveau, les files d'attente reviennent devant les soupes populaires."],
+	[1946, "PANIQUE À WALL STREET", 0.85, 9, "Fin des commandes de guerre : les cours dévissent et les ouvriers démobilisés ne trouvent plus d'embauche."],
+	[1953, "LA RÉCESSION D'APRÈS-CORÉE", 0.88, 9, "L'armistice en Corée coupe net les commandes militaires : les aciéries de South Chicago et les usines d'armement renvoient des milliers d'ouvriers."],
+	[1957, "LA RÉCESSION D'EISENHOWER", 0.8, 10, "Wall Street perd un cinquième de sa valeur en trois mois. La sidérurgie et l'automobile mettent des milliers d'ouvriers de Chicago au chômage."],
+	[1962, "LE LUNDI NOIR DE MAI 1962", 0.8, 5, "Le plus gros plongeon depuis 1929 : les petits porteurs vendent dans la panique, les commerces de quartier ferment."],
+]
 var alert_cd := {}              # action -> jour avant lequel on ne republie pas d'alerte
 var gains := 0.0                # plus-values réalisées
 var today := 0.0
@@ -105,17 +116,92 @@ func _drift(s: String, y: int) -> float:
 	return d
 
 
+# ------------------------------------------------------------------ la crise en ville, et le plan de sauvetage du Parrain
+
+func crisis_active() -> bool:
+	return crisis_until >= int(main.day)
+
+
+func _start_crisis(title: String) -> void:
+	# deux mois de vaches maigres : moins de clients, qui comptent leurs sous
+	crisis_until = int(main.day) + 60
+	crisis_name = title
+	main.mods.append({"titre": "CRISE : " + title, "until": crisis_until, "effets": {"clients": 0.8, "tolerance": 0.88, "passants": 0.85}})
+	main.get_tree().create_timer(1.5, true).timeout.connect(rescue_dialog)
+
+
+func rescue_amounts() -> Array:
+	var out: Array = []
+	for a in [25000.0, 100000.0, 250000.0]:
+		if float(main.money) >= a:
+			out.append(a)
+	if float(main.money) > 260000.0:
+		out.append(snappedf(float(main.money) - 5000.0, 1000.0))     # tout le compte du bar (en gardant de quoi tourner)
+	return out
+
+
+func rescue_dialog() -> void:
+	if not crisis_active() or main.in_title:
+		return
+	var opts: Array = []
+	for a in rescue_amounts():
+		var aa: float = a
+		opts.append(["Donner %s à la ville (argent propre)" % main._usd(aa), func(): rescue(aa)])
+	opts.append(["Ne rien faire", func(): main.show_banner("Le Parrain regarde la crise de loin. Chacun pour soi.")])
+	main._event_dialog("🏚 " + crisis_name, "Chicago encaisse le choc : soupes populaires, loyers impayés, commerces qui baissent le rideau. Le maire n'a plus un sou.\n\nTu peux financer un plan de sauvetage de la ville : soupes populaires, loyers des familles, salaires des employés municipaux, crédits aux petits commerçants. Plus le don est gros, plus le quartier s'en souviendra : la foule viendra boire chez le bienfaiteur, la police fermera les yeux et la presse t'adorera. La crise s'efface pour tout le monde.\n\n(Le plan reste possible pendant toute la crise : Famille → Quartier & fêtes.)", opts)
+
+
+func rescue(amount: float) -> void:
+	if not crisis_active() or float(main.money) < amount or amount <= 0.0:
+		return
+	main.money -= amount
+	main.book("charite", -amount)
+	rescued += amount
+	# l'effet se mesure en « paquets » de 20 000 $ d'aujourd'hui
+	var k := amount / (20000.0 * float(main.era_price_mult()))
+	main.mods = main.mods.filter(func(md): return not String(md.get("titre", "")).begins_with("CRISE"))
+	crisis_until = int(main.day) - 1
+	var days := int(clampf(20.0 + 6.0 * k, 20.0, 150.0))
+	main.mods.append({"titre": "LE BIENFAITEUR DE MAXWELL STREET", "until": int(main.day) + days, "effets": {"clients": 1.0 + minf(0.7, 0.05 * k), "tolerance": 1.15, "passants": 1.0 + minf(0.4, 0.03 * k)}})
+	main.reputation = minf(1.5, float(main.reputation) + minf(0.35, 0.025 * k))
+	main.heat = maxf(0.0, float(main.heat) - minf(50.0, 3.0 * k))
+	emp.evidence = maxf(0.0, float(emp.evidence) - minf(25.0, 1.2 * k))
+	if main.qrt != null:
+		main.qrt.charity = minf(30.0, float(main.qrt.charity) + minf(30.0, 2.0 * k))
+	if main.civ != null and String(main.civ.relation) == "ennemi":
+		main.civ.relation = "neutre"
+	main.headline("LE PARRAIN SAUVE LA VILLE ?", "%s versés en quelques jours : soupes populaires, loyers payés, employés municipaux réglés. « Un honnête commerçant qui n'oublie pas d'où il vient », dit le curé de Saint-Pierre. Le maire, gêné, remercie. Le quartier ne parle que de ça." % main._usd(amount))
+	main.show_banner("Plan de sauvetage financé : %d jours d'affluence au bar, pression −%d, réputation au plus haut." % [days, int(minf(50.0, 3.0 * k))])
+	if main.suivi != null:
+		main.suivi.note("🏛", "Plan de sauvetage de la ville : %s donnés pendant la crise" % main._usd(amount))
+	emp.refresh()
+
+
+func tab_rescue(c: VBoxContainer) -> void:
+	if not crisis_active():
+		return
+	c.add_child(main._lbl("🏚 La crise : %s (jusqu'au jour %d)" % [crisis_name, crisis_until], 17, Color(1.0, 0.5, 0.4)))
+	c.add_child(main._wrap("Finance un plan de sauvetage de la ville en argent propre : la crise s'efface, le bar se remplit (plus le don est gros, plus longtemps), la pression et le dossier fédéral baissent, la réputation monte.", 12, Color(0.66, 0.6, 0.48)))
+	var r := HFlowContainer.new()
+	r.add_theme_constant_override("h_separation", 6)
+	c.add_child(r)
+	for a in rescue_amounts():
+		var aa: float = a
+		r.add_child(main._btn("Donner %s" % main._usd(aa), func(): rescue(aa), 13))
+
+
 func on_day() -> String:
 	var y := _year()
 	# krachs historiques
-	for cr in [[1937, "LE KRACH DE 1937", 0.75], [1946, "PANIQUE À WALL STREET", 0.85], [1962, "LE LUNDI NOIR DE MAI 1962", 0.8]]:
+	var mo := int(main.cal_date()[1])
+	for cr in CRASHES:
 		var cy: int = cr[0]
-		if y == cy and not crashes.has(cy):
+		if y == cy and mo >= int(cr[3]) and not crashes.has(cy):
 			crashes.append(cy)
 			for s in price:
 				price[s] = float(price[s]) * float(cr[2]) * randf_range(0.95, 1.05)
-			if not held.is_empty():
-				main.headline(String(cr[1]), "Les cours dévissent sur toutes les valeurs. Les petits porteurs vendent dans la panique.")
+			main.headline(String(cr[1]), String(cr[4]))
+			_start_crisis(String(cr[1]))
 	for s in STOCKS:
 		var vol := float(STOCKS[s]["vol"])
 		var d := _drift(s, y)
@@ -428,7 +514,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "gains": gains, "alert_cd": alert_cd}
+	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "crisis_until": crisis_until, "crisis_name": crisis_name, "rescued": rescued, "gains": gains, "alert_cd": alert_cd}
 
 
 func load_data(d: Dictionary) -> void:
@@ -462,6 +548,9 @@ func load_data(d: Dictionary) -> void:
 		for k in ac:
 			alert_cd[String(k)] = int(ac[k])
 	crashes = []
+	crisis_until = int(d.get("crisis_until", -1))
+	crisis_name = String(d.get("crisis_name", ""))
+	rescued = float(d.get("rescued", 0.0))
 	for cy in d.get("crashes", []):
 		crashes.append(int(cy))
 	gains = float(d.get("gains", 0.0))

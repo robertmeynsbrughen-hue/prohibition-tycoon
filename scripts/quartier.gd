@@ -225,6 +225,8 @@ func _build(id: String, rise: bool) -> void:
 # ------------------------------------------------------------------ l'onglet
 
 func tab(box: VBoxContainer) -> void:
+	if main.bourse != null:
+		main.bourse.tab_rescue(box)
 	box.add_child(main._lbl("🏪 Petits commerces du quartier", 18, GOLD))
 	box.add_child(main._wrap("Ils s'installent sur le trottoir d'en face : un peu d'argent propre chaque jour, un service pour les habitants, et un peu plus de passants dans la rue (+%d %% pour l'instant)." % int((passants_bonus() - 1.0) * 100), 12, MUTED))
 	for id in SHOPS:

@@ -379,6 +379,13 @@ func send_watches() -> void:
 	emp.refresh()
 
 
+func _watches_on_way() -> int:
+	var n := 0
+	for wr in watch_runs:
+		n += int(wr["lots"]) * 100
+	return n
+
+
 func _watch_arrive(wr: Dictionary) -> String:
 	var rt: Dictionary = WATCH_ROUTES[wr["route"]]
 	if String(wr["route"]) == "cargo" and randf() < 0.025:
@@ -392,7 +399,7 @@ func _watch_arrive(wr: Dictionary) -> String:
 	if e != null and bool(e.exp_wh):
 		# elles arrivent à l'entrepôt EU Export : à vendre par 1, 10 ou 100, ou à offrir
 		e.watches = int(e.watches) + int(wr["lots"]) * 100
-		main.show_banner("%d montres suisses arrivées à l'entrepôt %s (%d en stock)." % [int(wr["lots"]) * 100, String(e.EXP_NAME), int(e.watches)])
+		main.show_banner("%d montres suisses arrivées à l'entrepôt EU Export (%d en stock)." % [int(wr["lots"]) * 100, int(e.watches)])
 		return "%d montres à l'entrepôt" % (int(wr["lots"]) * 100)
 	var v := WATCH_USD * int(wr["lots"]) * _em() * randf_range(0.9, 1.1)
 	_dirty_gain(v)
@@ -630,6 +637,12 @@ func tab_negoce(c: VBoxContainer) -> void:
 		c.add_child(bs)
 	# montres
 	_sec(c, "⌚ Les montres suisses (dès 1946)", "Achetées en francs suisses à Genève, sans les droits de douane américains, puis revendues aux bijoutiers de la 47e rue à New York : environ %s le lot de 100 contre %s CHF à l'achat. Déjà écoulé : %s. Avec l'entrepôt EU Export, elles y arrivent : à vendre par 1, 10 ou 100, à offrir au maire lors d'un dîner à la villa, ou à glisser dans une enveloppe." % [main._usd(WATCH_USD * _em()), e._chf(WATCH_CHF), main._usd(watch_earned)])
+	# le stock de l'entrepôt EU Export : vendre, ou garder pour offrir
+	if bool(e.exp_wh):
+		if int(e.watches) > 0:
+			e._watch_panel(c)
+		else:
+			c.add_child(main._lbl("⌚ Aucune montre en stock à l'entrepôt EU Export%s." % ((" · %d en route" % (_watches_on_way())) if _watches_on_way() > 0 else ""), 12, MUTED))
 	if not bool(e.account):
 		c.add_child(main._lbl("Il faut un compte en Suisse.", 12, MUTED))
 	elif y < 1946.0:

@@ -204,7 +204,7 @@ func tab(c: VBoxContainer) -> void:
 	if not surplus_open():
 		c.add_child(main._wrap("Après la guerre, des caisses entières « disparaissent » des dépôts militaires. Ce sera possible de mi-1945 à 1950.", 12, MUTED))
 	else:
-		c.add_child(main._wrap("Des lots achetés 25 à 45 % du prix normal, livrés dans ton armurerie : équipe tes hommes pour pas cher, ou revends au marché noir (75 % du prix). Nouveaux lots le jour %d. Chaque achat laisse une petite trace, et la police militaire enquête parfois." % lots_day, 12, MUTED))
+		c.add_child(main._wrap("Des lots achetés 25 à 45 %% du prix normal, livrés dans ton armurerie : équipe tes hommes pour pas cher, ou revends au marché noir (75 %% du prix). Nouveaux lots le jour %d. Chaque achat laisse une petite trace, et la police militaire enquête parfois." % lots_day, 12, MUTED))
 		for i in lots.size():
 			var l: Dictionary = lots[i]
 			var ii: int = i
@@ -231,7 +231,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(r2)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🇨🇺 Des armes pour Cuba (1953-1958)", 17, GOLD))
-	c.add_child(main._wrap("Depuis La Nouvelle-Orléans ou La Havane, des chalutiers emportent des fusils sous la glace. Les rebelles de la Sierra Maestra paient 170 % de la valeur, mais les garde-côtes saisissent une cargaison sur six ; le gouvernement Batista paie 125 %, sans grand risque. En janvier 1959, le camp que tu as le plus armé décidera du sort de tes affaires à La Havane. Armes livrées : rebelles %d · Batista %d." % [rebels, batista], 12, MUTED))
+	c.add_child(main._wrap("Depuis La Nouvelle-Orléans ou La Havane, des chalutiers emportent des fusils sous la glace. Les rebelles de la Sierra Maestra paient 170 %% de la valeur, mais les garde-côtes saisissent une cargaison sur six ; le gouvernement Batista paie 125 %%, sans grand risque. En janvier 1959, le camp que tu as le plus armé décidera du sort de tes affaires à La Havane. Armes livrées : rebelles %d · Batista %d." % [rebels, batista], 12, MUTED))
 	if cuba_done:
 		c.add_child(main._lbl("La révolution a eu lieu : la page cubaine est tournée.", 13, MUTED))
 	elif not cuba_open():

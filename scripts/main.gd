@@ -3753,6 +3753,8 @@ func _spawn_car() -> void:
 		axis = "z"
 		pos = Vector3(D.CROSS_X + (-1.5 if dir > 0.0 else 1.5), 0, -56.0 if dir > 0.0 else 46.0)
 		rot = -PI / 2.0 if dir > 0.0 else PI / 2.0
+	if _occupied(pos, 9.0):
+		return                                        # un véhicule vient d'apparaître là : pas deux voitures l'une dans l'autre
 	var c: Node3D
 	var rc: Color = civilian_traffic_color()
 	var clen := 4.6
@@ -3954,6 +3956,10 @@ func _blocked(n: Node3D, gap := 6.0) -> bool:
 		var rel: Vector3 = (m as Node3D).position - n.position
 		rel.y = 0.0
 		var ahead := rel.dot(fwd)
+		if absf(ahead) <= 0.5 and rel.length() < 1.0 and m.get_instance_id() < n.get_instance_id():
+			var mf0 := (m as Node3D).global_transform.basis.x
+			if mf0.dot(fwd) > 0.3:
+				return true                            # superposés : le plus récent laisse partir l'autre
 		if ahead <= 0.5 or ahead > gap:
 			continue
 		if (rel - fwd * ahead).length() > 1.3:
@@ -5688,8 +5694,19 @@ func _westbound_route(turn_right: bool) -> Array:
 	return [Vector3(56.0, 0, LANE_W), Vector3(WEST_END, 0, LANE_W)]
 
 
+func _occupied(p: Vector3, r: float) -> bool:
+	for m in _vehicle_nodes():
+		if is_instance_valid(m):
+			var q: Vector3 = (m as Node3D).position
+			if Vector2(q.x - p.x, q.z - p.z).length() < r:
+				return true
+	return false
+
+
 func _add_route_car(c: Node3D, wp: Array, extra: Dictionary) -> Dictionary:
 	var d0: Vector3 = (Vector3(wp[1]) - Vector3(wp[0])).normalized()
+	if not extra.has("delay") and _occupied(wp[0], 8.0):
+		extra["delay"] = 2.5                          # il attend que la place se libère avant de démarrer
 	c.position = wp[0]
 	c.rotation.y = atan2(-d0.z, d0.x)
 	car_lights(c, float(extra.get("len", 4.6)))

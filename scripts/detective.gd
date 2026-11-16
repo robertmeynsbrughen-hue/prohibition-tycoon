@@ -19,6 +19,8 @@ const SPY_DAYS := [6, 10]
 const BURN_RISK := 0.18
 const DOSSIER_DAYS := 60                  # un dossier se périme : les preuves vieillissent
 const FLEE_DAYS := 8
+const HIRE := 25000.0                     # engagement, en argent sale
+const FEES := 2000.0                      # frais du mois (planques, pots-de-vin, essence), en argent sale
 
 var main
 var emp
@@ -28,6 +30,7 @@ var dossiers := {}                        # famille -> jour d'expiration
 var fled := {}                            # famille -> {fin, defs: {quartier: défense}}
 var hurt_until := 0
 var done := 0
+var fee_day := 0                          # prochain paiement des frais du mois
 
 
 func setup(m, e) -> void:
@@ -44,11 +47,11 @@ func _era() -> float:
 
 
 func hire_price() -> float:
-	return snappedf(2500.0 * _era(), 50.0)
+	return HIRE
 
 
 func spy_price() -> float:
-	return snappedf(1200.0 * _era(), 50.0)
+	return 0.0                            # les missions sont couvertes par les frais du mois
 
 
 func _rname(r: String) -> String:
@@ -79,15 +82,14 @@ func hire() -> void:
 	main.pay_dirty(hire_price())
 	main.book("famille", -hire_price())
 	hired = true
+	fee_day = _day() + 30
 	main.show_banner("%s, ancien de l'agence Pinkerton, travaille désormais pour toi. Discret, patient, et pas trop regardant." % DET_NAME)
 	emp.refresh()
 
 
 func send(r: String) -> void:
-	if not hired or not mission.is_empty() or _day() < hurt_until or main.dirty_cash() < spy_price():
+	if not hired or not mission.is_empty() or _day() < hurt_until:
 		return
-	main.pay_dirty(spy_price())
-	main.book("famille", -spy_price())
 	var cover: String = COVERS[randi() % COVERS.size()]
 	mission = {"r": r, "fin": _day() + randi_range(SPY_DAYS[0], SPY_DAYS[1]), "cover": cover}
 	main.show_banner("%s se fait embaucher comme %s chez %s. Il donnera des nouvelles quand il aura de quoi les faire chanter." % [DET_NAME, cover, _rname(r)])
@@ -132,6 +134,11 @@ func blackmail_flee(r: String) -> void:
 
 func on_day() -> String:
 	var out := ""
+	if hired and _day() >= fee_day:
+		fee_day = _day() + 30
+		main.pay_dirty_first(FEES)
+		main.book("famille", -FEES)
+		main.show_banner("Frais du mois de %s réglés en liquide (−%s) : planques, informateurs, essence." % [DET_NAME, main._usd(FEES)])
 	if not mission.is_empty() and _day() >= int(mission["fin"]):
 		var r := String(mission["r"])
 		var cover := String(mission["cover"])
@@ -175,7 +182,7 @@ func mission_lines() -> Array:
 
 func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🕵 Détective privé", 18, GOLD))
-	c.add_child(main._wrap("Un ancien de l'agence Pinkerton qui se fait embaucher chez une famille rivale, l'espionne quelques jours et rapporte de quoi la faire chanter : céder un quartier, ou se mettre au vert et laisser ses quartiers sans défense. Payé en argent sale.", 12, MUTED))
+	c.add_child(main._wrap("Un ancien de l'agence Pinkerton qui se fait embaucher chez une famille rivale, l'espionne quelques jours et rapporte de quoi la faire chanter : céder un quartier, ou se mettre au vert et laisser ses quartiers sans défense. Engagement %s d'argent sale, puis %s de frais par mois (missions comprises)." % [main._usd(HIRE), main._usd(FEES)], 12, MUTED))
 	if not hired:
 		var hb: Button = main._btn("Engager %s · %s sale" % [DET_NAME, main._usd(hire_price())], hire, 15)
 		hb.disabled = main.dirty_cash() < hire_price()
@@ -190,7 +197,7 @@ func tab(c: VBoxContainer) -> void:
 		if ts.is_empty():
 			c.add_child(main._lbl("Aucune famille connue à espionner pour l'instant.", 13, MUTED))
 		else:
-			c.add_child(main._lbl("Envoyer %s espionner (%s sale, %d à %d jours, risque %d %%) :" % [DET_NAME, main._usd(spy_price()), SPY_DAYS[0], SPY_DAYS[1], int(BURN_RISK * 100.0)], 14))
+			c.add_child(main._lbl("Envoyer %s espionner (%d à %d jours, risque %d %%) :" % [DET_NAME, SPY_DAYS[0], SPY_DAYS[1], int(BURN_RISK * 100.0)], 14))
 			var g := GridContainer.new()
 			g.columns = 3
 			g.add_theme_constant_override("h_separation", 6)
@@ -198,8 +205,8 @@ func tab(c: VBoxContainer) -> void:
 			c.add_child(g)
 			for r in ts:
 				var rr: String = r
-				var b: Button = main._btn("%s%s · %s sale" % [_rname(rr), " (dossier en main)" if dossiers.has(rr) else "", main._usd(spy_price())], func(): send(rr), 13)
-				b.disabled = main.dirty_cash() < spy_price() or dossiers.has(rr)
+				var b: Button = main._btn("%s%s" % [_rname(rr), " (dossier en main)" if dossiers.has(rr) else ""], func(): send(rr), 13)
+				b.disabled = dossiers.has(rr)
 				b.custom_minimum_size = Vector2(300, 0)
 				g.add_child(b)
 	# les dossiers en main et ce qu'on peut en faire
@@ -229,13 +236,13 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(fb)
 	for r3 in fled:
 		c.add_child(main._lbl("🏖 %s est au vert : retour dans %d jours. Leurs quartiers sont sans défense." % [_rname(r3), maxi(0, int(fled[r3]["fin"]) - _day())], 13, GREEN))
-	c.add_child(main._wrap("Missions réussies : %d." % done, 12, MUTED))
+	c.add_child(main._wrap("Missions réussies : %d · prochains frais (%s) dans %d jours." % [done, main._usd(FEES), maxi(0, fee_day - _day())], 12, MUTED))
 
 
 # ------------------------------------------------------------------ sauvegarde
 
 func save_data() -> Dictionary:
-	return {"hired": hired, "mission": mission, "dossiers": dossiers, "fled": fled, "hurt": hurt_until, "done": done}
+	return {"hired": hired, "mission": mission, "dossiers": dossiers, "fled": fled, "hurt": hurt_until, "done": done, "fee_day": fee_day}
 
 
 func load_data(d: Dictionary) -> void:
@@ -248,3 +255,4 @@ func load_data(d: Dictionary) -> void:
 	fled = f if typeof(f) == TYPE_DICTIONARY else {}
 	hurt_until = int(d.get("hurt", 0))
 	done = int(d.get("done", 0))
+	fee_day = int(d.get("fee_day", 0))

@@ -3974,15 +3974,46 @@ func _blocked(n: Node3D, gap := 6.0) -> bool:
 			var mf0 := (m as Node3D).global_transform.basis.x
 			if mf0.dot(fwd) > 0.3:
 				return true                            # superposés : le plus récent laisse partir l'autre
-		if ahead <= 0.5 or ahead > gap:
+		if ahead <= 0.5:
 			continue
 		if (rel - fwd * ahead).length() > 1.3:
+			continue
+		# distance de centre à centre selon la vraie longueur des deux véhicules (le camion F-6 fait 6,35 m)
+		if ahead > maxf(gap, _veh_ext(n).y + _veh_ext(m as Node3D).x + 1.0):
 			continue
 		var mf := (m as Node3D).global_transform.basis.x
 		mf.y = 0.0
 		if mf.normalized().dot(fwd) > 0.3:
 			return true
 	return false
+
+
+## porte-à-faux du véhicule le long de son axe : x = arrière (depuis le centre), y = avant ; calculé une fois
+## sur le modèle, sans les faisceaux des phares
+func _veh_ext(m: Node3D) -> Vector2:
+	if m.has_meta("veh_ext"):
+		return m.get_meta("veh_ext")
+	var out := Vector2(2.5, 2.5)
+	var first := true
+	var stack: Array = [m]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		stack.append_array(nd.get_children())
+		if nd is MeshInstance3D and (nd as MeshInstance3D).mesh != null and (nd as MeshInstance3D).mesh != beam_mesh:
+			var t := Transform3D.IDENTITY
+			var cur: Node = nd
+			while cur != m and cur != null:
+				t = (cur as Node3D).transform * t
+				cur = cur.get_parent()
+			var bb: AABB = t * (nd as MeshInstance3D).get_aabb()
+			if first:
+				out = Vector2(-bb.position.x, bb.end.x)
+				first = false
+			else:
+				out = Vector2(maxf(out.x, -bb.position.x), maxf(out.y, bb.end.x))
+	out = Vector2(clampf(out.x, 1.0, 4.5), clampf(out.y, 1.0, 4.5))
+	m.set_meta("veh_ext", out)
+	return out
 
 
 ## la file vers l'ouest est-elle libre derrière (à l'est de) x ? pour un taxi qui quitte le trottoir

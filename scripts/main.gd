@@ -413,6 +413,9 @@ func _ready() -> void:
 		launch_new = false
 		if FileAccess.file_exists(save_path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+		for extra in [backup_path(save_path), save_path + ".tmp"]:
+			if FileAccess.file_exists(extra):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(extra))
 	_load_options()
 	get_viewport().physics_object_picking = true
 	_reset_today()
@@ -2902,8 +2905,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif ke.keycode == KEY_K:
 			empire.toggle("boss")
 		elif ke.keycode == KEY_F5 and ke.ctrl_pressed:
-			save_game()
-			show_banner("Partie sauvegardée.")
+			_save_now()
 		elif ke.keycode == KEY_F11:
 			var fs := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED if fs else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -6877,23 +6879,26 @@ func _migrate_old_save() -> void:
 
 func slot_info(n: int) -> Dictionary:
 	var p := slot_path(n)
-	if not FileAccess.file_exists(p):
-		return {}
-	var f := FileAccess.open(p, FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return {}
-	var d: Dictionary = parsed
+	var d := read_save_dict(p)
+	if d.is_empty():
+		# sauvegarde absente ou illisible : la copie de secours peut-elle la remplacer ?
+		var bk := read_save_dict(backup_path(p))
+		if bk.is_empty():
+			if FileAccess.file_exists(p):
+				return {"txt": "fichier illisible, aucune copie de secours", "time": FileAccess.get_modified_time(p), "broken": true}
+			return {}
+		var bi := _slot_txt(bk)
+		return {"txt": "fichier illisible — copie de secours disponible : " + bi, "time": FileAccess.get_modified_time(backup_path(p)), "recover": true}
+	return {"txt": _slot_txt(d), "time": FileAccess.get_modified_time(p)}
+
+
+func _slot_txt(d: Dictionary) -> String:
 	var dd := date_from_days(int(d.get("cal_days", 0)))
 	var lvl := 1
 	var emp_d = d.get("empire", {})
 	if typeof(emp_d) == TYPE_DICTIONARY:
 		lvl = int(emp_d.get("level", 1))
-	return {"txt": "Jour %d · %d %s %d · %s · boss niv. %d" % [int(d.get("day", 1)), dd[2], D.MONTHS[dd[1] - 1], dd[0], _usd(float(d.get("money", 0))), lvl],
-		"time": FileAccess.get_modified_time(p)}
+	return "Jour %d · %d %s %d · %s · boss niv. %d" % [int(d.get("day", 1)), dd[2], D.MONTHS[dd[1] - 1], dd[0], _usd(float(d.get("money", 0))), lvl]
 
 
 func _latest_slot() -> int:
@@ -6901,7 +6906,7 @@ func _latest_slot() -> int:
 	var t := -1
 	for n in range(1, 4):
 		var inf := slot_info(n)
-		if not inf.is_empty() and int(inf["time"]) > t:
+		if not inf.is_empty() and not inf.get("broken", false) and int(inf["time"]) > t:
 			t = int(inf["time"])
 			best = n
 	return best
@@ -6983,7 +6988,10 @@ func _title_main() -> void:
 	var last := _latest_slot()
 	if last > 0:
 		var inf := slot_info(last)
-		body.add_child(_btn("Continuer — emplacement %d" % last, func(): _start_slot(last, false), 20))
+		if inf.get("recover", false):
+			body.add_child(_btn("Récupérer la dernière version valide — emplacement %d" % last, func(): _recover_and_start(last), 20))
+		else:
+			body.add_child(_btn("Continuer — emplacement %d" % last, func(): _start_slot(last, false), 20))
 		var il := _lbl(String(inf["txt"]), 13, MUTED)
 		il.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		body.add_child(il)
@@ -7004,10 +7012,22 @@ func _title_slots(fresh: bool) -> void:
 		var txt: String = "Emplacement %d — %s" % [n, String(inf["txt"]) if not inf.is_empty() else "vide"]
 		if fresh and not inf.is_empty():
 			txt += "  (sera écrasé)"
+		if not fresh and inf.get("recover", false):
+			body.add_child(_btn("Emplacement %d — récupérer la dernière version valide" % n, func(): _recover_and_start(nn), 16))
+			var rl := _lbl(String(inf["txt"]), 12, MUTED)
+			body.add_child(rl)
+			continue
 		var b := _btn(txt, func(): _start_slot(nn, fresh), 16)
-		b.disabled = not fresh and inf.is_empty()
+		b.disabled = not fresh and (inf.is_empty() or inf.get("broken", false))
 		body.add_child(b)
 	body.add_child(_btn("← Retour", _title_main, 16))
+
+
+func _recover_and_start(n: int) -> void:
+	if recover_slot(n):
+		_start_slot(n, false)
+	else:
+		_title_slots(false)
 
 
 func back_to_title() -> void:
@@ -10064,9 +10084,9 @@ func _tripot_hour() -> void:
 
 # ================================================================== SAUVEGARDE
 
-func save_game() -> void:
+func save_game() -> bool:
 	if in_title:
-		return
+		return false
 	var objs := []
 	for o in placed:
 		objs.append({"type": o["type"], "loc": o["loc"], "cx": o["cell"].x, "cy": o["cell"].y, "rot": o["rot"], "still": o["still"]})
@@ -10076,24 +10096,86 @@ func save_game() -> void:
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
 		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 	}
-	var f := FileAccess.open(save_path, FileAccess.WRITE)
+	return write_save_atomic(save_path, JSON.stringify(data, "  "))
+
+
+# Écriture sûre : on écrit d'abord un fichier temporaire, on le relit pour vérifier qu'il est complet,
+# on garde l'ancienne sauvegarde valide en « .bak », puis on remplace. Un plantage ou un disque plein
+# en cours d'écriture ne peut plus abîmer la sauvegarde existante.
+var last_save_error := ""
+
+
+static func backup_path(p: String) -> String:
+	return p + ".bak"
+
+
+static func read_save_dict(p: String) -> Dictionary:
+	if not FileAccess.file_exists(p):
+		return {}
+	var f := FileAccess.open(p, FileAccess.READ)
 	if f == null:
-		return
-	f.store_string(JSON.stringify(data, "  "))
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
 	f.close()
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	var d: Dictionary = parsed
+	if not d.has("money") or not d.has("day"):
+		return {}
+	return d
+
+
+func write_save_atomic(p: String, text: String) -> bool:
+	last_save_error = ""
+	var tmp := p + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		last_save_error = "impossible d'ouvrir le fichier (%s)" % error_string(FileAccess.get_open_error())
+		return false
+	f.store_string(text)
+	var werr := f.get_error()
+	f.close()
+	if werr != OK or read_save_dict(tmp).is_empty():
+		last_save_error = "écriture incomplète (%s)" % error_string(werr if werr != OK else ERR_FILE_CORRUPT)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp))
+		return false
+	var g_main := ProjectSettings.globalize_path(p)
+	var g_tmp := ProjectSettings.globalize_path(tmp)
+	if not read_save_dict(p).is_empty():
+		# l'actuelle est valide : elle devient la copie de secours
+		DirAccess.copy_absolute(g_main, ProjectSettings.globalize_path(backup_path(p)))
+	elif FileAccess.file_exists(p):
+		# l'actuelle est illisible : on la met de côté sans toucher à la copie de secours
+		DirAccess.copy_absolute(g_main, g_main + ".illisible")
+	if FileAccess.file_exists(p):
+		DirAccess.remove_absolute(g_main)
+	var rerr := DirAccess.rename_absolute(g_tmp, g_main)
+	if rerr != OK:
+		rerr = DirAccess.copy_absolute(g_tmp, g_main)
+		DirAccess.remove_absolute(g_tmp)
+	if rerr != OK or read_save_dict(p).is_empty():
+		last_save_error = "remplacement impossible (%s)" % error_string(rerr if rerr != OK else ERR_FILE_CORRUPT)
+		return false
+	return true
+
+
+# Récupère la dernière version valide d'un emplacement (copie de secours -> sauvegarde principale).
+func recover_slot(n: int) -> bool:
+	var p := slot_path(n)
+	if read_save_dict(backup_path(p)).is_empty():
+		return false
+	if FileAccess.file_exists(p):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(p), ProjectSettings.globalize_path(p) + ".illisible")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	return DirAccess.copy_absolute(ProjectSettings.globalize_path(backup_path(p)), ProjectSettings.globalize_path(p)) == OK
 
 
 func load_game() -> bool:
 	if in_title or not FileAccess.file_exists(save_path):
 		return false
-	var f := FileAccess.open(save_path, FileAccess.READ)
-	if f == null:
+	var d: Dictionary = read_save_dict(save_path)
+	if d.is_empty():
 		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return false
-	var d: Dictionary = parsed
 	money = float(d.get("money", money))
 	var old_accounts := not d.has("comptes")
 	game_min = float(d.get("game_min", game_min))
@@ -11249,8 +11331,10 @@ func _dev_armory() -> void:
 
 
 func _save_now() -> void:
-	save_game()
-	show_banner("Partie sauvegardée.")
+	if save_game():
+		show_banner("Partie sauvegardée.")
+	else:
+		show_banner("Échec de la sauvegarde : %s. L'ancienne sauvegarde est intacte." % last_save_error)
 
 
 func _toggle_menu() -> void:

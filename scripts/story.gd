@@ -388,8 +388,10 @@ func after_load() -> void:
 	if game_over != "":
 		lose(game_over)
 	best_act = maxi(best_act, act)
-	# partie trop en avance sur l'Histoire (ancienne version) : on revient à l'acte de l'époque
-	if game_over == "" and act > era_act() and act <= LAST + 1:
+	# partie trop en avance sur l'Histoire (ancienne version) : on revient à l'acte de l'époque.
+	# Une campagne terminée (victoire, retraite respectable, départ en Suisse : acte LAST + 1),
+	# avec ou sans partie sans fin, n'est jamais ramenée en arrière.
+	if game_over == "" and act > era_act() and act <= LAST:
 		sandbox = false
 		act = era_act()
 		done = []

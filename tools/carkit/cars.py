@@ -10,10 +10,10 @@ from smooth import Body, fender, running_board, lamp, taillamp
 # ================================================================== petites pièces communes
 
 def spare(B, x, y, z, r=0.33, axis="x", mat="Carrosserie"):
-    cyl(B, "Caoutchouc", (x, y, z), r, 0.17, axis, 24)
+    cyl(B, "Caoutchouc", (x, y, z), r, 0.17, axis, 16)
     off = (0.06 if axis == "x" else 0)
-    cyl(B, mat, (x - off if x < 0 else x + off, y, z + (0.06 if axis == "z" and z > 0 else (-0.06 if axis == "z" else 0))), r * 0.72, 0.1, axis, 20)
-    cyl(B, "Chrome", (x - 2 * off if x < 0 else x + 2 * off, y, z), r * 0.25, 0.04, axis, 12)
+    cyl(B, mat, (x - off if x < 0 else x + off, y, z + (0.06 if axis == "z" and z > 0 else (-0.06 if axis == "z" else 0))), r * 0.72, 0.1, axis, 12)
+    cyl(B, "Chrome", (x - 2 * off if x < 0 else x + 2 * off, y, z), r * 0.25, 0.04, axis, 8)
 
 
 def kidney(B, x, yb, yt, half_gap=0.09, w=0.075, bars=3, tilt=0.0):
@@ -322,9 +322,9 @@ def forties(name, xf=1.35, xr=-1.35, tr=0.68, r=0.37, front=2.2, tail=-2.3, belt
     th = fender_thick
     for s in (1, -1):
         fender(P, xf, r, s, [(front - 0.02, 0.6, tr + 0.02), (xf + 0.55, 0.86, tr + 0.14), (xf, r + R + th * 0.45, tr + 0.2),
-                             (xf - 0.5, 0.86, tr + 0.18), (xf - 0.95, 0.5, tr + 0.1)], tr - 0.22, depth=th + 0.12, mat="Carrosserie", N=56)
+                             (xf - 0.5, 0.86, tr + 0.18), (xf - 0.95, 0.5, tr + 0.1)], tr - 0.22, depth=th + 0.12, mat="Carrosserie")
         fender(P, xr, r, s, [(xr + 0.6, 0.5, tr + 0.08), (xr + 0.32, 0.8, tr + 0.15), (xr, r + R + th * 0.4, tr + 0.17),
-                             (xr - 0.45, 0.8, tr + 0.15), (xr - 0.85, 0.52, tr + 0.06)], tr - 0.2, depth=th + 0.1, mat="Carrosserie", N=56)
+                             (xr - 0.45, 0.8, tr + 0.15), (xr - 0.85, 0.52, tr + 0.06)], tr - 0.2, depth=th + 0.1, mat="Carrosserie")
         lamp(P, xf + 0.52, 0.84, s * (tr + 0.1), 0.1, 0.06)
         taillamp(P, xr - 0.55, 0.78, s * (tr + 0.06), 0.045)
         B.side_line(P, [(c1 + 0.25, belt - 0.1), (front - 0.3, belt - 0.2)], s, "Chrome", w=0.008)
@@ -390,9 +390,9 @@ def jaguarxk120():
     B = mk(keys, P)
     for sd in (1, -1):
         fender(P, 1.35, 0.34, sd, [(2.15, 0.6, 0.6), (1.75, 0.8, 0.75), (1.35, 0.86, 0.79), (0.8, 0.84, 0.78), (0.2, 0.74, 0.75), (-0.25, 0.58, 0.7)],
-               0.42, depth=0.5, N=60)
+               0.42, depth=0.5)
         fender(P, -1.2, 0.34, sd, [(0.0, 0.6, 0.7), (-0.6, 0.8, 0.78), (-1.2, 0.85, 0.79), (-1.7, 0.78, 0.73), (-2.02, 0.58, 0.6)],
-               0.42, depth=0.52, N=60, skirt=True)
+               0.42, depth=0.52, skirt=True)
         lamp(P, 1.98, 0.76, sd * 0.6, 0.085, 0.06)
         B.side_window(P, 0.1, -0.58, 0.86, 1.18, sd, slope_f=0.15, slope_b=0.2)
         B.door(P, 0.22, -0.62, 0.42, 1.22, sd, lean=0.1, round_top=0.06)
@@ -648,8 +648,8 @@ def porsche356():
             (1.97, 0.44, 0.5, 0.54, 0.4, 0.46, 0.0, 2.2, 2.4)]
     B = mk(keys, P, arches=[(1.1, 0.32), (-1.1, 0.32)], arch_gap=0.06)
     for s in (1, -1):
-        fender(P, 1.1, 0.32, s, [(1.85, 0.5, 0.62), (1.45, 0.72, 0.76), (1.1, 0.79, 0.8), (0.7, 0.7, 0.78), (0.45, 0.4, 0.74)], 0.5, depth=0.35, N=50)
-        fender(P, -1.1, 0.32, s, [(-0.55, 0.4, 0.76), (-0.8, 0.72, 0.8), (-1.1, 0.8, 0.82), (-1.5, 0.7, 0.78), (-1.85, 0.46, 0.66)], 0.5, depth=0.35, N=50)
+        fender(P, 1.1, 0.32, s, [(1.85, 0.5, 0.62), (1.45, 0.72, 0.76), (1.1, 0.79, 0.8), (0.7, 0.7, 0.78), (0.45, 0.4, 0.74)], 0.5, depth=0.35)
+        fender(P, -1.1, 0.32, s, [(-0.55, 0.4, 0.76), (-0.8, 0.72, 0.8), (-1.1, 0.8, 0.82), (-1.5, 0.7, 0.78), (-1.85, 0.46, 0.66)], 0.5, depth=0.35)
         lamp(P, 1.62, 0.7, s * 0.6, 0.085, 0.06)
         B.side_window(P, 0.28, -0.55, 0.8, 1.14, s, slope_f=0.18, slope_b=0.18)
         B.door(P, 0.42, -0.55, 0.38, 1.18, s, lean=0.15, round_top=0.06)
@@ -691,9 +691,9 @@ def gt(name, front, tail, xf, xr, tr, r, belt, roof, cab, w, grille="ovale", pan
     B = mk(keys, P, arches=[(xf, r), (xr, r)], arch_gap=0.06)
     for sd in (1, -1):
         fender(P, xf, r, sd, [(front - 0.06, belt - 0.2, 0.68 * w), (xf + 0.45, belt - 0.02, 0.92 * w), (xf, belt + 0.04, w),
-                              (xf - 0.45, belt - 0.04, 0.97 * w), (xf - 0.95, belt - 0.28, 0.86 * w)], 0.55 * w, depth=0.45, N=56)
+                              (xf - 0.45, belt - 0.04, 0.97 * w), (xf - 0.95, belt - 0.28, 0.86 * w)], 0.55 * w, depth=0.45)
         fender(P, xr, r, sd, [(xr + 0.95, belt - 0.28, 0.86 * w), (xr + 0.45, belt - 0.03, 0.97 * w), (xr, belt + 0.03, w),
-                              (xr - 0.45, belt - 0.06, 0.92 * w), (tail + 0.06, belt - 0.22, 0.7 * w)], 0.55 * w, depth=0.45, N=56)
+                              (xr - 0.45, belt - 0.06, 0.92 * w), (tail + 0.06, belt - 0.22, 0.7 * w)], 0.55 * w, depth=0.45)
         lamp(P, xf + 0.6, belt - 0.07, sd * 0.78 * w, 0.085, 0.06)
         taillamp(P, tail + 0.05, belt - 0.14, sd * 0.6 * w, 0.045)
         for i in range(louvers):
@@ -946,18 +946,340 @@ def taxi():
     return parts
 
 
+# ================================================================== LOT 1 — les voitures les plus vues (rue des années 30)
+# Cotes relevées sur les fiches d'époque (empattement, longueur, hauteur, voie, pneus).
+
+def dual_wheel(name, xc, zc, r, width=0.19, gap=0.03, **kw):
+    """roue arrière jumelée de camion : deux pneus sur le même nœud pivot."""
+    side = 1 if zc > 0 else -1
+    w = wheel(name, xc, zc, r, width=width, **kw)
+    w2 = wheel("tmp", xc, zc - side * (width + gap), r, width=width, **kw)
+    off = np.array([0.0, 0.0, -side * (width + gap)])
+    for m, ts in w2.tris.items():
+        for a, b, c in ts:
+            w.tri(m, a + off, b + off, c + off)
+    return w
+
+
+def bar_bumper(P, x, y, hw, sign=1.0, bars=2, gap=0.075, h=0.045, wrap=0.03):
+    for k in range(bars):
+        S.bumper(P, x, y + k * gap, hw, h=h, d=0.035, wrap=wrap, sign=sign, n=12)
+    for z in (hw * 0.62, -hw * 0.62):
+        box(P, "Chrome", (x - sign * 0.06, y + gap / 2, z), (0.14, 0.03, 0.03))
+
+
+def tapered_grille(P, x, yb, yt, hw_top, hw_bot, bars=7, d=0.07):
+    """calandre droite légèrement rétrécie vers le bas (Ford 1932) : coquille chromée, grille noire, barreaux."""
+    def slab(mat, xx, inset, dd):
+        y0, y1 = yb + inset, yt - inset
+        t0, t1 = hw_top - inset, hw_bot - inset
+        Q = [np.array(v, float) for v in [(xx, y0, -t1), (xx, y0, t1), (xx, y1, t0), (xx, y1, -t0),
+                                           (xx - dd, y0, -t1), (xx - dd, y0, t1), (xx - dd, y1, t0), (xx - dd, y1, -t0)]]
+        for f in [(0, 1, 2, 3), (5, 4, 7, 6), (4, 0, 3, 7), (1, 5, 6, 2), (3, 2, 6, 7), (4, 5, 1, 0)]:
+            P.quad(mat, Q[f[0]], Q[f[1]], Q[f[2]], Q[f[3]])
+    slab("Chrome", x + 0.035, 0.0, d)
+    slab("Noir", x + 0.045, 0.03, 0.02)
+    ell(P, "Chrome", (x, yt, 0), (0.035, 0.035, hw_top), 10, 3)
+    for i in range(bars):
+        f = -0.85 + 1.7 * i / (bars - 1)
+        z0, z1 = f * (hw_bot - 0.03), f * (hw_top - 0.03)
+        a, b = np.array([x + 0.05, yb + 0.03, z0]), np.array([x + 0.05, yt - 0.03, z1])
+        P.quad("Chrome", a + [0, 0, -0.006], a + [0, 0, 0.006], b + [0, 0, 0.006], b + [0, 0, -0.006])
+
+
+def brackets(P, x, y, zs, length=0.28, sign=1.0, mat="Noir"):
+    """attaches de pare-chocs : bras qui repartent vers le châssis, lisibles de profil."""
+    for z in zs:
+        box(P, mat, (x - sign * length / 2, y, z), (length, 0.045, 0.04))
+        box(P, "Chrome", (x - sign * 0.03, y, z), (0.05, 0.11, 0.05))
+
+
+def fordor_a(police=False):
+    """Ford Model A Fordor 1931, version deux glaces (photo Ford du 10 juin 1931) : une vitre par portière,
+    custode arrière pleine et large qui descend jusqu'à la ceinture, toit à peine débordant, arrondi modéré à l'arrière.
+    Empattement 2,63 m (103,5 in), longueur 4,19 m, hauteur 1,82 m, voie 1,42 m, pneus 4.75-19 (Ø 0,72 m).
+    Ailes, marchepieds et tabliers noirs (« Carrosserie2 » noir) : seule la caisse prend la couleur du trafic."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.3, -1.33, 0.71, 0.362
+    keys = [(-1.96, 0.62, 1.12, 1.28, 0.6, 0.64, 0.04, 3.5, 5.0),
+            (-1.93, 0.56, 1.2, 1.56, 0.66, 0.7, 0.06, 4.0, 6.0),
+            (-1.86, 0.55, 1.22, 1.74, 0.68, 0.71, 0.08, 4.5, 6.0),
+            (-1.7, 0.55, 1.22, 1.82, 0.68, 0.71, 0.08, 5.5, 6.0),
+            (0.42, 0.55, 1.22, 1.82, 0.68, 0.71, 0.08, 5.5, 6.0),
+            (0.49, 0.55, 1.22, 1.8, 0.68, 0.71, 0.08, 5.0, 6.0),
+            (0.55, 0.56, 1.2, 1.31, 0.66, 0.69, 0.05, 3.0, 6.0),
+            (0.72, 0.62, 1.12, 1.29, 0.46, 0.49, 0.0, 3.0, 8.0),
+            (1.56, 0.66, 1.12, 1.27, 0.44, 0.47, 0.0, 3.0, 8.0),
+            (1.62, 0.68, 1.1, 1.24, 0.4, 0.43, 0.0, 2.6, 6.0)]
+    B = mk(keys, P)
+    side_panes(B, [(-0.96, -0.38), (-0.22, 0.4)], 1.31, 1.67)
+    xa = B.x_where_top(1.34, 0.45, 0.6); xb = B.x_where_top(1.72, 0.44, 0.56)
+    B.top_window(P, xa, xb, 0.62, 0.62, round_=0.2)
+    ra = B.x_where_top(1.46, -1.97, -1.8); rb = B.x_where_top(1.7, -1.97, -1.75)
+    B.top_window(P, ra, rb, 0.28, 0.28, round_=1.0, nx=4, nz=3, frame="Noir")
+    for sd in (1, -1):
+        B.door(P, 0.45, -0.3, 0.6, 1.71, sd, round_top=0.05)
+        B.door(P, -0.3, -1.03, 0.6, 1.71, sd, round_top=0.05)
+        B.side_line(P, [(-1.93, 1.25), (0.53, 1.25)], sd, "Noir", w=0.018, n=3)        # baguette de ceinture
+        B.side_line(P, [(0.74, 1.23), (1.58, 1.21)], sd, "Noir", w=0.01, n=3)
+        B.side_line(P, [(0.7, 0.66), (0.7, 1.28)], sd, "Noir", w=0.01, n=2)
+        for i in range(6):                                                                # ouïes du capot (regroupées)
+            x = 0.9 + i * 0.1
+            B.side_line(P, [(x, 0.86), (x, 1.12)], sd, "Noir", w=0.016, n=1)
+        if police:
+            B.band(P, "Blanc", -1.0, 0.43, 0.62, 1.2, sd, nx=8, ny=2)
+    B.center_line(P, "Chrome", 0.72, 1.6, 6, 0.008)
+    # coquille de radiateur haute et étroite
+    box(P, "Chrome", (1.66, 0.98, 0), (0.07, 0.62, 0.5))
+    ell(P, "Chrome", (1.66, 1.28, 0), (0.035, 0.05, 0.25), 10, 3)
+    box(P, "Noir", (1.69, 0.97, 0), (0.04, 0.54, 0.42))
+    for i in range(5):
+        box(P, "Chrome", (1.705, 0.97, -0.16 + i * 0.08), (0.008, 0.52, 0.012))
+    cyl(P, "Chrome", (1.62, 1.33, 0), 0.03, 0.06, "y", 8)
+    # ailes noires en arc continu, marchepied long et fin
+    for sd in (1, -1):
+        fender(P, xf, r, sd, [(1.82, 0.7, 0.8), (1.62, 0.92, 0.85), (1.3, 1.0, 0.87), (0.98, 0.92, 0.865), (0.74, 0.68, 0.85), (0.5, 0.515, 0.84)],
+               0.46, depth=0.17, mat="Carrosserie2", board_y=0.5)
+        fender(P, xr, r, sd, [(-0.92, 0.515, 0.84), (-1.08, 0.74, 0.85), (-1.33, 0.98, 0.87), (-1.6, 0.9, 0.86), (-1.86, 0.66, 0.8)],
+               0.46, depth=0.17, mat="Carrosserie2", board_y=0.5)
+    running_board(P, 0.56, -0.96, 0.5, 0.66, 0.84, edge="Carrosserie2")
+    box(P, "Carrosserie2", (1.55, 0.66, 0), (0.3, 0.04, 0.9))
+    # phares-bols sur la barre, feu arrière unique à gauche
+    box(P, "Chrome", (1.6, 0.98, 0), (0.035, 0.035, 0.98))
+    for z in (0.44, -0.44):
+        headlight(P, 1.62, 1.1, z, 0.12)
+    taillamp(P, -1.86, 0.98, -0.78, 0.045)
+    # pare-chocs avant à deux lames avec ses attaches, butoirs arrière
+    for k in range(2):
+        S.bumper(P, 1.98, 0.5 + k * 0.08, 0.82, h=0.045, d=0.035, wrap=0.03, sign=1, n=10)
+    brackets(P, 1.96, 0.54, (0.5, -0.5), 0.34, 1.0)
+    for z in (0.62, -0.62):
+        for k in range(2):
+            S.bumper(P, -2.2, 0.5 + k * 0.075, 0.2, h=0.045, d=0.035, wrap=0.0, sign=-1, n=4)
+    brackets(P, -2.18, 0.54, (0.62, -0.62), 0.3, -1.0)
+    spare(P, -2.06, 0.86, 0, r, mat="Carrosserie2")
+    box(P, "Noir", (-1.98, 0.86, 0), (0.08, 0.06, 0.3))
+    if police:
+        box(P, "Chrome", (-0.3, 1.835, 0), (0.14, 0.02, 0.14))       # socle du gyrophare
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.13)
+
+
+def ford32():
+    """Ford V8 Model 18 Fordor 1932 : empattement 2,69 m (106 in), longueur 4,20 m (165,5 in), hauteur 1,74 m,
+    voies 1,40 / 1,44 m, pneus 5.25-18 (Ø 0,72 m). Face avant droite : coquille de calandre verticale à barreaux,
+    capot à ouïes, phares obus sur barre, pare-brise presque droit, dos arrondi avec roue de secours."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.33, -1.362, 0.71, 0.362
+    keys = [(-1.98, 0.6, 1.04, 1.16, 0.6, 0.64, 0.04, 3.0, 4.0),
+            (-1.94, 0.54, 1.1, 1.42, 0.66, 0.7, 0.07, 3.4, 5.0),
+            (-1.85, 0.53, 1.12, 1.62, 0.68, 0.72, 0.1, 3.8, 5.0),
+            (-1.64, 0.53, 1.12, 1.74, 0.68, 0.72, 0.11, 4.6, 5.0),
+            (0.34, 0.53, 1.12, 1.74, 0.68, 0.72, 0.11, 4.6, 5.0),
+            (0.43, 0.53, 1.12, 1.71, 0.68, 0.72, 0.1, 4.2, 5.0),
+            (0.53, 0.55, 1.1, 1.22, 0.65, 0.69, 0.05, 3.0, 5.0),
+            (0.7, 0.6, 1.04, 1.19, 0.46, 0.49, 0.0, 2.8, 7.0),
+            (1.6, 0.63, 1.03, 1.17, 0.44, 0.47, 0.0, 2.8, 7.0),
+            (1.66, 0.65, 1.0, 1.13, 0.4, 0.43, 0.0, 2.5, 6.0)]
+    B = mk(keys, P)
+    for sd in (1, -1):
+        B.side_window(P, 0.36, -0.24, 1.2, 1.6, sd, slope_f=0.03)                     # portière avant
+        B.side_window(P, -0.34, -0.98, 1.2, 1.6, sd)                                  # portière arrière
+        B.side_window(P, -1.12, -1.42, 1.26, 1.56, sd, slope_b=0.12)                  # petite custode
+        B.door(P, 0.42, -0.3, 0.58, 1.64, sd, round_top=0.05)
+        B.door(P, -0.3, -1.04, 0.58, 1.64, sd, round_top=0.05)
+        B.side_line(P, [(-1.95, 1.14), (0.5, 1.12)], sd, "Chrome", w=0.01, n=3)
+        B.side_line(P, [(0.72, 0.66), (0.72, 1.17)], sd, "Noir", w=0.01, n=2)
+        B.side_line(P, [(0.74, 1.14), (1.62, 1.13)], sd, "Noir", w=0.01, n=3)
+        for i in range(7):                                                            # ouïes droites du capot 1932
+            x = 0.86 + i * 0.1
+            B.side_line(P, [(x, 0.78), (x, 1.06)], sd, "Noir", w=0.016, n=1)
+    xa = B.x_where_top(1.25, 0.42, 0.6); xb = B.x_where_top(1.66, 0.36, 0.5)
+    B.top_window(P, xa, xb, 0.6, 0.6, round_=0.25)
+    ra = B.x_where_top(1.38, -1.98, -1.75); rb = B.x_where_top(1.6, -1.98, -1.7)
+    B.top_window(P, ra, rb, 0.3, 0.3, round_=1.0, nx=4, nz=3, frame="Noir")
+    B.center_line(P, "Chrome", 0.72, 1.64, 6, 0.008)
+    # calandre droite : coquille chromée à angles arrondis, barreaux verticaux, légère pointe en bas
+    tapered_grille(P, 1.7, 0.62, 1.14, 0.25, 0.17, bars=7)
+    cyl(P, "Chrome", (1.66, 1.2, 0), 0.025, 0.06, "y", 8)
+    for sd in (1, -1):
+        fender(P, xf, r, sd, [(1.86, 0.66, 0.8), (1.64, 0.9, 0.86), (1.33, 1.0, 0.88), (1.0, 0.9, 0.87), (0.74, 0.66, 0.855), (0.5, 0.515, 0.84)],
+               0.46, depth=0.2, mat="Carrosserie", board_y=0.5)
+        fender(P, xr, r, sd, [(-0.92, 0.515, 0.84), (-1.1, 0.74, 0.86), (-1.36, 0.98, 0.88), (-1.66, 0.88, 0.86), (-1.9, 0.64, 0.8)],
+               0.46, depth=0.2, mat="Carrosserie", board_y=0.5)
+        cyl(P, "Chrome", (1.66, 1.02, sd * 0.42), 0.1, 0.16, "x", 12, 0.07)         # phares obus
+        cyl(P, "Optiques", (1.745, 1.02, sd * 0.42), 0.095, 0.02, "x", 12)
+    running_board(P, 0.56, -0.96, 0.5, 0.66, 0.84, edge="Carrosserie")
+    box(P, "Chrome", (1.62, 0.92, 0), (0.035, 0.035, 0.96))
+    box(P, "Carrosserie", (1.58, 0.62, 0), (0.28, 0.04, 0.9))
+    taillamp(P, -1.9, 0.95, -0.78, 0.045)
+    S.bumper(P, 1.95, 0.5, 0.82, h=0.075, d=0.04, wrap=0.04, sign=1, n=10)
+    brackets(P, 1.93, 0.5, (0.48, -0.48), 0.3, 1.0)
+    for z in (0.6, -0.6):
+        S.bumper(P, -2.2, 0.52, 0.22, h=0.07, d=0.04, wrap=0.0, sign=-1, n=4)
+    brackets(P, -2.18, 0.52, (0.6, -0.6), 0.28, -1.0)
+    spare(P, -2.08, 0.84, 0, r)
+    box(P, "Noir", (-2.0, 0.84, 0), (0.08, 0.06, 0.3))
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.14)
+
+
+def checker_k():
+    """Taxi Checker Model K 1928-30 (Chicago), conduite intérieure : empattement 3,23 m (127 in), long capot,
+    poste chauffeur nettement séparé du compartiment arrière par un large montant, ceinture basse soulignée
+    d'une bande étroite à damier, malle arrière bombée et roue de secours verticale.
+    Carrosserie = couleur de la compagnie, Carrosserie2 = toit ; ailes noires."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.62, -1.61, 0.72, 0.39
+    keys = [(-1.98, 0.6, 1.08, 1.4, 0.64, 0.68, 0.05, 4.0, 5.0),
+            (-1.94, 0.55, 1.1, 1.72, 0.68, 0.72, 0.07, 4.5, 6.0),
+            (-1.86, 0.55, 1.12, 1.88, 0.7, 0.73, 0.08, 5.0, 6.0),
+            (-1.68, 0.55, 1.12, 1.92, 0.7, 0.73, 0.08, 5.5, 6.0),
+            (0.66, 0.55, 1.12, 1.92, 0.7, 0.73, 0.08, 5.5, 6.0),
+            (0.73, 0.55, 1.12, 1.9, 0.7, 0.73, 0.08, 5.0, 6.0),
+            (0.79, 0.56, 1.12, 1.34, 0.68, 0.71, 0.05, 3.0, 6.0),
+            (0.96, 0.62, 1.12, 1.32, 0.47, 0.5, 0.0, 3.0, 8.0),
+            (2.04, 0.66, 1.12, 1.3, 0.45, 0.48, 0.0, 3.0, 8.0),
+            (2.1, 0.68, 1.1, 1.26, 0.41, 0.44, 0.0, 2.6, 6.0)]
+    B = mk(keys, P)
+    def mf(x, u, B=B):
+        return "Carrosserie2" if (-1.95 < x < 0.76 and B.P(x, u)[1] > 1.84) else None
+    P.tris = {}; B.matfn = mf; B.build(P)
+    for sd in (1, -1):
+        B.side_window(P, 0.62, 0.2, 1.3, 1.74, sd)                                      # poste chauffeur
+        B.side_window(P, -0.24, -0.98, 1.3, 1.76, sd)                                   # portière arrière, plus large
+        B.side_window(P, -1.08, -1.6, 1.34, 1.72, sd, slope_b=0.18)                     # custode au bord arrière incliné
+        B.door(P, 0.68, 0.14, 0.6, 1.8, sd, round_top=0.05)
+        B.door(P, -0.18, -1.02, 0.6, 1.8, sd, round_top=0.05)
+        B.side_line(P, [(-0.02, 1.26), (-0.02, 1.8)], sd, "Chrome", w=0.012, n=2)        # cloison chauffeur / passagers
+        for i in range(17):                                                             # bande étroite à damier, ceinture basse
+            m = "Noir" if i % 2 == 0 else "Blanc"
+            x0 = -1.9 + i * 0.15
+            B.band(P, m, x0, x0 + 0.15, 1.08, 1.15, sd, nx=1, ny=1, off=0.01)
+        B.side_line(P, [(0.96, 0.68), (0.96, 1.3)], sd, "Noir", w=0.01, n=2)
+        B.side_line(P, [(0.98, 1.27), (2.06, 1.25)], sd, "Noir", w=0.01, n=3)
+        for i in range(7):
+            x = 1.2 + i * 0.1
+            B.side_line(P, [(x, 0.86), (x, 1.14)], sd, "Noir", w=0.016, n=1)
+    xa = B.x_where_top(1.37, 0.7, 0.85); xb = B.x_where_top(1.82, 0.66, 0.8)
+    B.top_window(P, xa, xb, 0.64, 0.64, round_=0.2)
+    ra = B.x_where_top(1.5, -1.99, -1.85); rb = B.x_where_top(1.76, -1.99, -1.8)
+    B.top_window(P, ra, rb, 0.26, 0.26, round_=1.0, nx=4, nz=3, frame="Noir")
+    B.center_line(P, "Chrome", 0.98, 2.06, 6, 0.008)
+    # radiateur haut et nickelé
+    box(P, "Chrome", (2.14, 0.99, 0), (0.07, 0.66, 0.54))
+    box(P, "Noir", (2.17, 0.98, 0), (0.04, 0.58, 0.46))
+    for i in range(5):
+        box(P, "Chrome", (2.185, 0.98, -0.18 + i * 0.09), (0.008, 0.56, 0.012))
+    cyl(P, "Chrome", (2.1, 1.36, 0), 0.03, 0.06, "y", 8)
+    for sd in (1, -1):
+        fender(P, xf, r, sd, [(2.3, 0.74, 0.8), (2.0, 0.98, 0.86), (1.62, 1.07, 0.88), (1.25, 0.98, 0.87), (0.98, 0.72, 0.855), (0.74, 0.525, 0.845)],
+               0.47, depth=0.18, mat="Noir", board_y=0.52)
+        fender(P, xr, r, sd, [(-1.08, 0.525, 0.845), (-1.27, 0.78, 0.86), (-1.61, 1.04, 0.88), (-1.92, 0.94, 0.86), (-2.12, 0.7, 0.8)],
+               0.47, depth=0.18, mat="Noir", board_y=0.52)
+        headlight(P, 2.08, 1.14, sd * 0.48, 0.13)
+        cyl(P, "Chrome", (0.84, 1.36, sd * 0.7), 0.045, 0.1, "x", 8)                # feux de position d'auvent
+        taillamp(P, -2.1, 0.98, sd * 0.78, 0.045)
+    running_board(P, 0.78, -1.12, 0.52, 0.68, 0.86)
+    box(P, "Noir", (2.0, 0.7, 0), (0.28, 0.04, 0.94))
+    box(P, "Chrome", (2.06, 1.0, 0), (0.035, 0.035, 1.0))
+    for k in range(2):
+        S.bumper(P, 2.42, 0.52 + k * 0.08, 0.86, h=0.045, d=0.035, wrap=0.03, sign=1, n=10)
+    brackets(P, 2.4, 0.56, (0.5, -0.5), 0.36, 1.0)
+    # malle bombée et roue de secours verticale
+    mk([(-2.36, 0.68, 0.86, 1.02, 0.5, 0.56, 0.0, 2.6, 3.0), (-2.22, 0.64, 0.9, 1.16, 0.6, 0.64, 0.0, 3.0, 4.0),
+        (-2.0, 0.62, 0.9, 1.18, 0.62, 0.66, 0.0, 3.2, 4.0)], P, step=0.07, nu=6, nl=3)
+    spare(P, -2.44, 0.92, 0, r)
+    for k in range(2):
+        S.bumper(P, -2.62, 0.5 + k * 0.08, 0.84, h=0.045, d=0.035, wrap=0.03, sign=-1, n=10)
+    brackets(P, -2.6, 0.54, (0.5, -0.5), 0.5, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.16)
+
+
+def ford_aa(loaded_preview=True):
+    """Camion Ford Model AA 1930, plateau à ridelles (camion du musée Henry Ford) : longueur 5,16 m (203 in),
+    largeur 2,03 m (80 in), hauteur 1,96 m (77 in), empattement 3,34 m (131,5 in), pneus 6.00-20, roues arrière jumelées.
+    Calandre droite de Model A, capot plat, cabine courte et droite à grande vitre unique, ailes fluides reliées
+    au marchepied, plateau haut à ridelles ajourées presque à hauteur du toit. « Chargement » = caisses (affichées ou non)."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.66, -1.68, 0.74, 0.405
+    keys = [(-0.52, 0.8, 1.3, 1.9, 0.68, 0.72, 0.05, 6.0, 8.0),
+            (-0.46, 0.78, 1.3, 1.96, 0.7, 0.74, 0.06, 6.0, 8.0),
+            (0.44, 0.78, 1.3, 1.96, 0.7, 0.74, 0.06, 6.0, 8.0),
+            (0.5, 0.78, 1.3, 1.93, 0.7, 0.74, 0.06, 5.0, 8.0),
+            (0.56, 0.78, 1.28, 1.38, 0.66, 0.7, 0.04, 3.0, 8.0),
+            (0.72, 0.8, 1.2, 1.34, 0.46, 0.49, 0.0, 3.0, 8.0),
+            (1.98, 0.82, 1.2, 1.33, 0.44, 0.47, 0.0, 3.0, 8.0),
+            (2.03, 0.84, 1.18, 1.3, 0.4, 0.43, 0.0, 2.6, 6.0)]
+    B = mk(keys, P)
+    for sd in (1, -1):
+        B.side_window(P, 0.42, -0.36, 1.36, 1.82, sd)                                   # grande vitre unique
+        B.door(P, 0.5, -0.42, 0.84, 1.87, sd, round_top=0.04)
+        B.side_line(P, [(0.72, 0.84), (0.72, 1.32)], sd, "Noir", w=0.01, n=2)
+        B.side_line(P, [(0.74, 1.3), (2.0, 1.29)], sd, "Noir", w=0.01, n=3)
+        for i in range(6):
+            x = 0.95 + i * 0.1
+            B.side_line(P, [(x, 0.96), (x, 1.2)], sd, "Noir", w=0.016, n=1)
+    xa = B.x_where_top(1.41, 0.48, 0.6); xb = B.x_where_top(1.86, 0.44, 0.56)
+    B.top_window(P, xa, xb, 0.62, 0.62, round_=0.2)
+    box(P, "Verre", (-0.535, 1.62, 0), (0.012, 0.22, 0.6))
+    B.center_line(P, "Chrome", 0.74, 2.0, 6, 0.008)
+    # calandre droite (Model A)
+    box(P, "Chrome", (2.07, 1.06, 0), (0.07, 0.62, 0.52))
+    ell(P, "Chrome", (2.07, 1.36, 0), (0.035, 0.05, 0.26), 10, 3)
+    box(P, "Noir", (2.1, 1.05, 0), (0.04, 0.54, 0.44))
+    for i in range(5):
+        box(P, "Chrome", (2.115, 1.05, -0.17 + i * 0.085), (0.008, 0.52, 0.012))
+    for sd in (1, -1):
+        fender(P, xf, r, sd, [(2.2, 0.8, 0.82), (1.98, 1.02, 0.88), (1.66, 1.12, 0.9), (1.32, 1.02, 0.89), (1.04, 0.8, 0.875), (0.84, 0.66, 0.87), (0.6, 0.615, 0.865)],
+               0.48, depth=0.18, mat="Noir", board_y=0.6)
+        headlight(P, 2.02, 1.2, sd * 0.48, 0.13)
+    running_board(P, 0.68, -0.5, 0.6, 0.7, 0.88)
+    box(P, "Chrome", (2.0, 1.08, 0), (0.035, 0.035, 1.0))
+    box(P, "Noir", (2.32, 0.62, 0), (0.08, 0.12, 1.72))                                 # pare-chocs en U
+    brackets(P, 2.28, 0.62, (0.4, -0.4), 0.36, 1.0)
+    # châssis, plateau haut et ridelles à lattes ajourées
+    for z in (0.38, -0.38):
+        box(P, "Noir", (-0.4, 0.76, z), (4.6, 0.14, 0.08))
+    box(P, "Noir", (-1.67, 0.9, 0), (2.22, 0.1, 1.9))
+    box(P, "Bois", (-1.67, 0.98, 0), (2.22, 0.06, 2.03))
+    for sd in (1, -1):
+        for yy in (1.12, 1.34, 1.56, 1.78):
+            box(P, "Bois", (-1.67, yy, sd * 0.99), (2.22, 0.1, 0.04))
+        for x in (-2.74, -2.2, -1.67, -1.14, -0.6):
+            box(P, "Noir", (x, 1.4, sd * 1.0), (0.06, 0.86, 0.05))
+        taillamp(P, -2.8, 0.9, sd * 0.86, 0.045)
+    for xx in (-2.76, -0.58):
+        for yy in (1.12, 1.34, 1.56, 1.78):
+            box(P, "Bois", (xx, yy, 0), (0.04, 0.1, 2.03))
+    C = Part("Chargement")
+    for x, z in [(-2.3, 0.45), (-2.3, -0.45), (-1.7, 0.45), (-1.7, -0.45), (-1.1, 0.45), (-1.1, -0.45)]:
+        box(C, "Bois", (x, 1.25, z), (0.5, 0.5, 0.5))
+        box(C, "Noir", (x, 1.25, z), (0.52, 0.04, 0.52))
+    for x, z in [(-2.0, 0.0), (-1.4, 0.0)]:
+        box(C, "Bois", (x, 1.75, z), (0.5, 0.5, 0.5))
+    global LAST
+    LAST = B
+    return [P, C] + [wheel("Roue_AVD", xf, tr, r, width=0.17, style="disque"), wheel("Roue_AVG", xf, -tr, r, width=0.17, style="disque"),
+                     dual_wheel("Roue_ARD", xr, tr + 0.08, r, style="disque"), dual_wheel("Roue_ARG", xr, -tr - 0.08, r, style="disque")]
+
+
 CARS = {
-    "sedan": (sedan, {"Carrosserie": [0.03, 0.03, 0.035]}),
-    "taxi": (taxi, {"Carrosserie": [0.85, 0.65, 0.1], "Carrosserie2": [0.85, 0.65, 0.1]}),
+    "sedan": (fordor_a, {"Carrosserie": [0.03, 0.03, 0.035], "Carrosserie2": [0.012, 0.012, 0.014]}),
+    "taxi": (checker_k, {"Carrosserie": [0.85, 0.65, 0.1], "Carrosserie2": [0.85, 0.65, 0.1]}),
     "silverwraith": (silverwraith, {"Carrosserie": [0.01, 0.01, 0.012]}),
     "aston2l": (aston2l, {"Carrosserie": [0.12, 0.2, 0.3]}),
     "porsche356": (porsche356, {"Carrosserie": [0.6, 0.62, 0.62]}),
     "porsche356c": (porsche356c, {"Carrosserie": [0.75, 0.72, 0.62]}),
     "aureliab20": (aureliab20, {"Carrosserie": [0.25, 0.28, 0.3]}),
-    "police_car": (police, {"Carrosserie": [0.02, 0.02, 0.025]}),
-    "truck": (truck, {"Carrosserie": [0.08, 0.12, 0.07]}),
+    "police_car": (lambda: fordor_a(True), {"Carrosserie": [0.02, 0.02, 0.025], "Carrosserie2": [0.012, 0.012, 0.014]}),
+    "truck": (ford_aa, {"Carrosserie": [0.08, 0.12, 0.07]}),
     "cadillac": (cadillac, {"Carrosserie": [0.01, 0.01, 0.012]}),
-    "ford_v8": (ford_v8, {"Carrosserie": [0.12, 0.02, 0.02]}),
+    "ford_v8": (ford32, {"Carrosserie": [0.12, 0.02, 0.02], "Carrosserie2": [0.25, 0.12, 0.08]}),
     "packard": (packard, {"Carrosserie": [0.05, 0.06, 0.05], "Carrosserie2": [0.2, 0.21, 0.22]}),
     "duesenberg": (duesenberg, {"Carrosserie": [0.5, 0.38, 0.22], "Carrosserie2": [0.12, 0.03, 0.02]}),
     "rolls_phantom": (rolls, {"Carrosserie": [0.01, 0.01, 0.012], "Carrosserie2": [0.2, 0.02, 0.03]}),

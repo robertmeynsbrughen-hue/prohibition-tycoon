@@ -40,15 +40,17 @@ class Body:
     wb demi-largeur en bas, wbelt demi-largeur à la ceinture, tumble rentrée du haut des flancs (0..0,4),
     eu / el exposants de superellipse au-dessus / en dessous de la ceinture (2 = rond, 6 = carré)."""
 
-    def __init__(self, keys, step=0.05, nu=16, nl=9, arches=None, arch_gap=0.07, mat="Carrosserie", matfn=None):
+    def __init__(self, keys, step=0.12, nu=6, nl=4, arches=None, arch_gap=0.07, mat="Carrosserie", matfn=None):
         keys = sorted([tuple(k) + (0.0,) * (10 - len(k)) for k in keys], key=lambda k: k[0])
         kx = [k[0] for k in keys]
         for i in range(1, len(kx)):          # x strictement croissants
             if kx[i] <= kx[i - 1] + 0.005:
                 kx[i] = kx[i - 1] + 0.02
         xs = []
-        for a, b in zip(kx, kx[1:]):
-            m = max(1, int(math.ceil((b - a) / step)))
+        for i, (a, b) in enumerate(zip(kx, kx[1:])):
+            # plus de tranches là où la caisse change vite (pare-brise, lunette, auvent)
+            dy = max(abs(keys[i + 1][3] - keys[i][3]), abs(keys[i + 1][2] - keys[i][2]), abs(keys[i + 1][5] - keys[i][5]))
+            m = max(1, int(math.ceil((b - a) / step)), int(math.ceil(dy / 0.08)))
             xs += [a + (b - a) * i / m for i in range(m)]
         xs.append(kx[-1])
         self.xs = np.array(xs)
@@ -72,6 +74,16 @@ class Body:
     US = 0.3       # part de u consacrée à l'épaulement
 
     def P(self, x, u, s=1.0):
+        # point SUR le maillage : interpolation entre les deux tranches voisines (comme les quads construits),
+        # pour que vitres, cadres et joints épousent exactement la tôle
+        xs = self.xs
+        if x <= xs[0] or x >= xs[-1]:
+            return self.Praw(min(max(x, xs[0]), xs[-1]), u, s)
+        i = int(np.searchsorted(xs, x)) - 1
+        t = (x - xs[i]) / (xs[i + 1] - xs[i])
+        return self.Praw(xs[i], u, s) * (1 - t) + self.Praw(xs[i + 1], u, s) * t
+
+    def Praw(self, x, u, s=1.0):
         yb, belt, yt, wb, wbelt, tum, eu, el, wg = self.prm(x)
         if u >= 0 and wg > 0.02:
             if u < self.US:
@@ -149,7 +161,7 @@ class Body:
 
     def build(self, part):
         ring = self.ring_us()
-        R = [[self.P(x, u, s) for u, s in ring] for x in self.xs]
+        R = [[self.Praw(x, u, s) for u, s in ring] for x in self.xs]
         n = len(ring)
         for i in range(len(self.xs) - 1):
             A, B = R[i], R[i + 1]
@@ -180,7 +192,7 @@ class Body:
             for k in range(len(V[i]) - 1):
                 part.quad(mat, V[i][k], V[i][k + 1], V[i + 1][k + 1], V[i + 1][k])
 
-    def ribbon(self, part, mat, pts, w=0.011, off=0.016, closed=False):
+    def ribbon(self, part, mat, pts, w=0.011, off=0.009, closed=False):
         """trait collé à la tôle le long d'une polyligne de (x, u, s)."""
         P = [self.P(x, u, s) + self.N(x, u, s) * off for x, u, s in pts]
         N = [self.N(x, u, s) for x, u, s in pts]
@@ -196,7 +208,7 @@ class Body:
         for i in range(len(L) - 1):
             part.quad(mat, L[i][0], L[i + 1][0], L[i + 1][1], L[i][1])
 
-    def side_window(self, part, x_front, x_back, y0, y1, s, slope_f=0.0, slope_b=0.0, frame="Chrome", nx=10, ny=6, r=0.04):
+    def side_window(self, part, x_front, x_back, y0, y1, s, slope_f=0.0, slope_b=0.0, frame="Chrome", nx=5, ny=3, r=0.04):
         """vitre latérale entre y0 et y1 ; slope_f / slope_b : recul du montant avant / arrière en haut (m)."""
         def edge(t, j):
             y = y0 + (y1 - y0) * j / ny
@@ -209,16 +221,16 @@ class Body:
         if frame:
             loop = [rows[0][j] for j in range(ny + 1)] + [rows[i][ny] for i in range(1, nx + 1)] + \
                    [rows[nx][j] for j in range(ny - 1, -1, -1)] + [rows[i][0] for i in range(nx - 1, 0, -1)]
-            self.ribbon(part, frame, loop, w=0.014, off=0.014, closed=True)
+            self.ribbon(part, frame, loop, w=0.014, off=0.012, closed=True)
 
-    def top_window(self, part, xa, xb, hwa, hwb, frame="Chrome", nx=10, nz=8, round_=0.6, uband=None, fill="Verre", fw=0.016):
+    def top_window(self, part, xa, xb, hwa, hwb, frame="Chrome", nx=6, nz=5, round_=0.6, uband=None, fill="Verre", fw=0.016):
         """pare-brise / lunette : région du dessus entre xa et xb, demi-largeur hwa -> hwb, coins arrondis.
         uband : limite basse en u (sinon donnée par la demi-largeur)."""
         rows = []
         for i in range(nx + 1):
             t = i / nx
             x = xa + (xb - xa) * t
-            hw = (hwa + (hwb - hwa) * t) * (1 - abs(2 * t - 1) ** 8) ** (0.12 * round_ + 0.001)
+            hw = (hwa + (hwb - hwa) * t) * (1 - (abs(2 * t - 1) * 0.9) ** 6) ** (0.5 * round_)   # coins arrondis, jamais en pointe
             hw = min(hw, 0.97 * self.P(x, 0.35)[2])
             u0 = self.u_of_z(x, hw) if uband is None else uband
             u0 = min(u0, 0.985)
@@ -229,7 +241,7 @@ class Body:
             self.grid(part, fill, rows, 0.012)
         if frame:
             loop = list(rows[0]) + [rows[i][-1] for i in range(1, nx + 1)] + list(reversed(rows[nx][:-1])) + [rows[i][0] for i in range(nx - 1, 0, -1)]
-            self.ribbon(part, frame, loop, w=fw, off=0.016, closed=True)
+            self.ribbon(part, frame, loop, w=fw, off=0.014, closed=True)
         return rows
 
     def top_outline(self, part, pts_xz, mat="Noir", n=5):
@@ -244,7 +256,7 @@ class Body:
         left = [(x, u, -1.0) for x, u, _ in reversed(right[1:-1])]
         self.ribbon(part, mat, right + left, closed=True)
 
-    def side_line(self, part, pts_xy, s, mat="Noir", n=6, w=0.011, closed=False):
+    def side_line(self, part, pts_xy, s, mat="Noir", n=3, w=0.011, closed=False):
         """trait sur le flanc le long de points (x, y) : joints de portes, baguettes."""
         P = np.array(pts_xy, float)
         dense = []
@@ -293,21 +305,24 @@ def _cos_interp(xs, ys, x):
     return ys[0] if (x - xs[0]) * (xs[-1] - xs[0]) < 0 else ys[-1]
 
 
-def fender(part, wx, r, side, ctrl, zin, depth=0.14, gap=0.06, mat="Carrosserie", N=48, ny=12, skirt=False):
+def fender(part, wx, r, side, ctrl, zin, depth=0.14, gap=0.06, mat="Carrosserie", N=16, ny=5, skirt=False, board_y=0.47):
     """aile bombée : ctrl = [(x, haut, z_ext)] de l'avant vers l'arrière ; l'arche suit la roue (wx, r).
     depth : épaisseur visible de l'aile hors de l'arche ; skirt : jupe (roue arrière carénée)."""
-    xs = [c[0] for c in ctrl]; ys = [c[1] for c in ctrl]; zo = [c[2] for c in ctrl]
+    cs = sorted(ctrl, key=lambda c: c[0])
+    xs = [c[0] for c in cs]; ys = [c[1] for c in cs]; zo = [c[2] for c in cs]
+    # courbe continue (interpolation monotone) : plus de méplats ni de décrochés aux points de contrôle
+    dense_x = np.linspace(xs[0], xs[-1], N)
+    top_d = pchip(xs, ys, dense_x); zo_d = pchip(xs, zo, dense_x)
     st = []
     R = r + gap
     for i in range(N):
-        x = xs[0] + (xs[-1] - xs[0]) * i / (N - 1)
-        top = _cos_interp(xs, ys, x)
-        zout = _cos_interp(xs, zo, x)
-        base = top - depth
+        x = float(dense_x[i])
+        top = float(top_d[i])
+        zout = float(zo_d[i])
+        base = top - min(depth, max(0.035, (top - board_y) * 0.85))   # l'aile s'amincit et se pose sur le marchepied
         d = x - wx
         if abs(d) < R and not skirt:
             base = max(base, r + math.sqrt(R * R - d * d) * 0.97)
-        base = max(base, min(0.32, top - 0.05))
         base = min(base, top - 0.03)
         half = []
         for k in range(ny + 1):
@@ -320,7 +335,7 @@ def fender(part, wx, r, side, ctrl, zin, depth=0.14, gap=0.06, mat="Carrosserie"
     for i in range(N - 1):
         A, B = st[i], st[i + 1]
         for k in range(ny):
-            if side > 0:
+            if side < 0:                     # stations rangées d'arrière en avant
                 part.quad(mat, A[k], A[k + 1], B[k + 1], B[k])
             else:
                 part.quad(mat, A[k], B[k], B[k + 1], A[k + 1])
@@ -347,21 +362,21 @@ def bumper(part, x, y, hw, h=0.1, d=0.08, wrap=0.12, sign=1.0, mat="Chrome", n=1
         xc = x - sign * wrap * abs(t) ** 2.6
         hh = h * (1 - 0.25 * abs(t) ** 6)
         ring = []
-        for k in range(10):
-            a = 2 * math.pi * k / 10
+        for k in range(6):
+            a = 2 * math.pi * k / 6
             ca, sa = math.cos(a), math.sin(a)
             px = xc + sign * (d / 2) * math.copysign(abs(ca) ** 0.5, ca)
             py = y + (hh / 2) * math.copysign(abs(sa) ** 0.5, sa)
             ring.append(np.array([px, py, z]))
         secs.append(ring)
     for i in range(n):
-        for k in range(10):
-            k2 = (k + 1) % 10
+        for k in range(6):
+            k2 = (k + 1) % 6
             part.quad(mat, secs[i][k], secs[i][k2], secs[i + 1][k2], secs[i + 1][k])
     for S in (secs[0], secs[-1]):
         ctr = sum(S) / len(S)
-        for k in range(10):
-            part.tri(mat, ctr, S[k], S[(k + 1) % 10])
+        for k in range(6):
+            part.tri(mat, ctr, S[k], S[(k + 1) % 6])
     if ends:
         for zz in (ends, -ends):
             ell(part, mat, (x + sign * 0.02, y + 0.07, zz), (0.05, 0.12, 0.035), 10, 6)

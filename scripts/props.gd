@@ -326,7 +326,15 @@ static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3
 
 # ================================================================== LE TAXI (type Checker, damier sur les flancs)
 
+const TAXI_ROOF := 1.92            # toit du taxi Checker (taxi.glb)
+
+
 static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Color, ad: bool) -> Node3D:
+	# taxi Checker : modèle 3D (caisse à la couleur de la compagnie, toit = col2), puis le lumineux et la pub
+	var glb := glb_car("taxi", parent, p, rot_y, col, top)
+	if glb != null:
+		_taxi_roof(glb, ad, TAXI_ROOF)
+		return glb
 	var car := Node3D.new()
 	car.position = p
 	car.rotation.y = rot_y
@@ -850,14 +858,49 @@ static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 		t.font_size = 44
 		t.pixel_size = 0.006
 		t.modulate = Color(0.05, 0.05, 0.1)
-		t.position = Vector3(-0.4, 0.88 if lowpoly else 1.0, z + (0.03 if z > 0.0 else -0.03))
+		# modèle 3D (Ford A Fordor) : flanc à 0,71 m, portières blanches entre y 0,62 et 1,2
+		t.position = Vector3(-0.3, 0.92, 0.74 if z > 0.0 else -0.74) if lowpoly else Vector3(-0.4, 1.0, z + (0.03 if z > 0.0 else -0.03))
 		t.rotation.y = 0.0 if z > 0.0 else PI
 		car.add_child(t)
-	var siren := box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.94 if lowpoly else 2.08, 0), emissive(Color(1, 0.1, 0.05), 0.0))
+	var siren := box(car, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, 1.9 if lowpoly else 2.08, 0), emissive(Color(1, 0.1, 0.05), 0.0))
 	car.set_meta("siren", siren)
 	var siren_light := light(car, Vector3(-0.3, 2.4, 0), 6.0, Color(1, 0.15, 0.1), 0.0)
 	car.set_meta("siren_light", siren_light)
 	return car
+
+
+static func _taxi_roof(car: Node3D, ad: bool, roof: float) -> void:
+	# le lumineux « TAXI » et, si la pub est achetée, le panneau « BAR CHEZ JOE » posés sur le pavillon
+	var chrome := metal(Color(0.86, 0.86, 0.83))
+	var lamp_x := 0.35 if ad else -0.3
+	box(car, Vector3(0.28, 0.2, 0.62), Vector3(lamp_x, roof + 0.1, 0), emissive(Color(1.0, 0.88, 0.45), 1.5))
+	for side2 in [-1.0, 1.0]:
+		var l := Label3D.new()
+		l.text = "TAXI"
+		l.font_size = 30
+		l.pixel_size = 0.004
+		l.outline_size = 0
+		l.modulate = Color(0.12, 0.08, 0.02)
+		l.position = Vector3(lamp_x, roof + 0.1, 0.32 * side2)
+		l.rotation.y = 0.0 if side2 > 0.0 else PI
+		car.add_child(l)
+	if not ad:
+		return
+	for sx in [-0.95, 0.0]:
+		box(car, Vector3(0.04, 0.16, 0.04), Vector3(sx - 0.05, roof + 0.1, 0), chrome)
+	box(car, Vector3(1.25, 0.36, 0.08), Vector3(-0.5, roof + 0.36, 0), mat(Color(0.14, 0.05, 0.04), 0.5))
+	box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, roof + 0.56, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))
+	box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, roof + 0.16, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))
+	for side3 in [-1.0, 1.0]:
+		var a := Label3D.new()
+		a.text = "BAR CHEZ JOE"
+		a.font_size = 36
+		a.pixel_size = 0.0042
+		a.outline_size = 0
+		a.modulate = Color(1.0, 0.86, 0.45)
+		a.position = Vector3(-0.5, roof + 0.36, 0.045 * side3)
+		a.rotation.y = 0.0 if side3 > 0.0 else PI
+		car.add_child(a)
 
 
 # ================================================================== ARRIÈRE-COUR ET MAISON CLOSE

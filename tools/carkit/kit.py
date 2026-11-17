@@ -3,12 +3,12 @@
 import numpy as np, json, struct, math
 
 MATS = {
-    "Carrosserie":  ([0.1, 0.1, 0.12], 0.5, 0.3, None),
-    "Carrosserie2": ([0.6, 0.55, 0.45], 0.5, 0.3, None),
-    "Chrome":       ([0.62, 0.64, 0.67], 0.9, 0.18, None),
-    "Verre":        ([0.12, 0.17, 0.21], 0.2, 0.08, None),
+    "Carrosserie":  ([0.1, 0.1, 0.12], 0.2, 0.42, None),      # vernis satiné : moins « plastique »
+    "Carrosserie2": ([0.6, 0.55, 0.45], 0.2, 0.42, None),
+    "Chrome":       ([0.62, 0.64, 0.67], 0.85, 0.24, None),
+    "Verre":        ([0.1, 0.13, 0.16], 0.05, 0.16, None),
     "Caoutchouc":   ([0.022, 0.023, 0.027], 0.0, 0.9, None),
-    "Noir":         ([0.015, 0.018, 0.022], 0.2, 0.6, None),
+    "Noir":         ([0.015, 0.018, 0.022], 0.1, 0.7, None),
     "Jante":        ([0.25, 0.26, 0.28], 0.6, 0.4, None),
     "Flanc blanc":  ([0.85, 0.84, 0.8], 0.0, 0.7, None),
     "Cuir":         ([0.42, 0.22, 0.1], 0.0, 0.7, None),
@@ -180,7 +180,7 @@ def fender(part, xc, zc, r, width, front=0.5, rear=0.5, gap=0.07, thick=0.1, dro
     loft(part, keys, mat, n)
 
 
-def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chrome", n=24):
+def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chrome", n=16):
     """Roue séparée (nœud pivot au moyeu) : pneu, jante, rayons ou enjoliveur."""
     w = Part(name, (xc, r, zc))
     side = 1 if zc > 0 else -1
@@ -206,10 +206,14 @@ def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chro
     if style == "rayons":
         cyl(w, "Jante", (0, 0, side * 0.01), r * 0.7, width + 0.01, "z", n)
         cyl(w, "Noir", (0, 0, side * 0.02), r * 0.62, width + 0.012, "z", n)
-        for k in range(10):
-            a = math.pi * k / 10
-            box(w, "Chrome", (0, 0, side * (width / 2 + 0.012)), (r * 1.22, 0.012, 0.012), rz=a)
+        for k in range(8):
+            a = math.pi * k / 8
+            box(w, "Chrome", (0, 0, side * (width / 2 + 0.012)), (r * 1.22, 0.02, 0.016), rz=a)
         cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.01)), r * 0.16, 0.06, "z", 8)
+    elif style == "simple":
+        # jante à rayons vue de loin : un disque sombre et un chapeau de moyeu, sans rayons fins
+        cyl(w, "Jante", (0, 0, side * 0.01), r * 0.7, width + 0.01, "z", 14)
+        cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.014)), r * 0.2, 0.03, "z", 10, r * 0.13)
     elif style == "disque":
         cyl(w, hub, (0, 0, side * 0.012), r * 0.66, width + 0.012, "z", n)
         cyl(w, "Chrome", (0, 0, side * (width / 2 + 0.015)), r * 0.3, 0.03, "z", 10, r * 0.18)
@@ -225,8 +229,8 @@ def wheels4(xf, xr, track, r, **kw):
 
 
 def headlight(part, x, y, z, r=0.13, stalk=True, faired=False):
-    ell(part, "Chrome", (x, y, z), (r * 0.9, r, r), 10, 6)
-    cyl(part, "Optiques", (x + r * 0.75, y, z), r * 0.82, 0.03, "x", 10)
+    ell(part, "Chrome", (x, y, z), (r * 0.9, r, r), 8, 5)
+    cyl(part, "Optiques", (x + r * 0.75, y, z), r * 0.82, 0.03, "x", 8)
     if stalk:
         box(part, "Chrome", (x - 0.02, y - r - 0.08, z), (0.04, 0.18, 0.04))
 

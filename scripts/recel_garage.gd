@@ -32,7 +32,7 @@ const IMPORTS := {
 	"vw":     {"nom": "Volkswagen Coccinelle", "chf": 4500.0, "vente": 1600.0, "annee": [1949, 1, 1], "model": "eu:beetle", "col": Color(0.45, 0.5, 0.55)},
 	"mgtd":   {"nom": "MG TD (roadster anglais)", "chf": 7000.0, "vente": 2400.0, "annee": [1950, 1, 1], "model": "eu:mgtd", "col": Color(0.15, 0.3, 0.2)},
 	"jaguar": {"nom": "Jaguar XK120", "chf": 14000.0, "vente": 4800.0, "annee": [1949, 6, 1], "model": "jaguarxk120", "col": Color(0.82, 0.8, 0.74)},
-	"merc":   {"nom": "Mercedes-Benz 180 « Ponton »", "chf": 12000.0, "vente": 4000.0, "annee": [1953, 9, 1], "model": "adenauer300", "col": Color(0.2, 0.22, 0.25)},
+	"merc":   {"nom": "Mercedes-Benz 180 « Ponton »", "chf": 12000.0, "vente": 4000.0, "annee": [1953, 9, 1], "model": "merc180", "col": Color(0.2, 0.22, 0.25)},
 	"4cv":    {"nom": "Renault 4CV", "chf": 3800.0, "vente": 1350.0, "annee": [1948, 6, 1], "model": "eu:4cv", "col": Color(0.82, 0.74, 0.5)},
 	"traction": {"nom": "Citroën Traction Avant 11 CV", "chf": 6500.0, "vente": 2300.0, "annee": [1948, 1, 1], "model": "eu:traction", "col": Color(0.04, 0.04, 0.05)},
 	"landrover": {"nom": "Land Rover Series I", "chf": 7500.0, "vente": 2600.0, "annee": [1949, 1, 1], "model": "eu:landrover", "col": Color(0.33, 0.42, 0.3)},
@@ -299,6 +299,10 @@ func on_hour() -> void:
 func import_car(im: Dictionary, parent: Node3D, pos: Vector3, rot: float) -> Node3D:
 	var m := String(im["model"])
 	if m.begins_with("eu:"):
+		# modèle à facettes (tools/carkit, Lot 7) ; les maquettes en volumes simples restent en secours
+		var g := P.glb_car("eu_" + m.substr(3), parent, pos, rot, im["col"], P.NO_COL2)
+		if g != null:
+			return g
 		return EUC.build(m.substr(3), parent, pos, rot, im["col"])
 	return P.glb_car(m, parent, pos, rot, im["col"], P.NO_COL2)
 

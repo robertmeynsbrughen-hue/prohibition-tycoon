@@ -327,11 +327,32 @@ static func sedan(parent: Node3D, p: Vector3, col: Color, rot_y: float) -> Node3
 # ================================================================== LE TAXI (type Checker, damier sur les flancs)
 
 const TAXI_ROOF := 1.92            # toit du taxi Checker (taxi.glb)
+const TAXI50_ROOF := 1.755         # toit du taxi Checker A2 d'après-guerre (taxi50.glb)
+const TAXI50_YEAR := 1947          # les taxis Checker A2 remplacent les Model K à partir de 1947
+const TRUCK50_YEAR := 1948         # les camions Ford F-6 remplacent les Ford AA à partir de 1948
+
+
+## année du calendrier de la partie (taxis et camions suivent l'époque) ; 1930 hors partie
+static func _era_year(n: Node) -> int:
+	if n != null and n.is_inside_tree():
+		var sc: Node = n.get_tree().current_scene
+		if sc != null and sc.has_method("cal_date"):
+			var d: Array = sc.call("cal_date")
+			return int(d[0])
+	return 1930
+
 
 
 static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Color, ad: bool) -> Node3D:
-	# taxi Checker : modèle 3D (caisse à la couleur de la compagnie, toit = col2), puis le lumineux et la pub
-	var glb := glb_car("taxi", parent, p, rot_y, col, top)
+	# taxi Checker de l'époque (Model K jusqu'en 1946, A2 ensuite) : caisse à la couleur de la compagnie, toit = col2,
+	# puis le lumineux et la pub posés sur le pavillon
+	var glb: Node3D = null
+	if _era_year(parent) >= TAXI50_YEAR:
+		glb = glb_car("taxi50", parent, p, rot_y, col, top)
+	if glb != null:
+		_taxi_roof(glb, ad, TAXI50_ROOF, 0.1)
+		return glb
+	glb = glb_car("taxi", parent, p, rot_y, col, top)
 	if glb != null:
 		_taxi_roof(glb, ad, TAXI_ROOF)
 		return glb
@@ -417,7 +438,12 @@ static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Colo
 
 
 static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_col := Color(0.16, 0.22, 0.16)) -> Node3D:
-	var glb := glb_car("truck", parent, p, rot_y, cab_col)
+	# camion de l'époque : Ford AA jusqu'en 1947, Ford F-6 ensuite ; « Chargement » affiché s'il est plein
+	var glb: Node3D = null
+	if _era_year(parent) >= TRUCK50_YEAR:
+		glb = glb_car("truck50", parent, p, rot_y, cab_col)
+	if glb == null:
+		glb = glb_car("truck", parent, p, rot_y, cab_col)
 	if glb != null:
 		var load_n := glb.find_child("Chargement", true, false)
 		if load_n != null:
@@ -869,10 +895,11 @@ static func police_car(parent: Node3D, p: Vector3, rot_y: float) -> Node3D:
 	return car
 
 
-static func _taxi_roof(car: Node3D, ad: bool, roof: float) -> void:
+static func _taxi_roof(car: Node3D, ad: bool, roof: float, lamp_ad_x := 0.35) -> void:
 	# le lumineux « TAXI » et, si la pub est achetée, le panneau « BAR CHEZ JOE » posés sur le pavillon
+	# (lamp_ad_x : place du lumineux devant le panneau, là où le pavillon est encore à la hauteur roof)
 	var chrome := metal(Color(0.86, 0.86, 0.83))
-	var lamp_x := 0.35 if ad else -0.3
+	var lamp_x := lamp_ad_x if ad else -0.3
 	box(car, Vector3(0.28, 0.2, 0.62), Vector3(lamp_x, roof + 0.1, 0), emissive(Color(1.0, 0.88, 0.45), 1.5))
 	for side2 in [-1.0, 1.0]:
 		var l := Label3D.new()
@@ -887,7 +914,7 @@ static func _taxi_roof(car: Node3D, ad: bool, roof: float) -> void:
 	if not ad:
 		return
 	for sx in [-0.95, 0.0]:
-		box(car, Vector3(0.04, 0.16, 0.04), Vector3(sx - 0.05, roof + 0.1, 0), chrome)
+		box(car, Vector3(0.04, 0.2, 0.04), Vector3(sx - 0.05, roof + 0.09, 0), chrome)   # pieds posés sur le toit, jusque sous le panneau
 	box(car, Vector3(1.25, 0.36, 0.08), Vector3(-0.5, roof + 0.36, 0), mat(Color(0.14, 0.05, 0.04), 0.5))
 	box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, roof + 0.56, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))
 	box(car, Vector3(1.3, 0.04, 0.1), Vector3(-0.5, roof + 0.16, 0), emissive(Color(1.0, 0.78, 0.3), 1.8))

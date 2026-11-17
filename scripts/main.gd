@@ -5928,6 +5928,9 @@ func _spawn_patrol_pass(fbi: bool) -> void:
 
 # la voiture de patrouille change tous les 5 ans (comme les vraies flottes de la police de Chicago)
 const POLICE_ERAS := [[0, ""], [1935, "ford_v8"], [1940, "lincoln40"], [1945, "ford41"], [1950, "mercury49"], [1955, "belair55"], [1960, "impala58"], [1965, "impala64"]]
+# « POLICE » sur les portières : centre (x, y, distance au plan médian, 1 cm devant la tôle) et inclinaison du flanc (rad)
+const POLICE_DOOR := {"lincoln40": [Vector3(-0.23, 0.78, 0.79), 0.14], "ford41": [Vector3(-0.3, 0.8, 0.79), 0.12],
+	"mercury49": [Vector3(0.15, 0.66, 0.904), 0.17]}
 
 
 func police_model() -> String:
@@ -5948,7 +5951,10 @@ func make_police_car(parent: Node3D, pos: Vector3, rot: float) -> Node3D:
 	var bb := _local_aabb(c)
 	var top := bb.end.y if bb.size.y > 0.5 else 1.7
 	var zw := maxf(absf(bb.position.z), absf(bb.end.z)) if bb.size.z > 0.5 else 0.8
-	for z in [-zw, zw]:
+	# inscription posée SUR la portière quand on connaît la tôle du modèle (sinon : au bord de la boîte englobante)
+	var door: Array = POLICE_DOOR.get(m, [Vector3(-0.3, top * 0.5, zw + 0.03), 0.0])
+	var at: Vector3 = door[0]
+	for sgn in [-1.0, 1.0]:
 		var t := Label3D.new()
 		t.text = "POLICE"
 		t.font_size = 44
@@ -5956,8 +5962,8 @@ func make_police_car(parent: Node3D, pos: Vector3, rot: float) -> Node3D:
 		t.modulate = Color(0.95, 0.95, 0.9)
 		t.outline_size = 6
 		t.outline_modulate = Color(0.05, 0.05, 0.08)
-		t.position = Vector3(-0.3, top * 0.5, z + (0.03 if z > 0.0 else -0.03))
-		t.rotation.y = 0.0 if z > 0.0 else PI
+		t.position = Vector3(at.x, at.y, at.z * sgn)
+		t.rotation = Vector3(float(door[1]), 0.0 if sgn > 0.0 else PI, 0.0)   # penchée comme le flanc
 		c.add_child(t)
 	var siren := P.box(c, Vector3(0.22, 0.16, 0.22), Vector3(-0.3, top + 0.08, 0), P.emissive(Color(1, 0.1, 0.05), 0.0))
 	c.set_meta("siren", siren)

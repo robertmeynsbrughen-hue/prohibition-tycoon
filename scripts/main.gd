@@ -4992,6 +4992,8 @@ func _new_calendar_day() -> void:
 	cur_step = eff_cal_step()
 	_roll_weather()
 	_check_events()
+	if malone_lot:
+		_turn_used_stock()
 	var h := holiday()
 	if h != "":
 		show_banner("C'est %s ! Plus de monde au bar cette %s." % [D.HOLIDAY_NAME[h], "semaine" if cur_step <= 7 else "période"])
@@ -9536,6 +9538,95 @@ func _build_garage() -> void:
 	_click_area(n, Vector3(cx, 2.0, -1.5), Vector3(10.0, 4.0, 1.2), func(): empire.open("garage"))
 
 
+## parc d'occasions de Malone : quatre places côte à côte face à la rue, de 2 à 4 voitures en vente en permanence.
+## Uniquement des américaines déjà sorties (au moins un an), surtout de 2 à 12 ans ; on en vend et on en rentre
+## un peu chaque jour (_new_calendar_day). Les étiquettes sont du décor : aucune vente ne passe par elles.
+const USED_SLOTS := [-3.9, -1.3, 1.3, 3.9]
+const USED_NEW_PRICE := {"sedan": 500.0, "ford_v8": 550.0, "packard": 3800.0, "ford41": 850.0, "lincoln40": 2850.0,
+	"mercury49": 2000.0, "hudson51": 2550.0, "eldorado53": 7750.0, "belair55": 2100.0, "tbird55": 2950.0,
+	"continental56": 10000.0, "impala58": 2600.0, "cadillac59": 5000.0, "continental61": 6000.0, "impala64": 2800.0,
+	"mustang64": 2400.0}
+var used_stock: Array = []           # {slot, model, col, prix}
+var used_lot_x := 34.9
+var used_cars_node: Node3D
+
+
+func _used_model() -> String:
+	var y := int(cal_date()[0])
+	var pool := []
+	var tot := 0.0
+	for m in STREET_MODELS:
+		var age := y - int(m[1])
+		if age < 1:
+			continue                                  # une occasion a au moins un an
+		var w := 1.0 if age <= 12 else maxf(0.12, 1.0 - (age - 12) / 15.0)
+		if String(m[0]) in ["packard", "continental56", "eldorado53", "cadillac59", "continental61"]:
+			w *= 0.4
+		pool.append([String(m[0]), w])
+		tot += w
+	if pool.is_empty():
+		return "sedan"
+	var r := randf() * tot
+	for p in pool:
+		r -= float(p[1])
+		if r <= 0.0:
+			return String(p[0])
+	return String(pool[pool.size() - 1][0])
+
+
+func _used_entry(slot: int) -> Dictionary:
+	var model := _used_model()
+	var year := 1926
+	for m in STREET_MODELS:
+		if String(m[0]) == model:
+			year = int(m[1])
+	var age := maxi(1, int(cal_date()[0]) - year)
+	var prix := float(USED_NEW_PRICE.get(model, 1000.0)) * pow(0.78, age) * randf_range(0.85, 1.15)
+	prix = maxf(45.0, snappedf(prix, 5.0))
+	return {"slot": slot, "model": model, "col": civilian_traffic_color(), "prix": prix}
+
+
+func _free_used_slots() -> Array:
+	var free := [0, 1, 2, 3]
+	for e in used_stock:
+		free.erase(int(e["slot"]))
+	free.shuffle()
+	return free
+
+
+func _roll_used_stock() -> void:
+	used_stock.clear()
+	var free := _free_used_slots()
+	for i in randi_range(2, 4):
+		used_stock.append(_used_entry(int(free[i])))
+
+
+## un nouveau jour : quelques voitures partent, d'autres arrivent ; jamais moins de 2 ni plus de 4
+func _turn_used_stock() -> void:
+	for e in used_stock.duplicate():
+		if randf() < 0.3:
+			used_stock.erase(e)
+	var free := _free_used_slots()
+	while used_stock.size() < 2 or (used_stock.size() < 4 and randf() < 0.45):
+		used_stock.append(_used_entry(int(free.pop_back())))
+	if malone_lot and malone_node != null and is_instance_valid(malone_node):
+		_show_used_stock()
+
+
+func _show_used_stock() -> void:
+	if used_cars_node != null and is_instance_valid(used_cars_node):
+		used_cars_node.queue_free()
+	used_cars_node = Node3D.new()
+	malone_node.add_child(used_cars_node)
+	for e in used_stock:
+		var pos := Vector3(used_lot_x + float(USED_SLOTS[int(e["slot"])]), 0, -4.6)
+		var car := street_car(String(e["model"]), used_cars_node, pos, -PI / 2.0, e["col"])
+		if car != null:
+			car.set_meta("vente", true)
+		var tag := P.label(used_cars_node, "$%d" % int(e["prix"]), pos + Vector3(0, 2.1, 0.6), 40, Color(1.0, 0.95, 0.4))
+		tag.pixel_size = 0.006
+
+
 func _build_used_lot(n: Node3D, cx: float) -> void:
 	# « MALONE · OCCASIONS » : un terrain en gravier, des fanions, une cabane-bureau et quelques voitures étiquetées
 	var gravel := P.mat(Color(0.5, 0.47, 0.42), 0.95)
@@ -9559,13 +9650,11 @@ func _build_used_lot(n: Node3D, cx: float) -> void:
 	P.box(n, Vector3(3.2, 2.5, 2.4), Vector3(cx + 3.2, 1.25, -9.6), P.mat(Color(0.86, 0.82, 0.7), 0.8))
 	P.box(n, Vector3(3.5, 0.2, 2.7), Vector3(cx + 3.2, 2.6, -9.6), P.mat(Color(0.35, 0.18, 0.12), 0.8))
 	P.box(n, Vector3(1.4, 0.9, 0.05), Vector3(cx + 2.8, 1.5, -8.38), window_lit_mat)
-	# trois voitures en vente, une étiquette de prix sur le pare-brise
-	var cars := [[Vector3(cx - 3.2, 0, -4.6), Color(0.55, 0.12, 0.1), "$295"], [Vector3(cx + 0.2, 0, -4.6), Color(0.15, 0.3, 0.45), "$340"], [Vector3(cx - 3.2, 0, -9.0), Color(0.75, 0.72, 0.6), "$210"]]
-	for c in cars:
-		var car := P.sedan(n, c[0], c[1], PI / 2.0)
-		var tag := P.label(n, String(c[2]), Vector3(c[0].x, 2.0, c[0].z + 1.6), 40, Color(1.0, 0.95, 0.4))
-		tag.pixel_size = 0.006
-		car.set_meta("vente", true)
+	# de 2 à 4 voitures américaines d'occasion, tirées au sort parmi les modèles déjà sortis (used_stock)
+	used_lot_x = cx
+	if used_stock.is_empty():
+		_roll_used_stock()
+	_show_used_stock()
 	# la vieille pompe à essence reste
 	P.cyl(n, 0.22, 1.9, Vector3(cx + 4.6, 0.95, 0.3), P.mat(Color(0.75, 0.1, 0.08), 0.5))
 	P.sphere(n, 0.24, Vector3(cx + 4.6, 2.1, 0.3), P.emissive(Color(1, 0.95, 0.85), 1.2))

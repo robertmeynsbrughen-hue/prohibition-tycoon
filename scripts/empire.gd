@@ -4844,7 +4844,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 		c.add_child(db)
 		c.add_child(main._wrap("Ce qui fait monter les preuves : l'argent sale, la pression policière, le nombre de quartiers, le Salon et le tripot. Les compétences Avocat et Juge acheté aident beaucoup.", 12, MUTED))
 		if fortune_heat() > 0.0:
-			c.add_child(main._wrap("💰 Ta fortune est trop visible (%s au total) : le fisc s'en mêle, +%.1f de preuves par jour. Dépense, investis ou cache-la sur le compte du Parrain… qui compte aussi." % [main._usd(float(main.money) + float(dirty) + float(parrain)), fortune_heat()], 12, RED))
+			c.add_child(main._wrap("💰 Ta fortune est trop visible (%s au total) : le fisc s'en mêle, +%.1f de preuves par jour. Dépense, investis, ou range-la au coffre de la villa Bellavista : le compte du Parrain, lui, compte aussi." % [main._usd(float(main.money) + float(dirty) + float(parrain)), fortune_heat()], 12, RED))
 		c.add_child(main._wrap("🏛 Train de vie de l'empire (enveloppes des quartiers, états-majors des villes) : %s par jour, payés en argent sale avec les salaires." % main._usd(upkeep()), 12, MUTED))
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Journal de la famille", 18, GOLD))

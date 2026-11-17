@@ -4760,6 +4760,62 @@ func _raid_now() -> void:
 	show_banner("DESCENTE DE POLICE ! Amende %s, %d verres saisis, alambics du sous-sol arrêtés, fermé 3 h." % [_usd(fine), seized])
 
 
+## la descente du fisc : trop d'argent est sorti de Joe's trop vite vers le coffre de la villa (manoir.gd)
+var fisc_pending := {}
+
+
+func fisc_raid() -> void:
+	if not fisc_pending.is_empty():
+		return
+	var clean := maxf(100.0, maxf(0.0, money) * 0.15)
+	var dirty := dirty_cash() * 0.5
+	fisc_pending = {"propre": clean, "sale": dirty}
+	auto_pause("le fisc débarque chez Joe's")
+	if bribes != null and not in_title:
+		bribes.offer("Les inspecteurs du Trésor", "Trois inspecteurs du fisc en costume gris attendent sur le trottoir de Joe's, une serviette sous le bras : la banque a signalé des retraits en liquide, beaucoup trop gros et beaucoup trop rapprochés. Ils viennent compter la caisse et saisir les livres. Le chef de l'équipe accepterait peut-être de trouver « la comptabilité en ordre »… Sinon : %s saisis sur les comptes, %s d'argent sale confisqués, bar fermé 4 h." % [_usd(clean), _usd(dirty)],
+			bribes.price((clean + dirty) * 0.3 / maxf(1.0, float(era_price_mult())), "fisc"), "fisc", _fisc_avoided, _fisc_raid_now, "Les laisser entrer", "Acheter l'inspecteur")
+		return
+	_fisc_raid_now()
+
+
+func _fisc_avoided() -> void:
+	fisc_pending = {}
+	show_banner("Les inspecteurs repartent en serrant la main du barman : « tout est en ordre ».")
+
+
+func _fisc_raid_now() -> void:
+	var clean := float(fisc_pending.get("propre", 0.0))
+	var dirty := minf(float(fisc_pending.get("sale", 0.0)), dirty_cash())
+	fisc_pending = {}
+	stat_add("descentes_fisc")
+	money -= clean
+	pay_dirty(dirty)
+	book("impots", -(clean + dirty))
+	if empire.fed_active:
+		empire.evidence = minf(100.0, empire.evidence + 8.0)
+	closed_until = game_min + 240.0
+	for p in people.duplicate():
+		if p.state in ["to_seat", "wait_order", "drinking", "served_soon"]:
+			_client_leaves(p)
+	order_queue.clear()
+	serving.clear()
+	for w in waitress_nodes:
+		w.target = null
+		w.state = "return"
+		w.go([w.home])
+	for i in 3:
+		var agent = PERSON.new()
+		level0.add_child(agent)
+		agent.setup(self, "flic", Color(0.36, 0.36, 0.38), Color(0.2, 0.2, 0.22), "fedora")
+		agent.position = Vector3(-6.0 + i * 3.0, 0, STREET_Z)
+		agent.state = "leaving"
+		agent.exit_point = Vector3(STREET_END, 0, STREET_Z)
+		agent.go([door_front, door_in + Vector3(i - 1, 0, -2), door_front, agent.exit_point])
+		people.append(agent)
+	headline("LE FISC DESCEND CHEZ JOE'S", "Des inspecteurs du Trésor ont passé la soirée à compter la caisse de Joe's et sont repartis avec les livres de comptes. « Des retraits en liquide que rien n'explique », glisse l'un d'eux.")
+	show_banner("DESCENTE DU FISC ! %s saisis sur les comptes, %s d'argent sale confisqués, bar fermé 4 h%s." % [_usd(clean), _usd(dirty), ", preuves +8" if empire.fed_active else ""])
+
+
 func bribe() -> void:
 	if dirty_cash() < 15.0:
 		return

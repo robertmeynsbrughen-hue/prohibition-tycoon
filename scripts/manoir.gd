@@ -33,6 +33,10 @@ var emp
 var owned := false
 var shown: Array = []               # voitures exposées au garage de la villa : "g:<id>" (garage) ou "c:<id>" (collection)
 var node: Node3D
+# le coffre-fort de la villa : du liquide que ni le FBI ni le fisc ne voient (hors des comptes de Joe's)
+var safe := 0.0
+var safe_flow := 0.0                # argent sorti de Joe's ces derniers jours (s'efface d'un tiers chaque jour)
+var safe_warned := false
 
 
 func setup(m, e) -> void:
@@ -105,9 +109,121 @@ func on_day() -> String:
 		_party_end()
 	if not owned:
 		return ""
+	# le fisc oublie peu à peu ; mais tant que les retraits restent élevés, une descente peut tomber à tout moment
+	var lvl := fisc_level()
+	if lvl >= 0.7 and randf() < (lvl - 0.6) * 0.8:
+		_fisc_strikes()
+	safe_flow *= 0.66
+	if fisc_level() < 0.5:
+		safe_warned = false
 	main.pay_dirty_first(upkeep())
 	main.book("hommes", -upkeep())
 	return ""
+
+
+# ================================================================== LE COFFRE-FORT
+
+## au-delà de ce montant sorti de Joe's en peu de jours, le fisc envoie ses inspecteurs ;
+## plus la famille gagne, plus de grosses sorties paraissent normales (2,5 jours de recettes de la famille)
+func fisc_limit() -> float:
+	return maxf(6000.0 * _era(), 2.5 * float(emp.last_income))
+
+
+func fisc_level() -> float:
+	return safe_flow / fisc_limit()
+
+
+## mettre à l'abri : src = "sale" (le liquide de Joe's) ou "propre" (les comptes déclarés)
+func deposit(src: String, amount: float) -> void:
+	if not owned:
+		return
+	var avail: float = main.dirty_cash() if src == "sale" else maxf(0.0, float(main.money))
+	var a := minf(amount, avail)
+	if a <= 0.0:
+		return
+	if src == "sale":
+		main.pay_dirty(a)
+	else:
+		main.money -= a
+	safe += a
+	var g := a
+	if main.pol != null and main.pol.has_contact("fisc"):
+		g *= 0.6                                    # un ami au Trésor regarde ailleurs
+	if main.sk("comptable") > 0:
+		g *= 0.8                                    # un ancien comptable étale les sorties
+	safe_flow += g
+	main.play_sfx("cash", -6.0)
+	var lvl := fisc_level()
+	if lvl >= 1.0:
+		_fisc_strikes()
+	elif lvl >= 0.6 and not safe_warned:
+		safe_warned = true
+		main.show_banner("Trop d'argent sort de Joe's trop vite : le fisc commence à s'y intéresser (soupçons %d %%)." % int(lvl * 100))
+	else:
+		main.show_banner("%s rangés dans le coffre de la villa." % main._usd(a))
+	emp.refresh()
+
+
+## reprendre du liquide : il revient dans l'argent sale de Joe's, sans laisser de trace
+func withdraw(amount: float) -> void:
+	var a := minf(amount, safe)
+	if a <= 0.0:
+		return
+	safe -= a
+	if main.empire != null:
+		main.empire.dirty = float(main.empire.dirty) + a
+	main.play_sfx("cash", -6.0)
+	main.show_banner("%s sortis du coffre (argent liquide)." % main._usd(a))
+	emp.refresh()
+
+
+func _fisc_strikes() -> void:
+	safe_flow = fisc_limit() * 0.3
+	safe_warned = false
+	main.fisc_raid()
+
+
+func _safe_section(c: VBoxContainer) -> void:
+	c.add_child(main._lbl("🔐 Le coffre-fort — %s à l'abri" % main._usd(safe), 17, GOLD))
+	c.add_child(main._wrap("Un coffre Mosler muré derrière les boiseries du bureau. L'argent qui y dort sort des comptes de Joe's : le FBI ne le compte plus dans ton dossier (ni dans ta fortune visible), le fisc ne peut pas le saisir et une condamnation ne le touche pas. Mais si trop d'argent quitte Joe's en trop peu de temps (plus de %s en quelques jours), le fisc s'étonne… et descend au bar. Ce qu'on en ressort revient en liquide, dans l'argent sale." % main._usd(fisc_limit()), 12, MUTED))
+	var lvl := fisc_level()
+	var col := GREEN if lvl < 0.4 else (GOLD if lvl < 0.7 else RED)
+	c.add_child(main._lbl("Soupçons du fisc : %d %%%s" % [int(lvl * 100), "  — une descente peut tomber à tout moment" if lvl >= 0.7 else ""], 14, col))
+	var bar := ProgressBar.new()
+	bar.max_value = 100.0
+	bar.value = minf(100.0, lvl * 100.0)
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	c.add_child(bar)
+	var steps := [1000.0, 5000.0, 20000.0]
+	for row in [["sale", "Ranger de l'argent sale (%s en caisse) :" % main._usd(main.dirty_cash()), main.dirty_cash()],
+			["propre", "Ranger de l'argent propre (%s sur les comptes) :" % main._usd(maxf(0.0, float(main.money))), maxf(0.0, float(main.money))]]:
+		c.add_child(main._lbl(String(row[1]), 13, CREAM))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		c.add_child(h)
+		var src: String = row[0]
+		var avail: float = row[2]
+		for st in steps:
+			var amt := snappedf(float(st) * _era(), 100.0)
+			var b = main._btn(main._usd(amt), func(): deposit(src, amt), 12)
+			b.disabled = avail < amt
+			h.add_child(b)
+		var ball = main._btn("Tout", func(): deposit(src, avail), 12)
+		ball.disabled = avail <= 0.0
+		h.add_child(ball)
+	c.add_child(main._lbl("Reprendre du liquide :", 13, CREAM))
+	var h2 := HBoxContainer.new()
+	h2.add_theme_constant_override("separation", 6)
+	c.add_child(h2)
+	for st in steps:
+		var amt2 := snappedf(float(st) * _era(), 100.0)
+		var b2 = main._btn(main._usd(amt2), func(): withdraw(amt2), 12)
+		b2.disabled = safe < amt2
+		h2.add_child(b2)
+	var wall = main._btn("Tout", func(): withdraw(safe), 12)
+	wall.disabled = safe <= 0.0
+	h2.add_child(wall)
 
 
 ## le point de départ du Parrain le matin (vide s'il n'habite pas ici)
@@ -908,6 +1024,8 @@ func tab(c: VBoxContainer) -> void:
 		return
 	c.add_child(main._lbl("✓ Le Parrain vit à la villa. Chaque matin il en part pour Joe's, et il y rentre vers 23 h.", 15, GREEN))
 	c.add_child(HSeparator.new())
+	_safe_section(c)
+	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🥂 Les réceptions", 17, GOLD))
 	c.add_child(main._wrap("Une soirée de gala : à 20 h, deux limousines noires se garent sur State Street et la limousine blanche de l'invité d'honneur entre dans la cour, un orchestre joue sur le perron, des guirlandes illuminent la cour. Toutes les familles apprécient l'invitation (opinion +6) et ta réputation monte un peu. Payée sur le compte du Parrain, une fois tous les 12 jours. Réceptions données : %d." % receptions, 12, MUTED))
 	var why := host_away()
@@ -959,11 +1077,14 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had, "garage10": true}
+	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had, "garage10": true,
+		"coffre": safe, "coffre_flux": safe_flow}
 
 
 func load_data(d: Dictionary) -> void:
 	owned = bool(d.get("owned", false))
+	safe = float(d.get("coffre", 0.0))
+	safe_flow = float(d.get("coffre_flux", 0.0))
 	party_cd = int(d.get("party_cd", 0))
 	receptions = int(d.get("receptions", 0))
 	guests_had = []

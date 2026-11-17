@@ -1,8 +1,8 @@
 extends Node
 ## L'escorte du Parrain : à partir de 1947, quand le dossier fédéral atteint 80, deux berlines noires
 ## de la famille attendent sur le trottoir devant la villa. Le matin, elles suivent la voiture du Parrain ;
-## au parking de Joe's, l'une se gare en marche arrière juste devant sa place (nez vers la ruelle, prête
-## à partir), l'autre dans le passage entre le bar et l'entrepôt. Quatre hommes descendent : deux gardent
+## au parking de Joe's, l'une se range sur la place voisine de la sienne (la place est réservée à partir
+## de 1947), l'autre recule dans le passage entre le bar et l'entrepôt. Quatre hommes descendent : deux gardent
 ## les voitures, deux suivent le Parrain jusqu'au bar. Le soir, tout le monde rentre avec lui.
 
 const PERSON := preload("res://scripts/person.gd")
@@ -15,7 +15,9 @@ const OFF_AT := 70.0                     # en dessous, l'escorte est levée (pas
 const BLACK := Color(0.03, 0.03, 0.035)
 const COAT := Color(0.08, 0.08, 0.09)
 const VILLA_SPOTS := [Vector3(-79.5, 0, 0.4), Vector3(-74.0, 0, 0.4)]   # trottoir nord, à l'est du portail
-const SLOT_A := Vector3(32.5, 0, -25.4)  # juste devant la place du Parrain, à l'entrée du parking
+const SLOT_A := Vector3(30.5, 0, -20.6)  # la place voisine de celle du Parrain (32.5, -20.6), dans le parking
+const SLOT_A_ROT := -PI / 2.0            # nez vers le fond du parking, comme la voiture du Parrain
+const GUARD_A := Vector3(31.5, 0, -24.2) # sur le trottoir de la ruelle, derrière les deux voitures
 const SLOT_B := Vector3(7.6, 0, -8.6)    # le passage entre Joe's et l'entrepôt, à côté de sa voiture du garage
 
 var main
@@ -114,9 +116,12 @@ func on_departure(boss_car: Node3D, from_villa: bool) -> void:
 		pa.append([Vector3((starts[0] as Node3D).position.x + 5.0, 0, lane), false])
 		pb.append([Vector3((starts[1] as Node3D).position.x + 5.0, 0, lane), false])
 	if bool(main.parking):
-		# A : la ruelle, puis marche arrière jusqu'à l'entrée du parking, juste devant la place du Parrain
-		pa.append_array([[Vector3(-18.2, 0, lane), false], [Vector3(-18.2, 0, -26.6), false], [Vector3(30.0, 0, -26.6), false],
-			[Vector3(34.0, 0, -29.6), false], [SLOT_A, true]])
+		# A : la ruelle derrière le Parrain, puis elle s'écarte vers l'autre trottoir pour prendre large
+		# et entre au pas, bien droite, sur la place voisine de la sienne (les places font 2 m de large)
+		pa.append_array([[Vector3(-18.2, 0, lane), false], [Vector3(-18.2, 0, -26.6), false], [Vector3(22.0, 0, -28.8), false],
+			[Vector3(27.5, 0, -29.4), false], [Vector3(29.6, 0, -29.0), false, true], [Vector3(30.5, 0, -27.8), false, true],
+			[SLOT_A, false, true]])
+		_free_bay()
 	else:
 		pa.append_array([[Vector3(-5.0, 0, lane), false], [Vector3(-5.0, 0, 3.2), false]])
 	# B : passe le passage, puis recule dedans (nez vers State Street)
@@ -125,11 +130,12 @@ func on_departure(boss_car: Node3D, from_villa: bool) -> void:
 	else:
 		pb.append_array([[Vector3(4.0, 0, lane), false], [Vector3(7.6, 0, 0.8), true], [SLOT_B, true]])
 	var a := {"node": starts[0], "wp": pa, "i": 0, "leader": boss_car, "started": false, "done": false,
-		"rot": PI / 2.0, "villa": from_villa}
+		"rot": SLOT_A_ROT if bool(main.parking) else PI / 2.0, "villa": from_villa}
 	var b := {"node": starts[1], "wp": pb, "i": 0, "leader": a, "started": false, "done": false,
 		"rot": -PI / 2.0, "villa": from_villa}
 	if bool(main.parking):
-		a["guard"] = SLOT_A + Vector3(1.9, 0, 0.6)
+		a["guard"] = GUARD_A
+		a["exits"] = [SLOT_A + Vector3(-0.5, 0, -2.9), SLOT_A + Vector3(0.5, 0, -2.9)]   # entre les voitures serrées : on descend par l'arrière
 		a["body"] = [Vector3(31.2, 0, -24.3), Vector3(0.6, 0, -24.3), Vector3(0.0, 0, -23.4), Vector3(0.0, 0, -19.0), Vector3(0.0, 0, -13.0),
 			Vector3(-0.8, 0, -7.0), Vector3(0.0, 0, -2.0), Vector3(0.0, 0, 0.6), Vector3(-1.2, 0, 1.6)]
 	else:
@@ -188,17 +194,19 @@ func _drive(dt: float) -> void:
 		var i := int(c["i"])
 		var tgt: Vector3 = wp[i][0]
 		var rev: bool = wp[i][1]
+		var slow: bool = (wp[i] as Array).size() > 2 and bool(wp[i][2])   # au pas : la voiture a le temps de se redresser
 		if not rev and not gap_ok:
 			continue
 		var to := tgt - n.position
 		to.y = 0.0
 		var dist := to.length()
-		var step := (REV_SPEED if rev else SPEED) * dt
+		var step := (REV_SPEED if rev or slow else SPEED) * dt
 		if dist <= step:
 			n.position = tgt
 			c["i"] = i + 1
 			if i + 1 >= wp.size():
 				c["done"] = true
+				_straighten(n, float(c["rot"]))
 				_unload(c)
 			continue
 		var dir := to / dist
@@ -207,6 +215,19 @@ func _drive(dt: float) -> void:
 		n.rotation.y = lerp_angle(n.rotation.y, face, minf(1.0, dt * (3.0 if rev else 6.0)))
 	if all_done:
 		mode = "bar"
+
+
+## une fois arrêtée, la voiture finit de se redresser (le mode "bar" ne la fait plus tourner)
+func _straighten(n: Node3D, rot: float) -> void:
+	var to := n.rotation.y + wrapf(rot - n.rotation.y, -PI, PI)
+	n.create_tween().tween_property(n, "rotation:y", to, 0.5).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+## la voiture du décor garée sur la place voisine du Parrain (partie chargée avant 1947) laisse la place
+func _free_bay() -> void:
+	var d = main.get("lot_bay_car")
+	if d != null and is_instance_valid(d):
+		(d as Node3D).visible = false
 
 
 func _man(p: Vector3) -> Node3D:
@@ -223,9 +244,10 @@ func _man(p: Vector3) -> Node3D:
 func _unload(c: Dictionary) -> void:
 	# deux hommes descendent : l'un garde la voiture, l'autre suit le Parrain jusqu'au bar
 	var n: Node3D = c["node"]
-	var g := _man(n.position + Vector3(0.9, 0, 0.6))
+	var ex: Array = c.get("exits", [n.position + Vector3(0.9, 0, 0.6), n.position + Vector3(-0.9, 0, 0.6)])
+	var g := _man(ex[0])
 	g.go([c["guard"]])
-	var b := _man(n.position + Vector3(-0.9, 0, 0.6))
+	var b := _man(ex[1])
 	b.go(c["body"])
 
 
@@ -247,7 +269,7 @@ func on_boss_leaves() -> void:
 			continue
 		var wps: Array = []
 		if n.position.z < -12.0:
-			wps = [Vector3(31.0, 0, -27.0)]
+			wps = [[Vector3(n.position.x, 0, -27.6), true]]          # sort de sa place en marche arrière jusqu'à la ruelle
 			wps.append_array([Vector3(-18.2, 0, -27.0), Vector3(-18.2, 0, 5.4)] if villa else [Vector3(60.0, 0, -27.0)])
 		else:
 			wps = [Vector3(n.position.x, 0, 0.8)]
@@ -268,16 +290,28 @@ func _tween_path(n: Node3D, wps: Array, delay: float, keep: bool) -> void:
 	if delay > 0.0:
 		tw.tween_interval(delay)
 	var cur := n.position
-	for w in wps:
+	var ang := n.rotation.y
+	for w0 in wps:
+		var rev := false
+		var w: Vector3
+		if w0 is Array:
+			w = (w0 as Array)[0]
+			rev = bool((w0 as Array)[1])
+		else:
+			w = w0
 		var to: Vector3 = w - cur
 		to.y = 0.0
 		if to.length() < 0.05:
 			continue
-		tw.tween_property(n, "rotation:y", atan2(-to.z, to.x), 0.4)
-		tw.tween_property(n, "position", w, to.length() / 9.0)
+		var face := atan2(to.z, -to.x) if rev else atan2(-to.z, to.x)
+		var na := ang + wrapf(face - ang, -PI, PI)            # toujours par le plus court
+		if absf(na - ang) > 0.01:
+			tw.tween_property(n, "rotation:y", na, 0.4)
+		ang = na
+		tw.tween_property(n, "position", w, to.length() / (REV_SPEED if rev else 9.0))
 		cur = w
 	if keep:
-		tw.tween_property(n, "rotation:y", 0.0, 0.5)
+		tw.tween_property(n, "rotation:y", ang + wrapf(0.0 - ang, -PI, PI), 0.5)
 		tw.tween_callback(_parked_home.bind(n))
 	else:
 		tw.tween_callback(n.queue_free)
@@ -318,10 +352,13 @@ func _restore_bar() -> void:
 	_clear()                               # (au cas où l'escorte serait déjà réapparue devant la villa)
 	var park := bool(main.parking)
 	var sa: Vector3 = SLOT_A if park else Vector3(-5.0, 0, 3.2)
-	var a_car := _car(sa, PI / 2.0)
+	var ra: float = SLOT_A_ROT if park else PI / 2.0
+	if park:
+		_free_bay()
+	var a_car := _car(sa, ra)
 	var b_car := _car(SLOT_B, -PI / 2.0)
-	cars = [{"node": a_car, "done": true, "rot": PI / 2.0}, {"node": b_car, "done": true, "rot": -PI / 2.0}]
-	_man(sa + Vector3(1.9, 0, 0.6) if park else Vector3(-5.0, 0, 0.4))
+	cars = [{"node": a_car, "done": true, "rot": ra}, {"node": b_car, "done": true, "rot": -PI / 2.0}]
+	_man(GUARD_A if park else Vector3(-5.0, 0, 0.4))
 	_man(SLOT_B + Vector3(0, 0, 3.4))
 	_man(Vector3(-1.2, 0, 1.6))
 	_man(Vector3(2.8, 0, 1.6))

@@ -205,6 +205,7 @@ var wh_ext := false                  # entrepôt agrandi
 var parking := false                 # parking derrière le bar
 var salon_up: Array = []             # améliorations du Salon Rouge
 var backlots_node: Node3D
+var lot_bay_car: Node3D                 # voiture du décor garée à côté de la place du Parrain (l'escorte y prend sa place)
 var stand_tir := false               # stand de tir dans la cour (mini-jeu d'entraînement)
 var mg                               # mini-jeux (minigames.gd)
 var story                            # campagne en quatre actes (story.gd)
@@ -8249,9 +8250,12 @@ func _build_backlots() -> void:
 		var white := P.mat(Color(0.85, 0.85, 0.8), 0.4)
 		for i in 6:
 			P.box(g, Vector3(0.1, 0.02, 4.0), Vector3(px - 5.0 + i * 2.0, 0.035, pz - 2.4), white)
-		P.box(g, Vector3(8.1, 0.6, 0.25), Vector3(px - 1.45, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))   # entrée côté ruelle à droite
+		P.box(g, Vector3(6.2, 0.6, 0.25), Vector3(px - 2.4, 0.3, pz - 4.6), P.tmat(Color(0.5, 0.28, 0.21), "brique"))   # entrée côté ruelle à droite (deux places : le Parrain et sa voiture d'escorte)
 		var cols := [Color(0.05, 0.05, 0.06), Color(0.25, 0.08, 0.06), Color(0.1, 0.18, 0.12), Color(0.15, 0.15, 0.25)]
+		lot_bay_car = null
 		for i2 in 4:
+			if i2 == 3 and _after(1947, 1, 1):
+				continue                              # à côté de la place du Parrain : réservée à la voiture d'escorte (escorte.gd)
 			if randf() < 0.75:
 				var c: Node3D
 				var cc: Color = cols[randi() % cols.size()]
@@ -8259,6 +8263,8 @@ func _build_backlots() -> void:
 					c = P.ford41(g, Vector3(px - 4.0 + i2 * 2.0, 0, pz - 2.4), -PI / 2.0, cc)
 				else:
 					c = P.sedan(g, Vector3(px - 4.0 + i2 * 2.0, 0, pz - 2.4), cc, -PI / 2.0)
+				if i2 == 3:
+					lot_bay_car = c
 		for lx in [px - 5.2, px + 5.2]:
 			P.cyl(g, 0.06, 3.6, Vector3(lx, 1.8, pz + 4.2), P.mat(Color(0.12, 0.12, 0.12), 0.4))
 			P.sphere(g, 0.2, Vector3(lx, 3.7, pz + 4.2), P.emissive(Color(1, 0.88, 0.6), 2.0))

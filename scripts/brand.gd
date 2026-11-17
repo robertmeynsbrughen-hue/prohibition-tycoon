@@ -45,6 +45,7 @@ var contracts: Array = []       # idem + "reste", "rates"
 var offers_day := -99
 var heritage := false           # la première bouteille de Joe's est exposée à la distillerie : la marque a une histoire
 var today := 0.0
+var bilan := {"complets": 0, "avec_rates": 0, "rompus": 0}    # contrats terminés, par issue
 var sign_node: Node3D
 var name_edit: LineEdit
 
@@ -185,6 +186,7 @@ func on_day() -> String:
 			main.show_banner("Livraison ratée pour %s : %s" % [c["client"], miss_reason(c)])
 			if int(c["rates"]) >= 3:
 				contracts.erase(c)
+				bilan["rompus"] = int(bilan["rompus"]) + 1
 				main.headline("%s ROMPT AVEC %s" % [String(c["client"]).to_upper(), brand_name.to_upper()], "Trop de livraisons manquées : le client se tourne vers la concurrence. La réputation de la marque en prend un coup.")
 				reputation = maxf(0.0, reputation - 8.0)
 				continue
@@ -193,8 +195,14 @@ func on_day() -> String:
 		c["reste"] = int(c["reste"]) - 1
 		if int(c["reste"]) <= 0:
 			contracts.erase(c)
-			reputation = minf(100.0, reputation + 3.0)
-			main.show_banner("Contrat honoré avec %s. Réputation de %s : %d." % [c["client"], brand_name, int(reputation)])
+			if int(c["rates"]) == 0:
+				# livraisons complètes du premier au dernier jour : seul cas qui donne le bonus de fin
+				bilan["complets"] = int(bilan["complets"]) + 1
+				reputation = minf(100.0, reputation + 3.0)
+				main.show_banner("Contrat honoré sans un seul raté avec %s : bonus de réputation (+3). %s : %d." % [c["client"], brand_name, int(reputation)])
+			else:
+				bilan["avec_rates"] = int(bilan["avec_rates"]) + 1
+				main.show_banner("Contrat terminé avec %s, mais avec %d livraison(s) ratée(s) : pas de bonus de fin." % [c["client"], int(c["rates"])])
 	if today > 0.0:
 		main.money += today
 		main.book("marque", today)
@@ -261,6 +269,7 @@ func tab(box: VBoxContainer) -> void:
 	box.add_child(main._lbl("Hier : %s de ventes. Les bouteilles partent de l'entrepôt, puis de la cave du bar." % main._usd(today), 12, MUTED))
 	box.add_child(HSeparator.new())
 	box.add_child(main._lbl("Contrats en cours", 16, GOLD))
+	box.add_child(main._lbl("Contrats terminés : %d honoré(s) sans raté (bonus de fin) · %d terminé(s) avec des ratés (sans bonus) · %d rompu(s) par le client" % [int(bilan["complets"]), int(bilan["avec_rates"]), int(bilan["rompus"])], 12, MUTED))
 	if contracts.is_empty():
 		box.add_child(main._lbl("Aucun.", 13, MUTED))
 	for c in contracts:
@@ -310,7 +319,7 @@ func _sign() -> void:
 
 
 func save_data() -> Dictionary:
-	return {"permit": permit, "nom": brand_name, "label": label_lvl, "rep": reputation, "offers": offers, "contracts": contracts, "offers_day": offers_day, "heritage": heritage}
+	return {"permit": permit, "nom": brand_name, "label": label_lvl, "rep": reputation, "offers": offers, "contracts": contracts, "offers_day": offers_day, "heritage": heritage, "bilan": bilan}
 
 
 func load_data(d: Dictionary) -> void:
@@ -319,6 +328,10 @@ func load_data(d: Dictionary) -> void:
 	label_lvl = clampi(int(d.get("label", 0)), 0, LABELS.size() - 1)
 	reputation = float(d.get("rep", 0.0))
 	heritage = bool(d.get("heritage", false))
+	var bl = d.get("bilan", {})
+	if typeof(bl) == TYPE_DICTIONARY:
+		for bk in bilan:
+			bilan[bk] = int(bl.get(bk, 0))
 	offers = []
 	for o in d.get("offers", []):
 		if typeof(o) == TYPE_DICTIONARY and D.SPIRIT_NAME.has(String(o.get("sp", ""))):

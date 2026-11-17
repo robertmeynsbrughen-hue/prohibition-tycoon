@@ -212,6 +212,20 @@ func _too_early() -> bool:
 	return not main._after(int(d[0]), int(d[1]), int(d[2]))
 
 
+func _all_goals_done() -> bool:
+	if act > LAST:
+		return false
+	for g in act_data()["buts"]:
+		if not done.has(String(g[0])):
+			return false
+	return true
+
+
+func _days_to_min_end() -> int:
+	var d: Array = ACT_MIN_END[act]
+	return maxi(0, int(main.days_from_date(int(d[0]), int(d[1]), int(d[2]))) - int(main.cal_days))
+
+
 func _min_end_text() -> String:
 	var d: Array = ACT_MIN_END[act]
 	var months := ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -258,8 +272,6 @@ func _next_act() -> void:
 func _refresh_panel() -> void:
 	if not main.ui.has("camp_title"):
 		return
-	if act <= LAST and waiting:
-		main.ui["camp_title"].text = "%s (%s) — objectifs remplis, fin de l'acte le %s" % [act_data()["titre"], ERA_NAMES[act], _min_end_text()]
 	if act > LAST:
 		main.ui["camp_title"].text = "Campagne terminée — partie sans fin" if sandbox else "Campagne terminée"
 		main.ui["camp_goals"].text = ""
@@ -267,6 +279,10 @@ func _refresh_panel() -> void:
 	var ad := act_data()
 	main.ui["camp_title"].text = "%s (%s)" % [ad["titre"], ERA_NAMES[act]]
 	var lines := []
+	if waiting or (_all_goals_done() and _too_early()):
+		# objectifs remplis mais le calendrier bloque : on affiche la date exacte du passage d'acte
+		main.ui["camp_title"].text = "%s (%s) — objectifs remplis" % [ad["titre"], ERA_NAMES[act]]
+		lines.append("⏳ L'acte se terminera le %s (dans %d jour(s) de calendrier)." % [_min_end_text(), _days_to_min_end()])
 	for g in ad["buts"]:
 		var gid: String = g[0]
 		var ok := done.has(gid)

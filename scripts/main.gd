@@ -648,6 +648,7 @@ func _ready() -> void:
 	if in_title:
 		return
 	story.after_load()
+	_restore_cargo()
 	cur_step = eff_cal_step()
 	audio.set_year(int(cal_date()[0]))
 	c3d.refresh()
@@ -4426,14 +4427,83 @@ func _shuttle_dispatch(force := false) -> void:
 	_refresh_office()
 
 
+# ------------------------------------------------------------------ cargaisons en route : sauvegarde et reprise
+# Comme pour les camions d'usine : une cargaison déjà payée (grossiste) ou déjà sortie du stock
+# (navette vers Joe's, livraison d'un bar) et pas encore déchargée est enregistrée telle quelle,
+# puis renvoyée au chargement, sans nouveau débit. Une fois déchargée (état « dock_out » ou « out »),
+# elle n'est plus enregistrée : rien ne peut arriver deux fois.
+
+const CARGO_LIVE := ["in", "ambush", "dock_in", "unload"]
+var cargo_restore: Array = []
+
+
+func transit_save() -> Array:
+	var out := []
+	for t in trucks:
+		if t.has("factory") or not String(t["state"]) in CARGO_LIVE:
+			continue
+		match String(t["kind"]):
+			"delivery":
+				out.append({"kind": "delivery", "cargo": t["cargo"].duplicate(), "dest": String(t["dest"]), "auto": bool(t.get("auto", false))})
+			"shuttle":
+				out.append({"kind": "shuttle", "load": t["load"].duplicate()})
+			"speak":
+				if int(t.get("load_n", 0)) > 0:
+					out.append({"kind": "speak", "k": String(t["k"]), "n": int(t["load_n"]), "load": t.get("load", {}).duplicate()})
+	return out
+
+
+func _restore_cargo() -> void:
+	var n := 0
+	for c in cargo_restore:
+		match String(c.get("kind", "")):
+			"delivery":
+				var cargo := {}
+				var cd = c.get("cargo", {})
+				for k in cd:
+					cargo[String(k)] = int(cd[k])
+				var dest := String(c.get("dest", "entrepot"))
+				if not raw.has(dest):
+					dest = "entrepot"
+				var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
+				car_lights(truck, TRUCK_LEN)
+				var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest,
+					"stop": 2.5 if dest == "cave" else WH_X + 0.5, "end": WEST_END, "auto": bool(c.get("auto", false))}
+				_route_to_brewery(td)
+				trucks.append(td)
+				n += 1
+			"shuttle":
+				var ld := {}
+				for sp in D.SPIRITS:
+					ld[sp] = int(c.get("load", {}).get(sp, 0))
+				var tr := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
+				car_lights(tr, TRUCK_LEN)
+				trucks.append({"node": tr, "state": "in", "t": 0.0, "kind": "shuttle", "load": ld, "stop": 3.5, "end": WEST_END})
+				n += 1
+			"speak":
+				var k2 := String(c.get("k", ""))
+				if empire.districts.has(k2):
+					var ld2 := {}
+					var cl = c.get("load", {})
+					for sp2 in cl:
+						ld2[String(sp2)] = int(cl[sp2])
+					dispatch_speak_truck(k2, int(c.get("n", 0)), ld2, true)
+					n += 1
+	cargo_restore = []
+	if n > 0:
+		show_banner("%d cargaison(s) reprennent la route." % n)
+
+
 # ------------------------------------------------------------------ livraisons vers les speakeasies
 
-func dispatch_speak_truck(k: String, bottles: int, load := {}) -> void:
+func dispatch_speak_truck(k: String, bottles: int, load := {}, restored := false) -> void:
 	var x0 := WH_X + 1.0 if warehouse_owned else 3.0
 	var truck := P.truck(level0, Vector3(x0, 0, TRUCK_Z), 0.0, true, Color(0.2, 0.25, 0.35))
 	car_lights(truck, TRUCK_LEN)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "speak", "k": k, "load_n": bottles, "load": load, "stop": 60.0, "end": 60.0, "z_to": 7.0}
 	trucks.append(td)
+	if restored:
+		return                     # cargaison reprise après un chargement : pas de nouveau tirage d'embuscade
 	empire.maybe_ambush(td, 22.0, 45.0)
 	# un bar légal en territoire ennemi : la famille du quartier guette tes camions
 	var host: String = empire.bar_hostile(k) if empire.districts.has(k) else ""
@@ -10095,6 +10165,7 @@ func save_game() -> bool:
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
 		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cargaisons": transit_save(),
 	}
 	return write_save_atomic(save_path, JSON.stringify(data, "  "))
 
@@ -10350,6 +10421,12 @@ func load_game() -> bool:
 		reno.load_data(rn_d)
 	else:
 		reno.apply(reno.decade())                     # ancienne sauvegarde : la rue est directement à la mode de son époque
+	cargo_restore = []
+	var cg = d.get("cargaisons", [])
+	if typeof(cg) == TYPE_ARRAY:
+		for c in cg:
+			if typeof(c) == TYPE_DICTIONARY:
+				cargo_restore.append(c)
 	var co_d = d.get("commerces", {})
 	if typeof(co_d) == TYPE_DICTIONARY:
 		com.load_data(co_d)

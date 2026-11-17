@@ -1629,14 +1629,16 @@ def fender_surface(ctrl, zin, x):
     return top, (zin + zo) / 2, zo
 
 
-def skirt_panel(P, ctrl, zin, x0, x1, ybot, mat="Carrosserie", n=10):
-    """jupe d'aile : panneau vertical qui ferme l'aile jusqu'à ybot, posé juste à l'intérieur de son bord extérieur."""
+def skirt_panel(P, ctrl, zin, x0, x1, ybot, mat="Carrosserie", n=10, depth=0.3, board_y=0.45):
+    """jupe d'aile : prolonge vers le bas le bord extérieur de l'aile (même z, sous son arête basse) jusqu'à ybot,
+    pour que la jupe et l'aile ne fassent qu'une surface. depth / board_y : ceux passés à fender()."""
     for s in (1, -1):
         pts = []
         for i in range(n + 1):
             x = x0 + (x1 - x0) * i / n
             top, zm, zo = fender_surface(ctrl, zin, x)
-            pts.append((x, top - 0.06, zo - 0.025))
+            base = min(top - min(depth, max(0.035, (top - board_y) * 0.85)), top - 0.03)
+            pts.append((x, base + 0.012, zo - 0.002))
         for (xa, ta, za), (xb, tb, zb) in zip(pts, pts[1:]):
             q = [np.array([xa, ybot, s * za]), np.array([xb, ybot, s * zb]), np.array([xb, tb, s * zb]), np.array([xa, ta, s * za])]
             P.quad(mat, *(q if s > 0 else q[::-1]))
@@ -1769,7 +1771,7 @@ def lincoln40():
         top, zm, zo = fender_surface(FR, 0.55, -2.18)
         flush_lamp(P, None, -2.18, top - 0.03, sd * zm, 0.08, 0.04, depth=0.04)
     box(P, "Carrosserie", (-0.47, 0.45, 0), (1.0, 0.08, 1.6))                            # bas de caisse plein entre les ailes
-    skirt_panel(P, FR, 0.55, -1.12, -2.04, 0.42)                                          # jupe sur la roue arrière
+    skirt_panel(P, FR, 0.55, -1.12, -2.04, 0.42, depth=0.36, board_y=0.42)                                          # jupe sur la roue arrière
     # roue de secours continentale, plaquée sur la malle
     cyl(P, "Caoutchouc", (-2.56, 0.8, 0), 0.34, 0.18, "x", 16)
     cyl(P, "Carrosserie", (-2.66, 0.8, 0), 0.31, 0.04, "x", 16, 0.22)
@@ -2039,6 +2041,334 @@ def ford_f6(loaded_preview=True):
                      dual_wheel("Roue_ARD", xr, tr + 0.1, r, width=0.22, style="disque"), dual_wheel("Roue_ARG", xr, -tr - 0.1, r, width=0.22, style="disque")]
 
 
+# ================================================================== Lot 4 : la collection d'avant-guerre du boss
+
+def rolls_phantom2():
+    """Rolls-Royce Phantom II (1929-35), Sedanca de Ville à la Barker : empattement 3,66 m (144 in), longueur 5,59 m (220 in),
+    voie 1,52 m (60 in), roues de 21 in (Ø ≈ 0,86 m, estimé). Poste du chauffeur découvert devant un compartiment
+    arrière fermé à custode pleine et compas de landau, haute calandre « Parthénon » à volets, deux roues de secours
+    dans les ailes, malle sur porte-bagages. Carrosserie = caisse et ailes, Carrosserie2 = compartiment arrière et pavillon."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.95, -1.71, 0.76, 0.43
+    keys = [(-2.36, 0.68, 1.18, 1.32, 0.62, 0.67, 0.04, 3.2, 5.0),
+            (-2.3, 0.62, 1.22, 1.56, 0.69, 0.73, 0.08, 3.6, 6.0),
+            (-2.18, 0.6, 1.24, 1.74, 0.71, 0.74, 0.12, 4.0, 6.0),
+            (-1.95, 0.6, 1.24, 1.84, 0.71, 0.74, 0.14, 4.4, 6.0),
+            (-0.3, 0.6, 1.24, 1.86, 0.71, 0.74, 0.14, 4.6, 6.0),
+            (-0.1, 0.6, 1.24, 1.84, 0.71, 0.74, 0.13, 4.4, 6.0),
+            (-0.03, 0.6, 1.24, 1.36, 0.71, 0.74, 0.06, 3.2, 6.0),            # cloison : poste du chauffeur découvert
+            (0.55, 0.6, 1.24, 1.34, 0.7, 0.74, 0.05, 3.2, 6.0),
+            (0.66, 0.62, 1.22, 1.36, 0.6, 0.64, 0.04, 3.0, 6.0),
+            (0.86, 0.68, 1.18, 1.35, 0.46, 0.49, 0.0, 3.0, 8.0),
+            (2.4, 0.72, 1.18, 1.34, 0.44, 0.47, 0.0, 3.0, 8.0),
+            (2.45, 0.74, 1.16, 1.31, 0.4, 0.43, 0.0, 2.6, 6.0)]
+    B = mk(keys, P, step=0.14)
+    def mf(x, u, B=B):
+        return "Carrosserie2" if (-2.3 < x < -0.04 and B.P(x, u)[1] > 1.26) else None
+    P.tris = {}; B.matfn = mf; B.build(P)
+    for sd in (1, -1):
+        B.side_window(P, -0.2, -0.9, 1.36, 1.72, sd)                                    # glace de portière arrière
+        B.side_line(P, [(-1.36, 1.4), (-1.42, 1.48), (-1.44, 1.56), (-1.42, 1.64), (-1.46, 1.71), (-1.54, 1.76)], sd, "Chrome", w=0.014, n=3)   # compas de landau
+        B.door(P, -0.12, -1.0, 0.66, 1.78, sd, round_top=0.05)
+        B.door(P, 0.58, 0.02, 0.66, 1.3, sd, round_top=0.04)                           # portière du chauffeur, basse
+        B.side_line(P, [(-2.3, 1.27), (0.6, 1.27), (2.4, 1.26)], sd, "Chrome", w=0.01, n=4)
+        B.side_line(P, [(0.86, 0.72), (0.86, 1.3)], sd, "Noir", w=0.01, n=2)
+        for i in range(8):                                                              # persiennes du capot
+            x = 1.5 + i * 0.1
+            B.side_line(P, [(x, 0.9), (x, 1.14)], sd, "Noir", w=0.016, n=1)
+    ra = B.x_where_top(1.5, -2.3, -2.0); rb = B.x_where_top(1.72, -2.3, -1.95)
+    B.top_window(P, ra, rb, 0.24, 0.22, round_=1.0, nx=4, nz=3, frame="Noir")
+    # poste du chauffeur : banquette de cuir, cloison vitrée, pare-brise droit à montants fins, volant à droite
+    B.top_window(P, -0.02, 0.6, 0.62, 0.6, frame="Chrome", fill="Cuir", round_=1.0, uband=0.86)
+    box(P, "Verre", (-0.045, 1.6, 0), (0.012, 0.42, 1.2))
+    ell(P, "Cuir", (0.05, 1.33, 0), (0.07, 0.14, 0.56), 10, 4)                          # dossier de la banquette, contre la cloison
+    windshield_slope(P, 0.64, 1.36, 0.62, 1.74, 0.62)
+    for z in (0.63, -0.63):
+        tube(P, "Chrome", [(0.65, 1.33, z), (0.62, 1.75, z)], 0.012, 6)
+    cyl(P, "Noir", (0.42, 1.38, 0.32), 0.16, 0.025, "x", 12)
+    B.center_line(P, "Chrome", 0.88, 2.42, 6, 0.008)
+    # haute calandre « Parthénon » : coquille, volets verticaux, fronton, bouchon
+    box(P, "Chrome", (2.49, 1.0, 0), (0.08, 0.7, 0.56))
+    box(P, "Chrome", (2.49, 1.37, 0), (0.1, 0.04, 0.6))
+    box(P, "Noir", (2.52, 0.99, 0), (0.04, 0.62, 0.48))
+    for i in range(9):
+        box(P, "Chrome", (2.535, 0.99, -0.2 + i * 0.05), (0.01, 0.6, 0.02))
+    cyl(P, "Chrome", (2.47, 1.42, 0), 0.03, 0.06, "y", 8)
+    FA = [(2.86, 0.8, 0.86), (2.62, 1.04, 0.94), (1.95, 1.12, 0.97), (1.55, 1.02, 0.96), (1.15, 0.84, 0.95), (0.8, 0.66, 0.94), (0.5, 0.6, 0.93)]
+    FR = [(-1.12, 0.6, 0.93), (-1.32, 0.86, 0.95), (-1.71, 1.1, 0.97), (-2.1, 1.0, 0.95), (-2.42, 0.74, 0.88)]
+    for sd in (1, -1):
+        fender(P, xf, r, sd, FA, 0.46, depth=0.2, board_y=0.6)
+        fender(P, xr, r, sd, FR, 0.5, depth=0.2, board_y=0.6)
+        sidemount(P, 1.12, 1.07, sd * 0.6, 0.43)
+    fender_lamp(P, FR, -2.18, 0.5)
+    running_board(P, 0.56, -1.18, 0.6, 0.72, 0.93)
+    box(P, "Carrosserie", (2.56, 0.72, 0), (0.42, 0.04, 1.0))
+    lamp_bar(P, 2.62, 1.0, 0.54, 0.7, 0.16)
+    box(P, "Noir", (-2.55, 1.03, 0), (0.36, 0.48, 1.12))
+    box(P, "Chrome", (-2.55, 1.22, 0), (0.37, 0.02, 1.13))
+    box(P, "Noir", (-2.57, 0.78, 0), (0.42, 0.04, 1.04))
+    for k in range(2):
+        S.bumper(P, 2.95, 0.52 + k * 0.08, 0.9, h=0.045, d=0.035, wrap=0.03, sign=1, n=8)
+        S.bumper(P, -2.9, 0.54 + k * 0.08, 0.88, h=0.045, d=0.035, wrap=0.03, sign=-1, n=8)
+    brackets(P, 2.93, 0.56, (0.42, -0.42), 0.5, 1.0)
+    brackets(P, -2.88, 0.58, (0.42, -0.42), 0.5, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.17)
+
+
+def hispano_j12():
+    """Hispano-Suiza J12 (1931-38), coupé à la Vanvooren : empattement 3,40 m (134 in), longueur ≈ 4,9 m,
+    roues ≈ Ø 0,82 m (estimées). Capot démesuré pour le douze-cylindres, haute calandre à lames avec la cigogne sur
+    le bouchon, habitacle court à deux glaces, dos plongeant vers une malle intégrée, roues de secours dans les ailes.
+    Carrosserie = caisse, Carrosserie2 = ailes et marchepieds (deux tons)."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.88, -1.52, 0.74, 0.41
+    keys = [(-2.48, 0.64, 0.98, 1.08, 0.5, 0.56, 0.0, 2.8, 3.0),
+            (-2.36, 0.58, 1.06, 1.2, 0.64, 0.7, 0.04, 3.2, 4.0),
+            (-2.1, 0.56, 1.12, 1.32, 0.7, 0.74, 0.08, 3.4, 5.0),
+            (-1.75, 0.56, 1.14, 1.52, 0.71, 0.74, 0.14, 3.6, 5.0),
+            (-1.35, 0.56, 1.15, 1.66, 0.71, 0.74, 0.16, 3.8, 5.0),
+            (-0.6, 0.56, 1.15, 1.7, 0.71, 0.74, 0.16, 4.0, 5.0),
+            (0.0, 0.56, 1.15, 1.7, 0.71, 0.74, 0.16, 4.0, 5.0),
+            (0.12, 0.56, 1.15, 1.66, 0.71, 0.74, 0.15, 3.8, 5.0),
+            (0.36, 0.58, 1.14, 1.27, 0.66, 0.7, 0.05, 3.0, 6.0),
+            (0.56, 0.64, 1.1, 1.26, 0.45, 0.48, 0.0, 3.0, 8.0),
+            (2.3, 0.68, 1.1, 1.25, 0.43, 0.46, 0.0, 3.0, 8.0),
+            (2.35, 0.7, 1.08, 1.22, 0.39, 0.42, 0.0, 2.6, 6.0)]
+    B = mk(keys, P, step=0.14)
+    for sd in (1, -1):
+        B.side_window(P, 0.02, -0.82, 1.24, 1.6, sd, slope_f=0.1)                       # glace de portière
+        B.side_window(P, -0.92, -1.36, 1.26, 1.54, sd, slope_b=0.24)                    # custode qui suit le dos
+        B.door(P, 0.3, -0.88, 0.62, 1.63, sd, lean=0.1, round_top=0.05)
+        B.side_line(P, [(-2.36, 1.18), (0.36, 1.18), (2.3, 1.16)], sd, "Chrome", w=0.01, n=4)
+        B.side_line(P, [(0.56, 0.68), (0.56, 1.22)], sd, "Noir", w=0.01, n=2)
+        for i in range(10):
+            x = 1.35 + i * 0.09
+            B.side_line(P, [(x, 0.82), (x, 1.06)], sd, "Noir", w=0.014, n=1)
+    xa = B.x_where_top(1.3, 0.1, 0.36); xb = B.x_where_top(1.64, 0.05, 0.36)
+    B.top_window(P, xa, xb, 0.62, 0.58, round_=0.35)
+    B.center_line(P, "Chrome", xa, xb, 6, 0.01)
+    ra = B.x_where_top(1.36, -2.2, -1.5); rb = B.x_where_top(1.6, -2.2, -1.4)
+    B.top_window(P, ra, rb, 0.3, 0.26, round_=1.0, nx=4, nz=3, frame="Chrome")
+    B.top_outline(P, [(-2.44, 0.0), (-2.4, 0.4), (-1.98, 0.56), (-1.92, 0.0)])
+    B.center_line(P, "Chrome", 0.58, 2.32, 6, 0.008)
+    # haute calandre à lames, bouchon et cigogne posée dessus
+    box(P, "Chrome", (2.4, 0.97, 0), (0.08, 0.62, 0.52))
+    ell(P, "Chrome", (2.4, 1.28, 0), (0.04, 0.035, 0.26), 10, 3)
+    box(P, "Noir", (2.43, 0.96, 0), (0.04, 0.56, 0.44))
+    for i in range(11):
+        box(P, "Chrome", (2.445, 0.96, -0.2 + i * 0.04), (0.01, 0.54, 0.014))
+    cyl(P, "Chrome", (2.38, 1.32, 0), 0.03, 0.05, "y", 8)
+    ell(P, "Chrome", (2.38, 1.39, 0), (0.07, 0.025, 0.012), 8, 3)                       # cigogne en vol, ailes à plat
+    FA = [(2.72, 0.76, 0.86), (2.48, 1.0, 0.93), (1.88, 1.08, 0.95), (1.5, 0.98, 0.945), (1.1, 0.8, 0.94), (0.72, 0.64, 0.93), (0.45, 0.59, 0.92)]
+    FR = [(-0.98, 0.59, 0.92), (-1.16, 0.84, 0.94), (-1.52, 1.07, 0.95), (-1.9, 0.98, 0.94), (-2.22, 0.72, 0.88)]
+    for sd in (1, -1):
+        fender(P, xf, r, sd, FA, 0.46, depth=0.2, mat="Carrosserie2", board_y=0.59)
+        fender(P, xr, r, sd, FR, 0.5, depth=0.2, mat="Carrosserie2", board_y=0.59)
+        sidemount(P, 0.96, 1.03, sd * 0.6, 0.41, cover="Carrosserie2")
+    fender_lamp(P, FR, -2.0, 0.5)
+    running_board(P, 0.5, -1.04, 0.59, 0.72, 0.92, edge="Carrosserie2")
+    box(P, "Carrosserie2", (2.46, 0.7, 0), (0.42, 0.04, 0.98))
+    lamp_bar(P, 2.52, 0.98, 0.52, 0.68, 0.16)
+    for k in range(2):
+        S.bumper(P, 2.84, 0.5 + k * 0.08, 0.88, h=0.045, d=0.035, wrap=0.03, sign=1, n=8)
+        S.bumper(P, -2.62, 0.52 + k * 0.08, 0.86, h=0.045, d=0.035, wrap=0.03, sign=-1, n=8)
+    brackets(P, 2.82, 0.54, (0.42, -0.42), 0.5, 1.0)
+    brackets(P, -2.6, 0.56, (0.42, -0.42), 0.3, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.17, whitewall=True)
+
+
+def delahaye135m():
+    """Delahaye 135 M (1937), cabriolet à la Figoni & Falaschi, capote repliée : empattement 2,95 m (116 in),
+    voies 1,38 / 1,49 m, longueur ≈ 4,5 m, hauteur ≈ 1,54 m (capote levée). Ailes enveloppantes qui filent de la calandre
+    jusqu'à la portière, ailes arrière à jupes, calandre étroite à barreaux, phares carénés dans les ailes,
+    pare-brise bas incliné. Carrosserie = caisse, Carrosserie2 = ailes (deux tons à la française)."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.5, -1.45, 0.71, 0.37
+    keys = [(-2.3, 0.6, 0.86, 0.94, 0.4, 0.48, 0.0, 2.6, 3.0),
+            (-2.16, 0.52, 0.94, 1.03, 0.6, 0.66, 0.03, 3.0, 4.0),
+            (-1.8, 0.48, 0.99, 1.09, 0.68, 0.72, 0.05, 3.4, 5.0),
+            (-0.2, 0.48, 1.0, 1.1, 0.7, 0.74, 0.05, 3.6, 6.0),
+            (0.05, 0.5, 1.0, 1.13, 0.66, 0.7, 0.04, 3.2, 6.0),
+            (0.3, 0.54, 0.98, 1.12, 0.46, 0.49, 0.0, 3.0, 7.0),
+            (1.9, 0.6, 0.94, 1.06, 0.36, 0.4, 0.0, 2.8, 6.0),
+            (2.08, 0.64, 0.88, 0.98, 0.26, 0.3, 0.0, 2.4, 4.0),
+            (2.14, 0.66, 0.84, 0.92, 0.16, 0.2, 0.0, 2.2, 3.0)]
+    B = mk(keys, P, step=0.14)
+    B.top_window(P, 0.0, -1.15, 0.6, 0.6, frame="Chrome", fill="Cuir", round_=1.0)
+    ell(P, "Cuir", (-1.0, 1.12, 0), (0.07, 0.12, 0.56), 10, 4)                           # dossier, à demi dans l'habitacle
+    cyl(P, "Noir", (-0.25, 1.15, -0.3), 0.14, 0.025, "x", 12)
+    ell(P, "Toile", (-1.28, 1.1, 0), (0.15, 0.07, 0.58), 10, 4)                          # capote repliée, à demi dans son logement
+    windshield_slope(P, 0.06, 1.12, -0.1, 1.4, 0.6)
+    for z in (0.61, -0.61):
+        tube(P, "Chrome", [(0.07, 1.09, z), (-0.11, 1.41, z)], 0.012, 6)
+    for sd in (1, -1):
+        B.door(P, 0.04, -0.9, 0.56, 1.06, sd, round_top=0.05)
+        B.side_line(P, [(-2.16, 1.0), (0.05, 1.01), (2.0, 0.95)], sd, "Chrome", w=0.009, n=4)
+    B.top_outline(P, [(-2.22, 0.0), (-2.18, 0.36), (-1.55, 0.5), (-1.5, 0.0)])
+    B.center_line(P, "Chrome", 0.32, 2.12, 8, 0.009)
+    # calandre étroite à barreaux, en proue ; phares carénés dans le nez des ailes
+    tapered_grille(P, 2.12, 0.58, 0.9, 0.12, 0.16, bars=7, d=0.08)
+    FA = [(2.24, 0.62, 0.8), (2.0, 0.92, 0.9), (1.5, 1.0, 0.92), (1.0, 0.92, 0.91), (0.55, 0.74, 0.88), (0.12, 0.58, 0.84), (-0.2, 0.52, 0.8)]
+    FR = [(-0.9, 0.52, 0.84), (-1.08, 0.78, 0.9), (-1.45, 0.94, 0.92), (-1.9, 0.86, 0.9), (-2.25, 0.6, 0.82)]
+    for sd in (1, -1):
+        fender(P, xf, r, sd, FA, 0.4, depth=0.34, mat="Carrosserie2", board_y=0.5)
+        fender(P, xr, r, sd, FR, 0.5, depth=0.4, mat="Carrosserie2", board_y=0.5, skirt=True)
+        top, zm, zo = fender_surface(FA, 0.4, 2.02)
+        lamp(P, 2.02, top - 0.08, sd * zm, 0.09, 0.08)
+        top, zm, zo = fender_surface(FR, 0.5, -2.05)
+        flush_lamp(P, None, -2.05, top - 0.03, sd * zm, 0.07, 0.035, depth=0.035)
+        B.side_line(P, [(-0.2, 0.62), (-0.85, 0.62)], sd, "Chrome", w=0.01, n=2)          # jonc entre les ailes
+    skirt_panel(P, FR, 0.5, -1.0, -1.92, 0.5, mat="Carrosserie2", depth=0.4, board_y=0.5)
+    box(P, "Carrosserie2", (-0.5, 0.52, 0), (0.8, 0.08, 1.5))
+    S.bumper(P, 2.3, 0.5, 0.78, h=0.06, d=0.045, wrap=0.12, sign=1, n=10)
+    S.bumper(P, -2.38, 0.52, 0.76, h=0.06, d=0.045, wrap=0.12, sign=-1, n=10)
+    for z in (0.28, -0.28):
+        guard(P, 2.3, 0.5, z, 1.0, 0.16); guard(P, -2.38, 0.52, z, -1.0, 0.16)
+    brackets(P, 2.28, 0.5, (0.36, -0.36), 0.3, 1.0)
+    brackets(P, -2.36, 0.52, (0.36, -0.36), 0.25, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.16, whitewall=True)
+
+
+def talbot_teardrop():
+    """Talbot-Lago T150-C SS, coupé « Goutte d'eau » de Figoni & Falaschi (1937-39) : empattement 2,65 m, longueur 4,37 m,
+    largeur ≈ 1,6 m, voies 1,42 / 1,49 m, pneus 6.00-18 (Ø 0,75 m), hauteur ≈ 1,38 m (estimée). Ailes en gouttes
+    enveloppantes avec jupes à l'avant comme à l'arrière, dos en goutte d'eau, pare-brise en V, petites glaces ovales,
+    calandre haute et étroite, phares carénés au pied de la calandre, joncs chromés le long des ailes."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.32, -1.33, 0.72, 0.37
+    keys = [(-2.28, 0.6, 0.72, 0.8, 0.22, 0.28, 0.0, 2.4, 2.6),
+            (-2.15, 0.52, 0.82, 0.92, 0.44, 0.5, 0.02, 2.6, 3.0),
+            (-1.85, 0.48, 0.9, 1.06, 0.58, 0.62, 0.06, 2.8, 4.0),
+            (-1.45, 0.46, 0.94, 1.22, 0.62, 0.66, 0.12, 3.0, 4.0),
+            (-1.0, 0.46, 0.96, 1.35, 0.63, 0.67, 0.18, 3.0, 4.0),
+            (-0.5, 0.46, 0.96, 1.38, 0.63, 0.67, 0.2, 3.0, 4.0),
+            (-0.2, 0.46, 0.96, 1.36, 0.63, 0.67, 0.2, 3.0, 4.0),
+            (0.05, 0.48, 0.95, 1.22, 0.6, 0.64, 0.14, 2.8, 4.0),
+            (0.32, 0.52, 0.93, 1.04, 0.44, 0.47, 0.03, 2.8, 5.0),
+            (1.6, 0.58, 0.88, 1.0, 0.34, 0.37, 0.02, 2.6, 5.0),
+            (1.95, 0.62, 0.8, 0.9, 0.22, 0.26, 0.0, 2.4, 3.0),
+            (2.02, 0.64, 0.76, 0.84, 0.12, 0.16, 0.0, 2.2, 3.0)]
+    B = mk(keys, P, step=0.12)
+    for sd in (1, -1):
+        B.side_window(P, -0.08, -0.62, 1.0, 1.28, sd, slope_f=0.14)                    # glace de portière
+        B.side_window(P, -0.72, -1.12, 1.01, 1.24, sd, slope_b=0.22)                    # custode ovale
+        B.door(P, 0.22, -0.68, 0.52, 1.31, sd, lean=0.14, round_top=0.08)
+    xa = B.x_where_top(1.06, -0.2, 0.32); xb = B.x_where_top(1.33, -0.3, 0.32)
+    B.top_window(P, xa, xb, 0.55, 0.5, round_=0.5)
+    B.center_line(P, "Chrome", xa, xb, 6, 0.012)                                         # pare-brise en V
+    ra = B.x_where_top(1.06, -1.95, -1.0); rb = B.x_where_top(1.28, -1.95, -1.0)
+    B.top_window(P, ra, rb, 0.2, 0.16, round_=1.0, nx=4, nz=3, frame="Chrome")
+    B.center_line(P, "Chrome", 0.34, 1.98, 8, 0.009)
+    for i in range(4):                                                                  # ouïes du capot, sur le dessus
+        x = 1.05 + i * 0.12
+        for s2 in (1, -1):
+            B.side_line(P, [(x, 0.94), (x + 0.08, 0.95)], s2, "Chrome", w=0.008, n=1)
+    # calandre haute et étroite en pointe, phares carénés de part et d'autre
+    tapered_grille(P, 2.0, 0.6, 0.88, 0.08, 0.12, bars=5, d=0.08)
+    FA = [(2.12, 0.6, 0.78), (1.85, 0.88, 0.86), (1.32, 0.98, 0.9), (0.85, 0.9, 0.89), (0.4, 0.72, 0.86), (0.05, 0.56, 0.8)]
+    FR = [(-0.78, 0.54, 0.82), (-0.98, 0.8, 0.88), (-1.33, 0.95, 0.9), (-1.75, 0.86, 0.88), (-2.14, 0.56, 0.78)]
+    for sd in (1, -1):
+        fender(P, xf, r, sd, FA, 0.34, depth=0.38, board_y=0.5, skirt=True)
+        fender(P, xr, r, sd, FR, 0.46, depth=0.42, board_y=0.5, skirt=True)
+        top, zm, zo = fender_surface(FA, 0.34, 1.95)
+        lamp(P, 1.95, top - 0.1, sd * (zm - 0.06), 0.08, 0.08)
+        top, zm, zo = fender_surface(FR, 0.46, -1.95)
+        flush_lamp(P, None, -1.95, top - 0.03, sd * zm, 0.06, 0.03, depth=0.035)
+        B.side_line(P, [(0.05, 0.6), (-0.78, 0.6)], sd, "Chrome", w=0.009, n=2)
+    skirt_panel(P, FA, 0.34, 1.62, 0.88, 0.52, depth=0.38, board_y=0.5)                                            # les jupes avant laissent braquer la roue
+    skirt_panel(P, FR, 0.46, -0.94, -1.78, 0.48, depth=0.42, board_y=0.5)
+    for ctrl, zin, xa_, xb_ in ((FA, 0.34, 1.9, 0.35), (FR, 0.46, -0.85, -2.0)):          # joncs chromés le long des ailes
+        pts = []
+        for i in range(9):
+            x = xa_ + (xb_ - xa_) * i / 8
+            top, zm, zo = fender_surface(ctrl, zin, x)
+            pts.append((x, top - 0.14, zo - 0.01))
+        for s2 in (1, -1):
+            for (xa2, ya2, za2), (xb2, yb2, zb2) in zip(pts, pts[1:]):
+                q = [np.array([xa2, ya2 - 0.008, s2 * za2]), np.array([xb2, yb2 - 0.008, s2 * zb2]),
+                     np.array([xb2, yb2 + 0.008, s2 * zb2]), np.array([xa2, ya2 + 0.008, s2 * za2])]
+                P.quad("Chrome", *(q if s2 > 0 else q[::-1]))
+    box(P, "Carrosserie", (-0.36, 0.5, 0), (0.86, 0.08, 1.48))
+    S.bumper(P, 2.16, 0.48, 0.72, h=0.05, d=0.04, wrap=0.14, sign=1, n=10)
+    S.bumper(P, -2.28, 0.5, 0.7, h=0.05, d=0.04, wrap=0.14, sign=-1, n=10)
+    brackets(P, 2.14, 0.48, (0.3, -0.3), 0.25, 1.0)
+    brackets(P, -2.26, 0.5, (0.3, -0.3), 0.2, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="simple", width=0.15)
+
+
+def bmw327_cab():
+    """BMW 327 Cabriolet (1937-41), capote repliée : empattement 2,75 m, longueur 4,50 m, largeur 1,60 m,
+    hauteur 1,42 m (capote levée), voies 1,30 m, pneus 5.50-16 (Ø 0,69 m). Long capot fin, double calandre haute et
+    étroite en pointe, phares carénés dans les ailes, ailes avant qui se fondent dans les portières (pas de marchepied),
+    ailes arrière à demi-jupes, capote repliée claire. Carrosserie = caisse, Carrosserie2 = capote."""
+    P = Part("Carrosserie")
+    xf, xr, tr, r = 1.37, -1.38, 0.65, 0.345
+    keys = [(-2.3, 0.56, 0.8, 0.88, 0.36, 0.44, 0.0, 2.6, 3.0),
+            (-2.16, 0.48, 0.88, 0.98, 0.56, 0.62, 0.03, 3.0, 4.0),
+            (-1.8, 0.44, 0.94, 1.04, 0.64, 0.68, 0.05, 3.4, 5.0),
+            (-0.2, 0.44, 0.96, 1.06, 0.66, 0.7, 0.05, 3.6, 6.0),
+            (0.05, 0.46, 0.96, 1.09, 0.62, 0.66, 0.04, 3.2, 6.0),
+            (0.3, 0.5, 0.94, 1.07, 0.42, 0.45, 0.0, 3.0, 7.0),
+            (1.85, 0.56, 0.88, 1.0, 0.32, 0.35, 0.0, 2.8, 6.0),
+            (2.04, 0.6, 0.82, 0.92, 0.22, 0.26, 0.0, 2.4, 4.0),
+            (2.1, 0.62, 0.78, 0.86, 0.12, 0.16, 0.0, 2.2, 3.0)]
+    B = mk(keys, P, step=0.13)
+    B.top_window(P, 0.0, -1.2, 0.56, 0.56, frame="Chrome", fill="Cuir", round_=1.0)
+    ell(P, "Cuir", (-1.02, 1.08, 0), (0.07, 0.11, 0.51), 10, 4)
+    cyl(P, "Noir", (-0.25, 1.11, -0.28), 0.13, 0.025, "x", 12)
+    ell(P, "Carrosserie2", (-1.32, 1.06, 0), (0.17, 0.08, 0.56), 10, 4)                  # capote repliée claire
+    windshield_slope(P, 0.06, 1.08, -0.06, 1.36, 0.56)
+    for z in (0.57, -0.57):
+        tube(P, "Chrome", [(0.07, 1.05, z), (-0.07, 1.37, z)], 0.012, 6)
+    for sd in (1, -1):
+        B.door(P, 0.04, -0.92, 0.5, 1.02, sd, round_top=0.05)
+        B.side_line(P, [(-2.16, 0.95), (0.05, 0.97), (1.95, 0.9)], sd, "Chrome", w=0.009, n=4)
+        for i in range(4):
+            x = 1.2 + i * 0.1
+            B.side_line(P, [(x, 0.74), (x, 0.88)], sd, "Chrome", w=0.008, n=1)
+    B.top_outline(P, [(-2.22, 0.0), (-2.18, 0.34), (-1.6, 0.46), (-1.56, 0.0)])
+    B.center_line(P, "Chrome", 0.32, 2.08, 8, 0.009)
+    # double calandre BMW haute et étroite, sur la proue
+    for s2 in (1, -1):
+        zc = s2 * 0.085
+        for mat, inset, dx in (("Chrome", 0.0, 0.0), ("Noir", 0.016, 0.008)):
+            Q = [np.array(v, float) for v in [(2.14 + dx, 0.57 + inset, zc - s2 * (0.06 - inset)), (2.14 + dx, 0.57 + inset, zc + s2 * (0.06 - inset)),
+                                               (2.075 + dx, 0.87 - inset, zc + s2 * (0.05 - inset)), (2.075 + dx, 0.87 - inset, zc - s2 * (0.05 - inset))]]
+            P.quad(mat, *(Q if s2 > 0 else Q[::-1]))
+        for k in range(3):                                                              # barreaux verticaux des haricots
+            t = (k + 1) / 4
+            a = np.array([2.155, 0.59, zc + s2 * (-0.044 + 0.088 * t)]); b = np.array([2.09, 0.85, zc + s2 * (-0.034 + 0.068 * t)])
+            P.quad("Chrome", a - [0, 0, 0.005], a + [0, 0, 0.005], b + [0, 0, 0.005], b - [0, 0, 0.005])
+    FA = [(2.18, 0.6, 0.74), (1.95, 0.86, 0.8), (1.37, 0.94, 0.82), (0.9, 0.86, 0.81), (0.45, 0.7, 0.79), (0.08, 0.54, 0.76), (-0.15, 0.48, 0.73)]
+    FR = [(-0.86, 0.48, 0.76), (-1.04, 0.74, 0.8), (-1.38, 0.88, 0.82), (-1.8, 0.8, 0.8), (-2.15, 0.56, 0.74)]
+    for sd in (1, -1):
+        fender(P, xf, r, sd, FA, 0.34, depth=0.3, board_y=0.46)
+        fender(P, xr, r, sd, FR, 0.46, depth=0.34, board_y=0.46, skirt=True)
+        top, zm, zo = fender_surface(FA, 0.34, 1.98)
+        lamp(P, 1.98, top - 0.08, sd * zm, 0.085, 0.08)
+        top, zm, zo = fender_surface(FR, 0.46, -1.98)
+        flush_lamp(P, None, -1.98, top - 0.03, sd * zm, 0.06, 0.03, depth=0.035)
+    skirt_panel(P, FR, 0.46, -0.98, -1.74, 0.5, depth=0.34, board_y=0.46)
+    box(P, "Carrosserie", (-0.5, 0.48, 0), (0.74, 0.08, 1.38))
+    S.bumper(P, 2.24, 0.48, 0.7, h=0.05, d=0.04, wrap=0.12, sign=1, n=10)
+    S.bumper(P, -2.36, 0.5, 0.68, h=0.05, d=0.04, wrap=0.12, sign=-1, n=10)
+    for z in (0.26, -0.26):
+        guard(P, 2.24, 0.48, z, 1.0, 0.14); guard(P, -2.36, 0.5, z, -1.0, 0.14)
+    brackets(P, 2.22, 0.48, (0.32, -0.32), 0.25, 1.0)
+    brackets(P, -2.34, 0.5, (0.32, -0.32), 0.2, -1.0)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.14, hub="Carrosserie")
+
+
 CARS = {
     "sedan": (fordor_a, {"Carrosserie": [0.03, 0.03, 0.035], "Carrosserie2": [0.012, 0.012, 0.014]}),
     "taxi": (checker_k, {"Carrosserie": [0.85, 0.65, 0.1], "Carrosserie2": [0.85, 0.65, 0.1]}),
@@ -2053,8 +2383,8 @@ CARS = {
     "ford_v8": (ford32, {"Carrosserie": [0.12, 0.02, 0.02], "Carrosserie2": [0.25, 0.12, 0.08]}),
     "packard": (packard12, {"Carrosserie": [0.06, 0.14, 0.1]}),
     "duesenberg": (duesenberg_j, {"Carrosserie": [0.82, 0.78, 0.66], "Carrosserie2": [0.32, 0.16, 0.1], "Toile": [0.55, 0.5, 0.4]}),
-    "rolls_phantom": (rolls, {"Carrosserie": [0.01, 0.01, 0.012], "Carrosserie2": [0.2, 0.02, 0.03]}),
-    "hispano_j12": (hispano, {"Carrosserie": [0.62, 0.56, 0.42], "Carrosserie2": [0.2, 0.02, 0.03]}),
+    "rolls_phantom": (rolls_phantom2, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.35, 0.05, 0.08]}),
+    "hispano_j12": (hispano_j12, {"Carrosserie": [0.85, 0.8, 0.68], "Carrosserie2": [0.42, 0.06, 0.08]}),
     "mercedes40": (mercedes540k, {"Carrosserie": [0.1, 0.1, 0.11], "Carrosserie2": [0.55, 0.48, 0.38]}),
     "ford41": (ford41, {"Carrosserie": [0.04, 0.06, 0.1]}),
     "lincoln40": (lincoln40, {"Carrosserie": [0.1, 0.12, 0.2], "Carrosserie2": [0.85, 0.82, 0.72]}),
@@ -2071,15 +2401,15 @@ CARS = {
     "continental61": (continental61, {"Carrosserie": [0.01, 0.01, 0.012]}),
     "mustang64": (mustang64, {"Carrosserie": [0.5, 0.02, 0.02]}),
     "impala64": (impala64, {"Carrosserie": [0.1, 0.2, 0.4]}),
-    "delahaye135": (delahaye135, {"Carrosserie": [0.08, 0.15, 0.35], "Carrosserie2": [0.8, 0.77, 0.68]}),
-    "talbot150": (talbot150, {"Carrosserie": [0.4, 0.42, 0.45], "Carrosserie2": [0.1, 0.1, 0.1]}),
+    "delahaye135": (delahaye135m, {"Carrosserie": [0.08, 0.15, 0.35], "Carrosserie2": [0.8, 0.77, 0.68], "Toile": [0.62, 0.58, 0.5]}),
+    "talbot150": (talbot_teardrop, {"Carrosserie": [0.45, 0.47, 0.5]}),
     "jaguarxk120": (jaguarxk120, {"Carrosserie": [0.75, 0.73, 0.68]}),
     "mercedes300sl": (mercedes300sl, {"Carrosserie": [0.55, 0.57, 0.6]}),
     "ferrari250": (ferrari250, {"Carrosserie": [0.5, 0.02, 0.02]}),
     "continental41": (continental41, {"Carrosserie": [0.02, 0.03, 0.06]}),
     "towncountry46": (towncountry46, {"Carrosserie": [0.12, 0.03, 0.03]}),
     "tucker48": (tucker48, {"Carrosserie": [0.45, 0.05, 0.04]}),
-    "bmw327": (bmw327, {"Carrosserie": [0.06, 0.08, 0.14], "Carrosserie2": [0.7, 0.66, 0.56]}),
+    "bmw327": (bmw327_cab, {"Carrosserie": [0.06, 0.08, 0.16], "Carrosserie2": [0.72, 0.68, 0.58]}),
     "adenauer300": (adenauer300, {"Carrosserie": [0.01, 0.01, 0.012]}),
     "bmw501": (bmw501, {"Carrosserie": [0.3, 0.3, 0.32]}),
     "bmw503": (bmw503, {"Carrosserie": [0.55, 0.56, 0.58]}),

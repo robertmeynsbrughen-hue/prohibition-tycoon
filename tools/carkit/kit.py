@@ -180,7 +180,7 @@ def fender(part, xc, zc, r, width, front=0.5, rear=0.5, gap=0.07, thick=0.1, dro
     loft(part, keys, mat, n)
 
 
-def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chrome", n=16):
+def wheel(name, xc, zc, r, width=0.2, style="rayons", whitewall=False, hub="Chrome", n=24):
     """Roue séparée (nœud pivot au moyeu) : pneu, jante, rayons ou enjoliveur."""
     w = Part(name, (xc, r, zc))
     side = 1 if zc > 0 else -1
@@ -255,6 +255,28 @@ def grille_rect(part, x, yb, yt, w, bars=9, horiz=False, frame=0.03, rz=0.0):
 
 # ------------------------------------------------------------------ export GLB
 
+def smooth_normals(V, N, A, cos_t=0.74):
+    """normales lissées par sommet : moyenne (pondérée par l'aire) des faces voisines qui ne font pas
+    un angle de plus de ~42° avec la face ; les arêtes vives (boîtes, plis) restent nettes."""
+    V = np.asarray(V); N = np.asarray(N); A = np.repeat(np.asarray(A), 3)
+    key = np.round(V * 2000.0).astype(np.int64)
+    _, gid = np.unique(key, axis=0, return_inverse=True)
+    gid = gid.reshape(-1)
+    order = np.argsort(gid, kind="stable")
+    cuts = np.flatnonzero(np.diff(gid[order])) + 1
+    out = N.copy()
+    for idx in np.split(order, cuts):
+        if len(idx) < 2:
+            continue
+        F = N[idx]
+        M = (F @ F.T) > cos_t
+        S = (M * A[idx][None, :]) @ F
+        L = np.linalg.norm(S, axis=1, keepdims=True); L[L < 1e-12] = 1
+        out[idx] = S / L
+    return out
+
+
+
 def export_glb(path, parts, mat_override=None):
     mats = dict(MATS)
     if mat_override:
@@ -277,15 +299,16 @@ def export_glb(path, parts, mat_override=None):
     for p in parts:
         prims = []
         for m, ts in p.tris.items():
-            V = []; N = []
+            V = []; N = []; AR = []
             for a, b, c in ts:
                 nrm = np.cross(b - a, c - a); L = np.linalg.norm(nrm)
                 if L < 1e-12:
                     continue
                 nrm /= L
-                V += [a, b, c]; N += [nrm, nrm, nrm]
+                V += [a, b, c]; N += [nrm, nrm, nrm]; AR.append(L)
             if not V:
                 continue
+            N = list(smooth_normals(V, N, AR))
             # Weld coplanar vertices while preserving hard normals between facets.
             packed = np.round(np.concatenate((V, N), axis=1), 6).astype("<f4")
             vertices, indices = np.unique(packed, axis=0, return_inverse=True)

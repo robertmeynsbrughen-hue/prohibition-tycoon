@@ -3137,9 +3137,11 @@ func _process(delta: float) -> void:
 		pol._runs_process()
 		_speak_life(delta * speed_mult)
 		_shuttle_dispatch()
-		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")) * float(pol.mult("heat_decay")) * (1.0 + empire.coll_bonus("heat_decay")))
-		if heat >= 100.0 and not licensed:
+		# le seuil se contrôle AVANT la baisse naturelle : une pression qui vient d'atteindre 100 déclenche bien la descente
+		# (sauf si un agent de patrouille est déjà en train de régler l'affaire au comptoir : pas de double déclenchement)
+		if heat >= 100.0 and not licensed and not _patrol_busy():
 			_police_raid()
+		heat = maxf(0.0, heat - gdt * 0.03 * (1.0 + 0.25 * sk("ami_flics")) * float(pol.mult("heat_decay")) * (1.0 + empire.coll_bonus("heat_decay")))
 		if pianist_playing():
 			note_acc += delta * speed_mult
 			if note_acc > 1.2:
@@ -6233,6 +6235,11 @@ func _patrol_process(dt: float) -> void:
 	(sm.material_override as StandardMaterial3D).emission_energy_multiplier = 4.0 if on else 0.2
 	var sl: OmniLight3D = car.get_meta("siren_light")
 	sl.light_energy = 2.5 if on else 0.0
+
+
+func _patrol_busy() -> bool:
+	# une patrouille est entrée en discussion : c'est elle qui décidera (pot-de-vin, refus → descente éventuelle)
+	return not patrol.is_empty() and String(patrol.get("state", "")) in ["talk", "inside", "drink", "cop_out", "cop_back"]
 
 
 func _patrol_end() -> void:

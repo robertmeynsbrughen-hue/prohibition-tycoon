@@ -2091,7 +2091,9 @@ func _speakeasies_day() -> float:
 		var sold := 0
 		var rev := 0.0
 		var round_i := 0
-		while sold < demand and round_i < 40:
+		# tour par tour, une bouteille de chaque alcool en stock (même répartition qu'avant), jusqu'à ce que la demande
+		# soit servie ou le stock épuisé : plus de plafond à 40 tours (un bar qui ne sert que du whisky vendait 40 bouteilles au plus)
+		while sold < demand and round_i < 100000:
 			round_i += 1
 			var any := false
 			for sp in order:

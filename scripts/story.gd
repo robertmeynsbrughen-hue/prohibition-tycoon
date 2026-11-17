@@ -272,6 +272,13 @@ func _refresh_panel() -> void:
 		var ok := done.has(gid)
 		var cur := mini(goal_value(gid), int(g[2]))
 		lines.append(("✓ " if ok else "• ") + String(g[1]) + ("" if ok or int(g[2]) <= 1 else "  (%d / %d)" % [cur, int(g[2])]))
+		if gid == "commission" and not ok and main.dyn != null:
+			match String(main.dyn.commission):
+				"exclu":
+					var rd: int = main.dyn.readmit_day()
+					lines.append("    ↳ exclu : réintégration dans La famille → Famille & Commission" + (" à partir du jour %d" % rd if rd > int(main.day) else "") + " (%s d'argent sale)" % main._usd(main.dyn.readmit_price()))
+				"refus":
+					lines.append("    ↳ demande à rejoindre la Commission dans La famille → Famille & Commission")
 	main.ui["camp_goals"].text = "\n".join(lines)
 
 

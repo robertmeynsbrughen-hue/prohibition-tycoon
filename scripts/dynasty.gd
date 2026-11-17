@@ -36,6 +36,9 @@ var next_meeting := 0
 var commission_bonus_until := 0
 var chef := false               # le boss préside la Commission : plus d'exclusion possible, mais Kane et la police s'acharnent
 const CHEF_PRIX := 15000.0
+var excl_day := 0               # jour de l'exclusion (0 : ancienne sauvegarde, réintégration possible tout de suite)
+var readmits := 0               # réintégrations déjà obtenues : le tribut double à chaque fois
+const READMIT_WAIT := 14        # jours de pénitence avant de pouvoir demander la réintégration
 var jury_bonus := 0.0
 # la respectabilité
 var retired := false
@@ -388,6 +391,41 @@ func take_chair() -> void:
 	emp.refresh()
 
 
+func readmit_price() -> float:
+	return 6000.0 * _era() * float(1 + readmits)
+
+
+func readmit_day() -> int:
+	return excl_day + READMIT_WAIT if excl_day > 0 else 0
+
+
+func request_readmission() -> void:
+	# chemin de retour après une exclusion : tribut en argent sale, puis mise à l'épreuve
+	if commission != "exclu":
+		return
+	if int(main.day) < readmit_day():
+		main.show_banner("La Commission ne recevra pas ton émissaire avant le jour %d." % readmit_day())
+		return
+	var cost := readmit_price()
+	if main.dirty_cash() < cost:
+		main.show_banner("Il faut %s en argent sale pour apaiser la Commission." % main._usd(cost))
+		return
+	main.pay_dirty(cost)
+	main.book("corruption", -cost)
+	commission = "membre"
+	readmits += 1
+	strikes = 1                                  # en sursis : la prochaine infraction te fait exclure de nouveau
+	green_light = {}
+	next_meeting = int(main.day) + 30
+	commission_bonus_until = 0
+	for r in members():
+		emp.rivals[r]["rancune"] = minf(float(emp.rivals[r]["rancune"]), 40.0)
+		main.pol.rel[r]["opinion"] = clampf(float(main.pol.rel[r]["opinion"]), -20.0, -10.0)
+	main.headline("RÉCONCILIATION AU SOMMET DE LA PÈGRE ?", "Un émissaire de Maxwell Street aurait été reçu par les grandes familles, une valise à la main.")
+	main._event_dialog("Réintégré à la Commission", "Le tribut est payé : la Commission te rend ton siège. Mais tu es en sursis (1 avertissement sur 2), les familles restent froides avec toi et le prochain retour coûtera deux fois plus cher.", [["Compris", func(): pass]])
+	emp.refresh()
+
+
 func join_commission() -> void:
 	var cost := 2000.0 * _era()
 	if main.dirty_cash() < cost:
@@ -470,11 +508,12 @@ func attack_check(r: String) -> void:
 	strikes += 1
 	if strikes >= 2:
 		commission = "exclu"
+		excl_day = int(main.day)
 		for o in members():
 			emp.rivals[o]["rancune"] = 100.0
 			main.pol.rel[o]["opinion"] = -60.0
 		main.headline("LA COMMISSION CONDAMNE LE PATRON DE JOE'S", "Selon nos informations, les grandes familles auraient décidé d'« écarter » un membre jugé incontrôlable. Les paris sont ouverts.")
-		main._event_dialog("Exclu de la Commission", "Tu as attaqué un membre sans autorisation, pour la deuxième fois. La Commission te condamne : toutes les familles membres jurent ta perte.", [["Qu'ils viennent", func(): pass]])
+		main._event_dialog("Exclu de la Commission", "Tu as attaqué un membre sans autorisation, pour la deuxième fois. La Commission te condamne : toutes les familles membres jurent ta perte.\n\nDans %d jours, tu pourras demander ta réintégration contre un lourd tribut en argent sale (La famille → Famille & Commission)." % READMIT_WAIT, [["Qu'ils viennent", func(): pass]])
 	else:
 		main._event_dialog("Avertissement de la Commission", "Tu as attaqué %s sans le feu vert du conseil. C'est un premier avertissement. La prochaine fois, la Commission te condamnera." % E.RIVALS[r]["nom"], [["Compris", func(): pass]])
 
@@ -587,6 +626,11 @@ func tab(c: VBoxContainer) -> void:
 			c.add_child(rb)
 		"exclu":
 			c.add_child(main._wrap("Exclu et condamné par la Commission : toutes les familles membres veulent ta peau.", 13, RED))
+			var xb = main._btn("Demander la réintégration · %s (argent sale)" % main._usd(readmit_price()), request_readmission, 13)
+			var wait_left := readmit_day() - int(main.day)
+			xb.disabled = wait_left > 0 or main.dirty_cash() < readmit_price()
+			c.add_child(xb)
+			c.add_child(main._wrap(("Pénitence : encore %d jour(s) avant de pouvoir envoyer un émissaire. " % wait_left if wait_left > 0 else "") + "Réintégré, tu restes en sursis (1 avertissement), les familles restent froides et chaque nouveau retour coûte deux fois plus cher.", 12, MUTED))
 		"membre", "invite":
 			if chef:
 				c.add_child(main._wrap("👑 Tu présides la Commission. Personne ne peut t'exclure ni te donner d'avertissement. En échange, le dossier de Kane et la pression policière montent chaque jour. Prochaine réunion : jour %d (cotisation %s)." % [next_meeting, main._usd(300.0 * _era())], 13, GOLD))
@@ -839,7 +883,7 @@ func save_data() -> Dictionary:
 	return {"wife": wife, "wife_from": wife_from, "kids": kids, "guard": family_guard, "next_birth": next_birth, "commission": commission, "strikes": strikes,
 		"green": green_light, "next_meeting": next_meeting, "bonus_until": commission_bonus_until, "jury": jury_bonus, "retired": retired, "chef": chef, "gen": generation, "dinner": next_dinner,
 		"born": boss_born, "testament": testament, "j_photos": judge_photos, "j_enemy": judge_enemy, "j_done": judge_done,
-		"buried": buried, "funerals": funerals_held}
+		"buried": buried, "funerals": funerals_held, "excl_day": excl_day, "readmits": readmits}
 
 
 func load_data(d: Dictionary) -> void:
@@ -854,6 +898,8 @@ func load_data(d: Dictionary) -> void:
 	family_guard = bool(d.get("guard", false))
 	next_birth = int(d.get("next_birth", 0))
 	commission = String(d.get("commission", ""))
+	excl_day = int(d.get("excl_day", 0))
+	readmits = int(d.get("readmits", 0))
 	strikes = int(d.get("strikes", 0))
 	green_light = {}
 	var g = d.get("green", {})

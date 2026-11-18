@@ -4381,8 +4381,15 @@ func _cart_raw_units() -> int:
 	return u
 
 
+## frais de port du grossiste : 1 $ (2 $ au-delà de 40 unités), sauf quand la compagnie de transport va chercher la commande
+func shipping_fee(units: int) -> float:
+	if trans != null and bool(trans.owned):
+		return 0.0
+	return 1.0 if units <= 40 else 2.0
+
+
 func place_order() -> void:
-	var tot := cart_total()
+	var tot := cart_total() + shipping_fee(_cart_raw_units())
 	if cart.is_empty():
 		return
 	if bribes != null and bribes.strike_active():
@@ -4467,6 +4474,7 @@ func _auto_restock_wh(force := false) -> void:
 	var tot := 0.0
 	for k2 in order:
 		tot += item_price(k2) * int(order[k2])
+	tot += shipping_fee(_units_of(order))
 	money -= tot
 	book("matieres", -tot)
 	today["mat"] = float(today.get("mat", 0.0)) + tot
@@ -12411,10 +12419,15 @@ func _office_catalogue(box: VBoxContainer) -> void:
 			_btn("−5", func(): _cart_add(key, -5)), _btn("−", func(): _cart_add(key, -1)), _fixed(_lbl(str(q), 18), 30), _btn("+", func(): _cart_add(key, 1)), _btn("+5", func(): _cart_add(key, 5))])
 		box.add_child(_lbl("      " + it["info"], 12, MUTED))
 	box.add_child(HSeparator.new())
-	var tot := cart_total()
+	var fee := shipping_fee(_cart_raw_units()) if not cart.is_empty() else 0.0
+	var tot := cart_total() + fee
 	var order := _btn("Passer commande · " + _usd(tot), place_order, 18)
 	order.disabled = cart.is_empty() or money < tot
 	_row(box, [_lbl("Total : " + _usd(tot) + " · %d places utilisées" % _cart_raw_units(), 18, GOLD), order, _btn("Vider", _cart_clear)])
+	if trans != null and bool(trans.owned):
+		box.add_child(_lbl("Pas de frais de port : ce sont les camions de %s qui vont chercher la commande." % String(trans.company), 13, MUTED))
+	elif not cart.is_empty():
+		box.add_child(_lbl("Dont %s de frais de port du grossiste (gratuits avec ta propre compagnie de transport)." % _usd(fee), 13, MUTED))
 	box.add_child(HSeparator.new())
 	if repealed():
 		box.add_child(_lbl("Licence de débit de boissons", 18, GOLD))

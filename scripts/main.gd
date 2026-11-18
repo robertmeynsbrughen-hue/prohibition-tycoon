@@ -2274,9 +2274,12 @@ func _send_delivery(cargo: Dictionary, dest: String, stop: float, auto := false)
 		_yard_refresh()
 		empire.maybe_ambush(ts, 24.0, 45.0)
 		return ts
-	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
+	var mine := own_pickup() == "camion"            # un camion de la compagnie y va (pas de frais de port)
+	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08) if mine else Color(0.16, 0.22, 0.16))
 	car_lights(truck, TRUCK_LEN)
 	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest, "stop": stop, "end": WEST_END}
+	if mine:
+		td["own"] = true
 	if auto:
 		td["auto"] = true
 	_route_to_brewery(td)
@@ -4381,9 +4384,25 @@ func _cart_raw_units() -> int:
 	return u
 
 
-## frais de port du grossiste : 1 $ (2 $ au-delà de 40 unités), sauf quand la compagnie de transport va chercher la commande
+## qui peut aller chercher une commande chez le grossiste avec la compagnie : une semi libre, sinon un camion libre
+## (un camion reste toujours pour la navette du bar) ; "" = personne, c'est le grossiste qui livre
+func own_pickup() -> String:
+	if trans == null or not bool(trans.owned):
+		return ""
+	if repealed() and own_semis - int(trans.reserved("semi")) > 0:
+		return "semi"
+	var busy := 0
+	for t in trucks:
+		if String(t["kind"]) == "shuttle" or (String(t["kind"]) == "delivery" and bool(t.get("own", false))):
+			busy += 1
+	if own_trucks - int(trans.reserved("camion")) - (1 if warehouse_owned else 0) - busy > 0:
+		return "camion"
+	return ""
+
+
+## frais de port du grossiste : 1 $ (2 $ au-delà de 40 unités), sauf quand un véhicule de la compagnie va chercher la commande
 func shipping_fee(units: int) -> float:
-	if trans != null and bool(trans.owned):
+	if own_pickup() != "":
 		return 0.0
 	return 1.0 if units <= 40 else 2.0
 
@@ -12424,10 +12443,12 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	var order := _btn("Passer commande · " + _usd(tot), place_order, 18)
 	order.disabled = cart.is_empty() or money < tot
 	_row(box, [_lbl("Total : " + _usd(tot) + " · %d places utilisées" % _cart_raw_units(), 18, GOLD), order, _btn("Vider", _cart_clear)])
-	if trans != null and bool(trans.owned):
-		box.add_child(_lbl("Pas de frais de port : ce sont les camions de %s qui vont chercher la commande." % String(trans.company), 13, MUTED))
+	var pk := own_pickup()
+	if pk != "":
+		box.add_child(_lbl("Pas de frais de port : %s de %s va chercher la commande." % ["une semi-remorque" if pk == "semi" else "un camion", String(trans.company)], 13, MUTED))
 	elif not cart.is_empty():
-		box.add_child(_lbl("Dont %s de frais de port du grossiste (gratuits avec ta propre compagnie de transport)." % _usd(fee), 13, MUTED))
+		var why := "gratuits avec ta propre compagnie de transport" if trans == null or not bool(trans.owned) else "aucun véhicule libre de ta compagnie : un camion reste pour le bar, les autres sont sous contrat"
+		box.add_child(_lbl("Dont %s de frais de port du grossiste (%s)." % [_usd(fee), why], 13, MUTED))
 	box.add_child(HSeparator.new())
 	if repealed():
 		box.add_child(_lbl("Licence de débit de boissons", 18, GOLD))

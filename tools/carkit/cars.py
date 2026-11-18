@@ -1865,6 +1865,96 @@ def ford_f6(loaded_preview=True):
                      dual_wheel("Roue_ARD", xr, tr + 0.1, r, width=0.22, style="disque"), dual_wheel("Roue_ARG", xr, -tr - 0.1, r, width=0.22, style="disque")]
 
 
+# ================================================================== semi-remorques de la distillerie (après la Prohibition)
+
+def _keep_front(parts, xcut):
+    """garde la cabine et le capot d'un camion (triangles entièrement devant xcut), jette plateau, ridelles et roues arrière."""
+    P = parts[0]
+    for m in list(P.tris):
+        P.tris[m] = [t for t in P.tris[m] if min(v[0] for v in t) > xcut]
+    return P, [w for w in parts[2:] if w.name in ("Roue_AVD", "Roue_AVG")]
+
+
+def _tractor_rear(P, xc, xr, tr, r, fy, wdt):
+    """châssis court du tracteur : longerons, sellette d'attelage, garde-boue plats et bavettes, réservoir sous la cabine."""
+    for z in (0.42, -0.42):
+        box(P, "Noir", ((xc + xr - 0.75) / 2, fy, z), (xc - xr + 0.75, 0.16, 0.08))
+    box(P, "Noir", (xr - 0.75, fy - 0.02, 0), (0.08, 0.2, 0.92))
+    box(P, "Noir", (xr + 0.08, fy + 0.14, 0), (0.95, 0.1, 0.94))                       # sellette
+    cyl(P, "Chrome", (xr + 0.08, fy + 0.2, 0), 0.34, 0.03, "y", 16)
+    for sd in (1, -1):
+        box(P, "Noir", (xr, 2 * r + 0.07, sd * (tr + 0.08)), (2 * r + 0.18, 0.035, wdt))   # garde-boue plat sur les jumelées
+        box(P, "Noir", (xr - r - 0.1, 0.62, sd * (tr + 0.08)), (0.04, 0.6, wdt - 0.04))           # bavette
+        for k in (-1, 1):
+            box(P, "Noir", (xr + k * (r - 0.05), fy + 0.08, sd * (tr - 0.1)), (0.05, 2 * r + 0.07 - fy - 0.08, 0.05))
+    cyl(P, "Chrome", (xc - 0.42, fy - 0.12, 0.78), 0.2, 0.62, "x", 14)                  # réservoir côté droit
+    box(P, "Noir", (xc - 0.42, fy - 0.12, 0.62), (0.5, 0.06, 0.12))
+
+
+def _van_trailer(x0, length, y0, h, hw, r, axle_x, gear_x, ribs=9):
+    """remorque fourgon à caisse rivetée (Carrosserie2 = la caisse, peinte aux couleurs de la distillerie)."""
+    T = Part("Carrosserie")
+    x1 = x0 - length
+    xc = (x0 + x1) / 2
+    box(T, "Carrosserie2", (xc, y0 + h / 2, 0), (length, h, 2 * hw))
+    box(T, "Carrosserie2", (x0 + 0.02, y0 + h / 2, 0), (0.04, h - 0.1, 2 * hw - 0.12))     # face avant légèrement bombée
+    box(T, "Chrome", (xc, y0 + h + 0.015, 0), (length + 0.03, 0.03, 2 * hw + 0.03))       # liseré de toit
+    box(T, "Noir", (xc, y0 + 0.05, 0), (length + 0.02, 0.1, 2 * hw + 0.03))               # longrine basse
+    for i in range(ribs + 1):                                                            # montants rivetés
+        x = x0 - 0.06 - i * (length - 0.12) / ribs
+        for sd in (1, -1):
+            box(T, "Carrosserie2", (x, y0 + h / 2, sd * (hw + 0.01)), (0.05, h - 0.12, 0.02))
+    # portes arrière à deux battants : joint, charnières, barres de fermeture, feux, pare-chocs
+    box(T, "Noir", (x1 - 0.011, y0 + h / 2, 0), (0.02, h - 0.14, 0.025))
+    for sd in (1, -1):
+        for yy in (y0 + 0.4, y0 + h / 2, y0 + h - 0.4):
+            box(T, "Chrome", (x1 - 0.015, yy, sd * (hw - 0.06)), (0.02, 0.07, 0.1))
+        box(T, "Chrome", (x1 - 0.02, y0 + h / 2, sd * 0.16), (0.02, h - 0.5, 0.025))
+        taillamp(T, x1 - 0.02, y0 - 0.06, sd * (hw - 0.18), 0.05)
+        box(T, "Optiques", (x0 - 0.1, y0 + h - 0.06, sd * (hw + 0.02)), (0.06, 0.05, 0.02))   # feux de gabarit
+        box(T, "Optiques", (x1 + 0.1, y0 + h - 0.06, sd * (hw + 0.02)), (0.06, 0.05, 0.02))
+    box(T, "Noir", (x1 + 0.12, y0 - 0.3, 0), (0.1, 0.1, 2 * hw - 0.3))
+    for sd in (1, -1):
+        box(T, "Noir", (x1 + 0.12, y0 - 0.15, sd * (hw - 0.3)), (0.06, 0.25, 0.06))
+    # châssis, pivot d'attelage, essieu arrière (garde-boue sous le plancher, bavettes) et béquilles relevées
+    for z in (0.45, -0.45):
+        box(T, "Noir", (xc, y0 - 0.1, z), (length - 0.3, 0.14, 0.09))
+    box(T, "Noir", (x0 - 0.75, y0 - 0.06, 0), (1.1, 0.06, 1.2))
+    for sd in (1, -1):
+        box(T, "Noir", (axle_x, y0 - 0.05, sd * (hw - 0.3)), (2 * r + 0.3, 0.04, 0.62))
+        box(T, "Noir", (axle_x - r - 0.18, (y0 - 0.05 + 0.3) / 2, sd * (hw - 0.3)), (0.04, y0 - 0.35, 0.56))   # bavette
+        box(T, "Noir", (gear_x, (y0 - 0.1 + 0.32) / 2, sd * 0.72), (0.1, y0 - 0.1 - 0.32, 0.1))
+        box(T, "Noir", (gear_x, 0.3, sd * 0.72), (0.26, 0.05, 0.26))
+    box(T, "Noir", (gear_x, y0 - 0.4, 0), (0.06, 0.06, 1.44))
+    trz = hw - 0.42
+    return T, [dual_wheel("Roue_RRD", axle_x, trz + 0.1, r, width=0.2, style="disque"),
+               dual_wheel("Roue_RRG", axle_x, -trz - 0.1, r, width=0.2, style="disque")]
+
+
+def semi_aa():
+    """Tracteur Ford AA et remorque fourgon de 7,3 m (24 ft, la longueur courante des années 30) : la cabine et le capot
+    du camion « truck » du jeu, châssis raccourci à sellette d'attelage, roues arrière jumelées ; caisse rivetée haute de
+    2,2 m sur un plancher à 1,1 m (hauteur totale ≈ 3,3 m), un essieu jumelé, béquilles relevées. Longueur ≈ 11,1 m."""
+    P, front = _keep_front(ford_aa(), -0.55)
+    xr, tr, r = -1.68, 0.74, 0.405
+    _tractor_rear(P, -0.5, xr, tr, r, 0.74, 0.46)
+    T, tw = _van_trailer(-0.9, 7.3, 1.12, 2.2, 1.15, r, -7.1, -2.4)
+    P.merge(T)
+    return [P] + front + [dual_wheel("Roue_ARD", xr, tr + 0.08, r, style="disque"), dual_wheel("Roue_ARG", xr, -tr - 0.08, r, style="disque")] + tw
+
+
+def semi_f6():
+    """Tracteur Ford F-6 (1948-50) et remorque fourgon de 8,5 m (28 ft) : cabine et capot du « truck50 » du jeu, empattement
+    raccourci à ≈ 3,5 m pour la traction, sellette, jumelées ; caisse rivetée de 2,5 m sur un plancher à 1,3 m (≈ 3,8 m hors
+    tout), un essieu jumelé. Longueur ≈ 12,4 m."""
+    P, front = _keep_front(ford_f6(), -0.61)
+    xr, tr, r = -1.5, 0.82, 0.5
+    _tractor_rear(P, -0.58, xr, tr, r, 0.94, 0.52)
+    T, tw = _van_trailer(-1.0, 8.5, 1.32, 2.5, 1.2, r, -8.2, -2.7, ribs=11)
+    P.merge(T)
+    return [P] + front + [dual_wheel("Roue_ARD", xr, tr + 0.1, r, width=0.22, style="disque"), dual_wheel("Roue_ARG", xr, -tr - 0.1, r, width=0.22, style="disque")] + tw
+
+
 # ================================================================== Lot 4 : la collection d'avant-guerre du boss
 
 def rolls_phantom2():
@@ -3952,6 +4042,8 @@ CARS = {
     "buickskylark": (buickskylark, {"Carrosserie": [0.6, 0.1, 0.1]}),
     "taxi50": (checker_a2, {"Carrosserie": [0.12, 0.3, 0.16], "Carrosserie2": [0.85, 0.82, 0.7]}),
     "truck50": (ford_f6, {"Carrosserie": [0.1, 0.2, 0.3]}),
+    "semi": (semi_aa, {"Carrosserie": [0.3, 0.08, 0.06], "Carrosserie2": [0.85, 0.8, 0.68]}),
+    "semi50": (semi_f6, {"Carrosserie": [0.3, 0.08, 0.06], "Carrosserie2": [0.85, 0.8, 0.68]}),
     "rollscloud": (rollscloud, {"Carrosserie": [0.05, 0.05, 0.06], "Carrosserie2": [0.5, 0.48, 0.45]}),
     "eu_2cv": (eu_2cv, {"Carrosserie": [0.56, 0.58, 0.6], "Carrosserie2": [0.12, 0.12, 0.13]}),
     "eu_4cv": (eu_4cv, {"Carrosserie": [0.82, 0.74, 0.5]}),

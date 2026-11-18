@@ -105,6 +105,7 @@ var raw := {"cave": {}, "entrepot": {}}
 var wh_bottles := {"gin": 0, "whisky": 0, "rhum": 0, "biere": 0, "bourbon": 0}          # bouteilles pleines à l'entrepôt
 var warehouse_owned := false
 var own_trucks := 0
+var own_semis := 0                    # semi-remorques de la distillerie, après la Prohibition
 var is_open := true
 var closed_until := -1.0
 var heat := 0.0
@@ -2188,6 +2189,81 @@ func buy_warehouse() -> void:
 	show_banner("L'entrepôt de la 12e rue est à toi ! Installe-y des alambics et des colonnes (mode construction).")
 	move_cave_stock()
 	_refresh_office()
+
+
+const SEMI_PRICE := 450.0
+const SEMI_LOAD := 192                  # bouteilles par voyage de semi-remorque (quatre camions)
+const TRUCK_RESALE := 0.5
+
+
+## toute la flotte : camions de livraison et semi-remorques
+func fleet() -> int:
+	return own_trucks + own_semis
+
+
+func semi_maker() -> String:
+	if brand != null and String(brand.brand_name) != "":
+		return String(brand.brand_name)
+	return "State Street"
+
+
+func sell_truck() -> void:
+	# on revend un camion qui n'est pas sur la route
+	var busy := 0
+	for t in trucks:
+		if String(t["kind"]) == "shuttle" and not bool(t.get("semi", false)):
+			busy += 1
+	if own_trucks <= busy:
+		show_banner("Ce camion est sur la route : attends qu'il rentre pour le revendre.")
+		return
+	own_trucks -= 1
+	var back := D.TRUCK_PRICE * TRUCK_RESALE
+	money += back
+	book("achats", back)
+	show_banner("Camion de livraison revendu (+%s)." % _usd(back))
+	_refresh_office()
+
+
+func buy_semi() -> void:
+	if not repealed() or money < SEMI_PRICE:
+		return
+	money -= SEMI_PRICE
+	book("achats", -SEMI_PRICE)
+	xp_gain("investissement")
+	own_semis += 1
+	show_banner("Nouvelle semi-remorque « %s Distilling Co. » : elle ira chercher les commandes chez le grossiste et livrera le bar par gros chargements." % semi_maker())
+	_refresh_office()
+
+
+func _semi_node(pos: Vector3) -> Node3D:
+	var n := P.semi(level0, pos, PI, semi_maker())
+	car_lights(n, TRUCK_LEN)
+	return n
+
+
+## une commande du grossiste : ta semi-remorque la rapporte (une seule pour les commandes qui se suivent)
+func _send_delivery(cargo: Dictionary, dest: String, stop: float, auto := false) -> Dictionary:
+	if own_semis > 0 and repealed():
+		for t in trucks:
+			if String(t["kind"]) == "delivery" and bool(t.get("semi", false)) and String(t["state"]) == "in" and String(t["dest"]) == dest \
+					and (t["node"] as Node3D).position.x > stop + 6.0:
+				for k in cargo:
+					t["cargo"][k] = int(t["cargo"].get(k, 0)) + int(cargo[k])
+				return t
+		var sn := _semi_node(Vector3(58.0, 0, TRUCK_Z))
+		var ts := {"node": sn, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest, "stop": stop, "end": WEST_END, "auto": auto, "semi": true}
+		trucks.append(ts)
+		empire.maybe_ambush(ts, 24.0, 45.0)
+		return ts
+	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
+	car_lights(truck, TRUCK_LEN)
+	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest, "stop": stop, "end": WEST_END}
+	if auto:
+		td["auto"] = true
+	_route_to_brewery(td)
+	trucks.append(td)
+	empire.maybe_ambush(td, 24.0, 45.0)          # sur State Street, à l'est de l'entrepôt (le camion vient de l'est)
+	return td
 
 
 func buy_truck() -> void:
@@ -4308,12 +4384,7 @@ func place_order() -> void:
 	today["mat"] = float(today.get("mat", 0.0)) + tot
 	var stop := 2.5 if cart_dest == "cave" else WH_X + 0.5
 	# il arrive de l'est, dans la file de droite (le long du trottoir de Joe's), et repart vers l'ouest
-	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
-	car_lights(truck, TRUCK_LEN)
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cart.duplicate(), "dest": cart_dest, "stop": stop, "end": WEST_END}
-	_route_to_brewery(td)
-	trucks.append(td)
-	empire.maybe_ambush(td, 24.0, 45.0)          # sur State Street, à l'est de l'entrepôt (le camion vient de l'est)
+	_send_delivery(cart.duplicate(), cart_dest, stop)
 	xp_gain("commande")
 	stat_add("commandes")
 	cart.clear()
@@ -4378,12 +4449,7 @@ func _auto_restock_wh(force := false) -> void:
 	money -= tot
 	book("matieres", -tot)
 	today["mat"] = float(today.get("mat", 0.0)) + tot
-	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
-	car_lights(truck, TRUCK_LEN)
-	var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": order, "dest": "entrepot", "stop": WH_X + 0.5, "end": WEST_END, "auto": true}
-	_route_to_brewery(td)
-	trucks.append(td)
-	empire.maybe_ambush(td, 24.0, 45.0)          # sur State Street, à l'est de l'entrepôt (le camion vient de l'est)
+	_send_delivery(order, "entrepot", WH_X + 0.5, true)
 	stat_add("commandes")
 	show_banner("Réappro automatique de l'entrepôt : %d unités commandées (%s)%s." % [_units_of(order), _usd(tot), (" — incomplet : " + ", ".join(short)) if not short.is_empty() else ""])
 
@@ -4412,15 +4478,19 @@ func _set_target(sp: String, d: int) -> void:
 
 
 func _shuttle_dispatch(force := false) -> void:
-	if not warehouse_owned or own_trucks <= 0:
+	if not warehouse_owned or fleet() <= 0:
 		if force:
 			show_banner("Il faut l'entrepôt et au moins un camion (Catalogue → Immobilier et véhicules).")
 		return
 	var active := 0
+	var active_semi := 0
 	for t in trucks:
 		if t["kind"] == "shuttle":
 			active += 1
-	if active >= own_trucks:
+			if bool(t.get("semi", false)):
+				active_semi += 1
+	var use_semi := active_semi < own_semis
+	if active >= fleet() or (not use_semi and active - active_semi >= own_trucks):
 		if force:
 			show_banner("Tous tes camions sont déjà sur la route.")
 		return
@@ -4441,7 +4511,7 @@ func _shuttle_dispatch(force := false) -> void:
 		total_need += n0
 		if n0 > 0 and int(verres[spc]) < 30:
 			urgent = true
-	if not force and total_need < 6 and not urgent:
+	if not force and total_need < (24 if use_semi else 6) and not urgent:      # une semi attend d'avoir un vrai chargement
 		return
 	if _sum_dict(wh_bottles) < 1:
 		if force:
@@ -4450,7 +4520,7 @@ func _shuttle_dispatch(force := false) -> void:
 	var cargo_load := {}
 	for sp0 in D.SPIRITS:
 		cargo_load[sp0] = 0
-	var room := D.SHUTTLE_LOAD
+	var room := SEMI_LOAD if use_semi else D.SHUTTLE_LOAD
 	var order := D.SPIRITS.duplicate()
 	order.sort_custom(func(a, b): return float(verres[a]) / maxf(1.0, bar_target[a] * 10.0) < float(verres[b]) / maxf(1.0, bar_target[b] * 10.0))
 	if total_need == 0:
@@ -4462,9 +4532,13 @@ func _shuttle_dispatch(force := false) -> void:
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
-	var truck := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
-	car_lights(truck, TRUCK_LEN)
-	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END})
+	var truck: Node3D
+	if use_semi:
+		truck = _semi_node(Vector3(WH_X, 0, TRUCK_Z))
+	else:
+		truck = P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
+		car_lights(truck, TRUCK_LEN)
+	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END, "semi": use_semi})
 	storage_dirty = true
 	if force:
 		show_banner("Le camion part de l'entrepôt avec %d bouteilles." % _sum_dict(cargo_load))
@@ -4488,9 +4562,9 @@ func transit_save() -> Array:
 			continue
 		match String(t["kind"]):
 			"delivery":
-				out.append({"kind": "delivery", "cargo": t["cargo"].duplicate(), "dest": String(t["dest"]), "auto": bool(t.get("auto", false))})
+				out.append({"kind": "delivery", "cargo": t["cargo"].duplicate(), "dest": String(t["dest"]), "auto": bool(t.get("auto", false)), "semi": bool(t.get("semi", false))})
 			"shuttle":
-				out.append({"kind": "shuttle", "load": t["load"].duplicate()})
+				out.append({"kind": "shuttle", "load": t["load"].duplicate(), "semi": bool(t.get("semi", false))})
 			"speak":
 				if int(t.get("load_n", 0)) > 0:
 					out.append({"kind": "speak", "k": String(t["k"]), "n": int(t["load_n"]), "load": t.get("load", {}).duplicate()})
@@ -4509,6 +4583,12 @@ func _restore_cargo() -> void:
 				var dest := String(c.get("dest", "entrepot"))
 				if not raw.has(dest):
 					dest = "entrepot"
+				if bool(c.get("semi", false)) and own_semis > 0:
+					var sn := _semi_node(Vector3(58.0, 0, TRUCK_Z))
+					trucks.append({"node": sn, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest,
+						"stop": 2.5 if dest == "cave" else WH_X + 0.5, "end": WEST_END, "auto": bool(c.get("auto", false)), "semi": true})
+					n += 1
+					continue
 				var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
 				car_lights(truck, TRUCK_LEN)
 				var td := {"node": truck, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest,
@@ -4520,9 +4600,14 @@ func _restore_cargo() -> void:
 				var ld := {}
 				for sp in D.SPIRITS:
 					ld[sp] = int(c.get("load", {}).get(sp, 0))
-				var tr := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
-				car_lights(tr, TRUCK_LEN)
-				trucks.append({"node": tr, "state": "in", "t": 0.0, "kind": "shuttle", "load": ld, "stop": 3.5, "end": WEST_END})
+				var is_semi := bool(c.get("semi", false)) and own_semis > 0
+				var tr: Node3D
+				if is_semi:
+					tr = _semi_node(Vector3(WH_X, 0, TRUCK_Z))
+				else:
+					tr = P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
+					car_lights(tr, TRUCK_LEN)
+				trucks.append({"node": tr, "state": "in", "t": 0.0, "kind": "shuttle", "load": ld, "stop": 3.5, "end": WEST_END, "semi": is_semi})
 				n += 1
 			"speak":
 				var k2 := String(c.get("k", ""))
@@ -6666,7 +6751,7 @@ func obj_stat(s: String) -> int:
 		"entrepot":
 			return 1 if warehouse_owned else 0
 		"camions":
-			return own_trucks
+			return fleet()
 		"hommes":
 			return empire.men.size()
 		"quartiers":
@@ -10376,7 +10461,7 @@ func save_game() -> bool:
 		objs.append({"type": o["type"], "loc": o["loc"], "cx": o["cell"].x, "cy": o["cell"].y, "rot": o["rot"], "still": o["still"]})
 	var data := {
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
-		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks,
+		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks, "own_semis": own_semis,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
 		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 		"cargaisons": transit_save(),
@@ -10477,6 +10562,7 @@ func load_game() -> bool:
 			raw[loc][k] = int(d.get("raw", {}).get(loc, {}).get(k, 0))
 	warehouse_owned = bool(d.get("warehouse_owned", false))
 	own_trucks = int(d.get("own_trucks", 0))
+	own_semis = int(d.get("own_semis", 0))
 	heat = float(d.get("heat", 0.0))
 	satisfaction = float(d.get("satisfaction", 0.7))
 	reputation = float(d.get("reputation", 1.0))
@@ -12022,7 +12108,17 @@ func _office_buildings(box: VBoxContainer) -> void:
 	tb.disabled = money < D.TRUCK_PRICE
 	s_veh.add_child(tb)
 	s_veh.add_child(_wrap("Les camions font la navette : ils complètent le bar jusqu'au stock souhaité de chaque alcool (réglable dans Bureau → Stocks), %d bouteilles par voyage au plus." % D.SHUTTLE_LOAD, 12, MUTED))
-	if warehouse_owned and own_trucks > 0:
+	if repealed() or own_semis > 0:
+		var rs := HBoxContainer.new()
+		rs.add_theme_constant_override("separation", 8)
+		s_veh.add_child(rs)
+		var sb := _btn("Acheter une semi-remorque « %s Distilling Co. » · %s (tu en as %d)" % [semi_maker(), _usd(SEMI_PRICE), own_semis], buy_semi, 15)
+		sb.disabled = money < SEMI_PRICE or not repealed()
+		rs.add_child(sb)
+		if own_trucks > 0:
+			rs.add_child(_btn("Revendre un camion de livraison · +%s" % _usd(D.TRUCK_PRICE * TRUCK_RESALE), sell_truck, 13))
+		s_veh.add_child(_wrap("Depuis l'abrogation, la distillerie peut rouler à son nom. Une semi-remorque emporte %d bouteilles par voyage (quatre camions) et attend d'avoir un vrai chargement avant de partir ; elle va aussi chercher tes commandes chez le grossiste, et les commandes qui se suivent montent dans la même remorque. Moins de camions empilés devant Joe's. Les semis partent en premier, les camions restants servent d'appoint." % SEMI_LOAD, 12, MUTED))
+	if warehouse_owned and fleet() > 0:
 		s_veh.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 
 
@@ -12423,7 +12519,7 @@ func _office_stocks(box: VBoxContainer) -> void:
 			_lbl("qualité " + _stars(float(quality[sp])), 15, CREAM)])
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Réapprovisionnement automatique du bar", 18, GOLD))
-	if not warehouse_owned or own_trucks <= 0:
+	if not warehouse_owned or fleet() <= 0:
 		box.add_child(_wrap("Il faut l'entrepôt et au moins un camion : les camions complètent alors le bar jusqu'au stock souhaité ci-dessous.", 13, MUTED))
 	else:
 		box.add_child(_wrap("Dès qu'il manque des bouteilles au bar par rapport au stock souhaité, un camion part de l'entrepôt pour compléter (les bouteilles déjà en route sont comptées). Mets 0 pour ne jamais réapprovisionner un alcool.", 13, MUTED))
@@ -12435,7 +12531,7 @@ func _office_stocks(box: VBoxContainer) -> void:
 		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[spt2], 15), 140), _fixed(_lbl("au bar : %d" % cur_b, 14, col_b), 110), _fixed(_lbl("entrepôt : %d" % int(wh_bottles[spt2]), 14, MUTED), 120),
 			_btn("−10", func(): _set_target(st_sp, -10)), _btn("−5", func(): _set_target(st_sp, -5)), _fixed(_lbl("souhaité : %d" % tgt, 15, GOLD), 120),
 			_btn("+5", func(): _set_target(st_sp, 5)), _btn("+10", func(): _set_target(st_sp, 10))])
-	if warehouse_owned and own_trucks > 0:
+	if warehouse_owned and fleet() > 0:
 		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 	if warehouse_owned:
 		var whp := []

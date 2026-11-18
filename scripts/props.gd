@@ -437,6 +437,33 @@ static func taxi(parent: Node3D, p: Vector3, rot_y: float, col: Color, top: Colo
 	return car
 
 
+## semi-remorque de la distillerie (après la Prohibition) : tracteur Ford AA puis F-6, remorque fourgon au nom de la marque
+static func semi(parent: Node3D, p: Vector3, rot_y: float, maker: String, cab_col := Color(0.3, 0.08, 0.06)) -> Node3D:
+	var late := _era_year(parent) >= TRUCK50_YEAR
+	var glb: Node3D = glb_car("semi50" if late else "semi", parent, p, rot_y, cab_col, Color(0.85, 0.8, 0.68))
+	if glb == null:
+		return truck(parent, p, rot_y, true, cab_col)
+	# le nom peint sur les deux flancs de la caisse (centre, mi-hauteur et demi-largeur de la remorque)
+	var cx := -5.25 if late else -4.55
+	var cy := 2.57 if late else 2.22
+	var hw := 1.215 if late else 1.165
+	var txt := maker.to_upper() + "\nDISTILLING CO. · CHICAGO"
+	var longest := maxi(maker.length(), 24)
+	for sd in [1.0, -1.0]:
+		var l := Label3D.new()
+		l.text = txt
+		l.font_size = 96
+		l.pixel_size = minf(0.0065, 6.2 / (float(longest) * 58.0))
+		l.modulate = Color(0.45, 0.07, 0.05)
+		l.outline_size = 0
+		l.double_sided = false
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.position = Vector3(cx, cy, sd * hw)
+		l.rotation.y = 0.0 if sd > 0.0 else PI
+		glb.add_child(l)
+	return glb
+
+
 static func truck(parent: Node3D, p: Vector3, rot_y: float, loaded: bool, cab_col := Color(0.16, 0.22, 0.16)) -> Node3D:
 	# camion de l'époque : Ford AA jusqu'en 1947, Ford F-6 ensuite ; « Chargement » affiché s'il est plein
 	var glb: Node3D = null

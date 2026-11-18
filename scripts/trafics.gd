@@ -318,7 +318,7 @@ func buy_union(id: String) -> void:
 
 func sign_army() -> void:
 	var cost := 1000.0 * _era()
-	if army or not at_war() or main.dirty_cash() < cost or not main.warehouse_owned or int(main.own_trucks) <= 0:
+	if army or not at_war() or main.dirty_cash() < cost or not main.warehouse_owned or int(main.fleet()) <= 0:
 		return
 	main.pay_dirty(cost)
 	army = true
@@ -442,7 +442,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("Seulement pendant la guerre.", 12, MUTED))
 	elif not army:
 		var ab = main._btn("Décrocher le contrat de transport de Fort Sheridan · %s de « commission »" % main._usd(1000.0 * _era()), sign_army, 13)
-		ab.disabled = main.money < 1000.0 * _era() or not main.warehouse_owned or int(main.own_trucks) <= 0
+		ab.disabled = main.money < 1000.0 * _era() or not main.warehouse_owned or int(main.fleet()) <= 0
 		c.add_child(ab)
 		c.add_child(main._wrap("Il faut l'entrepôt et au moins un camion. Rapporte 150 $ propres par jour, et des chargements à « égarer ».", 12, MUTED))
 	else:

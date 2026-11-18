@@ -233,7 +233,7 @@ func value(kind: String, ref: String) -> float:
 		"garage":
 			return 1.0 if main.com != null and main.com.has("garage") else 0.0
 		"army_ready":
-			return 1.0 if main.traf != null and (bool(main.traf.army) or (bool(main.warehouse_owned) and int(main.own_trucks) > 0 and float(main.dirty_cash()) >= 1000.0 * _era())) else 0.0
+			return 1.0 if main.traf != null and (bool(main.traf.army) or (bool(main.warehouse_owned) and int(main.fleet()) > 0 and float(main.dirty_cash()) >= 1000.0 * _era())) else 0.0
 		"army":
 			return 1.0 if main.traf != null and bool(main.traf.army) else 0.0
 		"resale":

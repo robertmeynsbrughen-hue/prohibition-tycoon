@@ -295,6 +295,8 @@ func _refresh_panel() -> void:
 					lines.append("    ↳ exclu : réintégration dans La famille → Famille & Commission" + (" à partir du jour %d" % rd if rd > int(main.day) else "") + " (%s d'argent sale)" % main._usd(main.dyn.readmit_price()))
 				"refus":
 					lines.append("    ↳ demande à rejoindre la Commission dans La famille → Famille & Commission")
+	if main.chrono != null:
+		lines.append_array(main.chrono.wait_lines())   # objectifs facultatifs pendant l'attente
 	main.ui["camp_goals"].text = "\n".join(lines)
 
 

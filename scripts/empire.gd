@@ -5089,6 +5089,9 @@ func _tab_dashboard(c: VBoxContainer) -> void:
 		r.add_child(main._lbl("• " + String(td[1]), 14, CREAM))
 		var go: String = td[0]
 		r.add_child(main._btn("Y aller", func(): open(go), 12))
+	# la frise de l'Histoire, les préparations et l'avance rapide
+	if main.chrono != null:
+		main.chrono.dash(c)
 	# missions
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("Missions en cours", 18, GOLD))

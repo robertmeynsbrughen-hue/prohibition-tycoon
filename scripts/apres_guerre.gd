@@ -416,18 +416,19 @@ func tab(c: VBoxContainer) -> void:
 	var e = _eur()
 	var swiss: bool = e != null and bool(e.account)
 	# Tanger
-	_sec(c, "⚓ La filière de Tanger (1946-1956)", "Tanger est une zone internationale sans taxes : les cigarettes américaines y arrivent légalement, puis repartent la nuit en vedettes rapides vers l'Italie et la France. Chaque vedette rapporte environ 320 $ par jour. La Guardia di Finanza en arraisonne une de temps en temps (7 % par jour et par bateau, 2,5 % si on la paie 120 $ par jour).")
-	if y >= 1956.8:
-		c.add_child(main._lbl("Tanger a rejoint le Maroc indépendant : la zone franche est fermée.", 13, MUTED))
-	else:
-		var r := _row(c)
-		r.add_child(main._lbl("Vedettes : %d / 4" % boats, 14, CREAM))
-		var b = main._btn("Acheter une vedette · %s sale" % main._usd(BOAT_PRICE), func(): buy_boat(), 13)
-		b.disabled = boats >= 4 or main.dirty_cash() < BOAT_PRICE
-		r.add_child(b)
-		r.add_child(main._btn(("✓ " if guardia else "") + "Payer la Guardia di Finanza", func(): toggle("guardia"), 12))
-		if swiss:
-			r.add_child(main._btn(("✓ " if tanger_chf else "") + "Recettes versées en Suisse", func(): toggle("tanger_chf"), 12))
+	if y < 1956.8 or main.menu_all():
+		_sec(c, "⚓ La filière de Tanger (1946-1956)", "Tanger est une zone internationale sans taxes : les cigarettes américaines y arrivent légalement, puis repartent la nuit en vedettes rapides vers l'Italie et la France. Chaque vedette rapporte environ 320 $ par jour. La Guardia di Finanza en arraisonne une de temps en temps (7 % par jour et par bateau, 2,5 % si on la paie 120 $ par jour).")
+		if y >= 1956.8:
+			c.add_child(main._lbl("Tanger a rejoint le Maroc indépendant : la zone franche est fermée.", 13, MUTED))
+		else:
+			var r := _row(c)
+			r.add_child(main._lbl("Vedettes : %d / 4" % boats, 14, CREAM))
+			var b = main._btn("Acheter une vedette · %s sale" % main._usd(BOAT_PRICE), func(): buy_boat(), 13)
+			b.disabled = boats >= 4 or main.dirty_cash() < BOAT_PRICE
+			r.add_child(b)
+			r.add_child(main._btn(("✓ " if guardia else "") + "Payer la Guardia di Finanza", func(): toggle("guardia"), 12))
+			if swiss:
+				r.add_child(main._btn(("✓ " if tanger_chf else "") + "Recettes versées en Suisse", func(): toggle("tanger_chf"), 12))
 	# le parrain exilé
 	_sec(c, "🇮🇹 %s, exilé à Naples" % EXILE, "Expulsé des États-Unis en 1946, il tient encore ses affaires depuis Naples. En faire un ami : plus de part pour la Camorra, Tanger plus rentable, l'invitation à la conférence de La Havane, et plus tard des recrues siciliennes.")
 	match exile:

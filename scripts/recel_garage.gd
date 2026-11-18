@@ -1050,6 +1050,8 @@ func tab(c: VBoxContainer) -> void:
 			for id in IMPORTS:
 				var iid: String = id
 				var im: Dictionary = IMPORTS[id]
+				if not E.era_ok(im, main.cal_date()) and not main.menu_all():
+					continue
 				var ri := _row(c)
 				ri.add_child(main._fixed(main._lbl(String(im["nom"]), 13, CREAM), 260))
 				ri.add_child(main._fixed(main._lbl("%s CHF · vendue ≈ %s" % [e._chf(float(im["chf"])), main._usd(float(im["vente"]) * _era())], 12, MUTED), 220))
@@ -1068,6 +1070,8 @@ func tab(c: VBoxContainer) -> void:
 					var xid: String = x
 					var cd: Dictionary = E.COLLECTION.get(x, {})
 					if cd.is_empty():
+						continue
+					if not emp.collection.has(x) and not main.vg.shipping(x) and not E.era_ok(cd, main.cal_date()) and not main.menu_all():
 						continue
 					var rx := _row(c)
 					rx.add_child(main._fixed(main._lbl(String(cd["nom"]), 13, CREAM), 300))

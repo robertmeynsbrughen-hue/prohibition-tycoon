@@ -464,23 +464,24 @@ func tab(c: VBoxContainer) -> void:
 		if _day() < grounded_until:
 			r4.add_child(main._lbl("Clipper consigné jusqu'au jour %d" % grounded_until, 12, RED))
 	# frontière
-	_sec(c, "🚧 Le rideau de fer (dès 1949)", "Une Volkswagen à double fond passe de l'Ouest à l'Est : ce qui manque là-bas se vend une fortune. Un passage tous les 3 jours. La police est-allemande (la Vopo) fouille une voiture sur huit, une sur vingt si tu paies un garde (300 $). Après le Mur, en 1961, c'est 60 %% plus risqué.")
-	if not border_on():
-		c.add_child(main._lbl("Les deux Allemagne n'existent pas encore.", 12, MUTED))
-	else:
-		for g in BORDER_GOODS:
-			var gg: String = g
-			var gd: Dictionary = BORDER_GOODS[g]
-			var r5 := _row(c)
-			r5.add_child(main._fixed(main._lbl(String(gd["nom"]), 13, CREAM), 320))
-			var bb = main._btn("Coût %s → ≈ %s" % [main._usd(float(gd["cout"])), main._usd(float(gd["gain"]))], func(): border_run(gg), 12)
-			bb.disabled = _day() < border_cd
-			r5.add_child(bb)
-		c.add_child(main._btn(("✓ " if bribe_vopo else "") + "Payer un garde-frontière (300 $ par passage)", func(): toggle("vopo"), 12))
-		if rub_on():
-			var rr := _row(c)
-			rr.add_child(main._btn(("✓ " if pay_rub else "") + "Payé en Ostmarks, changés en roubles transférables par un officier soviétique (+20 %, utilisables à Cuba)", func(): toggle("rub"), 12))
-			rr.add_child(main._lbl("Roubles transférables : %d ₽" % int(rub), 14, GOLD))
+	if border_on() or main.menu_all():
+		_sec(c, "🚧 Le rideau de fer (dès 1949)", "Une Volkswagen à double fond passe de l'Ouest à l'Est : ce qui manque là-bas se vend une fortune. Un passage tous les 3 jours. La police est-allemande (la Vopo) fouille une voiture sur huit, une sur vingt si tu paies un garde (300 $). Après le Mur, en 1961, c'est 60 %% plus risqué.")
+		if not border_on():
+			c.add_child(main._lbl("Les deux Allemagne n'existent pas encore.", 12, MUTED))
+		else:
+			for g in BORDER_GOODS:
+				var gg: String = g
+				var gd: Dictionary = BORDER_GOODS[g]
+				var r5 := _row(c)
+				r5.add_child(main._fixed(main._lbl(String(gd["nom"]), 13, CREAM), 320))
+				var bb = main._btn("Coût %s → ≈ %s" % [main._usd(float(gd["cout"])), main._usd(float(gd["gain"]))], func(): border_run(gg), 12)
+				bb.disabled = _day() < border_cd
+				r5.add_child(bb)
+			c.add_child(main._btn(("✓ " if bribe_vopo else "") + "Payer un garde-frontière (300 $ par passage)", func(): toggle("vopo"), 12))
+			if rub_on():
+				var rr := _row(c)
+				rr.add_child(main._btn(("✓ " if pay_rub else "") + "Payé en Ostmarks, changés en roubles transférables par un officier soviétique (+20 %, utilisables à Cuba)", func(): toggle("rub"), 12))
+				rr.add_child(main._lbl("Roubles transférables : %d ₽" % int(rub), 14, GOLD))
 	# secrets
 	_sec(c, "🕵 Le commerce des secrets (dès 1950)", "De temps en temps, ton réseau tombe sur de vrais documents : à toi de choisir l'acheteur. Et depuis Zurich, un ancien faussaire de l'Abwehr fabrique de faux dossiers (30 000 CHF) pour égarer la CIA ou le KGB. Un faux sur quatre est démasqué. Ventes : CIA %d · KGB %d." % [int(stats["cia"]), int(stats["kgb"])])
 	if traitor_until > _day():

@@ -575,6 +575,8 @@ func tab(c: VBoxContainer) -> void:
 	for p2 in PROPS:
 		var pp: String = p2
 		var d: Dictionary = PROPS[p2]
+		if not props.has(p2) and _year() < int(d.get("annee", 1900)) and not main.menu_all():
+			continue
 		var r2 := HBoxContainer.new()
 		r2.add_theme_constant_override("separation", 8)
 		r2.add_child(main._fixed(main._lbl(("✓ " if props.has(p2) else "") + String(d["nom"]), 13, GREEN if props.has(p2) else CREAM), 380))

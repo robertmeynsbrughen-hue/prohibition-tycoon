@@ -200,24 +200,25 @@ func _revolution() -> void:
 
 func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🔫 Le trafic d'armes", 20, GOLD))
-	c.add_child(main._lbl("Les surplus de l'armée (1945-1950)", 17, GOLD))
-	if not surplus_open():
-		c.add_child(main._wrap("Après la guerre, des caisses entières « disparaissent » des dépôts militaires. Ce sera possible de mi-1945 à 1950.", 12, MUTED))
-	else:
-		c.add_child(main._wrap("Des lots achetés 25 à 45 %% du prix normal, livrés dans ton armurerie : équipe tes hommes pour pas cher, ou revends au marché noir (75 %% du prix). Nouveaux lots le jour %d. Chaque achat laisse une petite trace, et la police militaire enquête parfois." % lots_day, 12, MUTED))
-		for i in lots.size():
-			var l: Dictionary = lots[i]
-			var ii: int = i
-			var r := HBoxContainer.new()
-			r.add_theme_constant_override("separation", 8)
-			r.add_child(main._fixed(main._lbl("%d × %s" % [int(l["qte"]), E.EQUIP[l["id"]]["nom"]], 14, CREAM), 330))
-			r.add_child(main._fixed(main._lbl(String(l["depot"]), 12, MUTED), 250))
-			var cost := float(l["prix"]) * int(l["qte"])
-			var b = main._btn("%s (%s pièce)" % [main._usd(cost), main._usd(float(l["prix"]))], func(): buy_lot(ii), 12)
-			b.disabled = main.dirty_cash() < cost
-			r.add_child(b)
-			c.add_child(r)
-	c.add_child(HSeparator.new())
+	if surplus_open() or main.menu_all():
+		c.add_child(main._lbl("Les surplus de l'armée (1945-1950)", 17, GOLD))
+		if not surplus_open():
+			c.add_child(main._wrap("Après la guerre, des caisses entières « disparaissent » des dépôts militaires. Ce sera possible de mi-1945 à 1950.", 12, MUTED))
+		else:
+			c.add_child(main._wrap("Des lots achetés 25 à 45 %% du prix normal, livrés dans ton armurerie : équipe tes hommes pour pas cher, ou revends au marché noir (75 %% du prix). Nouveaux lots le jour %d. Chaque achat laisse une petite trace, et la police militaire enquête parfois." % lots_day, 12, MUTED))
+			for i in lots.size():
+				var l: Dictionary = lots[i]
+				var ii: int = i
+				var r := HBoxContainer.new()
+				r.add_theme_constant_override("separation", 8)
+				r.add_child(main._fixed(main._lbl("%d × %s" % [int(l["qte"]), E.EQUIP[l["id"]]["nom"]], 14, CREAM), 330))
+				r.add_child(main._fixed(main._lbl(String(l["depot"]), 12, MUTED), 250))
+				var cost := float(l["prix"]) * int(l["qte"])
+				var b = main._btn("%s (%s pièce)" % [main._usd(cost), main._usd(float(l["prix"]))], func(): buy_lot(ii), 12)
+				b.disabled = main.dirty_cash() < cost
+				r.add_child(b)
+				c.add_child(r)
+		c.add_child(HSeparator.new())
 	c.add_child(main._lbl("L'armurerie (%d armes)" % guns_in_stock(), 16, GOLD))
 	for id in emp.armory:
 		if not E.EQUIP.has(id) or int(emp.armory[id]) <= 0:
@@ -229,27 +230,28 @@ func tab(c: VBoxContainer) -> void:
 		r2.add_child(main._btn("Revendre 1 · %s" % main._usd(_price(id) * 0.75), func(): sell(idd, 1), 12))
 		r2.add_child(main._btn("Revendre 5", func(): sell(idd, 5), 12))
 		c.add_child(r2)
-	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("🇨🇺 Des armes pour Cuba (1953-1958)", 17, GOLD))
-	c.add_child(main._wrap("Depuis La Nouvelle-Orléans ou La Havane, des chalutiers emportent des fusils sous la glace. Les rebelles de la Sierra Maestra paient 170 %% de la valeur, mais les garde-côtes saisissent une cargaison sur six ; le gouvernement Batista paie 125 %%, sans grand risque. En janvier 1959, le camp que tu as le plus armé décidera du sort de tes affaires à La Havane. Armes livrées : rebelles %d · Batista %d." % [rebels, batista], 12, MUTED))
-	if cuba_done:
-		c.add_child(main._lbl("La révolution a eu lieu : la page cubaine est tournée.", 13, MUTED))
-	elif not cuba_open():
-		c.add_child(main._lbl("Possible de mi-1953 à 1958, depuis La Nouvelle-Orléans ou La Havane.", 12, MUTED))
-	else:
-		for side in [["rebelles", "Pour les rebelles (Sierra Maestra)"], ["batista", "Pour Batista (La Havane)"]]:
-			var sd: String = side[0]
-			var r3 := HBoxContainer.new()
-			r3.add_theme_constant_override("separation", 8)
-			r3.add_child(main._fixed(main._lbl(String(side[1]), 14, CREAM), 300))
-			for n in [10, 25, 50]:
-				var nn: int = n
-				var bs = main._btn("%d armes" % n, func(): ship(sd, nn), 12)
-				bs.disabled = guns_in_stock() < n or _day() < ship_cd
-				r3.add_child(bs)
-			c.add_child(r3)
-		if _day() < ship_cd:
-			c.add_child(main._lbl("Prochain départ possible le jour %d." % ship_cd, 12, MUTED))
+	if cuba_open() or main.menu_all():
+		c.add_child(HSeparator.new())
+		c.add_child(main._lbl("🇨🇺 Des armes pour Cuba (1953-1958)", 17, GOLD))
+		c.add_child(main._wrap("Depuis La Nouvelle-Orléans ou La Havane, des chalutiers emportent des fusils sous la glace. Les rebelles de la Sierra Maestra paient 170 %% de la valeur, mais les garde-côtes saisissent une cargaison sur six ; le gouvernement Batista paie 125 %%, sans grand risque. En janvier 1959, le camp que tu as le plus armé décidera du sort de tes affaires à La Havane. Armes livrées : rebelles %d · Batista %d." % [rebels, batista], 12, MUTED))
+		if cuba_done:
+			c.add_child(main._lbl("La révolution a eu lieu : la page cubaine est tournée.", 13, MUTED))
+		elif not cuba_open():
+			c.add_child(main._lbl("Possible de mi-1953 à 1958, depuis La Nouvelle-Orléans ou La Havane.", 12, MUTED))
+		else:
+			for side in [["rebelles", "Pour les rebelles (Sierra Maestra)"], ["batista", "Pour Batista (La Havane)"]]:
+				var sd: String = side[0]
+				var r3 := HBoxContainer.new()
+				r3.add_theme_constant_override("separation", 8)
+				r3.add_child(main._fixed(main._lbl(String(side[1]), 14, CREAM), 300))
+				for n in [10, 25, 50]:
+					var nn: int = n
+					var bs = main._btn("%d armes" % n, func(): ship(sd, nn), 12)
+					bs.disabled = guns_in_stock() < n or _day() < ship_cd
+					r3.add_child(bs)
+				c.add_child(r3)
+			if _day() < ship_cd:
+				c.add_child(main._lbl("Prochain départ possible le jour %d." % ship_cd, 12, MUTED))
 
 
 func save_data() -> Dictionary:

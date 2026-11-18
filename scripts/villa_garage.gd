@@ -247,6 +247,8 @@ func tab(c: VBoxContainer) -> void:
 
 
 func _car_row(c: VBoxContainer, id: String, nom: String, price: float, d: Dictionary, done: bool, done_txt: String, cb: Callable) -> void:
+	if not done and not available(d) and not main.menu_all():
+		return
 	var r := _row(c)
 	r.add_child(main._fixed(main._lbl(nom, 14, GREEN if done else CREAM), 330))
 	r.add_child(main._fixed(main._lbl("%s CHF" % _chf(price), 13, GOLD), 120))

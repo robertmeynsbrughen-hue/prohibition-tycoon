@@ -232,6 +232,8 @@ func tab(box: VBoxContainer) -> void:
 	for id in SHOPS:
 		var sid: String = id
 		var d: Dictionary = SHOPS[id]
+		if not owned.has(id) and not available(id) and not main.menu_all():
+			continue
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 8)
 		box.add_child(r)

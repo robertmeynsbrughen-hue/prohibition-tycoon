@@ -1053,6 +1053,8 @@ func tab_europe(c: VBoxContainer) -> void:
 				rd.add_child(db)
 			for g in GOODS:
 				var gg: String = g
+				if not good_open(g) and not main.menu_all():
+					continue
 				var r := _row(c)
 				r.add_child(main._fixed(main._lbl(String(GOODS[g]["nom"]), 13, CREAM if good_open(g) else MUTED), 260))
 				r.add_child(main._fixed(main._lbl("achat %s · vente ≈ %s le lot%s" % [main._usd(good_achat(g) * float(main.era_price_mult())), main._usd(float(GOODS[g]["vente"]) * float(DESTS[sel_dest]["mult"]) * good_mult(g)), " · cale du cargo" if bool(GOODS[g].get("cargo", false)) else ""], 12, MUTED), 290))
@@ -1101,17 +1103,18 @@ func tab_europe(c: VBoxContainer) -> void:
 			for p in parcels:
 				c.add_child(main._lbl("   📦 colis pour %s · %s · valeur ≈ %s" % [String(DESTS[p["dest"]]["nom"]).split(" (")[0], main.arrive_txt(int(p["jour"])), main._usd(float(p["valeur"]))], 12, CREAM))
 			c.add_child(main._lbl("Colis envoyés : %d · vendus pour %s au total" % [sent, main._usd(earned)], 12, MUTED))
-	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("🎖 Colis gratuits pour nos garçons", 18, GOLD))
-	c.add_child(main._wrap("Des caisses de chewing-gum et de Coca-Cola achetées en gros, envoyées gratuitement aux soldats alliés en Europe : les familles du quartier n'oublient pas. Réputation +5 %%, respectabilité +4 (jusqu'à +15, s'efface lentement), pression −5, et même les autres familles apprécient. Pendant la guerre uniquement. Gratitude actuelle : +%d." % int(minf(15.0, goodwill)), 12, MUTED))
-	if at_war():
-		var gb = main._btn("Envoyer 50 caisses de chewing-gum et de Coca-Cola · %s" % main._usd(goodwill_cost()), func(): send_goodwill(), 14)
-		gb.disabled = _day() < gw_cd or main.money + main.dirty_cash() < goodwill_cost()
-		if _day() < gw_cd:
-			gb.text = "Prochain envoi possible le jour %d" % gw_cd
-		c.add_child(gb)
-	else:
-		c.add_child(main._lbl("Possible de décembre 1941 à août 1945.", 12, MUTED))
+	if at_war() or main.menu_all():
+		c.add_child(HSeparator.new())
+		c.add_child(main._lbl("🎖 Colis gratuits pour nos garçons", 18, GOLD))
+		c.add_child(main._wrap("Des caisses de chewing-gum et de Coca-Cola achetées en gros, envoyées gratuitement aux soldats alliés en Europe : les familles du quartier n'oublient pas. Réputation +5 %%, respectabilité +4 (jusqu'à +15, s'efface lentement), pression −5, et même les autres familles apprécient. Pendant la guerre uniquement. Gratitude actuelle : +%d." % int(minf(15.0, goodwill)), 12, MUTED))
+		if at_war():
+			var gb = main._btn("Envoyer 50 caisses de chewing-gum et de Coca-Cola · %s" % main._usd(goodwill_cost()), func(): send_goodwill(), 14)
+			gb.disabled = _day() < gw_cd or main.money + main.dirty_cash() < goodwill_cost()
+			if _day() < gw_cd:
+				gb.text = "Prochain envoi possible le jour %d" % gw_cd
+			c.add_child(gb)
+		else:
+			c.add_child(main._lbl("Possible de décembre 1941 à août 1945.", 12, MUTED))
 
 
 func tab_suisse(c: VBoxContainer) -> void:
@@ -1179,17 +1182,18 @@ func tab_suisse(c: VBoxContainer) -> void:
 	var b6 = main._btn("sur le compte du Parrain", func(): sell_gold(gold_us, true), 12)
 	b6.disabled = gold_us <= 0
 	r5.add_child(b6)
-	c.add_child(HSeparator.new())
-	c.add_child(main._lbl("✈ Le Boeing 314 Clipper de la famille", 17, GOLD))
-	c.add_child(main._wrap("Un hydravion transatlantique de luxe, revendu par Pan Am après la guerre (à partir de 1946). Il amerrit sur le lac Michigan et sur le Léman : les allers-retours Chicago-Suisse ne coûtent plus rien (vacances du Parrain, valises sans passeur), l'or revient en 2 jours sans fret, et la contrebande part pour l'Europe dans sa soute, même après la fin des convois de l'armée. Entretien : %s CHF par jour." % _chf(CLIPPER_UPKEEP), 12, MUTED))
-	if clipper:
-		c.add_child(main._lbl("✓ Le Clipper « Stella di Chicago » est prêt à décoller.", 15, GREEN))
-	elif _ydec() < 1946.0:
-		c.add_child(main._lbl("🔒 Pan Am ne vend pas ses Clipper avant 1946.", 13, MUTED))
-	else:
-		var bcp = main._btn("Acheter le Clipper · %s CHF" % _chf(CLIPPER_CHF), func(): buy_clipper(), 14)
-		bcp.disabled = chf < CLIPPER_CHF
-		c.add_child(bcp)
+	if clipper or _ydec() >= 1946.0 or main.menu_all():
+		c.add_child(HSeparator.new())
+		c.add_child(main._lbl("✈ Le Boeing 314 Clipper de la famille", 17, GOLD))
+		c.add_child(main._wrap("Un hydravion transatlantique de luxe, revendu par Pan Am après la guerre (à partir de 1946). Il amerrit sur le lac Michigan et sur le Léman : les allers-retours Chicago-Suisse ne coûtent plus rien (vacances du Parrain, valises sans passeur), l'or revient en 2 jours sans fret, et la contrebande part pour l'Europe dans sa soute, même après la fin des convois de l'armée. Entretien : %s CHF par jour." % _chf(CLIPPER_UPKEEP), 12, MUTED))
+		if clipper:
+			c.add_child(main._lbl("✓ Le Clipper « Stella di Chicago » est prêt à décoller.", 15, GREEN))
+		elif _ydec() < 1946.0:
+			c.add_child(main._lbl("🔒 Pan Am ne vend pas ses Clipper avant 1946.", 13, MUTED))
+		else:
+			var bcp = main._btn("Acheter le Clipper · %s CHF" % _chf(CLIPPER_CHF), func(): buy_clipper(), 14)
+			bcp.disabled = chf < CLIPPER_CHF
+			c.add_child(bcp)
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🏰 La villa Belvédère, à Montreux", 17, GOLD))
 	c.add_child(main._wrap("Une demeure 1900 au bord du lac Léman, avec ponton, roseraie et vue sur les Dents du Midi. Le Parrain y passe l'été loin des fédéraux. Respectabilité +10, prestige du Parrain +25.", 12, MUTED))

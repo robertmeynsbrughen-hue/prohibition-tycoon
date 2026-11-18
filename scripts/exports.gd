@@ -212,6 +212,8 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(main._wrap(String(DESTS[sel_dest]["info"]) + " Délai : %d jours, risque de saisie %d %%." % [int(DESTS[sel_dest]["jours"]), int(float(DESTS[sel_dest]["risque"]) * 100)], 11, MUTED))
 	for g in GOODS:
 		var gg: String = g
+		if not good_ok(g) and not main.menu_all():
+			continue
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 8)
 		r.add_child(main._fixed(main._lbl(String(GOODS[g]["nom"]), 13, CREAM if good_ok(g) else MUTED), 230))
@@ -270,6 +272,8 @@ func _cuba_arrive(r: Dictionary) -> String:
 
 
 func cuba_tab(c: VBoxContainer) -> void:
+	if not cuba_on() and not main.menu_all():
+		return
 	c.add_child(HSeparator.new())
 	c.add_child(main._lbl("🇨🇺 La filière cubaine, payée en roubles transférables (dès 1962)", 20, GOLD))
 	c.add_child(main._wrap("Depuis la révolution, Cuba vit de l'aide soviétique et l'embargo américain fait des cigares et du rhum cubains une contrebande recherchée. Le rouble transférable, la monnaie des échanges entre pays de l'Est, y achète tout : tu en obtiens à Berlin (onglet Berlin, passages après le Mur). Une vedette tous les 3 jours, 5 jours jusqu'aux Keys de Floride, les garde-côtes en arraisonnent une sur huit. Déjà rapporté : %s." % main._usd(cuba_earned), 12, MUTED))

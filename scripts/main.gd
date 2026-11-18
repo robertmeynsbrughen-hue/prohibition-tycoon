@@ -4934,6 +4934,11 @@ func depression() -> float:
 	return 1.0
 
 
+## menu simplifié désactivé (option « Tout afficher ») : on montre aussi ce qui est verrouillé ou terminé
+func menu_all() -> bool:
+	return bool(options.get("menu_tout", false))
+
+
 func repealed() -> bool:
 	return _after(1933, 12, 5)
 

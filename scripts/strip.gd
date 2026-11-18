@@ -500,6 +500,8 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("Agrandissements", 15, GOLD))
 		for uid in UPGRADES:
 			var u: Dictionary = UPGRADES[uid]
+			if not ups.has(uid) and _year() < int(u["annee"]) and not main.menu_all():
+				continue
 			var uu: String = uid
 			var ru := HBoxContainer.new()
 			ru.add_theme_constant_override("separation", 8)

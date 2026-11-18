@@ -366,6 +366,8 @@ func tab(c: VBoxContainer) -> void:
 	for cid in CASINOS:
 		var cc: String = cid
 		var cd: Dictionary = CASINOS[cid]
+		if not casinos.has(cid) and _year() < int(cd["annee"]) and not main.menu_all():
+			continue
 		var r4 := _row(c)
 		r4.add_child(main._fixed(main._lbl(("✓ " if casinos.has(cid) else "") + String(cd["nom"]), 14, GREEN if casinos.has(cid) else CREAM), 420))
 		r4.add_child(main._fixed(main._lbl("≈ %s CHF/jour" % _fmt(float(cd["jour"])), 12, GREEN), 140))
@@ -382,6 +384,8 @@ func tab(c: VBoxContainer) -> void:
 	for hid in HOTELS:
 		var hh: String = hid
 		var hd: Dictionary = HOTELS[hid]
+		if not hotels.has(hid) and _year() < int(hd["annee"]) and not main.menu_all():
+			continue
 		var r5 := _row(c)
 		r5.add_child(main._fixed(main._lbl(("✓ " if hotels.has(hid) else "") + String(hd["nom"]), 14, GREEN if hotels.has(hid) else CREAM), 420))
 		r5.add_child(main._fixed(main._lbl("≈ %s CHF/jour" % _fmt(float(hd["jour"])), 12, GREEN), 140))

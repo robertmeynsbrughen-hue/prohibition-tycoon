@@ -448,7 +448,7 @@ func tab(c: VBoxContainer) -> void:
 		var b: Button = main._btn("Acheter le hangar et fonder la compagnie · %s" % main._usd(price()), buy, 15)
 		b.disabled = main.money < price()
 		c.add_child(b)
-		c.add_child(main._lbl("Le hangar est au nord de Kinzie Street (rue du Dock, depuis la ruelle).", 12, MUTED))
+		c.add_child(main._lbl("Le hangar est au nord de Kinzie Street (rue du Dock, depuis la ruelle). Une fois la compagnie fondée, c'est ici que tu embauches les chauffeurs, le mécanicien et le répartiteur.", 12, MUTED))
 		return
 	var r0 := _row(c)
 	r0.add_child(main._lbl("Nom :", 14, CREAM))
@@ -476,8 +476,13 @@ func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Le personnel · %s par jour avec l'entretien du hangar" % main._usd(daily_costs()), 17, GOLD))
 	var rd := _row(c)
 	rd.add_child(main._lbl("Chauffeurs : %d (%s/jour chacun)" % [drivers, main._usd(DRIVER_WAGE * _era())], 14, CREAM))
-	rd.add_child(main._btn("−", func(): drivers = maxi(0, drivers - 1); emp.refresh(), 13))
-	rd.add_child(main._btn("+", func(): drivers += 1; emp.refresh(), 13))
+	rd.add_child(main._btn("👷 Embaucher un chauffeur", func(): drivers += 1; emp.refresh(), 13))
+	var bl: Button = main._btn("Licencier un chauffeur", func(): drivers = maxi(0, drivers - 1); emp.refresh(), 12)
+	bl.disabled = drivers <= 0
+	rd.add_child(bl)
+	var need := reserved("camion") + reserved("semi")
+	if need > drivers:
+		c.add_child(main._lbl("⚠ %d véhicule(s) sous contrat pour %d chauffeur(s) : ceux sans chauffeur ne rapportent rien." % [need, drivers], 12, RED))
 	var rm := _row(c)
 	rm.add_child(main._btn(("✓ " if mechanic else "") + "Mécanicien · %s/jour (pannes divisées par trois)" % main._usd(MECHANIC_WAGE * _era()), func(): mechanic = not mechanic; emp.refresh(), 13))
 	rm.add_child(main._btn(("✓ " if dispatcher else "") + "Répartiteur · %s/jour (+15 %% sur les contrats)" % main._usd(DISPATCH_WAGE * _era()), func(): dispatcher = not dispatcher; emp.refresh(), 13))

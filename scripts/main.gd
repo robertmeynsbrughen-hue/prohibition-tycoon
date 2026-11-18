@@ -12224,6 +12224,8 @@ func _office_buildings(box: VBoxContainer) -> void:
 	tb.disabled = money < D.TRUCK_PRICE
 	s_veh.add_child(tb)
 	s_veh.add_child(_wrap("Les camions font la navette : ils complètent le bar jusqu'au stock souhaité de chaque alcool (réglable dans Bureau → Stocks), %d bouteilles par voyage au plus." % D.SHUTTLE_LOAD, 12, MUTED))
+	if trans != null:
+		s_veh.add_child(_btn("🚚 Compagnie de transport (chauffeurs, contrats) ▸", func(): empire.open("transport"), 14))
 	if repealed() or own_semis > 0:
 		var rs := HBoxContainer.new()
 		rs.add_theme_constant_override("separation", 8)

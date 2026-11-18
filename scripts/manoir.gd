@@ -37,6 +37,7 @@ var node: Node3D
 var safe := 0.0
 var safe_flow := 0.0                # argent sorti de Joe's ces derniers jours (s'efface d'un tiers chaque jour)
 var safe_warned := false
+var safe_dest := "sale"             # où va l'argent qui sort du coffre : "sale" (liquide de Joe's) ou "parrain" (compte du Parrain)
 var fisc_cd := 0                    # pas deux descentes du fisc à moins de 20 jours d'écart
 var safe_event_cd := 0              # cambriolage ou perquisition : au plus un tous les 40 jours
 
@@ -187,10 +188,14 @@ func withdraw(amount: float) -> void:
 	if a <= 0.0:
 		return
 	safe -= a
-	if main.empire != null:
-		main.empire.dirty = float(main.empire.dirty) + a
 	main.play_sfx("cash", -6.0)
-	main.show_banner("%s sortis du coffre en liquide. Personne n'en sait rien." % main._usd(a))
+	if safe_dest == "parrain":
+		emp.parrain = float(emp.parrain) + a
+		main.show_banner("%s sortis du coffre et versés sur le compte du Parrain. Personne n'en sait rien." % main._usd(a))
+	else:
+		if main.empire != null:
+			main.empire.dirty = float(main.empire.dirty) + a
+		main.show_banner("%s sortis du coffre en liquide (argent sale). Personne n'en sait rien." % main._usd(a))
 	emp.refresh()
 
 
@@ -274,7 +279,16 @@ func _safe_section(c: VBoxContainer) -> void:
 		var ball = main._btn("Tout", func(): deposit(src, avail), 12)
 		ball.disabled = avail <= 0.0
 		h.add_child(ball)
-	c.add_child(main._lbl("Reprendre du liquide :", 13, CREAM))
+	c.add_child(main._lbl("Sortir de l'argent du coffre, vers :", 13, CREAM))
+	var hd := HBoxContainer.new()
+	hd.add_theme_constant_override("separation", 6)
+	c.add_child(hd)
+	for opt in [["sale", "l'argent sale de Joe's (%s)" % main._usd(main.dirty_cash())], ["parrain", "le compte du Parrain (%s)" % main._usd(float(emp.parrain))]]:
+		var od: String = opt[0]
+		var bd = main._btn(("● " if safe_dest == od else "○ ") + String(opt[1]), func(): safe_dest = od; emp.refresh(), 12)
+		bd.toggle_mode = true
+		bd.button_pressed = safe_dest == od
+		hd.add_child(bd)
 	var h2 := HBoxContainer.new()
 	h2.add_theme_constant_override("separation", 6)
 	c.add_child(h2)
@@ -1140,13 +1154,14 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had, "garage10": true,
-		"coffre": safe, "coffre_flux": safe_flow, "fisc_cd": fisc_cd, "coffre_cd": safe_event_cd}
+		"coffre": safe, "coffre_flux": safe_flow, "coffre_dest": safe_dest, "fisc_cd": fisc_cd, "coffre_cd": safe_event_cd}
 
 
 func load_data(d: Dictionary) -> void:
 	owned = bool(d.get("owned", false))
 	safe = float(d.get("coffre", 0.0))
 	safe_flow = float(d.get("coffre_flux", 0.0))
+	safe_dest = "parrain" if String(d.get("coffre_dest", "sale")) == "parrain" else "sale"
 	fisc_cd = int(d.get("fisc_cd", 0))
 	safe_event_cd = int(d.get("coffre_cd", 0))
 	party_cd = int(d.get("party_cd", 0))

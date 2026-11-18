@@ -2192,7 +2192,6 @@ func buy_warehouse() -> void:
 
 
 const SEMI_PRICE := 450.0
-const SEMI_LOAD := 192                  # bouteilles par voyage de semi-remorque (quatre camions)
 const TRUCK_RESALE := 0.5
 
 
@@ -2233,7 +2232,7 @@ func buy_semi() -> void:
 	xp_gain("investissement")
 	own_semis += 1
 	_yard_refresh()
-	show_banner("Nouvelle semi-remorque « %s Distilling Co. » : elle ira chercher les commandes chez le grossiste et livrera le bar par gros chargements." % semi_maker())
+	show_banner("Nouvelle semi-remorque « %s Distilling Co. » : c'est elle qui ira chercher les matières premières chez le grossiste." % semi_maker())
 	_refresh_office()
 
 
@@ -4485,19 +4484,16 @@ func _set_target(sp: String, d: int) -> void:
 
 
 func _shuttle_dispatch(force := false) -> void:
-	if not warehouse_owned or fleet() <= 0:
+	# la navette des bouteilles (entrepôt → bar) reste le travail des camions de livraison ; les semis, elles, vont chez le grossiste
+	if not warehouse_owned or own_trucks <= 0:
 		if force:
 			show_banner("Il faut l'entrepôt et au moins un camion (Catalogue → Immobilier et véhicules).")
 		return
 	var active := 0
-	var active_semi := 0
 	for t in trucks:
 		if t["kind"] == "shuttle":
 			active += 1
-			if bool(t.get("semi", false)):
-				active_semi += 1
-	var use_semi := active_semi < own_semis
-	if active >= fleet() or (not use_semi and active - active_semi >= own_trucks):
+	if active >= own_trucks:
 		if force:
 			show_banner("Tous tes camions sont déjà sur la route.")
 		return
@@ -4518,7 +4514,7 @@ func _shuttle_dispatch(force := false) -> void:
 		total_need += n0
 		if n0 > 0 and int(verres[spc]) < 30:
 			urgent = true
-	if not force and total_need < (24 if use_semi else 6) and not urgent:      # une semi attend d'avoir un vrai chargement
+	if not force and total_need < 6 and not urgent:
 		return
 	if _sum_dict(wh_bottles) < 1:
 		if force:
@@ -4527,7 +4523,7 @@ func _shuttle_dispatch(force := false) -> void:
 	var cargo_load := {}
 	for sp0 in D.SPIRITS:
 		cargo_load[sp0] = 0
-	var room := SEMI_LOAD if use_semi else D.SHUTTLE_LOAD
+	var room := D.SHUTTLE_LOAD
 	var order := D.SPIRITS.duplicate()
 	order.sort_custom(func(a, b): return float(verres[a]) / maxf(1.0, bar_target[a] * 10.0) < float(verres[b]) / maxf(1.0, bar_target[b] * 10.0))
 	if total_need == 0:
@@ -4539,13 +4535,9 @@ func _shuttle_dispatch(force := false) -> void:
 		cargo_load[sp] = n
 		wh_bottles[sp] = int(wh_bottles[sp]) - n
 		room -= n
-	var truck: Node3D
-	if use_semi:
-		truck = _semi_node(Vector3(WH_X, 0, TRUCK_Z))
-	else:
-		truck = P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
-		car_lights(truck, TRUCK_LEN)
-	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END, "semi": use_semi})
+	var truck := P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
+	car_lights(truck, TRUCK_LEN)
+	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END})
 	_yard_refresh()
 	storage_dirty = true
 	if force:
@@ -12220,15 +12212,15 @@ func _office_buildings(box: VBoxContainer) -> void:
 		rs.add_child(sb)
 		if own_trucks > 0:
 			rs.add_child(_btn("Revendre un camion de livraison · +%s" % _usd(D.TRUCK_PRICE * TRUCK_RESALE), sell_truck, 13))
-		s_veh.add_child(_wrap("Depuis l'abrogation, la distillerie peut rouler à son nom. Une semi-remorque emporte %d bouteilles par voyage (quatre camions) et attend d'avoir un vrai chargement avant de partir ; elle va aussi chercher tes commandes chez le grossiste, et les commandes qui se suivent montent dans la même remorque. Moins de camions empilés devant Joe's. Les semis partent en premier, les camions restants servent d'appoint." % SEMI_LOAD, 12, MUTED))
+		s_veh.add_child(_wrap("Depuis l'abrogation, la distillerie peut rouler à son nom. La semi-remorque va chercher les matières premières chez le grossiste à la place de ses camions : une commande entière tient dans la remorque, et les commandes qui se suivent (achats et réappro automatique) montent dans la même tant qu'elle n'est pas arrivée. Moins de camions empilés devant Joe's. Les camions de livraison gardent la navette des bouteilles entre l'entrepôt et le bar : n'en revends pas trop.", 12, MUTED))
 	if brewery and not truck_yard:
 		var yb := _btn("Aménager l'aire de chargement de la brasserie · %s" % _usd(yard_price()), buy_truck_yard, 15)
 		yb.disabled = money < yard_price()
 		s_veh.add_child(yb)
-		s_veh.add_child(_wrap("Le terrain vide entre la tonnellerie et la voie de service, goudronné, clôturé et éclairé : trois places de camion et une place de semi-remorque. La flotte y attend entre deux tournées au lieu de disparaître, et les semi-remorques peuvent descendre au quai de la brasserie pour décharger (hors de State Street)." , 12, MUTED))
+		s_veh.add_child(_wrap("Le terrain vide entre la tonnellerie et la voie de service, goudronné, clôturé et éclairé : trois places de camion et une place de semi-remorque. La flotte y attend entre deux tournées, et la semi descend au quai de la brasserie décharger les matières premières (hors de State Street).", 12, MUTED))
 	elif truck_yard:
 		s_veh.add_child(_lbl("✓ Aire de chargement de la brasserie (3 places de camion, 1 de semi-remorque)", 13, Color(0.55, 0.9, 0.5)))
-	if warehouse_owned and fleet() > 0:
+	if warehouse_owned and own_trucks > 0:
 		s_veh.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 
 
@@ -12629,7 +12621,7 @@ func _office_stocks(box: VBoxContainer) -> void:
 			_lbl("qualité " + _stars(float(quality[sp])), 15, CREAM)])
 	box.add_child(HSeparator.new())
 	box.add_child(_lbl("Réapprovisionnement automatique du bar", 18, GOLD))
-	if not warehouse_owned or fleet() <= 0:
+	if not warehouse_owned or own_trucks <= 0:
 		box.add_child(_wrap("Il faut l'entrepôt et au moins un camion : les camions complètent alors le bar jusqu'au stock souhaité ci-dessous.", 13, MUTED))
 	else:
 		box.add_child(_wrap("Dès qu'il manque des bouteilles au bar par rapport au stock souhaité, un camion part de l'entrepôt pour compléter (les bouteilles déjà en route sont comptées). Mets 0 pour ne jamais réapprovisionner un alcool.", 13, MUTED))
@@ -12641,7 +12633,7 @@ func _office_stocks(box: VBoxContainer) -> void:
 		_row(box, [_fixed(_lbl(D.SPIRIT_NAME[spt2], 15), 140), _fixed(_lbl("au bar : %d" % cur_b, 14, col_b), 110), _fixed(_lbl("entrepôt : %d" % int(wh_bottles[spt2]), 14, MUTED), 120),
 			_btn("−10", func(): _set_target(st_sp, -10)), _btn("−5", func(): _set_target(st_sp, -5)), _fixed(_lbl("souhaité : %d" % tgt, 15, GOLD), 120),
 			_btn("+5", func(): _set_target(st_sp, 5)), _btn("+10", func(): _set_target(st_sp, 10))])
-	if warehouse_owned and fleet() > 0:
+	if warehouse_owned and own_trucks > 0:
 		box.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 	if warehouse_owned:
 		var whp := []

@@ -6020,7 +6020,8 @@ func _spawn_patrol_pass(fbi: bool) -> void:
 const POLICE_ERAS := [[0, ""], [1935, "ford_v8"], [1940, "lincoln40"], [1945, "ford41"], [1950, "mercury49"], [1955, "belair55"], [1960, "impala58"], [1965, "impala64"]]
 # « POLICE » sur les portières : centre (x, y, distance au plan médian, 1 cm devant la tôle) et inclinaison du flanc (rad)
 const POLICE_DOOR := {"lincoln40": [Vector3(-0.23, 0.78, 0.79), 0.14], "ford41": [Vector3(-0.3, 0.8, 0.79), 0.12],
-	"mercury49": [Vector3(0.15, 0.66, 0.904), 0.17]}
+	"mercury49": [Vector3(0.15, 0.66, 0.904), 0.17], "belair55": [Vector3(0.16, 0.64, 0.92), 0.14],
+	"impala58": [Vector3(0.07, 0.64, 0.965), 0.12], "impala64": [Vector3(0.11, 0.64, 1.001), 0.1]}
 
 
 func police_model() -> String:

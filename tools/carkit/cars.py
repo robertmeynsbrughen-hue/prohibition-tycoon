@@ -455,49 +455,6 @@ def fifties(name, xf=1.45, xr=-1.5, tr=0.72, r=0.36, front=2.45, tail=-2.55, bel
     return [P] + wheels4(xf, xr, tr, r, style="disque", whitewall=True)
 
 
-def eldorado53():
-    return fifties("eldorado53", front=2.65, tail=-2.65, xf=1.55, xr=-1.6, roof=1.42, w=0.94, fins=0.12, grille="large", panes=[(-0.7, 0.2)], dagmar=True)
-
-
-def belair55():
-    return fifties("belair55", roof=1.5, grille="caisson", panes=[(-0.85, -0.3), (-0.2, 0.25)], two_tone_side=True, wrap=True,
-                   doors=[(0.31, -0.28), (-0.3, -0.92)])
-
-
-def tbird55():
-    return fifties("tbird55", front=2.25, tail=-2.2, xf=1.3, xr=-1.3, cab=(-0.75, 0.35), roof=1.33, w=0.86, grille="ovale", panes=[(-0.45, 0.15)],
-                   porthole=True, scoop=True, fins=0.05)
-
-
-def continental56():
-    return fifties("continental56", front=2.7, tail=-2.7, xf=1.6, xr=-1.6, cab=(-0.95, 0.5), roof=1.42, w=0.93, grille="large", panes=[(-0.7, 0.3)], hump=True)
-
-
-def impala58():
-    return fifties("impala58", front=2.6, tail=-2.6, xf=1.55, xr=-1.55, roof=1.4, w=0.95, grille="large", panes=[(-0.7, -0.15), (-0.05, 0.3)], quad=True, tails=3,
-                   doors=[(0.36, -0.1)])
-
-
-def cadillac59():
-    return fifties("cadillac59", front=2.8, tail=-2.85, xf=1.6, xr=-1.65, roof=1.36, belt=0.9, w=0.97, fins=0.42, grille="large", quad=True, tails=2,
-                   panes=[(-0.75, -0.15), (-0.05, 0.3)], doors=[(0.36, -0.12), (-0.14, -0.82)])
-
-
-def continental61():
-    return fifties("continental61", front=2.75, tail=-2.75, xf=1.55, xr=-1.6, cab=(-0.95, 0.4), roof=1.36, belt=0.9, w=0.95, grille="large", quad=True,
-                   panes=[(-0.75, -0.2), (-0.1, 0.25)], roof_mat="Carrosserie", wrap=False, doors=[(0.31, -0.16), (-0.18, -0.85)])
-
-
-def mustang64():
-    return fifties("mustang64", front=2.15, tail=-2.1, xf=1.3, xr=-1.3, tr=0.7, cab=(-0.75, 0.3), roof=1.28, belt=0.86, w=0.86, grille="caisson", fastback=True,
-                   scoop=True, panes=[(-0.55, 0.1)], roof_mat="Carrosserie", wrap=False)
-
-
-def impala64():
-    return fifties("impala64", front=2.6, tail=-2.6, xf=1.5, xr=-1.5, roof=1.36, belt=0.9, w=0.94, grille="large", quad=True, tails=3,
-                   panes=[(-0.7, -0.15), (-0.05, 0.3)], roof_mat="Carrosserie", wrap=False, doors=[(0.36, -0.1)])
-
-
 def mercedes300sl():
     return gt("mercedes300sl", 2.2, -2.3, 1.2, -1.2, 0.68, 0.34, 0.78, 1.3, (-0.55, 0.3), 0.88, grille="mercedes", panes=[(-0.45, 0.15)], gull=True, louvers=0)
 
@@ -3477,6 +3434,470 @@ def merc180():
     global LAST
     LAST = B
     return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.15, hub="Carrosserie")
+
+
+# ================================================================== Lot 8 : les américaines de la rue, années 50-60
+# Caisses ponton longues et basses, pare-brise panoramiques, ailerons, deux tons (Carrosserie2 = pavillon ou capote),
+# pare-chocs massifs plaqués sur la tôle.
+
+def roof_tone(B, x0, x1, y_ref, x_ref=-0.2):
+    """pavillon (ou capote) dans la 2e teinte : entre x0 et x1, au-dessus de la ligne de caisse qui passe à y_ref
+    au milieu du toit (même rangée de facettes sur toute la longueur : frontière nette, sans dents)."""
+    u_ref = B.u_of_y(x_ref, y_ref)
+    def mf(x, u, B=B):
+        return "Carrosserie2" if (x0 < x < x1 and u > u_ref) else None
+    return mf
+
+
+def rebuild(P, B, mf):
+    P.tris = {}
+    B.matfn = mf
+    B.build(P)
+
+
+def fin(P, x0, x1, z, yb, h, t=0.05, mat="Carrosserie", rise=0.0):
+    """aileron : lame en coin qui naît au niveau de la ceinture (yb) en x0 et culmine à yb + h en x1 (vers l'arrière)."""
+    a0 = np.array([x0, yb, z]); a1 = np.array([x1, yb, z]); top = np.array([x1 + rise, yb + h, z])
+    for s in (1, -1):
+        d = np.array([0, 0, s * t / 2])
+        q = [a0 + d, a1 + d, top + d]
+        P.tri(mat, *(q if s > 0 else q[::-1]))
+    # dos de la lame
+    for p0, p1 in ((a0, top), (top, a1)):
+        q = [p0 + [0, 0, -t / 2], p1 + [0, 0, -t / 2], p1 + [0, 0, t / 2], p0 + [0, 0, t / 2]]
+        P.quad(mat, *q)
+
+
+def rocket(P, x, y, z, r=0.035, l=0.1):
+    """feu « fusée » des Cadillac 59 : obus rouge pointé vers l'arrière."""
+    ell(P, "Feux", (x - l / 2, y, z), (l / 2, r, r), 8, 4)
+
+
+def hardtop_side(B, P, xf, xb, y0, y1, sd, slope_f=0.2, slope_b=0.25, gap=0.0):
+    """glaces latérales sans montant central (hardtop) : une seule ouverture, joint vertical fin au milieu."""
+    B.side_window(P, xf, xb, y0, y1, sd, slope_f=slope_f, slope_b=slope_b)
+    if gap:
+        xm = (xf + xb) / 2
+        B.side_line(P, [(xm, y0 + 0.01), (xm - 0.02, y1 - 0.02)], sd, "Chrome", w=0.008, n=1)
+
+
+def egg_grille(P, x, y, hz, hy, nz=12, ny=3, depth=0.05):
+    """calandre rectangulaire en grille à œufs, cadre chromé."""
+    box(P, "Chrome", (x, y, 0), (depth, 2 * hy + 0.03, 2 * hz + 0.03))
+    box(P, "Noir", (x + 0.01, y, 0), (depth, 2 * hy, 2 * hz))
+    for i in range(nz + 1):
+        box(P, "Chrome", (x + depth * 0.6, y, -hz + 2 * hz * i / nz), (0.012, 2 * hy, 0.008))
+    for j in range(ny + 1):
+        box(P, "Chrome", (x + depth * 0.6, y - hy + 2 * hy * j / ny, 0), (0.012, 0.008, 2 * hz))
+
+
+def eldorado53():
+    """Cadillac Eldorado (1953), cabriolet capote levée (Carrosserie2 = capote) : empattement 3,20 m (126 in), longueur
+    5,61 m (220,8 in), largeur 2,03 m (80,1 in), hauteur 1,49 m (58,5 in), voies 1,50 / 1,60 m, pneus 8.20-15 (Ø 0,76 m).
+    Premier pare-brise panoramique de Detroit, ceinture abaissée d'un cran au niveau des portes, petits ailerons à feux,
+    calandre en grille à œufs et « Dagmar » coniques sur le pare-chocs."""
+    xf, xr, tr, r = 1.6, -1.6, 0.77, 0.38
+    keys = [(-2.66, 0.46, 0.84, 0.94, 0.78, 0.88, 0.0, 3.0, 4.0, 0.86),
+            (-2.48, 0.38, 0.9, 1.0, 0.9, 0.98, 0.0, 3.6, 6.0, 0.95),
+            (-1.9, 0.34, 0.92, 1.02, 0.94, 1.0, 0.0, 4.0, 7.0, 0.97),
+            (-1.25, 0.34, 0.92, 1.04, 0.94, 1.0, 0.04, 3.4, 7.0, 0.9),
+            (-1.05, 0.34, 0.9, 1.3, 0.94, 1.0, 0.12, 3.0, 7.0, 0.82),
+            (-0.6, 0.34, 0.88, 1.46, 0.94, 1.0, 0.16, 3.0, 7.0, 0.8),
+            (0.0, 0.34, 0.88, 1.49, 0.94, 1.0, 0.16, 3.0, 7.0, 0.8),
+            (0.28, 0.34, 0.88, 1.46, 0.94, 1.0, 0.16, 3.0, 7.0, 0.8),
+            (0.56, 0.34, 0.9, 1.08, 0.94, 1.0, 0.04, 3.4, 7.0, 0.92),
+            (0.76, 0.36, 0.92, 1.02, 0.94, 1.0, 0.0, 4.0, 7.0, 0.98),
+            (2.2, 0.4, 0.88, 0.98, 0.92, 0.98, 0.0, 4.0, 7.0, 0.96),
+            (2.55, 0.44, 0.8, 0.9, 0.82, 0.9, 0.0, 3.0, 4.0, 0.86),
+            (2.68, 0.5, 0.72, 0.82, 0.62, 0.7, 0.0, 2.6, 3.0, 0.64)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.13, arches=[(xf, r), (xr, r)], arch_gap=0.07)
+    rebuild(P, B, roof_tone(B, -1.12, 0.4, 1.3))
+    for sd in (1, -1):
+        hardtop_side(B, P, 0.46, -0.96, 0.95, 1.36, sd, slope_f=0.22, slope_b=0.3, gap=True)
+        B.door(P, 0.66, -0.4, 0.36, 0.97, sd, lean=0.08, round_top=0.0)
+        B.side_line(P, [(1.2, 0.6), (-0.4, 0.58), (-1.25, 0.6)], sd, "Chrome", w=0.01, n=6)
+        B.side_line(P, [(-1.4, 0.62), (-1.75, 0.66)], sd, "Chrome", w=0.03, n=2)            # écope de l'aile arrière
+    xa = B.x_where_top(1.1, 0.28, 0.56); xb = B.x_where_top(1.44, 0.28, 0.56)
+    B.top_window(P, xa, xb, 0.8, 0.72, round_=0.5)
+    ra = B.x_where_top(1.2, -1.05, -0.6); rb = B.x_where_top(1.38, -1.05, -0.6)
+    B.top_window(P, ra, rb, 0.4, 0.36, round_=1.0, nx=4, nz=3)
+    B.top_outline(P, [(-2.6, 0.0), (-2.56, 0.5), (-1.95, 0.6), (-1.9, 0.0)])
+    B.top_outline(P, [(0.82, 0.0), (0.84, 0.66), (2.4, 0.56), (2.5, 0.0)])
+    gx = surf_x(B, 0.58, 0.0, 2.3, 2.9)
+    egg_grille(P, gx - 0.03, 0.58, 0.56, 0.1, nz=14, ny=3)
+    for sd in (1, -1):
+        nose_lamp(P, B, 0.76, sd * 0.74, 2.2, 2.9, 0.09, depth=0.07)
+        fin(P, -2.0, -2.6, sd * 0.88, 0.92, 0.1, t=0.08)
+        flush_lamp(P, None, -2.62, 0.94, sd * 0.88, 0.05, 0.035, depth=0.03)
+    xb_ = fit_bumper(P, B, 0.48, 0.92, 1, h=0.11, d=0.09, wrap=0.2, n=12)
+    for z in (0.4, -0.4):                                                                # les « Dagmar »
+        ell(P, "Chrome", (xb_ + 0.07, 0.56, z), (0.11, 0.06, 0.06), 10, 4)
+    fit_bumper(P, B, 0.5, 0.9, -1, h=0.1, d=0.08, wrap=0.18, n=12, guards=(0.5, -0.5), gh=0.16)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.19, hub="Chrome", whitewall=True)
+
+
+def belair55():
+    """Chevrolet Bel Air (1955), berline 4 portes deux tons : empattement 2,92 m (115 in), longueur 4,97 m (195,6 in),
+    largeur 1,88 m (74 in), hauteur ≈ 1,57 m, voies 1,47 m, pneus 6.70-15 (Ø 0,71 m). Calandre rectangulaire en grille
+    à œufs « façon Ferrari », phares sous visière, pare-brise panoramique, feux verticaux au bout des ailes,
+    pavillon de l'autre teinte (Carrosserie2)."""
+    xf, xr, tr, r = 1.45, -1.47, 0.735, 0.355
+    keys = [(-2.42, 0.44, 0.84, 0.94, 0.76, 0.84, 0.0, 3.0, 4.0, 0.82),
+            (-2.28, 0.38, 0.88, 0.98, 0.86, 0.92, 0.0, 3.6, 6.0, 0.9),
+            (-1.8, 0.36, 0.9, 1.0, 0.88, 0.94, 0.0, 4.0, 7.0, 0.92),
+            (-1.45, 0.36, 0.9, 1.08, 0.88, 0.94, 0.04, 3.4, 7.0, 0.84),
+            (-1.2, 0.36, 0.9, 1.5, 0.88, 0.94, 0.16, 3.0, 7.0, 0.76),
+            (-0.6, 0.36, 0.9, 1.56, 0.88, 0.94, 0.18, 3.2, 7.0, 0.74),
+            (0.25, 0.36, 0.9, 1.57, 0.88, 0.94, 0.18, 3.2, 7.0, 0.74),
+            (0.48, 0.36, 0.9, 1.48, 0.88, 0.94, 0.16, 3.0, 7.0, 0.76),
+            (0.76, 0.36, 0.9, 1.02, 0.88, 0.94, 0.02, 3.6, 7.0, 0.9),
+            (2.05, 0.38, 0.88, 0.98, 0.86, 0.92, 0.0, 4.0, 7.0, 0.9),
+            (2.32, 0.42, 0.82, 0.92, 0.78, 0.86, 0.0, 3.0, 4.0, 0.82),
+            (2.42, 0.48, 0.74, 0.84, 0.6, 0.68, 0.0, 2.6, 3.0, 0.62)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.12, arches=[(xf, r), (xr, r)], arch_gap=0.06)
+    rebuild(P, B, roof_tone(B, -1.3, 0.6, 1.4))
+    for sd in (1, -1):
+        B.side_window(P, 0.48, -0.26, 0.98, 1.42, sd, slope_f=0.24)
+        B.side_window(P, -0.34, -0.9, 0.98, 1.42, sd, slope_b=0.16)
+        B.door(P, 0.72, -0.3, 0.38, 1.0, sd, lean=0.08, round_top=0.0)
+        B.door(P, -0.3, -0.94, 0.38, 1.0, sd, round_top=0.0)
+        B.side_line(P, [(1.05, 0.74), (-0.3, 0.72), (-1.3, 0.62), (-2.2, 0.62)], sd, "Chrome", w=0.009, n=6)   # jonc en lance
+    xa = B.x_where_top(1.08, 0.48, 0.76); xb = B.x_where_top(1.52, 0.25, 0.48)
+    B.top_window(P, xa, xb, 0.76, 0.66, round_=0.5)
+    ra = B.x_where_top(1.12, -1.45, -1.2); rb = B.x_where_top(1.44, -1.45, -1.2)
+    B.top_window(P, ra, rb, 0.66, 0.58, round_=0.6, nx=5, nz=4)
+    B.top_outline(P, [(-2.36, 0.0), (-2.32, 0.5), (-1.62, 0.6), (-1.58, 0.0)])
+    B.top_outline(P, [(0.82, 0.0), (0.84, 0.64), (2.2, 0.56), (2.3, 0.0)])
+    gx = surf_x(B, 0.66, 0.0, 2.1, 2.6)
+    egg_grille(P, gx - 0.03, 0.66, 0.5, 0.08, nz=10, ny=2)
+    for sd in (1, -1):
+        nose_lamp(P, B, 0.78, sd * 0.7, 2.0, 2.6, 0.085, depth=0.07)
+        flush_lamp(P, None, surf_x(B, 0.84, sd * 0.84, -1.9, -2.6) + 0.006, 0.84, sd * 0.84, 0.035, 0.07, depth=0.03)
+    fit_bumper(P, B, 0.5, 0.86, 1, h=0.08, d=0.06, wrap=0.16, n=12, guards=(0.36, -0.36), gh=0.14)
+    fit_bumper(P, B, 0.5, 0.84, -1, h=0.08, d=0.06, wrap=0.16, n=12, guards=(0.36, -0.36), gh=0.14)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.16, hub="Chrome", whitewall=True)
+
+
+def tbird55():
+    """Ford Thunderbird (1955-56), deux places à hard-top (Carrosserie2) et hublots : empattement 2,59 m (102 in),
+    longueur 4,45 m (175,3 in), largeur 1,79 m (70,3 in), hauteur ≈ 1,30 m, voies 1,42 m, pneus 6.70-15 (Ø 0,71 m).
+    Capot à écope, phares sous visière, petite calandre en grille à œufs, ailerons naissants, pare-brise panoramique."""
+    xf, xr, tr, r = 1.3, -1.29, 0.71, 0.355
+    keys = [(-2.2, 0.44, 0.76, 0.86, 0.7, 0.78, 0.0, 3.0, 4.0, 0.76),
+            (-2.06, 0.36, 0.8, 0.9, 0.8, 0.86, 0.0, 3.6, 6.0, 0.84),
+            (-1.4, 0.32, 0.82, 0.92, 0.84, 0.89, 0.0, 4.0, 7.0, 0.86),
+            (-0.82, 0.32, 0.82, 0.94, 0.84, 0.89, 0.02, 3.4, 7.0, 0.8),
+            (-0.68, 0.32, 0.82, 1.22, 0.84, 0.89, 0.12, 3.0, 7.0, 0.72),
+            (-0.3, 0.32, 0.82, 1.3, 0.84, 0.89, 0.14, 3.0, 7.0, 0.7),
+            (0.1, 0.32, 0.82, 1.3, 0.84, 0.89, 0.14, 3.0, 7.0, 0.7),
+            (0.3, 0.32, 0.82, 1.24, 0.84, 0.89, 0.12, 3.0, 7.0, 0.72),
+            (0.56, 0.32, 0.82, 0.94, 0.84, 0.89, 0.0, 3.6, 7.0, 0.86),
+            (1.85, 0.34, 0.8, 0.9, 0.82, 0.88, 0.0, 4.0, 7.0, 0.86),
+            (2.08, 0.4, 0.74, 0.84, 0.74, 0.8, 0.0, 3.0, 4.0, 0.76),
+            (2.17, 0.46, 0.68, 0.78, 0.58, 0.64, 0.0, 2.6, 3.0, 0.6)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.11, arches=[(xf, r), (xr, r)], arch_gap=0.06)
+    rebuild(P, B, roof_tone(B, -0.76, 0.36, 1.13))
+    for sd in (1, -1):
+        B.side_window(P, 0.3, -0.28, 0.88, 1.18, sd, slope_f=0.2, slope_b=0.02)
+        B.door(P, 0.5, -0.36, 0.34, 0.9, sd, lean=0.08, round_top=0.0)
+        hp = B.P(-0.5, B.u_of_y(-0.5, 1.12), sd)                                          # le hublot du hard-top
+        ell(P, "Chrome", (hp[0], hp[1], hp[2] - sd * 0.012), (0.085, 0.085, 0.02), 12, 3)
+        ell(P, "Verre", (hp[0], hp[1], hp[2] - sd * 0.002), (0.065, 0.065, 0.02), 12, 3)
+        B.side_line(P, [(1.0, 0.62), (-0.6, 0.6), (-1.9, 0.64)], sd, "Chrome", w=0.008, n=6)
+    xa = B.x_where_top(0.98, 0.3, 0.56); xb = B.x_where_top(1.26, 0.3, 0.56)
+    B.top_window(P, xa, xb, 0.72, 0.64, round_=0.5)
+    ra = B.x_where_top(1.0, -0.82, -0.3); rb = B.x_where_top(1.24, -0.82, -0.3)
+    B.top_window(P, ra, rb, 0.62, 0.56, round_=0.6, nx=4, nz=3)
+    B.top_outline(P, [(-2.14, 0.0), (-2.1, 0.46), (-1.5, 0.56), (-1.46, 0.0)])
+    ell(P, "Carrosserie", (1.4, 0.92, 0), (0.36, 0.04, 0.16), 12, 4)                     # écope du capot
+    box(P, "Noir", (1.75, 0.93, 0), (0.02, 0.03, 0.22))
+    gx = surf_x(B, 0.58, 0.0, 1.9, 2.4)
+    egg_grille(P, gx - 0.03, 0.58, 0.36, 0.08, nz=9, ny=2)
+    for sd in (1, -1):
+        nose_lamp(P, B, 0.72, sd * 0.66, 1.8, 2.4, 0.085, depth=0.07)
+        fin(P, -1.6, -2.18, sd * 0.8, 0.84, 0.05, t=0.06)
+        flush_lamp(P, None, surf_x(B, 0.72, sd * 0.7, -1.9, -2.4) + 0.006, 0.72, sd * 0.7, 0.055, 0.055, depth=0.03)
+    fit_bumper(P, B, 0.46, 0.8, 1, h=0.07, d=0.06, wrap=0.16, n=12, guards=(0.32, -0.32), gh=0.12)
+    fit_bumper(P, B, 0.46, 0.8, -1, h=0.07, d=0.06, wrap=0.16, n=12, guards=(0.32, -0.32), gh=0.12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.16, hub="Chrome", whitewall=True)
+
+
+def continental56():
+    """Continental Mark II (1956), coupé hard-top : empattement 3,20 m (126 in), longueur 5,55 m (218,4 in), largeur
+    1,97 m (77,5 in), hauteur 1,43 m (56,3 in), voies 1,49 / 1,52 m, pneus 8.00-15 (Ø 0,75 m). Long capot plat, malle
+    courte marquée par le bossage de la roue de secours, fine calandre grillagée basse, phares sous visière,
+    flancs presque lisses, pavillon de l'autre teinte."""
+    xf, xr, tr, r = 1.6, -1.6, 0.75, 0.375
+    keys = [(-2.68, 0.46, 0.84, 0.94, 0.8, 0.88, 0.0, 3.0, 4.0, 0.86),
+            (-2.5, 0.38, 0.88, 0.98, 0.9, 0.96, 0.0, 3.6, 6.0, 0.94),
+            (-1.7, 0.34, 0.9, 1.0, 0.92, 0.98, 0.0, 4.0, 7.0, 0.95),
+            (-1.25, 0.34, 0.9, 1.04, 0.92, 0.98, 0.04, 3.4, 7.0, 0.88),
+            (-0.95, 0.34, 0.9, 1.32, 0.92, 0.98, 0.14, 3.0, 7.0, 0.8),
+            (-0.5, 0.34, 0.9, 1.42, 0.92, 0.98, 0.16, 3.0, 7.0, 0.78),
+            (0.2, 0.34, 0.9, 1.43, 0.92, 0.98, 0.16, 3.0, 7.0, 0.78),
+            (0.42, 0.34, 0.9, 1.36, 0.92, 0.98, 0.14, 3.0, 7.0, 0.8),
+            (0.72, 0.34, 0.9, 1.0, 0.92, 0.98, 0.0, 3.6, 7.0, 0.94),
+            (2.35, 0.36, 0.86, 0.96, 0.9, 0.96, 0.0, 4.0, 7.0, 0.94),
+            (2.6, 0.42, 0.8, 0.9, 0.82, 0.88, 0.0, 3.0, 4.0, 0.84),
+            (2.7, 0.48, 0.74, 0.82, 0.64, 0.7, 0.0, 2.6, 3.0, 0.64)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.13, arches=[(xf, r), (xr, r)], arch_gap=0.07)
+    rebuild(P, B, roof_tone(B, -1.05, 0.5, 1.26))
+    for sd in (1, -1):
+        hardtop_side(B, P, 0.4, -0.88, 0.96, 1.31, sd, slope_f=0.22, slope_b=0.3, gap=True)
+        B.door(P, 0.62, -0.46, 0.36, 0.98, sd, lean=0.08, round_top=0.0)
+        B.side_line(P, [(2.5, 0.9), (-2.5, 0.9)], sd, "Chrome", w=0.007, n=10)
+    xa = B.x_where_top(1.04, 0.42, 0.72); xb = B.x_where_top(1.38, 0.2, 0.42)
+    B.top_window(P, xa, xb, 0.8, 0.72, round_=0.5)
+    ra = B.x_where_top(1.08, -1.25, -0.95); rb = B.x_where_top(1.3, -1.25, -0.95)
+    B.top_window(P, ra, rb, 0.74, 0.66, round_=0.6, nx=4, nz=3)
+    B.top_outline(P, [(-2.62, 0.0), (-2.58, 0.6), (-1.9, 0.66), (-1.86, 0.0)])
+    hp = B.P(-2.2, 1.0, 1.0)                                                             # bossage de la roue de secours
+    ell(P, "Carrosserie", (-2.2, hp[1] - 0.01, 0), (0.34, 0.07, 0.34), 16, 5)
+    ell(P, "Chrome", (-2.2, hp[1] + 0.055, 0), (0.07, 0.012, 0.07), 10, 3)
+    gx = surf_x(B, 0.6, 0.0, 2.4, 2.9)
+    egg_grille(P, gx - 0.03, 0.6, 0.66, 0.08, nz=18, ny=4)
+    for sd in (1, -1):
+        nose_lamp(P, B, 0.76, sd * 0.74, 2.3, 2.9, 0.09, depth=0.07)
+        flush_lamp(P, None, surf_x(B, 0.74, sd * 0.86, -2.0, -2.8) + 0.006, 0.74, sd * 0.86, 0.035, 0.08, depth=0.03)
+    fit_bumper(P, B, 0.48, 0.9, 1, h=0.08, d=0.07, wrap=0.2, n=12)
+    fit_bumper(P, B, 0.48, 0.88, -1, h=0.08, d=0.07, wrap=0.2, n=12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.18, hub="Chrome", whitewall=True)
+
+
+def impala58():
+    """Chevrolet Bel Air Impala (1958), coupé sport hard-top : empattement 2,98 m (117,5 in), longueur 5,31 m (209,1 in),
+    largeur 1,97 m (77,7 in), hauteur ≈ 1,42 m, voies 1,49 m, pneus 7.50-14 (Ø 0,69 m). Quatre phares, large calandre,
+    ailes arrière sculptées en « mouette » avec trois feux ronds de chaque côté, pavillon court à grande lunette."""
+    xf, xr, tr, r = 1.49, -1.49, 0.745, 0.345
+    keys = [(-2.6, 0.44, 0.84, 0.94, 0.8, 0.9, 0.0, 3.0, 4.0, 0.88),
+            (-2.42, 0.36, 0.88, 0.98, 0.9, 0.97, 0.0, 3.6, 6.0, 0.95),
+            (-1.7, 0.32, 0.88, 0.98, 0.92, 0.98, 0.0, 4.0, 7.0, 0.95),
+            (-1.08, 0.32, 0.88, 1.02, 0.92, 0.98, 0.04, 3.4, 7.0, 0.86),
+            (-0.82, 0.32, 0.86, 1.3, 0.92, 0.98, 0.14, 3.0, 7.0, 0.78),
+            (-0.4, 0.32, 0.86, 1.42, 0.92, 0.98, 0.16, 3.0, 7.0, 0.76),
+            (0.2, 0.32, 0.86, 1.42, 0.92, 0.98, 0.16, 3.0, 7.0, 0.76),
+            (0.42, 0.32, 0.86, 1.34, 0.92, 0.98, 0.14, 3.0, 7.0, 0.78),
+            (0.72, 0.32, 0.86, 0.98, 0.92, 0.98, 0.0, 3.6, 7.0, 0.94),
+            (2.25, 0.34, 0.84, 0.94, 0.9, 0.96, 0.0, 4.0, 7.0, 0.93),
+            (2.52, 0.4, 0.78, 0.88, 0.82, 0.88, 0.0, 3.0, 4.0, 0.84),
+            (2.6, 0.46, 0.72, 0.8, 0.66, 0.72, 0.0, 2.6, 3.0, 0.66)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.12, arches=[(xf, r), (xr, r)], arch_gap=0.06)
+    rebuild(P, B, roof_tone(B, -0.92, 0.5, 1.27))
+    for sd in (1, -1):
+        hardtop_side(B, P, 0.42, -0.76, 0.94, 1.32, sd, slope_f=0.22, slope_b=0.3, gap=True)
+        B.door(P, 0.64, -0.4, 0.34, 0.96, sd, lean=0.08, round_top=0.0)
+        B.side_line(P, [(-0.9, 0.64), (-2.3, 0.64)], sd, "Chrome", w=0.01, n=4)
+        B.side_line(P, [(-0.95, 0.92), (-1.6, 0.86), (-2.5, 0.84)], sd, "Chrome", w=0.008, n=4)   # arête de la « mouette »
+    xa = B.x_where_top(1.04, 0.42, 0.72); xb = B.x_where_top(1.36, 0.2, 0.42)
+    B.top_window(P, xa, xb, 0.8, 0.72, round_=0.5)
+    ra = B.x_where_top(1.06, -1.08, -0.82); rb = B.x_where_top(1.32, -1.08, -0.4)
+    B.top_window(P, ra, rb, 0.72, 0.62, round_=0.6, nx=5, nz=4)
+    B.top_outline(P, [(-2.54, 0.0), (-2.5, 0.6), (-1.84, 0.68), (-1.8, 0.0)])
+    gx = surf_x(B, 0.6, 0.0, 2.3, 2.8)
+    egg_grille(P, gx - 0.03, 0.6, 0.48, 0.07, nz=12, ny=2)
+    for sd in (1, -1):
+        for z in (0.62, 0.78):
+            nose_lamp(P, B, 0.72, sd * z, 2.2, 2.8, 0.065, depth=0.06)
+        for z in (0.48, 0.64, 0.8):                                                        # trois feux ronds
+            flush_lamp(P, None, surf_x(B, 0.74, sd * z, -2.0, -2.8) + 0.006, 0.74, sd * z, 0.045, 0.045, depth=0.03)
+    fit_bumper(P, B, 0.46, 0.92, 1, h=0.08, d=0.06, wrap=0.2, n=12, guards=(0.3, -0.3), gh=0.12)
+    fit_bumper(P, B, 0.46, 0.9, -1, h=0.08, d=0.06, wrap=0.2, n=12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.17, hub="Chrome", whitewall=True)
+
+
+def cadillac59():
+    """Cadillac Coupe de Ville (1959), hard-top : empattement 3,30 m (130 in), longueur 5,72 m (225 in), largeur 2,04 m
+    (80,2 in), hauteur ≈ 1,39 m (54,7 in), voies 1,55 m, pneus 8.00-15 (Ø 0,74 m). Les plus hauts ailerons de l'histoire
+    avec leurs deux feux-fusées, quatre phares, calandre à « bijoux », pavillon plat qui déborde en visière à l'arrière,
+    Carrosserie2 = pavillon."""
+    xf, xr, tr, r = 1.65, -1.65, 0.775, 0.37
+    keys = [(-2.8, 0.42, 0.78, 0.88, 0.84, 0.92, 0.0, 3.0, 4.0, 0.9),
+            (-2.6, 0.36, 0.84, 0.94, 0.94, 1.0, 0.0, 3.6, 6.0, 0.98),
+            (-1.8, 0.32, 0.86, 0.96, 0.96, 1.02, 0.0, 4.0, 7.0, 0.99),
+            (-1.18, 0.32, 0.86, 1.0, 0.96, 1.02, 0.04, 3.4, 7.0, 0.9),
+            (-0.98, 0.32, 0.84, 1.32, 0.96, 1.02, 0.14, 3.0, 7.0, 0.82),
+            (-0.5, 0.32, 0.84, 1.38, 0.96, 1.02, 0.15, 3.0, 7.0, 0.8),
+            (0.2, 0.32, 0.84, 1.39, 0.96, 1.02, 0.15, 3.0, 7.0, 0.8),
+            (0.42, 0.32, 0.84, 1.32, 0.96, 1.02, 0.13, 3.0, 7.0, 0.82),
+            (0.74, 0.32, 0.84, 0.96, 0.96, 1.02, 0.0, 3.6, 7.0, 0.98),
+            (2.45, 0.34, 0.82, 0.92, 0.94, 1.0, 0.0, 4.0, 7.0, 0.97),
+            (2.72, 0.4, 0.76, 0.86, 0.86, 0.92, 0.0, 3.0, 4.0, 0.88),
+            (2.8, 0.46, 0.7, 0.78, 0.7, 0.76, 0.0, 2.6, 3.0, 0.7)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.13, arches=[(xf, r), (xr, r)], arch_gap=0.07)
+    rebuild(P, B, roof_tone(B, -1.05, 0.5, 1.23))
+    for sd in (1, -1):
+        hardtop_side(B, P, 0.42, -0.92, 0.92, 1.27, sd, slope_f=0.22, slope_b=0.3, gap=True)
+        B.door(P, 0.66, -0.48, 0.34, 0.94, sd, lean=0.08, round_top=0.0)
+        B.side_line(P, [(-0.2, 0.52), (-2.6, 0.52)], sd, "Chrome", w=0.03, n=6)          # baguette de bas de caisse arrière
+        fin(P, -1.2, -2.8, sd * 0.9, 0.88, 0.22, t=0.09)                                   # l'aileron
+        rocket(P, -2.78, 1.04, sd * 0.9, r=0.028, l=0.1)
+        rocket(P, -2.78, 0.97, sd * 0.9, r=0.028, l=0.1)
+        for z in (0.62, 0.8):
+            nose_lamp(P, B, 0.7, sd * z, 2.3, 2.9, 0.065, depth=0.06)
+    xa = B.x_where_top(1.0, 0.42, 0.74); xb = B.x_where_top(1.33, 0.2, 0.42)
+    B.top_window(P, xa, xb, 0.84, 0.76, round_=0.5)
+    ra = B.x_where_top(1.04, -1.18, -0.98); rb = B.x_where_top(1.3, -1.18, -0.5)
+    B.top_window(P, ra, rb, 0.78, 0.7, round_=0.6, nx=5, nz=4)
+    B.top_outline(P, [(-2.74, 0.0), (-2.7, 0.6), (-1.96, 0.7), (-1.92, 0.0)])
+    gx = surf_x(B, 0.56, 0.0, 2.4, 2.9)
+    egg_grille(P, gx - 0.03, 0.56, 0.62, 0.1, nz=16, ny=3)
+    for i in range(10):                                                                   # les « bijoux » de la calandre
+        ell(P, "Chrome", (gx + 0.02, 0.56 + (0.04 if i % 2 else -0.04), -0.56 + i * 0.125), (0.02, 0.02, 0.02), 6, 3)
+    fit_bumper(P, B, 0.44, 0.94, 1, h=0.1, d=0.08, wrap=0.22, n=12, guards=(0.36, -0.36), gh=0.16)
+    fit_bumper(P, B, 0.46, 0.92, -1, h=0.1, d=0.08, wrap=0.22, n=12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.18, hub="Chrome", whitewall=True)
+
+
+def continental61():
+    """Lincoln Continental (1961), berline quatre portes antagonistes : empattement 3,12 m (123 in), longueur 5,39 m
+    (212,4 in), largeur 2,00 m (78,6 in), hauteur 1,36 m (53,5 in), voies 1,57 m, pneus 9.50-14 (Ø 0,73 m). Flancs tendus
+    soulignés d'un jonc chromé sur toute l'arête des ailes, calandre horizontale pleine largeur avec quatre phares,
+    pavillon fin à montants minces, portes arrière ouvrant vers l'arrière."""
+    xf, xr, tr, r = 1.56, -1.56, 0.785, 0.36
+    keys = [(-2.68, 0.42, 0.82, 0.9, 0.86, 0.94, 0.0, 4.0, 5.0, 0.9),
+            (-2.56, 0.34, 0.86, 0.94, 0.94, 1.0, 0.0, 5.0, 7.0, 0.98),
+            (-1.7, 0.32, 0.86, 0.96, 0.95, 1.0, 0.0, 5.0, 7.0, 0.98),
+            (-1.2, 0.32, 0.86, 1.0, 0.95, 1.0, 0.04, 4.0, 7.0, 0.88),
+            (-0.98, 0.32, 0.84, 1.33, 0.95, 1.0, 0.14, 3.2, 7.0, 0.8),
+            (-0.5, 0.32, 0.84, 1.36, 0.95, 1.0, 0.15, 3.4, 7.0, 0.78),
+            (0.15, 0.32, 0.84, 1.36, 0.95, 1.0, 0.15, 3.4, 7.0, 0.78),
+            (0.38, 0.32, 0.84, 1.3, 0.95, 1.0, 0.13, 3.2, 7.0, 0.8),
+            (0.72, 0.32, 0.84, 0.94, 0.95, 1.0, 0.0, 4.0, 7.0, 0.98),
+            (2.55, 0.34, 0.82, 0.9, 0.94, 0.99, 0.0, 5.0, 7.0, 0.97),
+            (2.66, 0.4, 0.76, 0.84, 0.88, 0.94, 0.0, 4.0, 5.0, 0.9)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.13, arches=[(xf, r), (xr, r)], arch_gap=0.06)
+    for sd in (1, -1):
+        B.side_window(P, 0.4, -0.3, 0.92, 1.25, sd, slope_f=0.26)
+        B.side_window(P, -0.38, -0.92, 0.92, 1.25, sd, slope_b=0.18)
+        B.door(P, 0.64, -0.34, 0.34, 0.94, sd, lean=0.08, round_top=0.0)
+        B.door(P, -0.34, -0.84, 0.34, 0.94, sd, round_top=0.0)
+        B.side_line(P, [(2.62, 0.86), (-2.62, 0.86)], sd, "Chrome", w=0.014, n=10)         # jonc sur l'arête des ailes
+    xa = B.x_where_top(1.0, 0.38, 0.72); xb = B.x_where_top(1.3, 0.15, 0.38)
+    B.top_window(P, xa, xb, 0.8, 0.72, round_=0.45)
+    ra = B.x_where_top(1.04, -1.2, -0.98); rb = B.x_where_top(1.28, -1.2, -0.5)
+    B.top_window(P, ra, rb, 0.72, 0.66, round_=0.5, nx=5, nz=4)
+    B.top_outline(P, [(-2.62, 0.0), (-2.58, 0.66), (-1.9, 0.72), (-1.86, 0.0)])
+    gx = surf_x(B, 0.62, 0.0, 2.4, 2.8)
+    egg_grille(P, gx - 0.03, 0.62, 0.82, 0.09, nz=22, ny=2)
+    for sd in (1, -1):
+        for z in (0.56, 0.74):
+            ell(P, "Optiques", (gx + 0.005, 0.62, sd * z), (0.03, 0.06, 0.06), 10, 4)
+        x2 = surf_x(B, 0.66, sd * 0.7, -2.2, -2.8)
+        box(P, "Feux", (x2 - 0.005, 0.66, sd * 0.7), (0.03, 0.06, 0.34))
+    fit_bumper(P, B, 0.44, 0.96, 1, h=0.08, d=0.06, wrap=0.12, n=12)
+    fit_bumper(P, B, 0.46, 0.94, -1, h=0.08, d=0.06, wrap=0.12, n=12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.19, hub="Chrome", whitewall=True)
+
+
+def impala64():
+    """Chevrolet Impala (1964), berline quatre portes : empattement 3,02 m (119 in), longueur 5,33 m (209,9 in), largeur
+    2,02 m (79,6 in), hauteur 1,40 m (55 in), voies 1,54 m, pneus 7.50-14 (Ø 0,69 m). Caisse taillée à angles vifs,
+    calandre horizontale avec quatre phares, ligne de caisse en arête, trois feux ronds de chaque côté à l'arrière."""
+    xf, xr, tr, r = 1.51, -1.51, 0.77, 0.345
+    keys = [(-2.62, 0.42, 0.82, 0.92, 0.86, 0.94, 0.0, 4.0, 5.0, 0.9),
+            (-2.5, 0.34, 0.86, 0.96, 0.95, 1.0, 0.0, 5.0, 7.0, 0.98),
+            (-1.6, 0.32, 0.86, 0.98, 0.96, 1.01, 0.0, 5.0, 7.0, 0.99),
+            (-1.12, 0.32, 0.86, 1.02, 0.96, 1.01, 0.04, 4.0, 7.0, 0.88),
+            (-0.92, 0.32, 0.84, 1.37, 0.96, 1.01, 0.14, 3.2, 7.0, 0.8),
+            (-0.45, 0.32, 0.84, 1.4, 0.96, 1.01, 0.15, 3.4, 7.0, 0.78),
+            (0.2, 0.32, 0.84, 1.4, 0.96, 1.01, 0.15, 3.4, 7.0, 0.78),
+            (0.4, 0.32, 0.84, 1.34, 0.96, 1.01, 0.13, 3.2, 7.0, 0.8),
+            (0.72, 0.32, 0.86, 0.98, 0.96, 1.01, 0.0, 4.0, 7.0, 0.98),
+            (2.5, 0.34, 0.84, 0.94, 0.95, 1.0, 0.0, 5.0, 7.0, 0.97),
+            (2.62, 0.4, 0.78, 0.86, 0.88, 0.94, 0.0, 4.0, 5.0, 0.9)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.12, arches=[(xf, r), (xr, r)], arch_gap=0.06)
+    for sd in (1, -1):
+        B.side_window(P, 0.42, -0.3, 0.94, 1.29, sd, slope_f=0.26)
+        B.side_window(P, -0.38, -0.92, 0.94, 1.29, sd, slope_b=0.2)
+        B.door(P, 0.66, -0.34, 0.34, 0.96, sd, lean=0.08, round_top=0.0)
+        B.door(P, -0.34, -0.86, 0.34, 0.96, sd, round_top=0.0)
+        B.side_line(P, [(2.5, 0.74), (-2.5, 0.74)], sd, "Carrosserie", w=0.016, n=10)     # arête de caisse
+        B.side_line(P, [(2.5, 0.735), (-2.5, 0.735)], sd, "Chrome", w=0.006, n=10)
+    xa = B.x_where_top(1.04, 0.4, 0.72); xb = B.x_where_top(1.34, 0.2, 0.4)
+    B.top_window(P, xa, xb, 0.8, 0.72, round_=0.45)
+    ra = B.x_where_top(1.06, -1.12, -0.92); rb = B.x_where_top(1.32, -1.12, -0.45)
+    B.top_window(P, ra, rb, 0.72, 0.66, round_=0.5, nx=5, nz=4)
+    B.top_outline(P, [(-2.56, 0.0), (-2.52, 0.66), (-1.8, 0.72), (-1.76, 0.0)])
+    gx = surf_x(B, 0.64, 0.0, 2.3, 2.8)
+    egg_grille(P, gx - 0.03, 0.64, 0.8, 0.09, nz=4, ny=3)
+    for sd in (1, -1):
+        for z in (0.56, 0.74):
+            ell(P, "Optiques", (gx + 0.005, 0.64, sd * z), (0.03, 0.06, 0.06), 10, 4)
+        for z in (0.44, 0.62, 0.8):
+            flush_lamp(P, None, surf_x(B, 0.7, sd * z, -2.2, -2.8) + 0.006, 0.7, sd * z, 0.045, 0.045, depth=0.03)
+    fit_bumper(P, B, 0.46, 0.96, 1, h=0.08, d=0.06, wrap=0.12, n=12)
+    fit_bumper(P, B, 0.46, 0.94, -1, h=0.08, d=0.06, wrap=0.12, n=12)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.17, hub="Chrome")
+
+
+def mustang64():
+    """Ford Mustang (1964½), coupé hard-top : empattement 2,74 m (108 in), longueur 4,61 m (181,6 in), largeur 1,73 m
+    (68,2 in), hauteur 1,30 m (51 in), voies 1,42 m, pneus 6.50-13 (Ø 0,61 m). Long capot et malle courte, calandre en
+    gueule avec le cheval au galop dans son enclos chromé, entrée d'air sculptée sur le flanc, trois feux verticaux."""
+    xf, xr, tr, r = 1.37, -1.37, 0.71, 0.305
+    keys = [(-2.24, 0.42, 0.78, 0.86, 0.74, 0.8, 0.0, 4.0, 5.0, 0.76),
+            (-2.12, 0.34, 0.82, 0.9, 0.82, 0.86, 0.0, 5.0, 7.0, 0.84),
+            (-1.4, 0.3, 0.82, 0.9, 0.83, 0.865, 0.0, 5.0, 7.0, 0.84),
+            (-1.02, 0.3, 0.82, 0.94, 0.83, 0.865, 0.04, 4.0, 7.0, 0.76),
+            (-0.82, 0.3, 0.8, 1.22, 0.83, 0.865, 0.14, 3.0, 7.0, 0.68),
+            (-0.4, 0.3, 0.8, 1.3, 0.83, 0.865, 0.15, 3.2, 7.0, 0.66),
+            (0.05, 0.3, 0.8, 1.3, 0.83, 0.865, 0.15, 3.2, 7.0, 0.66),
+            (0.26, 0.3, 0.8, 1.23, 0.83, 0.865, 0.13, 3.0, 7.0, 0.68),
+            (0.56, 0.3, 0.82, 0.92, 0.83, 0.865, 0.0, 4.0, 7.0, 0.84),
+            (2.1, 0.32, 0.8, 0.9, 0.82, 0.86, 0.0, 5.0, 7.0, 0.84),
+            (2.24, 0.38, 0.74, 0.82, 0.76, 0.8, 0.0, 4.0, 5.0, 0.76)]
+    P = Part("Carrosserie")
+    B = mk(keys, P, step=0.11, arches=[(xf, r), (xr, r)], arch_gap=0.05)
+    for sd in (1, -1):
+        hardtop_side(B, P, 0.26, -0.8, 0.88, 1.2, sd, slope_f=0.22, slope_b=0.32, gap=True)
+        B.door(P, 0.5, -0.4, 0.3, 0.9, sd, lean=0.08, round_top=0.0)
+        B.side_line(P, [(0.9, 0.6), (-0.6, 0.66), (-0.95, 0.56)], sd, "Carrosserie", w=0.02, n=4)   # la sculpture du flanc
+        x3 = -0.92
+        B.side_line(P, [(x3, 0.52), (x3, 0.66)], sd, "Chrome", w=0.03, n=1)               # fausse prise d'air
+    xa = B.x_where_top(0.96, 0.26, 0.56); xb = B.x_where_top(1.24, 0.05, 0.26)
+    B.top_window(P, xa, xb, 0.66, 0.58, round_=0.45)
+    ra = B.x_where_top(0.98, -1.02, -0.82); rb = B.x_where_top(1.22, -1.02, -0.4)
+    B.top_window(P, ra, rb, 0.6, 0.54, round_=0.5, nx=4, nz=3)
+    B.top_outline(P, [(-2.18, 0.0), (-2.14, 0.56), (-1.62, 0.6), (-1.58, 0.0)])
+    gx = surf_x(B, 0.6, 0.0, 2.0, 2.5)
+    ell(P, "Chrome", (gx - 0.02, 0.6, 0), (0.04, 0.12, 0.56), 16, 4)                     # la gueule
+    ell(P, "Noir", (gx - 0.008, 0.6, 0), (0.04, 0.1, 0.53), 16, 4)
+    box(P, "Chrome", (gx + 0.03, 0.6, 0), (0.01, 0.07, 0.16))                             # l'enclos et le cheval
+    box(P, "Chrome", (gx + 0.035, 0.6, 0), (0.012, 0.04, 0.05))
+    for sd in (1, -1):
+        nose_lamp(P, B, 0.7, sd * 0.64, 1.9, 2.5, 0.075, depth=0.06)
+        x2 = surf_x(B, 0.66, sd * 0.56, -1.9, -2.5)
+        for k in range(3):
+            box(P, "Feux", (x2 - 0.005, 0.66, sd * (0.48 + k * 0.07)), (0.03, 0.12, 0.05))
+    fit_bumper(P, B, 0.46, 0.84, 1, h=0.06, d=0.05, wrap=0.16, n=10, attach=0.3)
+    fit_bumper(P, B, 0.46, 0.82, -1, h=0.06, d=0.05, wrap=0.16, n=10, attach=0.3)
+    global LAST
+    LAST = B
+    return [P] + wheels4(xf, xr, tr, r, style="disque", width=0.15, hub="Chrome")
 
 
 CARS = {

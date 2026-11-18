@@ -5419,9 +5419,31 @@ func _build_newspaper() -> void:
 	v.add_theme_constant_override("separation", 6)
 	paper.add_child(v)
 	var ink := Color(0.1, 0.08, 0.06)
-	var mast := _lbl("LE CRIEUR DE CHICAGO", 42, ink)
+	ui["np_sb"] = sb
+	# le bandeau du titre : transparent pour la Gazette, noir pour « Minuit Chicago »
+	var band := PanelContainer.new()
+	var bsb0 := StyleBoxFlat.new()
+	bsb0.bg_color = Color(0, 0, 0, 0)
+	bsb0.set_content_margin_all(4)
+	band.add_theme_stylebox_override("panel", bsb0)
+	ui["np_band_sb"] = bsb0
+	v.add_child(band)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 0)
+	band.add_child(bv)
+	var mast := _lbl("LA GAZETTE DE STATE STREET", 42, ink)
 	mast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(mast)
+	bv.add_child(mast)
+	ui["np_mast"] = mast
+	ui["np_sub"] = _lbl("", 13, ink)
+	ui["np_sub"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bv.add_child(ui["np_sub"])
+	var extra := _lbl("EXTRA !", 30, Color(0.75, 0.08, 0.06))
+	extra.rotation_degrees = -12.0
+	extra.position = Vector2(30, 6)
+	extra.visible = false
+	band.add_child(extra)
+	ui["np_extra"] = extra
 	ui["np_date"] = _lbl("", 14, ink)
 	ui["np_date"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(ui["np_date"])
@@ -5436,6 +5458,7 @@ func _build_newspaper() -> void:
 	main_col.custom_minimum_size = Vector2(640, 0)
 	cols.add_child(main_col)
 	ui["np_title"] = _wrap("", 32, ink, 640)
+	ui["np_main_col"] = main_col
 	ui["np_title"].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	main_col.add_child(ui["np_title"])
 	ui["np_text"] = _wrap("", 16, ink, 640)
@@ -5461,6 +5484,28 @@ func _build_newspaper() -> void:
 	box.custom_minimum_size = Vector2(290, 0)
 	box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	cols.add_child(box)
+	ui["np_econ_box"] = box
+	# la photo de « Minuit Chicago » (à la place de l'encadré économie)
+	var pcol := VBoxContainer.new()
+	pcol.add_theme_constant_override("separation", 4)
+	pcol.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	pcol.visible = false
+	cols.add_child(pcol)
+	var pframe := PanelContainer.new()
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.08, 0.08, 0.08)
+	psb.set_content_margin_all(3)
+	pframe.add_theme_stylebox_override("panel", psb)
+	pcol.add_child(pframe)
+	var photo := TextureRect.new()
+	photo.custom_minimum_size = Vector2(300, 197)
+	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pframe.add_child(photo)
+	ui["np_photo"] = photo
+	ui["np_photo_col"] = pcol
+	ui["np_caption"] = _wrap("", 11, ink, 300)
+	pcol.add_child(ui["np_caption"])
 	ui["np_econ"] = VBoxContainer.new()
 	ui["np_econ"].add_theme_constant_override("separation", 3)
 	box.add_child(ui["np_econ"])
@@ -5468,6 +5513,113 @@ func _build_newspaper() -> void:
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ok)
 	ui["paper"] = paper
+
+
+## la Une parle-t-elle de la pègre, de la police ou des tribunaux ? -> la photo de « Minuit Chicago », sinon ""
+const NP_CRIME := [
+	["tribunal", ["COUPABLE", "ACQUITT", "PROCÈS", "JUGE", "TRIBUNAL", "JURY", "PERPÉTUITÉ", "ALCATRAZ", "INCULPÉ", "PARJURE", "CONDAMN", "SÉNAT CONVOQUE"]],
+	["funerailles", ["FUNÉRAILLES", "OBSÈQUES", "ENTERRE", "EST MORT"]],
+	["fusillade", ["ABATTU", "FUSILLADE", "COUPS DE FEU", "CRIBLÉ", "MASSACRE", "SANGLANTE", "ATTENTAT", "RÈGLEMENT DE COMPTES", "UN CORPS", "RETROUVÉ MORT", "ASSASSIN", "TUÉ"]],
+	["fbi", ["FBI", "FÉDÉRA", "FISC", "TRÉSOR", "SECRET SERVICE", "KANE", "PERQUISITION", "INFORMATEUR"]],
+	["arrestation", ["ARRÊT", "CAPTUR", "ÉCROU", "MENOTT", "INTERPELL", "EXPULSÉ", "CORROMPU", "INTROUVABLE", "EST LIBRE", "ÉVASION", "ÉVADÉ"]],
+	["saisie", ["SAISI", "ARRAISONN", "CARGAISON", "DESCENTE", "RAFLE", "FAUX BILLETS", "TRAFIC", "CONTREBANDE", "CAMBRIOL", "BRAQUAGE", "CASSE DU"]],
+	["famille", ["FAMILLE", "FAMILLES", "PARRAIN", "PÈGRE", "COMMISSION", "CAPO", "CLAN", "GANG", "EST TOMBÉE", "RENAÎT", "CHASSÉE", "LIEUTENANT", "SCISSION", "GUERRE INTERNE", "RÉUNION SECRÈTE", "AU SOMMET", "LES HOMMES DE", "CHANGE DE CAMP", "PASSE À L'ENNEMI", "MAFIA", "CHANTAGE"]],
+]
+
+
+func crime_photo(titre: String) -> String:
+	var t := titre.to_upper()
+	for row in NP_CRIME:
+		for k in row[1]:
+			if t.contains(String(k)):
+				return String(row[0])
+	return ""
+
+
+const NP_CAPTIONS := {
+	"tribunal": "Les marches du palais de justice, assiégées par nos reporters.",
+	"funerailles": "Le cortège devant l'église : tout le milieu était là.",
+	"fusillade": "La scène, quelques minutes après les coups de feu. La police a bouclé la rue.",
+	"fbi": "Des agents fédéraux emportent des cartons de documents.",
+	"arrestation": "L'interpellation, sous les yeux des passants.",
+	"saisie": "La marchandise saisie, alignée sur le trottoir.",
+	"famille": "Le convoi des berlines noires, photographié de l'autre trottoir.",
+}
+
+
+func _np_photo_tex(key: String) -> Texture2D:
+	var path := "res://assets/ui/presse/%s.png" % key
+	if ResourceLoader.exists(path):
+		return load(path)
+	var img := Image.load_from_file(ProjectSettings.globalize_path(path))
+	return ImageTexture.create_from_image(img) if img != null else null
+
+
+func _np_font(l: Control, key: String, size: int, col: Color) -> void:
+	var f: Font = np_fonts.get(key, null)
+	var rich := l is RichTextLabel                  # les textes avec des chiffres sont des RichTextLabel (_wrap)
+	var fk := "normal_font" if rich else "font"
+	if f != null:
+		l.add_theme_font_override(fk, f)
+	else:
+		l.remove_theme_font_override(fk)
+	l.add_theme_font_size_override("normal_font_size" if rich else "font_size", size)
+	l.add_theme_color_override("default_color" if rich else "font_color", col)
+
+
+func _np_style(mode: String) -> void:
+	# deux journaux, deux allures : papier crème et gothique pour la Gazette, papier gris, bandeau noir et linéale pour « Minuit Chicago »
+	np_mode = mode
+	var sb: StyleBoxFlat = ui["np_sb"]
+	var band: StyleBoxFlat = ui["np_band_sb"]
+	var crime := mode == "crime"
+	var ink := Color(0.06, 0.06, 0.06) if crime else Color(0.1, 0.08, 0.06)
+	sb.bg_color = Color(0.8, 0.8, 0.77) if crime else Color(0.93, 0.89, 0.78)
+	sb.border_color = Color(0.02, 0.02, 0.02) if crime else Color(0.1, 0.08, 0.06)
+	sb.set_border_width_all(5 if crime else 3)
+	band.bg_color = Color(0.04, 0.04, 0.04) if crime else Color(0, 0, 0, 0)
+	ui["paper"].rotation_degrees = 1.2 if crime else -1.0
+	ui["np_mast"].text = "MINUIT CHICAGO" if crime else "La Gazette de State Street"
+	_np_font(ui["np_mast"], "cond" if crime else "gothic", 50 if crime else 44, Color(0.95, 0.94, 0.9) if crime else ink)
+	ui["np_sub"].text = "CRIMES · POLICE · TRIBUNAUX — LE JOURNAL QUI NE DORT JAMAIS" if crime else "Le journal du quartier · la rue, le bar et les voisins · fondé en 1911"
+	_np_font(ui["np_sub"], "cond" if crime else "serif_i", 13, Color(0.75, 0.73, 0.68) if crime else ink)
+	ui["np_extra"].visible = crime
+	_np_font(ui["np_extra"], "cond", 30, Color(0.85, 0.1, 0.07))
+	_np_font(ui["np_date"], "cond" if crime else "serif", 14, ink)
+	_np_font(ui["np_title"], "cond" if crime else "serif_b", 42 if crime else 30, ink)
+	_np_font(ui["np_text"], "type" if crime else "serif", 15 if crime else 16, ink)
+	_np_font(ui["np_caption"], "serif_i", 11, ink)
+	ui["np_econ_box"].visible = not crime
+	ui["np_photo_col"].visible = crime
+	ui["np_car"].visible = not crime
+
+
+func _np_fill_crime(e: Dictionary, photo: String) -> void:
+	var ink := Color(0.06, 0.06, 0.06)
+	ui["np_photo"].texture = _np_photo_tex(photo)
+	ui["np_caption"].text = "Ci-dessus : " + String(NP_CAPTIONS.get(photo, "Photo de nos reporters."))
+	# les brèves du milieu : ce que sait la rédaction (la pression, le dossier, les familles)
+	var br: HBoxContainer = ui["np_briefs"]
+	for ch in br.get_children():
+		ch.queue_free()
+	var items: Array = []
+	items.append(["LA POLICE SUR LES DENTS", "Les patrouilles se succèdent sur State Street." if heat > 60.0 else ("Le commissariat du quartier reste prudent." if heat > 25.0 else "Calme plat au commissariat : on joue aux cartes.")])
+	if empire != null and bool(empire.fed_active):
+		items.append(["LE FBI ENQUÊTE", "Selon nos sources, le dossier des fédéraux sur un certain bar de State Street s'épaissit (%d pages)." % int(empire.evidence * 3.0 + 12.0)])
+	else:
+		items.append(["LES FÉDÉRAUX ABSENTS", "Washington a d'autres chats à fouetter : pas un G-man en vue."])
+	items.append(["LA RUMEUR", ["On parle d'une réunion au sommet dans une arrière-boutique de Little Italy.", "Un camion de whisky aurait changé de propriétaire à minuit sur les quais.", "Un témoin a soudain perdu la mémoire, et gagné une voiture neuve.", "Les bookmakers de la ville ne prennent plus de paris sur un certain procès."][int(day) % 4]])
+	for it in items:
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 2)
+		col.custom_minimum_size = Vector2(200, 0)
+		br.add_child(col)
+		var t := _wrap(String(it[0]), 13, ink, 200)
+		_np_font(t, "cond", 14, ink)
+		col.add_child(t)
+		var x := _wrap(String(it[1]), 11, ink, 200)
+		_np_font(x, "type", 11, ink)
+		col.add_child(x)
 
 
 func _np_rule(ink: Color, h: int) -> ColorRect:
@@ -5544,8 +5696,12 @@ func _np_fill(e: Dictionary) -> void:
 		col.add_theme_constant_override("separation", 2)
 		col.custom_minimum_size = Vector2(200, 0)
 		br.add_child(col)
-		col.add_child(_wrap(String(b["t"]).to_upper(), 13, ink, 200))
-		col.add_child(_wrap(String(b["x"]), 11, ink, 200))
+		var bt := _wrap(String(b["t"]).to_upper(), 13, ink, 200)
+		_np_font(bt, "serif_b", 13, ink)
+		col.add_child(bt)
+		var bx := _wrap(String(b["x"]), 11, ink, 200)
+		_np_font(bx, "serif", 12, ink)
+		col.add_child(bx)
 
 
 ## les voitures en vente : collection de Chicago, garage de Montreux, sportives à acheter en Europe
@@ -5668,10 +5824,26 @@ func _newspaper(e: Dictionary) -> void:
 	if not ui.has("paper"):
 		return
 	var dd: Array = e["date"]
-	ui["np_date"].text = "%s · %d %s %d · 2 CENTS" % [e.get("edition", "ÉDITION SPÉCIALE"), dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
+	var photo := String(e.get("photo", ""))
+	var mode := String(e.get("journal", ""))
+	if mode == "":
+		photo = crime_photo(String(e["titre"]))
+		mode = "crime" if photo != "" else "local"
+	elif mode == "crime" and photo == "":
+		photo = crime_photo(String(e["titre"]))
+		if photo == "":
+			photo = "famille"
+	_np_style(mode)
+	if mode == "crime":
+		ui["np_date"].text = "ÉDITION DE NUIT · %d %s %d · 3 CENTS" % [dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
+	else:
+		ui["np_date"].text = "%s · %d %s %d · 1 CENT" % [e.get("edition", "ÉDITION SPÉCIALE"), dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
 	ui["np_title"].text = e["titre"]
 	ui["np_text"].text = e["texte"]
-	_np_fill(e)
+	if mode == "crime":
+		_np_fill_crime(e, photo)
+	else:
+		_np_fill(e)
 	ui["paper"].visible = true
 	if speed_mult > 0.0:
 		paused_speed = speed_mult
@@ -6731,7 +6903,7 @@ func _daily_news() -> void:
 		effet = "\n\n%s\nEffets : %s%s." % [head[ton], ", ".join(lines), (" pendant %d jour(s)" % dur) if dur > 0 and has_mult else ""]
 	else:
 		effet = "\n\n%s\nAucun effet sur tes affaires… mais ça fait parler au comptoir." % head[ton]
-	var paper := {"date": cal_date(), "titre": e["titre"], "texte": String(e["texte"]) + effet, "edition": "ÉDITION DU MATIN"}
+	var paper := {"date": cal_date(), "titre": e["titre"], "texte": String(e["texte"]) + effet, "edition": "ÉDITION DU MATIN", "journal": "local"}
 	if chrono != null and chrono.ff_on:
 		chrono.note_news(String(e["titre"]))       # avance rapide : les effets s'appliquent, le journal ne s'ouvre pas
 		return
@@ -11026,6 +11198,8 @@ func _sbox(bg: Color, border: Color, bw := 1, radius := 5, mx := 10.0, my := 5.0
 
 var ui_font: Font                     # police des menus (Poiret One, un peu épaissie)
 var title_font: Font                  # police des titres (Limelight)
+var np_fonts := {}                    # polices des journaux (gothic, serif, serif_b, serif_i, type, cond)
+var np_mode := "local"
 
 
 func _font_file(path: String) -> Font:
@@ -11050,6 +11224,18 @@ func _load_fonts() -> void:
 		ui_font = fv
 		ThemeDB.fallback_font = fv            # pour tous les textes, même ceux qui n'héritent pas du thème
 	title_font = _font_file("res://assets/fonts/Limelight-Regular.ttf")
+	# les deux journaux : la Gazette du quartier (gothique et didone) et « Minuit Chicago » (linéale condensée, machine à écrire)
+	np_fonts["gothic"] = _font_file("res://assets/fonts/UnifrakturMaguntia-Book.ttf")
+	np_fonts["serif"] = _font_file("res://assets/fonts/OldStandard-Regular.ttf")
+	np_fonts["serif_b"] = _font_file("res://assets/fonts/OldStandard-Bold.ttf")
+	np_fonts["serif_i"] = _font_file("res://assets/fonts/OldStandard-Italic.ttf")
+	np_fonts["type"] = _font_file("res://assets/fonts/SpecialElite-Regular.ttf")
+	var osw := _font_file("res://assets/fonts/Oswald.ttf")
+	if osw != null:
+		var ob := FontVariation.new()
+		ob.base_font = osw
+		ob.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700}
+		np_fonts["cond"] = ob
 
 
 func _ui_theme() -> Theme:

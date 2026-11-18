@@ -149,9 +149,12 @@ func deposit(src: String, amount: float) -> void:
 	else:
 		main.money -= a
 	safe += a
-	var g := a * _gain_mult()
 	main.play_sfx("cash", -6.0)
-	_suspicion(g, "Trop d'argent sort de Joe's trop vite", "%s rangés dans le coffre de la villa." % main._usd(a))
+	if src == "propre":
+		# retirer de gros montants des comptes déclarés, la banque le voit : c'est le seul mouvement qui se remarque
+		_suspicion(a * _gain_mult(), "Gros retraits sur les comptes de Joe's", "%s retirés des comptes et rangés dans le coffre." % main._usd(a))
+	else:
+		main.show_banner("%s en liquide rangés dans le coffre de la villa. Personne n'en sait rien." % main._usd(a))
 	emp.refresh()
 
 
@@ -187,7 +190,7 @@ func withdraw(amount: float) -> void:
 	if main.empire != null:
 		main.empire.dirty = float(main.empire.dirty) + a
 	main.play_sfx("cash", -6.0)
-	_suspicion(a * 0.5 * _gain_mult(), "Trop de liquide apparaît d'un coup chez Joe's", "%s sortis du coffre (argent liquide)." % main._usd(a))
+	main.show_banner("%s sortis du coffre en liquide. Personne n'en sait rien." % main._usd(a))
 	emp.refresh()
 
 
@@ -244,10 +247,10 @@ func _fisc_strikes() -> void:
 
 func _safe_section(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🔐 Le coffre-fort — %s à l'abri" % main._usd(safe), 17, GOLD))
-	c.add_child(main._wrap("Un coffre Mosler muré derrière les boiseries du bureau. L'argent qui y dort sort des comptes de Joe's : le FBI ne le compte plus dans ton dossier (ni dans ta fortune visible), le fisc ne peut pas le saisir et une condamnation ne le touche pas. Mais si trop d'argent quitte Joe's en trop peu de temps (plus de %s en quelques jours), le fisc s'étonne… et descend au bar (au plus une fois tous les 20 jours). Ce qu'on en ressort revient en liquide dans l'argent sale, et du liquide qui apparaît d'un coup se remarque aussi (moitié moins). Un coffre très plein attire enfin les perceurs, et le FBI quand le dossier est lourd." % main._usd(fisc_limit()), 12, MUTED))
+	c.add_child(main._wrap("Un coffre Mosler muré derrière les boiseries du bureau. L'argent qui y dort sort des comptes de Joe's : le FBI ne le compte plus dans ton dossier (ni dans ta fortune visible), le fisc ne peut pas le saisir et une condamnation ne le touche pas. Le liquide qu'on y range ou qu'on en ressort ne laisse aucune trace : ni le fisc ni la banque n'en savent rien, et ce qui ressort revient dans l'argent sale. Seuls les gros retraits sur les comptes déclarés se voient (plus de %s en quelques jours) : la banque prévient le fisc, qui finit par descendre au bar (au plus une fois tous les 20 jours). Un coffre très plein attire enfin les perceurs, et le FBI quand le dossier est lourd." % main._usd(fisc_limit()), 12, MUTED))
 	var lvl := fisc_level()
 	var col := GREEN if lvl < 0.4 else (GOLD if lvl < 0.7 else RED)
-	c.add_child(main._lbl("Soupçons du fisc : %d %%%s" % [int(lvl * 100), "  — une descente peut tomber à tout moment" if lvl >= 0.7 else ""], 14, col))
+	c.add_child(main._lbl("Soupçons du fisc (retraits bancaires) : %d %%%s" % [int(lvl * 100), "  — une descente peut tomber à tout moment" if lvl >= 0.7 else ""], 14, col))
 	var bar := ProgressBar.new()
 	bar.max_value = 100.0
 	bar.value = minf(100.0, lvl * 100.0)
@@ -255,8 +258,8 @@ func _safe_section(c: VBoxContainer) -> void:
 	bar.custom_minimum_size = Vector2(0, 10)
 	c.add_child(bar)
 	var steps := [1000.0, 5000.0, 20000.0]
-	for row in [["sale", "Ranger de l'argent sale (%s en caisse) :" % main._usd(main.dirty_cash()), main.dirty_cash()],
-			["propre", "Ranger de l'argent propre (%s sur les comptes) :" % main._usd(maxf(0.0, float(main.money))), maxf(0.0, float(main.money))]]:
+	for row in [["sale", "Ranger du liquide (%s d'argent sale en caisse, sans trace) :" % main._usd(main.dirty_cash()), main.dirty_cash()],
+			["propre", "Retirer de l'argent propre des comptes pour le ranger (%s sur les comptes, la banque le voit) :" % main._usd(maxf(0.0, float(main.money))), maxf(0.0, float(main.money))]]:
 		c.add_child(main._lbl(String(row[1]), 13, CREAM))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)

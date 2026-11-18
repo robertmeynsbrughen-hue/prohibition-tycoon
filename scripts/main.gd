@@ -2240,7 +2240,8 @@ func sell_truck() -> void:
 
 
 func buy_semi() -> void:
-	if not repealed() or money < SEMI_PRICE:
+	# les semi-remorques s'achètent par la compagnie de transport
+	if not repealed() or money < SEMI_PRICE or trans == null or not bool(trans.owned):
 		return
 	money -= SEMI_PRICE
 	book("achats", -SEMI_PRICE)
@@ -12579,9 +12580,12 @@ func _office_buildings(box: VBoxContainer) -> void:
 		var rs := HBoxContainer.new()
 		rs.add_theme_constant_override("separation", 8)
 		s_veh.add_child(rs)
-		var sb := _btn("Acheter une semi-remorque « %s Distilling Co. » · %s (tu en as %d)" % [semi_maker(), _usd(SEMI_PRICE), own_semis], buy_semi, 15)
-		sb.disabled = money < SEMI_PRICE or not repealed()
-		rs.add_child(sb)
+		if trans != null and bool(trans.owned):
+			var sb := _btn("Acheter une semi-remorque « %s Distilling Co. » · %s (tu en as %d)" % [semi_maker(), _usd(SEMI_PRICE), own_semis], buy_semi, 15)
+			sb.disabled = money < SEMI_PRICE or not repealed()
+			rs.add_child(sb)
+		else:
+			rs.add_child(_lbl("Les semi-remorques s'achètent avec une compagnie de transport (hangar de Kinzie Street).", 13, MUTED))
 		if own_trucks > 0:
 			rs.add_child(_btn("Revendre un camion de livraison · +%s" % _usd(D.TRUCK_PRICE * TRUCK_RESALE), sell_truck, 13))
 		s_veh.add_child(_wrap("Depuis l'abrogation, la distillerie peut rouler à son nom. La semi-remorque va chercher les matières premières chez le grossiste à la place de ses camions : une commande entière tient dans la remorque, et les commandes qui se suivent (achats et réappro automatique) montent dans la même tant qu'elle n'est pas arrivée. Moins de camions empilés devant Joe's. Les camions de livraison gardent la navette des bouteilles entre l'entrepôt et le bar : n'en revends pas trop.", 12, MUTED))

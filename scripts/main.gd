@@ -4500,7 +4500,7 @@ func _set_target(sp: String, d: int) -> void:
 
 func _shuttle_dispatch(force := false) -> void:
 	# la navette des bouteilles (entrepôt → bar) reste le travail des camions de livraison ; les semis, elles, vont chez le grossiste
-	var my_trucks := own_trucks - (trans.reserved("camion") if trans != null else 0)     # les camions sous contrat sont sur la route
+	var my_trucks: int = own_trucks - (int(trans.reserved("camion")) if trans != null else 0)     # les camions sous contrat sont sur la route
 	if not warehouse_owned or my_trucks <= 0:
 		if force:
 			show_banner("Il faut l'entrepôt et au moins un camion (Catalogue → Immobilier et véhicules).")

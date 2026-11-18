@@ -2221,6 +2221,7 @@ func sell_truck() -> void:
 	money += back
 	book("achats", back)
 	show_banner("Camion de livraison revendu (+%s)." % _usd(back))
+	_yard_refresh()
 	_refresh_office()
 
 
@@ -2231,6 +2232,7 @@ func buy_semi() -> void:
 	book("achats", -SEMI_PRICE)
 	xp_gain("investissement")
 	own_semis += 1
+	_yard_refresh()
 	show_banner("Nouvelle semi-remorque « %s Distilling Co. » : elle ira chercher les commandes chez le grossiste et livrera le bar par gros chargements." % semi_maker())
 	_refresh_office()
 
@@ -2252,7 +2254,10 @@ func _send_delivery(cargo: Dictionary, dest: String, stop: float, auto := false)
 				return t
 		var sn := _semi_node(Vector3(58.0, 0, TRUCK_Z))
 		var ts := {"node": sn, "state": "in", "t": 0.0, "kind": "delivery", "cargo": cargo, "dest": dest, "stop": stop, "end": WEST_END, "auto": auto, "semi": true}
+		if truck_yard:
+			_route_to_brewery(ts)              # avec l'aire de chargement, la semi a la place de descendre au quai
 		trucks.append(ts)
+		_yard_refresh()
 		empire.maybe_ambush(ts, 24.0, 45.0)
 		return ts
 	var truck := P.truck(level0, Vector3(58.0, 0, TRUCK_Z), PI, true)
@@ -2272,6 +2277,7 @@ func buy_truck() -> void:
 	money -= D.TRUCK_PRICE
 	xp_gain("investissement")
 	own_trucks += 1
+	_yard_refresh()
 	show_banner("Nouveau camion : il fera la navette entre l'entrepôt et le bar.")
 	_refresh_office()
 
@@ -4311,6 +4317,7 @@ func _move_vehicles(dt: float) -> void:
 				if is_equal_approx(n2.position.x, t["end"]):
 					n2.queue_free()
 					trucks.erase(t)
+					_yard_refresh()
 		P.spin_wheels(n2, absf(n2.position.x - before))
 
 
@@ -4539,6 +4546,7 @@ func _shuttle_dispatch(force := false) -> void:
 		truck = P.truck(level0, Vector3(WH_X, 0, TRUCK_Z), PI, true, Color(0.35, 0.1, 0.08))
 		car_lights(truck, TRUCK_LEN)
 	trucks.append({"node": truck, "state": "in", "t": 0.0, "kind": "shuttle", "load": cargo_load, "stop": 3.5, "end": WEST_END, "semi": use_semi})
+	_yard_refresh()
 	storage_dirty = true
 	if force:
 		show_banner("Le camion part de l'entrepôt avec %d bouteilles." % _sum_dict(cargo_load))
@@ -8523,6 +8531,97 @@ const BREWERY_C := Vector3(37.0, 0, 33.5)
 const BREWERY_CAPACITY := 500
 var brewery := false
 var brewery_node: Node3D
+var truck_yard := false                 # l'aire de chargement de la brasserie, entre la tonnellerie et la voie de service
+var yard_parked: Node3D
+var _yard_sig := ""
+const YARD_A := [51.2, 60.2, 12.5, 22.8]      # partie avant (x0, x1, z0, z1) : trois places de camion
+const YARD_B := [44.2, 51.2, 18.6, 22.8]      # bande derrière la tonnellerie : la place de la semi-remorque
+
+
+func yard_price() -> float:
+	return snappedf(2000.0 * era_price_mult(), 100.0)
+
+
+func buy_truck_yard() -> void:
+	if not brewery or truck_yard or money < yard_price():
+		return
+	money -= yard_price()
+	book("achats", -yard_price())
+	truck_yard = true
+	xp_gain("investissement")
+	_build_brewery()
+	show_banner("L'aire de chargement est goudronnée et éclairée : la flotte y attend entre deux tournées, et les semi-remorques peuvent descendre au quai de la brasserie.")
+	_refresh_office()
+
+
+## la flotte au repos : jusqu'à trois camions dans leurs places et une semi-remorque le long du mur de la brasserie
+func _yard_refresh(force := false) -> void:
+	if not truck_yard or brewery_node == null or not is_instance_valid(brewery_node):
+		return
+	var busy_t := 0
+	var busy_s := 0
+	for t in trucks:
+		if bool(t.get("semi", false)):
+			busy_s += 1
+		elif String(t["kind"]) == "shuttle":
+			busy_t += 1
+	var nt := clampi(own_trucks - busy_t, 0, 3)
+	var ns := clampi(own_semis - busy_s, 0, 1)
+	var sig := "%d/%d/%d" % [nt, ns, 1 if int(cal_date()[0]) >= 1948 else 0]
+	if sig == _yard_sig and not force and yard_parked != null and is_instance_valid(yard_parked):
+		return
+	_yard_sig = sig
+	if yard_parked != null and is_instance_valid(yard_parked):
+		yard_parked.queue_free()
+	yard_parked = Node3D.new()
+	yard_parked.name = "FlotteAuRepos"
+	brewery_node.add_child(yard_parked)
+	for i in nt:
+		# capot vers la rue, prêts à repartir
+		P.truck(yard_parked, Vector3(52.8 + i * 2.9, 0, 15.6), PI / 2.0, false, Color(0.35, 0.1, 0.08))
+	if ns > 0:
+		P.semi(yard_parked, Vector3(56.0, 0, 20.7), 0.0, semi_maker())
+
+
+func _build_truck_yard(g: Node3D) -> void:
+	var asph := P.tmat(Color(0.2, 0.19, 0.19), "asphalte", 3.0)
+	for r in [YARD_A, YARD_B]:
+		P.box(g, Vector3(r[1] - r[0], 0.04, r[3] - r[2]), Vector3((r[0] + r[1]) / 2.0, 0.02, (r[2] + r[3]) / 2.0), asph)
+	var white := P.mat(Color(0.85, 0.85, 0.8), 0.6)
+	var yel := P.mat(Color(0.85, 0.68, 0.15), 0.6)
+	var steel := P.metal(Color(0.22, 0.23, 0.25), 0.4)
+	var brick := P.tmat(Color(0.48, 0.27, 0.2), "brique", 1.0)
+	# trois places de camion (lignes blanches, butées jaunes) et la grande place de la semi
+	for k in 4:
+		P.box(g, Vector3(0.1, 0.02, 5.4), Vector3(51.35 + k * 2.9, 0.05, 15.9), white)
+	for k2 in 3:
+		P.box(g, Vector3(1.6, 0.14, 0.22), Vector3(52.8 + k2 * 2.9, 0.08, 18.6), yel)
+	for zz in [19.35, 22.05]:
+		P.box(g, Vector3(14.6, 0.02, 0.1), Vector3(52.4, 0.05, zz), white)
+	var yl := P.label(g, "SEMI", Vector3(46.5, 0.06, 20.7), 64, Color(0.85, 0.85, 0.8))
+	yl.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	yl.rotation.x = -PI / 2.0
+	yl.pixel_size = 0.012
+	yl.no_depth_test = false
+	# clôture sur la rue : muret de brique et grille, comme le portail de la voie de service
+	P.box(g, Vector3(YARD_A[1] - YARD_A[0], 0.5, 0.3), Vector3((YARD_A[0] + YARD_A[1]) / 2.0, 0.25, 12.55), brick)
+	for b in int((YARD_A[1] - YARD_A[0]) / 0.3):
+		P.box(g, Vector3(0.04, 1.1, 0.04), Vector3(YARD_A[0] + 0.15 + b * 0.3, 1.05, 12.55), steel)
+	P.box(g, Vector3(YARD_A[1] - YARD_A[0], 0.05, 0.05), Vector3((YARD_A[0] + YARD_A[1]) / 2.0, 1.6, 12.55), steel)
+	# l'enseigne au nom de la distillerie et deux projecteurs sur mâts
+	var sg := P.label(g, "AIRE DE CHARGEMENT · %s DISTILLING CO." % semi_maker().to_upper(), Vector3(55.7, 2.05, 12.6), 40, Color(0.95, 0.85, 0.5))
+	sg.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	sg.pixel_size = 0.0075
+	for mp in [Vector3(51.5, 0, 12.9), Vector3(44.5, 0, 22.5)]:
+		P.box(g, Vector3(0.14, 6.0, 0.14), mp + Vector3(0, 3.0, 0), steel)
+		P.box(g, Vector3(0.5, 0.25, 0.35), mp + Vector3(0.3, 6.0, 0.2), steel)
+		P.sphere(g, 0.14, mp + Vector3(0.45, 5.9, 0.3), P.emissive(Color(1.0, 0.9, 0.7), 2.0))
+		P.light(g, mp + Vector3(1.5, 5.0, 2.0), 13.0, Color(1.0, 0.9, 0.72), 1.3)
+	# la pompe à gasoil de la flotte
+	P.box(g, Vector3(0.5, 1.5, 0.4), Vector3(59.6, 0.75, 22.2), P.mat(Color(0.7, 0.12, 0.08), 0.5))
+	P.sphere(g, 0.2, Vector3(59.6, 1.7, 22.2), P.emissive(Color(1.0, 0.95, 0.85), 0.8))
+	_yard_sig = ""
+	yard_parked = null
 
 
 func brewery_price() -> float:
@@ -8777,6 +8876,9 @@ func _build_brewery() -> void:
 	for k5 in 5:
 		P.cyl(g, 0.4, 1.0, Vector3(x1 - 1.0, 0.55, z0 + 2.0 + k5 * 0.9), P.mat(Color(0.35, 0.2, 0.1), 0.8))
 	_click_area(g, Vector3(cx, 1.5, z0 + 1.5), Vector3(x1 - x0, 3.0, 2.0), func(): open_office("production"))
+	if truck_yard:
+		_build_truck_yard(g)
+		_yard_refresh(true)
 
 
 const PARKING_EXT_PRICE := 3500.0
@@ -10463,7 +10565,7 @@ func save_game() -> bool:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks, "own_semis": own_semis,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 		"cargaisons": transit_save(),
 	}
 	return write_save_atomic(save_path, JSON.stringify(data, "  "))
@@ -10581,6 +10683,7 @@ func load_game() -> bool:
 	casino = bool(d.get("casino", false))
 	wh_ext = bool(d.get("wh_ext", false))
 	brewery = bool(d.get("brasserie", false))
+	truck_yard = bool(d.get("aire_camions", false))
 	wh_auto = bool(d.get("wh_auto", true))
 	wh_max = {}
 	var wm = d.get("wh_max", {})
@@ -12118,6 +12221,13 @@ func _office_buildings(box: VBoxContainer) -> void:
 		if own_trucks > 0:
 			rs.add_child(_btn("Revendre un camion de livraison · +%s" % _usd(D.TRUCK_PRICE * TRUCK_RESALE), sell_truck, 13))
 		s_veh.add_child(_wrap("Depuis l'abrogation, la distillerie peut rouler à son nom. Une semi-remorque emporte %d bouteilles par voyage (quatre camions) et attend d'avoir un vrai chargement avant de partir ; elle va aussi chercher tes commandes chez le grossiste, et les commandes qui se suivent montent dans la même remorque. Moins de camions empilés devant Joe's. Les semis partent en premier, les camions restants servent d'appoint." % SEMI_LOAD, 12, MUTED))
+	if brewery and not truck_yard:
+		var yb := _btn("Aménager l'aire de chargement de la brasserie · %s" % _usd(yard_price()), buy_truck_yard, 15)
+		yb.disabled = money < yard_price()
+		s_veh.add_child(yb)
+		s_veh.add_child(_wrap("Le terrain vide entre la tonnellerie et la voie de service, goudronné, clôturé et éclairé : trois places de camion et une place de semi-remorque. La flotte y attend entre deux tournées au lieu de disparaître, et les semi-remorques peuvent descendre au quai de la brasserie pour décharger (hors de State Street)." , 12, MUTED))
+	elif truck_yard:
+		s_veh.add_child(_lbl("✓ Aire de chargement de la brasserie (3 places de camion, 1 de semi-remorque)", 13, Color(0.55, 0.9, 0.5)))
 	if warehouse_owned and fleet() > 0:
 		s_veh.add_child(_btn("Envoyer un camion maintenant (entrepôt → bar)", func(): _shuttle_dispatch(true), 15))
 

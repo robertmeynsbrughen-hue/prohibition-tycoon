@@ -37,6 +37,8 @@ var node: Node3D
 var safe := 0.0
 var safe_flow := 0.0                # argent sorti de Joe's ces derniers jours (s'efface d'un tiers chaque jour)
 var safe_warned := false
+var fisc_cd := 0                    # pas deux descentes du fisc à moins de 20 jours d'écart
+var safe_event_cd := 0              # cambriolage ou perquisition : au plus un tous les 40 jours
 
 
 func setup(m, e) -> void:
@@ -109,13 +111,14 @@ func on_day() -> String:
 		_party_end()
 	if not owned:
 		return ""
-	# le fisc oublie peu à peu ; mais tant que les retraits restent élevés, une descente peut tomber à tout moment
+	# le fisc oublie peu à peu ; tant que les mouvements restent très élevés, une descente reste possible (rarement)
 	var lvl := fisc_level()
-	if lvl >= 0.7 and randf() < (lvl - 0.6) * 0.8:
+	if lvl >= 0.8 and int(main.day) >= fisc_cd and randf() < (lvl - 0.75) * 0.5:
 		_fisc_strikes()
 	safe_flow *= 0.66
 	if fisc_level() < 0.5:
 		safe_warned = false
+	_safe_threats()
 	main.pay_dirty_first(upkeep())
 	main.book("hommes", -upkeep())
 	return ""
@@ -146,25 +149,36 @@ func deposit(src: String, amount: float) -> void:
 	else:
 		main.money -= a
 	safe += a
-	var g := a
-	if main.pol != null and main.pol.has_contact("fisc"):
-		g *= 0.6                                    # un ami au Trésor regarde ailleurs
-	if main.sk("comptable") > 0:
-		g *= 0.8                                    # un ancien comptable étale les sorties
-	safe_flow += g
+	var g := a * _gain_mult()
 	main.play_sfx("cash", -6.0)
-	var lvl := fisc_level()
-	if lvl >= 1.0:
-		_fisc_strikes()
-	elif lvl >= 0.6 and not safe_warned:
-		safe_warned = true
-		main.show_banner("Trop d'argent sort de Joe's trop vite : le fisc commence à s'y intéresser (soupçons %d %%)." % int(lvl * 100))
-	else:
-		main.show_banner("%s rangés dans le coffre de la villa." % main._usd(a))
+	_suspicion(g, "Trop d'argent sort de Joe's trop vite", "%s rangés dans le coffre de la villa." % main._usd(a))
 	emp.refresh()
 
 
-## reprendre du liquide : il revient dans l'argent sale de Joe's, sans laisser de trace
+## les soupçons montent ; au-delà de 100 %, descente (mais jamais deux à moins de 20 jours d'écart)
+func _suspicion(g: float, why: String, ok_msg: String) -> void:
+	safe_flow += g
+	var lvl := fisc_level()
+	if lvl >= 1.0 and int(main.day) >= fisc_cd:
+		_fisc_strikes()
+	elif lvl >= 0.6 and not safe_warned:
+		safe_warned = true
+		main.show_banner("%s : le fisc commence à s'y intéresser (soupçons %d %%)." % [why, int(lvl * 100)])
+	else:
+		main.show_banner(ok_msg)
+
+
+func _gain_mult() -> float:
+	var m := 1.0
+	if main.pol != null and main.pol.has_contact("fisc"):
+		m *= 0.6                                    # un ami au Trésor regarde ailleurs
+	if main.sk("comptable") > 0:
+		m *= 0.8                                    # un ancien comptable étale les mouvements
+	return m
+
+
+## reprendre du liquide : il revient dans l'argent sale de Joe's ; du liquide sorti de nulle part se remarque aussi,
+## mais moitié moins qu'une sortie de Joe's
 func withdraw(amount: float) -> void:
 	var a := minf(amount, safe)
 	if a <= 0.0:
@@ -173,11 +187,56 @@ func withdraw(amount: float) -> void:
 	if main.empire != null:
 		main.empire.dirty = float(main.empire.dirty) + a
 	main.play_sfx("cash", -6.0)
-	main.show_banner("%s sortis du coffre (argent liquide)." % main._usd(a))
+	_suspicion(a * 0.5 * _gain_mult(), "Trop de liquide apparaît d'un coup chez Joe's", "%s sortis du coffre (argent liquide)." % main._usd(a))
+	emp.refresh()
+
+
+## un coffre très plein n'est pas inviolable : un cambriolage, ou une perquisition fédérale quand le dossier est lourd.
+## Rare : au plus un tous les 40 jours, et seulement au-delà de 25 000 $ (ère comprise).
+func _safe_threats() -> void:
+	if int(main.day) < safe_event_cd or safe < 25000.0 * _era():
+		return
+	var ev := float(emp.evidence)
+	if bool(emp.fed_active) and ev >= 70.0 and randf() < (0.02 if ev < 85.0 else 0.04):
+		safe_event_cd = int(main.day) + 40
+		_fbi_search()
+	elif randf() < 0.012:
+		safe_event_cd = int(main.day) + 40
+		_burglary()
+
+
+func _burglary() -> void:
+	main.auto_pause("cambriolage à la villa")
+	if randf() < 0.55:                              # les gardes et le chien veillent
+		main.headline("COUPS DE FEU À LA VILLA BELLAVISTA", "Des cambrioleurs ont tenté de forcer le bureau de la villa au bout de State Street. Les gardes les ont mis en fuite ; la police n'a trouvé « rien d'anormal ».")
+		main.show_banner("Cambriolage raté à la villa : les gardes ont mis les voleurs en fuite, le coffre est intact.")
+		return
+	var lost := snappedf(safe * randf_range(0.2, 0.35), 10.0)
+	safe -= lost
+	main.headline("LA VILLA BELLAVISTA CAMBRIOLÉE", "Des perceurs de coffre ont profité de la nuit pour visiter le bureau de la villa. Le propriétaire n'a pas porté plainte et dit ne rien avoir perdu.")
+	main.show_banner("CAMBRIOLAGE ! Des perceurs ont ouvert le coffre de la villa : %s envolés (impossible de porter plainte)." % main._usd(lost))
+	emp.refresh()
+
+
+func _fbi_search() -> void:
+	main.auto_pause("perquisition à la villa")
+	if main.pol != null and (main.pol.has_contact("juge") or main.pol.has_contact("fbi")):
+		var keep := snappedf(safe * 0.15, 10.0)                # un ami prévient la veille : on déménage presque tout
+		safe -= keep
+		emp.evidence = minf(100.0, float(emp.evidence) + 2.0)
+		main.show_banner("Perquisition du FBI à la villa, mais un ami t'a prévenu la veille : ils ne trouvent que %s dans le coffre (saisis), preuves +2." % main._usd(keep))
+		emp.refresh()
+		return
+	var seized := snappedf(safe * 0.5, 10.0)
+	safe -= seized
+	emp.evidence = minf(100.0, float(emp.evidence) + 5.0)
+	main.headline("LE FBI PERQUISITIONNE LA VILLA BELLAVISTA", "Mandat en main, des agents fédéraux ont fouillé le château du bout de State Street et sont repartis avec des sacs de billets trouvés dans un coffre mural.")
+	main.show_banner("PERQUISITION DU FBI ! La moitié du coffre est saisie (%s), preuves +5." % main._usd(seized))
 	emp.refresh()
 
 
 func _fisc_strikes() -> void:
+	fisc_cd = int(main.day) + 20
 	safe_flow = fisc_limit() * 0.3
 	safe_warned = false
 	main.fisc_raid()
@@ -185,7 +244,7 @@ func _fisc_strikes() -> void:
 
 func _safe_section(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🔐 Le coffre-fort — %s à l'abri" % main._usd(safe), 17, GOLD))
-	c.add_child(main._wrap("Un coffre Mosler muré derrière les boiseries du bureau. L'argent qui y dort sort des comptes de Joe's : le FBI ne le compte plus dans ton dossier (ni dans ta fortune visible), le fisc ne peut pas le saisir et une condamnation ne le touche pas. Mais si trop d'argent quitte Joe's en trop peu de temps (plus de %s en quelques jours), le fisc s'étonne… et descend au bar. Ce qu'on en ressort revient en liquide, dans l'argent sale." % main._usd(fisc_limit()), 12, MUTED))
+	c.add_child(main._wrap("Un coffre Mosler muré derrière les boiseries du bureau. L'argent qui y dort sort des comptes de Joe's : le FBI ne le compte plus dans ton dossier (ni dans ta fortune visible), le fisc ne peut pas le saisir et une condamnation ne le touche pas. Mais si trop d'argent quitte Joe's en trop peu de temps (plus de %s en quelques jours), le fisc s'étonne… et descend au bar (au plus une fois tous les 20 jours). Ce qu'on en ressort revient en liquide dans l'argent sale, et du liquide qui apparaît d'un coup se remarque aussi (moitié moins). Un coffre très plein attire enfin les perceurs, et le FBI quand le dossier est lourd." % main._usd(fisc_limit()), 12, MUTED))
 	var lvl := fisc_level()
 	var col := GREEN if lvl < 0.4 else (GOLD if lvl < 0.7 else RED)
 	c.add_child(main._lbl("Soupçons du fisc : %d %%%s" % [int(lvl * 100), "  — une descente peut tomber à tout moment" if lvl >= 0.7 else ""], 14, col))
@@ -1078,13 +1137,15 @@ func tab(c: VBoxContainer) -> void:
 
 func save_data() -> Dictionary:
 	return {"owned": owned, "shown": shown, "party_cd": party_cd, "receptions": receptions, "invites": guests_had, "garage10": true,
-		"coffre": safe, "coffre_flux": safe_flow}
+		"coffre": safe, "coffre_flux": safe_flow, "fisc_cd": fisc_cd, "coffre_cd": safe_event_cd}
 
 
 func load_data(d: Dictionary) -> void:
 	owned = bool(d.get("owned", false))
 	safe = float(d.get("coffre", 0.0))
 	safe_flow = float(d.get("coffre_flux", 0.0))
+	fisc_cd = int(d.get("fisc_cd", 0))
+	safe_event_cd = int(d.get("coffre_cd", 0))
 	party_cd = int(d.get("party_cd", 0))
 	receptions = int(d.get("receptions", 0))
 	guests_had = []

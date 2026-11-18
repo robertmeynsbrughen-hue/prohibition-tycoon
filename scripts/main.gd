@@ -5466,6 +5466,9 @@ func _build_newspaper() -> void:
 	ui["np_car"] = VBoxContainer.new()
 	ui["np_car"].add_theme_constant_override("separation", 4)
 	main_col.add_child(ui["np_car"])
+	ui["np_ads"] = HBoxContainer.new()
+	ui["np_ads"].add_theme_constant_override("separation", 14)
+	main_col.add_child(ui["np_ads"])
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_col.add_child(sp)
@@ -5592,6 +5595,7 @@ func _np_style(mode: String) -> void:
 	ui["np_econ_box"].visible = not crime
 	ui["np_photo_col"].visible = crime
 	ui["np_car"].visible = not crime
+	ui["np_ads"].visible = not crime
 
 
 func _np_fill_crime(e: Dictionary, photo: String) -> void:
@@ -5620,6 +5624,102 @@ func _np_fill_crime(e: Dictionary, photo: String) -> void:
 		var x := _wrap(String(it[1]), 11, ink, 200)
 		_np_font(x, "type", 11, ink)
 		col.add_child(x)
+
+
+## la réclame automobile de l'année (photo tramée tirée des modèles du jeu) et les petites annonces de la Gazette
+const NP_CAR_ADS := [
+	[1930, "ford_v8", "LA NOUVELLE FORD V8", "Huit cylindres pour le prix d'une quatre.", "à partir de $ 535"],
+	[1935, "packard", "PACKARD ONE-TWENTY", "La voiture des gens qui comptent.", "à partir de $ 990"],
+	[1940, "lincoln40", "LINCOLN ZEPHYR", "La ligne de demain, dès aujourd'hui.", "à partir de $ 1 360"],
+	[1941, "ford41", "FORD SUPER DE LUXE", "Plus grande, plus solide, plus belle.", "à partir de $ 850"],
+	[1942, "ford41", "PRENEZ SOIN DE VOTRE FORD", "Pas de voitures neuves pendant la guerre. Achetez des bons : la route vous attend après la victoire.", "révision complète $ 4"],
+	[1946, "mercury49", "LA NOUVELLE MERCURY", "Faites le grand saut : la Mercury de l'après-guerre.", "à partir de $ 2 000"],
+	[1955, "belair55", "CHEVROLET BEL AIR", "Un V8 qui fait tourner les têtes.", "à partir de $ 2 100"],
+	[1958, "impala58", "CHEVROLET IMPALA", "Plus longue, plus basse, plus large.", "à partir de $ 2 600"],
+	[1964, "mustang64", "FORD MUSTANG", "La voiture que vous avez imaginée.", "à partir de $ 2 368"],
+]
+const NP_SMALL_ADS := [
+	[1930, 2000, "ON CHERCHE plongeur, nourri le soir. Se présenter chez Joe's, State Street, après 18 h."],
+	[1930, 2000, "JEUNE HOMME sérieux, permis de conduire, cherche place de chauffeur-livreur. Écrire au journal, réf. 214."],
+	[1930, 2000, "À LOUER chambre meublée, eau chaude à l'étage, 3 $ la semaine. Pension Lorraine, State Street."],
+	[1930, 2000, "PERDU chien noir et blanc répondant au nom de Capitaine. Bonne récompense."],
+	[1930, 2000, "LEÇONS de piano à domicile, prix modérés. Mlle Kowalska, Maxwell Street."],
+	[1930, 2000, "DACTYLO expérimentée, 60 mots à la minute, cherche emploi de bureau. Références."],
+	[1930, 2000, "À VENDRE glacière en chêne, presque neuve, 8 $. Demander M. Bauer, boulangerie."],
+	[1930, 1941, "LA TONNELLERIE DUBOIS embauche deux ouvriers, Kinzie Street. Se présenter à 7 h."],
+	[1930, 1935, "HOMME de 40 ans, ancien contremaître, accepte tout travail. Ne craint pas l'effort."],
+	[1941, 1946, "LA FONDERIE CALUMET embauche, équipes de nuit, contrats de l'armée. Les dames sont bienvenues."],
+	[1941, 1946, "ÉCHANGE tickets de sucre contre tickets d'essence. Discrétion. Écrire réf. 88."],
+	[1946, 2000, "À VENDRE poste de radio Philco, parfait état, 15 $."],
+	[1950, 2000, "À VENDRE poste de télévision, image parfaite, 90 $. Cause départ."],
+	[1946, 2000, "LA COMPAGNIE DE TRANSPORT de Kinzie Street recherche chauffeurs, permis poids lourd exigé."],
+	[1955, 2000, "GROUPE de jeunes cherche salle pour répéter le samedi. Musique moderne. Bruyants mais polis."],
+]
+
+
+func _np_ads(yr: int, ink: Color) -> void:
+	var box: HBoxContainer = ui["np_ads"]
+	for ch in box.get_children():
+		ch.queue_free()
+	# pas de réclame automobile si le journal annonce déjà des voitures nouvelles
+	var car_news := false
+	for cn in (ui["np_car"] as Control).get_children():
+		if not cn.is_queued_for_deletion():
+			car_news = true
+	var ad: Array = NP_CAR_ADS[0]
+	for a in NP_CAR_ADS:
+		if yr >= int(a[0]):
+			ad = a
+	if not car_news:
+		var frame := PanelContainer.new()
+		var fsb := StyleBoxFlat.new()
+		fsb.bg_color = Color(0.96, 0.93, 0.84)
+		fsb.border_color = ink
+		fsb.set_border_width_all(2)
+		fsb.set_content_margin_all(6)
+		frame.add_theme_stylebox_override("panel", fsb)
+		frame.custom_minimum_size = Vector2(250, 0)
+		box.add_child(frame)
+		var av := VBoxContainer.new()
+		av.add_theme_constant_override("separation", 1)
+		frame.add_child(av)
+		var tex := TextureRect.new()
+		tex.texture = _np_photo_tex("pub_" + String(ad[1]))
+		tex.custom_minimum_size = Vector2(236, 118)
+		tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		av.add_child(tex)
+		var at := _lbl(String(ad[2]), 16, ink)
+		at.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_np_font(at, "serif_b", 16, ink)
+		av.add_child(at)
+		var sl := _wrap(String(ad[3]), 12, ink, 236)
+		_np_font(sl, "serif_i", 12, ink)
+		av.add_child(sl)
+		var pr := _wrap("%s · %s" % [ad[4], "chez Malone, Maxwell Street" if malone_lot else "chez votre concessionnaire"], 11, ink, 236)
+		_np_font(pr, "serif", 11, ink)
+		av.add_child(pr)
+	# les petites annonces : quatre au hasard parmi celles de l'époque (les mêmes toute la journée)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 3)
+	col.custom_minimum_size = Vector2(370 if not car_news else 640, 0)
+	box.add_child(col)
+	var h := _lbl("PETITES ANNONCES", 14, ink)
+	_np_font(h, "serif_b", 14, ink)
+	col.add_child(h)
+	col.add_child(_np_rule(ink, 1))
+	var pool: Array = []
+	for sa in NP_SMALL_ADS:
+		if yr >= int(sa[0]) and yr < int(sa[1]):
+			pool.append(String(sa[2]))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(day) * 7919 + yr
+	for i in mini(4, pool.size()):
+		var k := rng.randi_range(0, pool.size() - 1)
+		var it := _wrap("• " + String(pool[k]), 11, ink, float(col.custom_minimum_size.x))
+		_np_font(it, "serif", 12, ink)
+		col.add_child(it)
+		pool.remove_at(k)
 
 
 func _np_rule(ink: Color, h: int) -> ColorRect:
@@ -5687,6 +5787,7 @@ func _np_fill(e: Dictionary) -> void:
 		if repealed():
 			econ.add_child(_wrap("Le dollar tient bon, les banques prêtent, et les affaires reprennent dans le Loop.", 11, ink, 270))
 	_np_car_news(ink)
+	_np_ads(yr, ink)
 	# les brèves
 	var br: HBoxContainer = ui["np_briefs"]
 	for ch2 in br.get_children():

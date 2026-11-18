@@ -180,7 +180,38 @@ def fbi():
     shoot(s, "fbi", seed=7)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and "--pubs" not in sys.argv:
     os.makedirs(OUT, exist_ok=True)
     for f in [fusillade, arrestation, saisie, tribunal, funerailles, famille, fbi]:
         f()
+
+
+# ------------------------------------------------------------------ les réclames de voitures de la Gazette
+ADS = [("ford_v8", (0.34, 0.34, 0.36), None), ("packard", (0.3, 0.3, 0.32), None), ("lincoln40", (0.32, 0.32, 0.34), (0.7, 0.7, 0.68)),
+       ("ford41", (0.36, 0.36, 0.38), None), ("mercury49", (0.33, 0.33, 0.35), None), ("belair55", (0.62, 0.62, 0.6), (0.25, 0.25, 0.27)),
+       ("impala58", (0.36, 0.36, 0.38), (0.7, 0.7, 0.68)), ("mustang64", (0.4, 0.4, 0.42), None)]
+
+
+def ad(name, col, col2):
+    t, mats, _ = CS.load_glb(os.path.join(CARS, name + ".glb"))
+    mats = CS.recolor(mats, col, col2)
+    img, _ = CS.render(t, mats, (-0.75, -0.3, -0.58), (0, 1, 0), 90, ss=2, bg=(240, 238, 230), shadow=True)
+    g = ImageOps.autocontrast(ImageOps.grayscale(img), cutoff=1)
+    g = ImageOps.pad(g, (int(g.width * 1.08), int(g.width * 1.08 * 0.55)), color=240)
+    w, h = 400, 220
+    g = g.resize((w * 2, h * 2), Image.LANCZOS)
+    a = np.asarray(g, float) / 255.0
+    yy, xx = np.mgrid[0:h * 2, 0:w * 2]
+    u = (xx + yy) / math.sqrt(2); v = (xx - yy) / math.sqrt(2)
+    d = np.sqrt(((u / 4.0) % 1.0 - 0.5) ** 2 + ((v / 4.0) % 1.0 - 0.5) ** 2)
+    dot = (d < np.sqrt(1.0 - a) * 0.6).astype(float)
+    tone = np.where(a > 0.9, 1.0, 0.95 - dot * 0.85)
+    im = Image.fromarray((np.clip(tone * 0.6 + a * 0.4, 0, 1) * 255).astype(np.uint8))
+    im = im.filter(ImageFilter.GaussianBlur(0.6)).resize((w, h), Image.LANCZOS)
+    ImageOps.colorize(im, (30, 26, 22), (236, 228, 204)).save(os.path.join(OUT, "pub_" + name + ".png"))
+    print("ok pub", name)
+
+
+if __name__ == "__main__" and "--pubs" in sys.argv:
+    for n, c1, c2 in ADS:
+        ad(n, c1, c2)

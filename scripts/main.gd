@@ -2259,7 +2259,7 @@ func _semi_node(pos: Vector3) -> Node3D:
 
 ## une commande du grossiste : ta semi-remorque la rapporte (une seule pour les commandes qui se suivent)
 func _send_delivery(cargo: Dictionary, dest: String, stop: float, auto := false) -> Dictionary:
-	if own_semis - (trans.reserved("semi") if trans != null else 0) > 0 and repealed():
+	if own_pickup() == "semi":
 		for t in trucks:
 			if String(t["kind"]) == "delivery" and bool(t.get("semi", false)) and String(t["state"]) == "in" and String(t["dest"]) == dest \
 					and (t["node"] as Node3D).position.x > stop + 6.0:
@@ -3268,6 +3268,7 @@ func _advance_time(gdt: float) -> void:
 	game_min += gdt
 	if int(before / 60.0) != int(game_min / 60.0):
 		_hourly()
+		_news_later_tick()
 		_tripot_hour()
 		_casino_hour()
 		_cabaret_hour()
@@ -3276,6 +3277,7 @@ func _advance_time(gdt: float) -> void:
 			rg.on_hour()
 		_bar_event_roll()
 	if fmod(before, 1440.0) < 360.0 and fmod(game_min, 1440.0) >= 360.0:
+		in_rollover = true
 		if chrono != null and chrono.ff_on:
 			chrono.credit_day()                   # avance rapide : la recette estimée de la journée sans clients
 		var cost := _daily_costs()
@@ -3361,6 +3363,7 @@ func _advance_time(gdt: float) -> void:
 		_reset_today()
 		refresh_police_guards()
 		_new_calendar_day()
+		in_rollover = false
 		_daily_news()
 		_auto_restock_wh()
 		_morning_advice()
@@ -4387,7 +4390,8 @@ func _cart_raw_units() -> int:
 ## qui peut aller chercher une commande chez le grossiste avec la compagnie : une semi libre, sinon un camion libre
 ## (un camion reste toujours pour la navette du bar) ; "" = personne, c'est le grossiste qui livre
 func own_pickup() -> String:
-	if trans == null or not bool(trans.owned):
+	# il faut la compagnie ET un répartiteur pour organiser les tournées chez le grossiste
+	if trans == null or not bool(trans.owned) or not bool(trans.dispatcher):
 		return ""
 	if repealed() and own_semis - int(trans.reserved("semi")) > 0:
 		return "semi"
@@ -5962,6 +5966,7 @@ func _newspaper(e: Dictionary) -> void:
 		if photo == "":
 			photo = "famille"
 	_np_style(mode)
+	last_paper_min = game_min
 	if mode == "crime":
 		ui["np_date"].text = "ÉDITION DE NUIT · %d %s %d · 3 CENTS" % [dd[2], D.MONTHS[dd[1] - 1].to_upper(), dd[0]]
 	else:
@@ -7104,10 +7109,24 @@ func headline(titre: String, texte: String) -> void:
 	var e := {"date": cal_date(), "titre": titre, "texte": texte, "edition": "ÉDITION SPÉCIALE"}
 	if suivi != null:
 		suivi.note("📰", titre, texte)
-	if ui.has("paper") and (ui["paper"].visible or ui["dialog"].visible):
-		news_queue.append(e)
+	# un journal vient d'être ouvert (ou l'est encore) : cette Une sort quelques heures plus tard, pas par-dessus
+	if ui.has("paper") and (in_rollover or ui["paper"].visible or ui["dialog"].visible or game_min - last_paper_min < 90.0):
+		news_later.append({"at": game_min + randf_range(120.0, 240.0), "e": e})
 	else:
 		_newspaper(e)
+
+
+## les Unes reportées sortent à leur heure, une à la fois, quand rien d'autre n'est à l'écran
+func _news_later_tick() -> void:
+	if news_later.is_empty() or not ui.has("paper") or ui["paper"].visible or ui["dialog"].visible:
+		return
+	for i in news_later.size():
+		if game_min >= float(news_later[i]["at"]):
+			var e: Dictionary = news_later[i]["e"]
+			news_later.remove_at(i)
+			e["date"] = cal_date()
+			_newspaper(e)
+			return
 
 
 func start_new_after_loss() -> void:
@@ -10878,7 +10897,7 @@ func save_game() -> bool:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks, "own_semis": own_semis,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "transport": trans.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "transport": trans.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "unes_reportees": news_later, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 		"cargaisons": transit_save(),
 	}
 	return write_save_atomic(save_path, JSON.stringify(data, "  "))
@@ -11030,6 +11049,10 @@ func load_game() -> bool:
 	if casino and casino_tables.is_empty():
 		casino_tables = ["roulette"]
 	daily_news_on = bool(d.get("news_on", true))
+	news_later = []
+	for nl in d.get("unes_reportees", []):
+		if typeof(nl) == TYPE_DICTIONARY and nl.has("e"):
+			news_later.append(nl)
 	car_news_seen = []
 	car_news_init = d.has("car_news")
 	for cn in d.get("car_news", []):
@@ -11328,6 +11351,9 @@ var ui_font: Font                     # police des menus (Poiret One, un peu ép
 var title_font: Font                  # police des titres (Limelight)
 var np_fonts := {}                    # polices des journaux (gothic, serif, serif_b, serif_i, type, cond)
 var np_mode := "local"
+var last_paper_min := -99999.0          # quand le dernier journal s'est ouvert (minutes de jeu)
+var in_rollover := false                # pendant le passage de 6 h : les Unes attendent que le journal du matin soit lu
+var news_later: Array = []              # Unes reportées de quelques heures : {"at": minute de jeu, "e": journal}
 
 
 func _font_file(path: String) -> Font:
@@ -12447,7 +12473,9 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	if pk != "":
 		box.add_child(_lbl("Pas de frais de port : %s de %s va chercher la commande." % ["une semi-remorque" if pk == "semi" else "un camion", String(trans.company)], 13, MUTED))
 	elif not cart.is_empty():
-		var why := "gratuits avec ta propre compagnie de transport" if trans == null or not bool(trans.owned) else "aucun véhicule libre de ta compagnie : un camion reste pour le bar, les autres sont sous contrat"
+		var why := "gratuits avec ta propre compagnie de transport"
+		if trans != null and bool(trans.owned):
+			why = "embauche un répartiteur dans ta compagnie pour aller chercher les commandes toi-même" if not bool(trans.dispatcher) else "aucun véhicule libre de ta compagnie : un camion reste pour le bar, les autres sont sous contrat"
 		box.add_child(_lbl("Dont %s de frais de port du grossiste (%s)." % [_usd(fee), why], 13, MUTED))
 	box.add_child(HSeparator.new())
 	if repealed():

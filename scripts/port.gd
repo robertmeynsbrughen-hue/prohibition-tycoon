@@ -179,7 +179,7 @@ func _build_parking(g: Node3D) -> void:
 
 func _build_sheds(g: Node3D) -> void:
 	var front := -33.2
-	var sheds := [[47.6, 55.2, "ENTREPÔT FRIGORIFIQUE", Color(0.56, 0.54, 0.5)], [56.0, 63.4, "DOCK 7 · STOCKAGE", Color(0.48, 0.32, 0.24)]]
+	var sheds := [[47.6, 55.2, "ENTREPÔT FRIGORIFIQUE", Color(0.56, 0.54, 0.5)]]      # le « Dock 7 » a laissé la place à la rue du Dock (kinzie.gd)
 	for s in sheds:
 		var a: float = s[0]
 		var b: float = s[1]
@@ -203,7 +203,7 @@ func _build_sheds(g: Node3D) -> void:
 		P.light(g, Vector3(cx, h - 1.2, front + 1.2), 6.0, Color(1.0, 0.85, 0.6), 0.7)
 	# palettes et caisses devant les quais
 	var wood := P.mat(Color(0.45, 0.33, 0.2), 0.85)
-	for c in [Vector3(50.0, 0.55, -31.6), Vector3(51.1, 0.55, -31.4), Vector3(60.5, 0.55, -31.7)]:
+	for c in [Vector3(50.0, 0.55, -31.6), Vector3(51.1, 0.55, -31.4)]:
 		P.box(g, Vector3(1.0, 1.0, 1.0), c, wood)
 
 

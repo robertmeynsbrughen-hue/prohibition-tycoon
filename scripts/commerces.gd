@@ -22,8 +22,9 @@ const LOTS := {
 	"garage": [26.0, 6.8, 4.2],
 	"cinema": [43.8, 6.8, 5.6],          # échangé avec le terrain Malone (main.gd), plus haut pour son enseigne
 	# en face, côté sud (bâtiments bas pour ne pas cacher la rue)
-	"tonnellerie": [47.4, 7.0, 3.6, "sud"],       # déplacée : la concession Hudson a pris la place (recel_garage.gd)
-	"moulin": [40.0, 7.0, 3.6, "sud"],
+	# sur Kinzie Street, la rue industrielle derrière la ruelle O'Leary (kinzie.gd), façade tournée vers la rue
+	"tonnellerie": [-12.5, 7.0, 5.0, "kinzie"],
+	"moulin": [-4.5, 7.0, 6.0, "kinzie"],
 	"coiffeur": [-2.75, 6.6, 3.6, "sud"],
 	"boulangerie": [-9.0, 5.8, 3.6, "sud"],
 	"restaurant": [24.0, 6.6, 3.8, "sud"],
@@ -385,6 +386,8 @@ func _send_truck(id: String, cargo: Dictionary) -> void:
 	main._route_to_brewery(probe)              # brasserie construite : au quai de chargement du hangar
 	stop = float(probe["stop"])
 	var x0: float = float(lot[0])
+	if lot.size() > 3 and String(lot[3]) == "kinzie":
+		x0 = float(D.CROSS_X)               # de Kinzie Street, il descend Maxwell Street
 	var from_east := x0 > stop
 	var start := Vector3(x0, 0, float(main.TRUCK_Z))
 	var truck: Node3D = P.truck(main.level0, start, PI if from_east else 0.0, true, Color(lk["col"]).lightened(0.1))
@@ -713,11 +716,12 @@ func _build_lot(id: String, mine: bool) -> Node3D:
 	var w: float = lot[1]
 	var h: float = lot[2]
 	var south := lot.size() > 3 and String(lot[3]) == "sud"
+	var kinzie := lot.size() > 3 and String(lot[3]) == "kinzie"
 	var depth := 6.0 if south else 9.0
 	var n := Node3D.new()
 	main.level0.add_child(n)
 	# tout est construit en coordonnées locales : façade en z = 0, tournée vers la rue
-	n.position = Vector3(float(lot[0]), 0, 12.3 if south else -1.2)
+	n.position = Vector3(float(lot[0]), 0, 12.3 if south else (-80.3 if kinzie else -1.2))
 	if south:
 		n.rotation.y = PI
 	var x := 0.0

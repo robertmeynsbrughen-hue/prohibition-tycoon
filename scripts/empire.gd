@@ -1118,6 +1118,8 @@ func launder_capacity() -> float:
 		c += float(main.rg.launder_bonus())
 	if main.zur != null:
 		c += float(main.zur.bank_cap())
+	if main.trans != null:
+		c += float(main.trans.launder_bonus())
 	return c * main.era_price_mult() * pol.mult("launder") * (1.15 if perk("comptable") else 1.0) * (1.0 + 0.05 * spec_count("comptable"))
 
 
@@ -3998,7 +4000,7 @@ const FAM_CATS := [
 	["joes", "Joe's", [["j_stock", "Achats & stocks"], ["o_production", "Production"], ["j_equipe", "Personnel & cabaret"], ["j_salle", "Salle & publicité"], ["o_batiments", "Bâtiments"], ["o_bars", "Bars & speakeasys"]]],
 	["famille", "La famille", [["carte", "Carte (M)"], ["f_hommes", "Hommes & armurerie"], ["f_orga", "Organigramme & lieutenants"], ["f_parrain", "Le Parrain (K)"], ["f_comm", "Famille & Commission"], ["manoir", "Villa Bellavista"], ["delegation", "Délégation"], ["succes", "Succès"]]],
 	["affaires_cat", "Les affaires", [["coups", "Coups"], ["a_contre", "Contrebande & trafics"], ["annees40", "Marché noir de guerre"], ["armes", "Armes"], ["a_voit", "Voitures"]]],
-	["legal", "L'empire légal", [["o_commerces", "Commerces & usines"], ["l_quartier", "Quartier & fêtes"], ["bourse", "Bourse & immobilier"], ["strip", "Las Vegas"], ["o_marque", "Marque"], ["l_blanchi", "Blanchiment & façades"], ["o_finances", "Comptes"]]],
+	["legal", "L'empire légal", [["o_commerces", "Commerces & usines"], ["transport", "Transports"], ["l_quartier", "Quartier & fêtes"], ["bourse", "Bourse & immobilier"], ["strip", "Las Vegas"], ["o_marque", "Marque"], ["l_blanchi", "Blanchiment & façades"], ["o_finances", "Comptes"]]],
 	["outremer", "Outre-mer", [["m_transat", "Commerce transatlantique"], ["m_suisse", "Suisse"], ["allemagne", "Allemagne"], ["m_italie", "Italie & Sicile"]]],
 	["loi", "La loi", [["menaces", "Fédéraux & fisc"], ["reseau", "Corruption & élections"], ["diplomatie", "Diplomatie"], ["presse", "Le journal"]]],
 	["suivi", "Suivi", [["s_courbes", "Courbes"], ["s_chronique", "Chronique de la famille"], ["s_stats", "Statistiques"]]],
@@ -4350,6 +4352,8 @@ func _render_one(t: String, c: VBoxContainer) -> void:
 			main.spx.tab_fake(c)
 		"annees40":
 			main.f40.tab(c)
+		"transport":
+			main.trans.tab(c)
 		"coups":
 			main.coups.tab(c)
 		"dynastie":

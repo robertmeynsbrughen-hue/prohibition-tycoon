@@ -55,6 +55,8 @@ const DETECTIVE := preload("res://scripts/detective.gd")
 const SPX := preload("res://scripts/affaires_speciales.gd")
 const SUIVI := preload("res://scripts/suivi.gd")
 const CHRONO := preload("res://scripts/chronologie.gd")
+const KINZIE := preload("res://scripts/kinzie.gd")
+const TRANSPORT := preload("res://scripts/transport.gd")
 const ESCORTE := preload("res://scripts/escorte.gd")
 const PARC_VIE := preload("res://scripts/parc_vie.gd")
 const CIMETIERE := preload("res://scripts/cimetiere.gd")
@@ -229,6 +231,8 @@ var flics                            # planque du FBI, patrouilles, enveloppes, 
 var ambiance                         # toits, silhouettes, feuilles mortes, neige, guirlandes, affiches (ambiance.gd)
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
+var kinzie                           # Kinzie Street, la rue industrielle derrière la ruelle (kinzie.gd)
+var trans                            # la compagnie de transport et le grand hangar de Kinzie Street (transport.gd)
 var chrono                           # frise des événements, préparations, objectifs d'attente, avance rapide (chronologie.gd)
 var escort                           # les deux berlines de l'escorte du Parrain, à partir de 1947 (escorte.gd)
 var parc_vie                         # promeneurs, pique-niques, canards, pigeons, patineurs… de Lakeside Park (parc_vie.gd)
@@ -272,7 +276,7 @@ var stage_spot: SpotLight3D
 var cab_t := 0.0
 var cadillac: Node3D                  # la Cadillac du boss, garée devant Joe's
 var speak_sites := {}                 # quartier -> {node, x, seats, sitters, acc, name}
-var cam_bounds := Rect2(-122.0, -84.0, 212.0, 130.0)
+var cam_bounds := Rect2(-122.0, -114.0, 212.0, 160.0)
 var stats := {}                     # compteurs pour les objectifs
 var objectives_done: Array = []
 var obj_open := true
@@ -529,6 +533,12 @@ func _ready() -> void:
 	suivi = SUIVI.new()
 	add_child(suivi)
 	suivi.setup(self, empire)
+	kinzie = KINZIE.new()
+	add_child(kinzie)
+	kinzie.setup(self)
+	trans = TRANSPORT.new()
+	add_child(trans)
+	trans.setup(self, empire)
 	chrono = CHRONO.new()
 	add_child(chrono)
 	chrono.setup(self, empire)
@@ -805,7 +815,8 @@ func _build_street() -> void:
 		w = s[1] - maxf(s[0], -60.0)
 		mx = (s[1] + maxf(s[0], -60.0)) / 2.0
 		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz + 4.0), walk)
-		P.box(g, Vector3(w, 0.2, 2.0), Vector3(mx, 0.05, bz - 4.0), walk)
+		for sn in _free_spans(s[1] - w, s[1], [[56.6, 62.6]]):      # coupé devant la rue du Dock (kinzie.gd)
+			P.box(g, Vector3(float(sn[1]) - float(sn[0]), 0.2, 2.0), Vector3((float(sn[0]) + float(sn[1])) / 2.0, 0.05, bz - 4.0), walk)
 	# trottoirs de Maxwell Street (coupés par State Street et la ruelle ; côté est, par l'impasse du hangar)
 	for s in _free_spans(-55.0, 45.0, [[1.9, 9.1], [bz - 3.0, bz + 3.0]]):
 		var l: float = s[1] - s[0]
@@ -837,7 +848,7 @@ func _build_street() -> void:
 	var main_excl := [[-12.4, 22.5], [36.3, 47.0], [cx - 5.0, cx + 5.0], [-46.0, -22.0], [22.5, 36.3]]   # + lots des commerces (commerces.gd)       # pas d'immeuble entre Joe's et l'entrepôt : on voit à travers
 	_fill_buildings(_free_spans(-STREET_END, STREET_END, main_excl), -1.2, 6.0, 16.0, Vector2(0.0, 32.0), cols)
 	# façades basses en face (coupées pour laisser voir la rue)
-	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [PARK_X1, -36.4], [36.4, 43.6], [-35.6, -21.8], [20.4, 35.6], [0.6, 20.4], [-12.0, 0.6], [43.6, 51.0]]):   # pension Lorraine + parking ; boulangerie, coiffeur et tonnellerie déplacés   # + lots sud des commerces ; rien entre le parc et la rue de liaison
+	for s in _free_spans(-STREET_END - 4.0, STREET_END + 4.0, [[cx - 5.0, cx + 5.0], [PARK_X1, -36.4], [-35.6, -21.8], [20.4, 35.6], [0.6, 20.4], [-12.0, 0.6]]):   # moulin et tonnellerie partis sur Kinzie Street : façades basses ;   # pension Lorraine + parking ; boulangerie, coiffeur et tonnellerie déplacés   # + lots sud des commerces ; rien entre le parc et la rue de liaison
 		var x: float = s[0]
 		while float(s[1]) - x > 1.0:
 			var w2 := minf(randf_range(7.0, 11.0), float(s[1]) - x)
@@ -2195,6 +2206,10 @@ const SEMI_PRICE := 450.0
 const TRUCK_RESALE := 0.5
 
 
+func semi_price() -> float:
+	return SEMI_PRICE
+
+
 ## toute la flotte : camions de livraison et semi-remorques
 func fleet() -> int:
 	return own_trucks + own_semis
@@ -2244,7 +2259,7 @@ func _semi_node(pos: Vector3) -> Node3D:
 
 ## une commande du grossiste : ta semi-remorque la rapporte (une seule pour les commandes qui se suivent)
 func _send_delivery(cargo: Dictionary, dest: String, stop: float, auto := false) -> Dictionary:
-	if own_semis > 0 and repealed():
+	if own_semis - (trans.reserved("semi") if trans != null else 0) > 0 and repealed():
 		for t in trucks:
 			if String(t["kind"]) == "delivery" and bool(t.get("semi", false)) and String(t["state"]) == "in" and String(t["dest"]) == dest \
 					and (t["node"] as Node3D).position.x > stop + 6.0:
@@ -2891,7 +2906,7 @@ func set_level(l: int) -> void:
 	if etage_objs != null:
 		etage_objs.visible = false
 	if l == 1 or absf(cam_pivot.position.x) > 60.0:
-		cam_bounds = Rect2(-122.0, -84.0, 212.0, 130.0)
+		cam_bounds = Rect2(-122.0, -114.0, 212.0, 160.0)
 		if absf(cam_pivot.position.x) > 60.0:
 			cam_pivot.position = Vector3(0, cam_pivot.position.y, -4)
 	level0.visible = l == 0
@@ -3280,7 +3295,7 @@ func _advance_time(gdt: float) -> void:
 		var cp_txt: String = coups.on_day()
 		var q_txt: String = qrt.on_day()
 		update_veteran_sign()
-		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, flics, det, spx, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ, suivi, chrono]:
+		for gm in [org, strip, bourse, menace, eur, apg, pres, zur, armes, hq, flics, det, spx, berlin, exports, neg, chr, fet, vg, rg, dlg, mnr, bribes, succ, suivi, trans, chrono]:
 			var g_txt: String = gm.on_day()
 			if g_txt != "":
 				q_txt = (q_txt + ", " + g_txt) if q_txt != "" else g_txt
@@ -4485,7 +4500,8 @@ func _set_target(sp: String, d: int) -> void:
 
 func _shuttle_dispatch(force := false) -> void:
 	# la navette des bouteilles (entrepôt → bar) reste le travail des camions de livraison ; les semis, elles, vont chez le grossiste
-	if not warehouse_owned or own_trucks <= 0:
+	var my_trucks := own_trucks - (trans.reserved("camion") if trans != null else 0)     # les camions sous contrat sont sur la route
+	if not warehouse_owned or my_trucks <= 0:
 		if force:
 			show_banner("Il faut l'entrepôt et au moins un camion (Catalogue → Immobilier et véhicules).")
 		return
@@ -4493,7 +4509,7 @@ func _shuttle_dispatch(force := false) -> void:
 	for t in trucks:
 		if t["kind"] == "shuttle":
 			active += 1
-	if active >= own_trucks:
+	if active >= my_trucks:
 		if force:
 			show_banner("Tous tes camions sont déjà sur la route.")
 		return
@@ -8523,7 +8539,7 @@ const BREWERY_C := Vector3(37.0, 0, 33.5)
 const BREWERY_CAPACITY := 500
 var brewery := false
 var brewery_node: Node3D
-var truck_yard := false                 # l'aire de chargement de la brasserie, entre la tonnellerie et la voie de service
+var truck_yard := false                 # l'aire de chargement de la brasserie, le long de la voie de service
 var yard_parked: Node3D
 var _yard_sig := ""
 const YARD_A := [51.2, 60.2, 12.5, 22.8]      # partie avant (x0, x1, z0, z1) : trois places de camion
@@ -8548,6 +8564,8 @@ func buy_truck_yard() -> void:
 
 ## la flotte au repos : jusqu'à trois camions dans leurs places et une semi-remorque le long du mur de la brasserie
 func _yard_refresh(force := false) -> void:
+	if trans != null:
+		trans.refresh_parked(force)              # avec la compagnie, la flotte au repos se gare au hangar de Kinzie Street
 	if not truck_yard or brewery_node == null or not is_instance_valid(brewery_node):
 		return
 	var busy_t := 0
@@ -8559,6 +8577,9 @@ func _yard_refresh(force := false) -> void:
 			busy_t += 1
 	var nt := clampi(own_trucks - busy_t, 0, 3)
 	var ns := clampi(own_semis - busy_s, 0, 1)
+	if trans != null and trans.owned:
+		nt = 0
+		ns = 0
 	var sig := "%d/%d/%d" % [nt, ns, 1 if int(cal_date()[0]) >= 1948 else 0]
 	if sig == _yard_sig and not force and yard_parked != null and is_instance_valid(yard_parked):
 		return
@@ -10557,7 +10578,7 @@ func save_game() -> bool:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks, "own_semis": own_semis,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "transport": trans.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 		"cargaisons": transit_save(),
 	}
 	return write_save_atomic(save_path, JSON.stringify(data, "  "))
@@ -10773,7 +10794,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["chronologie", chrono], ["escorte", escort], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["chronologie", chrono], ["transport", trans], ["escorte", escort], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)
@@ -12217,7 +12238,7 @@ func _office_buildings(box: VBoxContainer) -> void:
 		var yb := _btn("Aménager l'aire de chargement de la brasserie · %s" % _usd(yard_price()), buy_truck_yard, 15)
 		yb.disabled = money < yard_price()
 		s_veh.add_child(yb)
-		s_veh.add_child(_wrap("Le terrain vide entre la tonnellerie et la voie de service, goudronné, clôturé et éclairé : trois places de camion et une place de semi-remorque. La flotte y attend entre deux tournées, et la semi descend au quai de la brasserie décharger les matières premières (hors de State Street).", 12, MUTED))
+		s_veh.add_child(_wrap("Le terrain vide le long de la voie de service, goudronné, clôturé et éclairé : trois places de camion et une place de semi-remorque. La flotte y attend entre deux tournées, et la semi descend au quai de la brasserie décharger les matières premières (hors de State Street).", 12, MUTED))
 	elif truck_yard:
 		s_veh.add_child(_lbl("✓ Aire de chargement de la brasserie (3 places de camion, 1 de semi-remorque)", 13, Color(0.55, 0.9, 0.5)))
 	if warehouse_owned and own_trucks > 0:
@@ -12345,7 +12366,7 @@ const LEDGER_NAMES := {
 	"loterie": "Loterie clandestine", "marche_noir": "Marché noir", "docks": "Docks de New York", "syndicats": "Racket syndical", "prets": "Prêts usuraires",
 	"lac": "Casino flottant", "midway": "Aéroport Midway", "fausse": "Fausse monnaie",
 	"armee": "Contrats de l'armée", "surplus": "Recel des surplus", "ventes": "Ventes (bouteilles, mobilier)", "jeux": "Mini-jeux et stand de tir",
-	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "annees60": "Affaires des années 60", "contrebande": "Contrebande de cigarettes", "quartier": "Petits commerces du quartier", "vegas": "Las Vegas (Mirage d'Or)", "bourse": "Bourse et immobilier", "capos": "Budgets des caporegimes", "armes": "Trafic d'armes", "berlin": "Berlin (marché noir, pont aérien, frontière)", "europe": "Europe et Suisse (colis, or)", "famille": "Famille (fêtes, prison)", "commission": "Commission (dîme, arbitrages, contrats)", "charite": "Œuvres de charité", "boxe": "Club de boxe (bourses)", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
+	"evenements": "Événements du bar", "annees50": "Affaires des années 50", "annees60": "Affaires des années 60", "contrebande": "Contrebande de cigarettes", "quartier": "Petits commerces du quartier", "vegas": "Las Vegas (Mirage d'Or)", "bourse": "Bourse et immobilier", "capos": "Budgets des caporegimes", "armes": "Trafic d'armes", "berlin": "Berlin (marché noir, pont aérien, frontière)", "europe": "Europe et Suisse (colis, or)", "famille": "Famille (fêtes, prison)", "commission": "Commission (dîme, arbitrages, contrats)", "charite": "Œuvres de charité", "boxe": "Club de boxe (bourses)", "machines": "Machines à sous", "recel": "Recel automobile", "chantiers": "Entente sur les chantiers", "bons": "Bons de guerre", "penicilline": "Pénicilline", "commerces": "Commerces légaux (surplus d'usine)", "transport": "Compagnie de transport (contrats, chauffeurs)", "impots": "Impôts (commerces, marque)", "marque": "Marque d'alcool (contrats)", "mairie": "Mairie (marchés publics, enveloppes)", "primes": "Primes (objectifs, campagne)", "divers": "Divers",
 	"personnel": "Personnel du bar", "hommes": "Hommes de main", "lieutenants": "Lieutenants", "loyers": "Loyers et charges", "publicite": "Publicité",
 	"corruption": "Pots-de-vin et contacts", "blanchiment": "Frais de blanchiment", "matieres": "Matières premières", "parrain": "Compte du Parrain (virements)",
 	"achats": "Achats et divers (mobilier, armes, immobilier…)",

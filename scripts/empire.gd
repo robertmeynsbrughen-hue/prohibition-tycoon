@@ -4057,6 +4057,84 @@ func badges() -> Dictionary:
 var fam_last := {}
 
 
+# ------------------------------------------------------------------ menu simplifié
+# Par défaut, le menu cache ce que la chronologie n'a pas encore ouvert et ce qui n'est plus faisable
+# (et que le joueur ne possède pas). L'option « Tout afficher » remet tout. La frise du tableau de bord
+# annonce ce qui arrive.
+
+func show_all() -> bool:
+	return bool(main.options.get("menu_tout", false))
+
+
+func toggle_show_all() -> void:
+	main.options["menu_tout"] = not show_all()
+	main._save_options()
+	refresh()
+
+
+func _ydec() -> float:
+	var d: Array = main.cal_date()
+	return float(d[0]) + (float(d[1]) - 1.0) / 12.0
+
+
+## faux : l'onglet (ou la partie d'onglet) est caché du menu simplifié
+func menu_on(id: String) -> bool:
+	if show_all() or id == tab:
+		return true
+	var y := _ydec()
+	match id:
+		"annees40":
+			return main.f40 == null or main.f40.any_on()
+		"strip":
+			return y >= 1946.0 or (main.strip != null and (int(main.strip.stage) > 0 or bool(main.strip.building)))
+		"armes":
+			return y >= 1945.6 and y < 1959.0
+		"midway":
+			return main.spx == null or main.spx.air_open() or bool(main.spx.hangar)
+		"presidence":
+			return main.pres != null and main.pres.active()
+		"affaires":
+			return main.repealed() or not pol.biz.is_empty()
+		"m_transat", "europe":
+			return y >= 1943.75 or (main.eur != null and bool(main.eur.exp_wh))
+		"negoce":
+			return y >= 1945.5
+		"zurich":
+			return main.eur != null and bool(main.eur.account)
+		"allemagne":
+			return y >= 1945.5
+		"m_italie":
+			return y >= 1946.0
+	return true
+
+
+## les parties visibles d'un onglet regroupé
+func _parts(t: String) -> Array:
+	var out: Array = []
+	for pt in PARTS.get(t, []):
+		if menu_on(String(pt[0])):
+			out.append(pt)
+	return out
+
+
+## un onglet est visible s'il l'est lui-même et s'il lui reste au moins une partie visible
+func _sub_on(t: String) -> bool:
+	if not menu_on(t):
+		return false
+	return not PARTS.has(t) or not _parts(t).is_empty() or t == tab
+
+
+func _hidden_count() -> int:
+	if show_all():
+		return 0
+	var n := 0
+	for c in FAM_CATS:
+		for st in c[2]:
+			if not _sub_on(String(st[0])):
+				n += 1
+	return n
+
+
 func _fam_cat(t: String) -> Array:
 	for c in FAM_CATS:
 		for st in c[2]:
@@ -4068,7 +4146,14 @@ func _fam_cat(t: String) -> Array:
 func _fam_main(cid: String) -> void:
 	for c in FAM_CATS:
 		if c[0] == cid:
-			open(String(fam_last.get(cid, c[2][0][0])))
+			var t := String(fam_last.get(cid, ""))
+			if t == "" or not _sub_on(t):
+				t = String(c[2][0][0])
+				for st in c[2]:
+					if _sub_on(String(st[0])):
+						t = String(st[0])
+						break
+			open(t)
 
 
 func _fam_tabs() -> void:
@@ -4081,18 +4166,32 @@ func _fam_tabs() -> void:
 	var mains := []
 	for c in FAM_CATS:
 		var n := 0
+		var vis := 0
 		for st in c[2]:
 			n += int(bd.get(st[0], 0))
+			if _sub_on(String(st[0])):
+				vis += 1
+		if vis == 0 and c[0] != cat[0]:
+			continue                                   # catégorie entièrement verrouillée ou terminée
 		mains.append([c[0], String(c[1]) + (" ●%d" % n if n > 0 else "")])
 	main._tab_strip(mrow, mains, String(cat[0]), _fam_main, "MainTab", 17)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mrow.add_child(spacer)
+	var hid := _hidden_count()
+	var tb: Button = main._btn("👁 Tout afficher" if not show_all() else "👁 Menu simplifié", toggle_show_all, 12)
+	tb.tooltip_text = ("%d onglet(s) masqué(s) : pas encore ouverts par la chronologie, ou terminés. La frise du tableau de bord annonce ce qui arrive." % hid) if not show_all() else "Revenir au menu simplifié : seulement ce qui est ouvert à cette époque."
+	mrow.add_child(tb)
 	var srow: HBoxContainer = ui["fam_sub"]
 	for ch2 in srow.get_children():
 		ch2.queue_free()
-	srow.visible = (cat[2] as Array).size() > 1
 	var subs := []
 	for st2 in cat[2]:
+		if not _sub_on(String(st2[0])):
+			continue
 		var n2 := int(bd.get(st2[0], 0))
 		subs.append([st2[0], String(st2[1]) + (" ●%d" % n2 if n2 > 0 else "")])
+	srow.visible = subs.size() > 1
 	main._tab_strip(srow, subs, tab, open, "SubTab", 14)
 
 
@@ -4136,7 +4235,10 @@ func refresh() -> void:
 		ch.queue_free()
 	if PARTS.has(tab):
 		var first := true
-		for pt in PARTS[tab]:
+		var pts := _parts(tab)
+		if pts.is_empty():
+			pts = PARTS[tab]
+		for pt in pts:
 			if not first:
 				c.add_child(HSeparator.new())
 			first = false

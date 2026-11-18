@@ -183,6 +183,8 @@ func tab(c: VBoxContainer) -> void:
 	for id in F.ACTIVITIES:
 		var aid: String = id
 		var d: Dictionary = F.ACTIVITIES[id]
+		if not owned.has(id) and not available(id) and not main.empire.show_all():
+			continue                               # menu simplifié : pas encore ouverte, ou terminée
 		var r := HBoxContainer.new()
 		r.add_theme_constant_override("separation", 10)
 		var col := CREAM

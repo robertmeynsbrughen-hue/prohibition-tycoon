@@ -69,6 +69,8 @@ var police_won := true
 var helped := ""            # "" | "police" (tes gardes ou les agents ont aidé la police) | "gang" (tes gardes ont défendu ton homme)
 var cop_guards_helped := false
 var bubble: Label3D
+var hidden_veh: Array = []  # véhicules de la circulation escamotés autour de la scène, réaffichés à la fin
+var clear_t := 0.0
 var news: Array = []        # [titre, texte] : la Une sort quand la scène est finie
 
 
@@ -506,6 +508,17 @@ func _process(delta: float) -> void:
 	for c in cars:
 		if bool(c["cop"]) and phase != "leave" and phase != "fade":
 			main._route_siren({"node": c["node"], "siren": true})
+	# la scène reste dégagée : ce qui s'en approche est escamoté
+	if phase in ["spin", "stop", "arrest", "pardon", "fight", "after"]:
+		clear_t -= dt
+		if clear_t <= 0.0:
+			clear_t = 0.4
+			_clear_traffic()
+	elif phase == "drive" and ending != "fuite" and float(thief.get("s", 0.0)) > total - 35.0:
+		clear_t -= dt
+		if clear_t <= 0.0:
+			clear_t = 0.4
+			_clear_traffic(18.0, true)
 	match phase:
 		"drive":
 			_drive(dt)
@@ -571,6 +584,7 @@ func _drive(dt: float) -> void:
 		main.play_sfx("brake", -2.0)
 		phase = "spin"
 		t = 0.0
+		_clear_traffic()
 		return
 	if ending == "fuite" and float(thief["s"]) >= total - 0.5:
 		phase = "fade"
@@ -581,6 +595,7 @@ func _drive(dt: float) -> void:
 		main.play_sfx("brake", -4.0)
 		phase = "stop"
 		t = 0.0
+		_clear_traffic()
 
 
 func _spin(dt: float) -> void:
@@ -935,6 +950,35 @@ func _fade(dt: float) -> void:
 		_cleanup()
 
 
+## dégage la scène : les voitures de la circulation sont retirées, les camions, taxis et passages spéciaux
+## (qui ont un rôle dans le jeu) sont seulement cachés le temps de la scène
+func _clear_traffic(r := 26.0, end_only := false) -> void:
+	var centers: Array = []
+	var a := _at(total)
+	var pe: Vector2 = a[0]
+	centers.append(Vector3(pe.x, 0, pe.y))
+	if not end_only:
+		for c in cars:
+			if is_instance_valid(c["node"]):
+				centers.append((c["node"] as Node3D).position)
+	var near := func(n: Node3D) -> bool:
+		for cp in centers:
+			if Vector2(n.position.x - (cp as Vector3).x, n.position.z - (cp as Vector3).z).length() < r:
+				return true
+		return false
+	for c2 in main.cars.duplicate():
+		var n2: Node3D = c2["node"]
+		if is_instance_valid(n2) and near.call(n2):
+			n2.queue_free()
+			main.cars.erase(c2)
+	for lst in [main.route_cars, main.taxis, main.trucks]:
+		for d in lst:
+			var n3 = d.get("node")
+			if n3 != null and is_instance_valid(n3) and (n3 as Node3D).visible and near.call(n3):
+				(n3 as Node3D).visible = false
+				hidden_veh.append(n3)
+
+
 func _cleanup() -> void:
 	for c in cars:
 		if is_instance_valid(c["node"]):
@@ -955,6 +999,10 @@ func _cleanup() -> void:
 			(g2 as Node3D).position.y = 0.0
 			g2.set_weapon(String(h[3]))
 	helpers = []
+	for hv in hidden_veh:
+		if hv != null and is_instance_valid(hv):
+			(hv as Node3D).visible = true
+	hidden_veh = []
 	cars = []
 	people = []
 	gang = []

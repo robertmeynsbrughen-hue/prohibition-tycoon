@@ -189,10 +189,10 @@ func _new_deck() -> void:
 
 
 func _deal_poker(amount: float) -> void:
-	if main.money < amount:
-		main.show_banner("Pas assez d'argent pour cette mise.")
+	if main.dirty_cash() < amount:
+		main.show_banner("Pas assez d'argent sale pour cette mise.")
 		return
-	main.money -= amount
+	main.pay_dirty(amount)
 	main.book("jeux", -(amount))
 	bet = amount
 	_new_deck()
@@ -227,13 +227,14 @@ func _draw_poker() -> void:
 		var gain: float = bet * float(2 + int(HAND_BONUS[int(pe[0])]))
 		main.money += gain
 		main.book("jeux", gain)
-		main.empire.dirty_income(gain - bet)
+		main.empire.dirty_income(gain)
 		main.xp_gain("tripot", 2.0)
 		main.play_sfx("cash")
 		presult = "Gagné ! Ta main (%s) bat celle du croupier (%s) : +%s." % [pn, dn, main._usd(gain - bet)]
 	elif cmp == 0:
 		main.money += bet
 		main.book("jeux", bet)
+		main.empire.dirty_income(bet)
 		presult = "Égalité (%s contre %s) : tu récupères ta mise." % [pn, dn]
 	else:
 		presult = "Perdu : le croupier a %s, toi %s." % [dn, pn]
@@ -301,8 +302,8 @@ func _poker_ui(c: VBoxContainer) -> void:
 		h.add_theme_constant_override("separation", 10)
 		for a in [5.0, 20.0, 50.0]:
 			var amt: float = a * _era()
-			var b = main._btn("Miser %s" % main._usd(amt), func(): _deal_poker(amt), 16)
-			b.disabled = main.money < amt
+			var b = main._btn_s("Miser %s" % main._usd(amt), func(): _deal_poker(amt), 16)
+			b.disabled = main.dirty_cash() < amt
 			h.add_child(b)
 		c.add_child(h)
 		return
@@ -356,10 +357,10 @@ func _new_fight() -> void:
 
 func _bet_box(who: int, amount: float, fix: bool) -> void:
 	var total := amount + (30.0 * _era() if fix else 0.0)
-	if main.money < total:
+	if main.dirty_cash() < total:
 		main.show_banner("Pas assez d'argent.")
 		return
-	main.money -= total
+	main.pay_dirty(total)
 	main.book("jeux", -(total))
 	bet = amount
 	bet_on = who
@@ -397,7 +398,7 @@ func _box_round() -> void:
 			var gain := bet * float(fighters[winner]["cote"])
 			main.money += gain
 			main.book("jeux", gain)
-			main.empire.dirty_income(gain - bet)
+			main.empire.dirty_income(gain)
 			main.play_sfx("cash")
 			blog.append("Ton pari est gagnant : +%s !" % main._usd(gain - bet))
 		else:
@@ -434,11 +435,11 @@ func _boxe_ui(c: VBoxContainer) -> void:
 			row.add_child(main._lbl("Sur %s :" % fighters[i2]["nom"], 14))
 			for a in [10.0, 30.0, 100.0]:
 				var amt: float = a * _era()
-				var b = main._btn(main._usd(amt), func(): _bet_box(who, amt, false), 14)
-				b.disabled = main.money < amt
+				var b = main._btn_s(main._usd(amt), func(): _bet_box(who, amt, false), 14)
+				b.disabled = main.dirty_cash() < amt
 				row.add_child(b)
-			var bf = main._btn("Arranger + miser %s" % main._usd(30.0 * _era()), func(): _bet_box(who, 30.0 * _era(), true), 14)
-			bf.disabled = main.money < 60.0 * _era()
+			var bf = main._btn_s("Arranger + miser %s" % main._usd(30.0 * _era()), func(): _bet_box(who, 30.0 * _era(), true), 14)
+			bf.disabled = main.dirty_cash() < 60.0 * _era()
 			row.add_child(bf)
 			c.add_child(row)
 	for l in blog:
@@ -622,8 +623,8 @@ func _stake_row(c: VBoxContainer, cb: Callable) -> void:
 	h.add_child(main._lbl("Mise :", 15, GOLD))
 	for a in [5.0, 20.0, 50.0, 100.0]:
 		var amt: float = a * _era()
-		var b = main._btn(main._usd(amt), func(): cb.call(amt), 15)
-		b.disabled = main.money < amt
+		var b = main._btn_s(main._usd(amt), func(): cb.call(amt), 15)
+		b.disabled = main.dirty_cash() < amt
 		b.toggle_mode = true
 		b.button_pressed = absf(rstake - amt) < 0.01
 		h.add_child(b)
@@ -660,7 +661,7 @@ func _roulette_ui(c: VBoxContainer) -> void:
 	for e in [["rouge", "Rouge"], ["noir", "Noir"], ["pair", "Pair"], ["impair", "Impair"], ["manque", "1–18"], ["passe", "19–36"]]:
 		var key: String = e[0]
 		var b = main._btn(e[1], func(): _spin(key), 16)
-		b.disabled = main.money < rstake
+		b.disabled = main.dirty_cash() < rstake
 		h.add_child(b)
 	c.add_child(h)
 	var grid := GridContainer.new()
@@ -670,15 +671,15 @@ func _roulette_ui(c: VBoxContainer) -> void:
 		var b2 = main._btn(str(n), func(): _spin("n%d" % num), 13)
 		b2.custom_minimum_size = Vector2(52, 30)
 		b2.add_theme_color_override("font_color", _num_color(n))
-		b2.disabled = main.money < rstake
+		b2.disabled = main.dirty_cash() < rstake
 		grid.add_child(b2)
 	c.add_child(grid)
 
 
 func _spin(bet_key: String) -> void:
-	if main.money < rstake:
+	if main.dirty_cash() < rstake:
 		return
-	main.money -= rstake
+	main.pay_dirty(rstake)
 	main.book("jeux", -(rstake))
 	rbet = bet_key
 	rstate = "spin"
@@ -709,7 +710,7 @@ func _roulette_result() -> void:
 		var gain: float = rstake * mult
 		main.money += gain
 		main.book("jeux", gain)
-		main.empire.dirty_income(gain - rstake)
+		main.empire.dirty_income(gain)
 		main.play_sfx("cash")
 		rmsg = "Gagné ! Le %d sort : +%s." % [rnum, main._usd(gain - rstake)]
 	else:
@@ -739,9 +740,9 @@ func _bj_val(cards: Array) -> int:
 
 
 func _bj_deal(amount: float) -> void:
-	if main.money < amount:
+	if main.dirty_cash() < amount:
 		return
-	main.money -= amount
+	main.pay_dirty(amount)
 	main.book("jeux", -(amount))
 	bet = amount
 	_new_deck()
@@ -764,9 +765,9 @@ func _bj_hit() -> void:
 
 
 func _bj_double() -> void:
-	if main.money < bet:
+	if main.dirty_cash() < bet:
 		return
-	main.money -= bet
+	main.pay_dirty(bet)
 	main.book("jeux", -(bet))
 	bet *= 2.0
 	bj_player.append(deck.pop_back())
@@ -796,8 +797,8 @@ func _bj_finish() -> void:
 	if back > 0.0:
 		main.money += back
 		main.book("jeux", back)
+		main.empire.dirty_income(back)
 		if back > bet:
-			main.empire.dirty_income(back - bet)
 			main.play_sfx("cash")
 	bj_state = "done"
 	refresh()
@@ -810,8 +811,8 @@ func _blackjack_ui(c: VBoxContainer) -> void:
 		h.add_theme_constant_override("separation", 10)
 		for a in [5.0, 20.0, 50.0, 100.0]:
 			var amt: float = a * _era()
-			var b = main._btn("Miser %s" % main._usd(amt), func(): _bj_deal(amt), 16)
-			b.disabled = main.money < amt
+			var b = main._btn_s("Miser %s" % main._usd(amt), func(): _bj_deal(amt), 16)
+			b.disabled = main.dirty_cash() < amt
 			h.add_child(b)
 		c.add_child(h)
 		return
@@ -834,7 +835,7 @@ func _blackjack_ui(c: VBoxContainer) -> void:
 		row.add_child(main._btn("Carte !", _bj_hit, 16))
 		row.add_child(main._btn("Je reste", _bj_finish, 16))
 		var db = main._btn("Doubler", _bj_double, 16)
-		db.disabled = bj_player.size() != 2 or main.money < bet
+		db.disabled = bj_player.size() != 2 or main.dirty_cash() < bet
 		row.add_child(db)
 		c.add_child(row)
 	else:
@@ -856,8 +857,8 @@ func _dice_ui(c: VBoxContainer) -> void:
 		h.add_theme_constant_override("separation", 10)
 		for a in [5.0, 20.0, 50.0, 100.0]:
 			var amt: float = a * _era()
-			var b = main._btn("Miser %s" % main._usd(amt), func(): _dice_start(amt), 16)
-			b.disabled = main.money < amt
+			var b = main._btn_s("Miser %s" % main._usd(amt), func(): _dice_start(amt), 16)
+			b.disabled = main.dirty_cash() < amt
 			h.add_child(b)
 		c.add_child(h)
 	for l in dlog:
@@ -875,9 +876,9 @@ func _dice_again() -> void:
 
 
 func _dice_start(amount: float) -> void:
-	if main.money < amount:
+	if main.dirty_cash() < amount:
 		return
-	main.money -= amount
+	main.pay_dirty(amount)
 	main.book("jeux", -(amount))
 	bet = amount
 	dpoint = 0
@@ -908,7 +909,7 @@ func _dice_roll() -> void:
 	if result == 1:
 		main.money += bet * 2.0
 		main.book("jeux", bet * 2.0)
-		main.empire.dirty_income(bet)
+		main.empire.dirty_income(bet * 2.0)
 		main.play_sfx("cash")
 		line += "  · gagné ! +%s" % main._usd(bet)
 		dstate = "done"

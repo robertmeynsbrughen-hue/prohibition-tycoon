@@ -971,7 +971,7 @@ func tab(c: VBoxContainer) -> void:
 	if level < LEVELS.size():
 		var nx: Dictionary = LEVELS[level]
 		var cost := float(nx["prix"]) * _era()
-		var b = main._btn(("Acheter le garage" if level == 0 else "Améliorer : %s" % nx["nom"]) + " · %s" % main._usd(cost), func(): upgrade(), 14)
+		var b = main._btn_m(("Acheter le garage" if level == 0 else "Améliorer : %s" % nx["nom"]) + " · %s" % main._usd(cost), func(): upgrade(), 14)
 		b.disabled = float(main.money) < cost
 		c.add_child(b)
 		c.add_child(main._wrap(String(nx["info"]), 12, MUTED))
@@ -984,7 +984,7 @@ func tab(c: VBoxContainer) -> void:
 	for s in shop:
 		c.add_child(main._lbl("🎨 %s · %s" % [s["nom"], when(s, "prête")], 13, CREAM))
 	var rt := _row(c)
-	var bt = main._btn("Acheter une voiture aux voleurs du quartier · %s" % main._usd(thief_price()), func(): buy_from_thieves(), 12)
+	var bt = main._btn_m("Acheter une voiture aux voleurs du quartier · %s" % main._usd(thief_price()), func(): buy_from_thieves(), 12)
 	bt.disabled = not can_take() or _day() < thief_cd or float(main.money) < thief_price()
 	rt.add_child(bt)
 	if main.coups != null and not main.coups.stolen.is_empty():
@@ -1001,7 +1001,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("🛡 Planque derrière EU Export : %d / %d voitures garées à l'abri, au bout de l'impasse Kowalski. Celles qui restent à l'atelier risquent chaque jour d'être repérées (%d %%)." % [in_hangar(), HANGAR_CAP, int(ATELIER_RISK * 100)], 12, MUTED))
 	else:
 		c.add_child(main._wrap("Une voiture maquillée qui traîne à l'atelier risque chaque jour d'être repérée par un inspecteur (%d %% par voiture). Un petit hangar en tôle caché derrière EU Export les mettrait à l'abri (%d places) en attendant leur export." % [int(ATELIER_RISK * 100), HANGAR_CAP], 12, MUTED))
-		var bh = main._btn("Construire la planque derrière EU Export · %s" % main._usd(HANGAR_PRICE * _era()), func(): buy_hangar(), 13)
+		var bh = main._btn_m("Construire la planque derrière EU Export · %s" % main._usd(HANGAR_PRICE * _era()), func(): buy_hangar(), 13)
 		bh.disabled = not hangar_ok() or float(main.money) < HANGAR_PRICE * _era()
 		if not hangar_ok():
 			bh.tooltip_text = "Il faut d'abord le hangar EU Export (Outre-mer → Commerce transatlantique)."
@@ -1023,7 +1023,7 @@ func tab(c: VBoxContainer) -> void:
 			var dd: String = d
 			rd.add_child(main._btn(("✓ " if dest == d else "") + String(DESTS[d]["nom"]), func(): set_dest(dd), 12))
 		var shipped: bool = main.neg != null and bool(main.neg.ship)
-		var bsh = main._btn("Embarquer %d voiture(s)%s" % [sel.size(), " dans la cale du Santa Rosalia" if shipped else " · fret %s" % main._usd(ship_fee())], func(): ship(), 13)
+		var bsh = main._btn_m("Embarquer %d voiture(s)%s" % [sel.size(), " dans la cale du Santa Rosalia" if shipped else " · fret %s" % main._usd(ship_fee())], func(): ship(), 13)
 		bsh.disabled = sel.is_empty() or float(main.money) < ship_fee()
 		rd.add_child(bsh)
 		for v in voyages:

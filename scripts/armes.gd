@@ -214,7 +214,7 @@ func tab(c: VBoxContainer) -> void:
 				r.add_child(main._fixed(main._lbl("%d × %s" % [int(l["qte"]), E.EQUIP[l["id"]]["nom"]], 14, CREAM), 330))
 				r.add_child(main._fixed(main._lbl(String(l["depot"]), 12, MUTED), 250))
 				var cost := float(l["prix"]) * int(l["qte"])
-				var b = main._btn("%s (%s pièce)" % [main._usd(cost), main._usd(float(l["prix"]))], func(): buy_lot(ii), 12)
+				var b = main._btn_s("%s (%s pièce)" % [main._usd(cost), main._usd(float(l["prix"]))], func(): buy_lot(ii), 12)
 				b.disabled = main.dirty_cash() < cost
 				r.add_child(b)
 				c.add_child(r)

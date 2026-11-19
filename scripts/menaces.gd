@@ -334,14 +334,14 @@ func insider_panel(c: VBoxContainer) -> void:
 				c.add_child(main._wrap("Tant que le FBI ne s'intéresse pas à toi, il n'y a personne à corrompre.", 12, MUTED))
 				return
 			c.add_child(main._wrap("Leo Marchetti, l'un des agents de Kane, croule sous les dettes de jeu. Une enveloppe de 3 000 $ (argent sale) pourrait en faire ton homme : de temps en temps, il égarera une pièce du dossier, et tu pourras lui demander un grand ménage. S'il refuse, il prévient Kane (preuves +8). Chances : %d %%." % int(ins_chance() * 100), 12, MUTED))
-			var b = main._btn("Approcher Marchetti · 3 000 $", func(): ins_approach(), 13)
+			var b = main._btn_s("Approcher Marchetti · 3 000 $", func(): ins_approach(), 13)
 			b.disabled = main.dirty_cash() < 3000.0 or _day() < ins_cd
 			if _day() < ins_cd:
 				b.text = "Approcher Marchetti (possible le jour %d)" % ins_cd
 			c.add_child(b)
 		"actif":
 			c.add_child(main._wrap("Marchetti travaille pour toi (%s/jour). Il a déjà fait disparaître %d points de preuves. Soupçons de Kane : %d %%. Au-delà de 40 %%, il risque d'être démasqué ; les soupçons retombent doucement si on le laisse tranquille." % [main._usd(ins_pay()), int(ins_wiped), int(ins_susp)], 12, RED if ins_susp > 40.0 else CREAM))
-			var b2 = main._btn("Grand ménage dans le dossier (1 500 $, preuves −12 à −20, soupçons +18)", func(): ins_clean(), 13)
+			var b2 = main._btn_s("Grand ménage dans le dossier (1 500 $, preuves −12 à −20, soupçons +18)", func(): ins_clean(), 13)
 			b2.disabled = main.dirty_cash() < 1500.0 or _day() < ins_cd
 			if _day() < ins_cd:
 				b2.text = "Grand ménage possible le jour %d" % ins_cd

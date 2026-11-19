@@ -94,9 +94,9 @@ func buy_boat() -> void:
 
 
 func buy_band() -> void:
-	if not boat or boat_band or main.money < band_price():
+	if not boat or boat_band or main.dirty_cash() < band_price():
 		return
-	main.money -= band_price()
+	main.pay_dirty(band_price())
 	main.book("achats", -band_price())
 	boat_band = true
 	main.show_banner("Un orchestre de jazz joue désormais sur le pont du Lakeshore Queen : les joueurs restent plus tard et misent plus gros.")
@@ -231,8 +231,8 @@ func tab_boat(c: VBoxContainer) -> void:
 	else:
 		c.add_child(main._lbl("En service chaque nuit · rapporté depuis l'achat : %s" % main._usd(boat_earned), 14, GREEN))
 	if not boat_band:
-		var bb: Button = main._btn("Engager un orchestre de jazz à bord · %s (recette +30 %%)" % main._usd(band_price()), buy_band, 14)
-		bb.disabled = main.money < band_price()
+		var bb: Button = main._btn_s("Engager un orchestre de jazz à bord · %s (recette +30 %%)" % main._usd(band_price()), buy_band, 14)
+		bb.disabled = main.dirty_cash() < band_price()
 		c.add_child(bb)
 	else:
 		c.add_child(main._lbl("🎺 L'orchestre joue sur le pont (recette +30 %).", 13, CREAM))
@@ -253,9 +253,9 @@ func customs_price() -> float:
 
 
 func buy_hangar() -> void:
-	if hangar or not air_open() or main.money < hangar_price():
+	if hangar or not air_open() or main.dirty_cash() < hangar_price():
 		return
-	main.money -= hangar_price()
+	main.pay_dirty(hangar_price())
 	main.book("achats", -hangar_price())
 	hangar = true
 	main.show_banner("Un hangar à Midway, un Beechcraft bimoteur et un ancien pilote de l'Air Force qui ne pose pas de questions : la ligne est ouverte.")
@@ -351,8 +351,8 @@ func tab_air(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("Les vols privés reprennent après la guerre (1946).", 13, MUTED))
 		return
 	if not hangar:
-		var b: Button = main._btn("Louer un hangar et un bimoteur à Midway · %s" % main._usd(hangar_price()), buy_hangar, 15)
-		b.disabled = main.money < hangar_price()
+		var b: Button = main._btn_s("Louer un hangar et un bimoteur à Midway · %s" % main._usd(hangar_price()), buy_hangar, 15)
+		b.disabled = main.dirty_cash() < hangar_price()
 		c.add_child(b)
 		return
 	c.add_child(main._lbl("Vols en cours : %d / 2 · rapporté : %s" % [flights.size(), main._usd(air_earned)], 14, GREEN))

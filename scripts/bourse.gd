@@ -737,11 +737,11 @@ func tab(c: VBoxContainer) -> void:
 		var bs = main._btn("Tout vendre", func(): sell(ss, 1000000), 11)
 		bs.disabled = nh <= 0
 		r.add_child(bs)
-		var bt = main._btn("Tuyau 1 500 $", func(): buy_tip(ss), 11)
+		var bt = main._btn_s("Tuyau 1 500 $", func(): buy_tip(ss), 11)
 		bt.disabled = main.dirty_cash() < 1500.0 or tips.has(s)
 		r.add_child(bt)
 		if main.jrn != null and main.jrn.paper:
-			var bp = main._btn("Faire monter (3 000 $)", func(): do_pump(ss), 11)
+			var bp = main._btn_s("Faire monter (3 000 $)", func(): do_pump(ss), 11)
 			bp.disabled = main.dirty_cash() < 3000.0 or pump.has(s)
 			bp.tooltip_text = "Ton journal et quelques chroniqueurs vantent l'action 4 jours, puis elle s'effondre. Vendre pendant la hausse attire la SEC."
 			r.add_child(bp)

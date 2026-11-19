@@ -782,7 +782,7 @@ func _tab_slots(c: VBoxContainer) -> void:
 		var kk: String = k
 		var r := _row(c)
 		r.add_child(main._lbl("Bar de %s : %d / %d machine(s)" % [E.DISTRICTS[k]["nom"], int(slots.get(k, 0)), MAX_SLOTS], 13, CREAM))
-		var b = main._btn("+1 machine · %s" % main._usd(slot_cost()), func(): add_slot(kk), 12)
+		var b = main._btn_s("+1 machine · %s" % main._usd(slot_cost()), func(): add_slot(kk), 12)
 		b.disabled = int(slots.get(k, 0)) >= MAX_SLOTS or main.dirty_cash() < slot_cost()
 		r.add_child(b)
 	c.add_child(main._lbl("Commerçants partenaires (%d / 6)" % partners.size(), 15, GOLD))
@@ -797,7 +797,7 @@ func _tab_slots(c: VBoxContainer) -> void:
 		var oi: int = i2
 		var r3 := _row(c)
 		r3.add_child(main._lbl("%s propose %d place(s) · fiabilité %d %%" % [o["nom"], int(o["machines"]), int(float(o["fiab"]) * 100)], 13, MUTED))
-		var sb = main._btn("Installer · %s" % main._usd(slot_cost() * int(o["machines"])), func(): sign_partner(oi), 12)
+		var sb = main._btn_s("Installer · %s" % main._usd(slot_cost() * int(o["machines"])), func(): sign_partner(oi), 12)
 		sb.disabled = partners.size() >= 6 or main.dirty_cash() < slot_cost() * int(o["machines"])
 		r3.add_child(sb)
 
@@ -829,7 +829,7 @@ func _tab_cartel(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("🏗 Entente sur les chantiers", 18, GOLD))
 	if not cartel:
 		c.add_child(main._wrap("Les entrepreneurs se répartissent les marchés de la ville et de l'armée, et gonflent les devis. Toi, tu touches 12 % de chaque chantier terminé (argent sale). Il faut tenir le syndicat du bâtiment (Trafics) ou 6 quartiers.", 12, MUTED))
-		var b = main._btn("Entrer dans l'entente · %s" % main._usd(cartel_cost()), join_cartel, 14)
+		var b = main._btn_s("Entrer dans l'entente · %s" % main._usd(cartel_cost()), join_cartel, 14)
 		b.disabled = not cartel_ok() or main.dirty_cash() < cartel_cost()
 		c.add_child(b)
 		return
@@ -895,7 +895,7 @@ func _tab_peni(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Stock : %d doses · enquête de la police militaire : %d / 100" % [peni_stock, int(peni_heat)], 14, RED if peni_heat > 60.0 else CREAM))
 	var r := _row(c)
 	if peni_on():
-		var b = main._btn("Détourner un lot · %s (80 %%)" % main._usd(divert_cost()), divert_peni, 13)
+		var b = main._btn_s("Détourner un lot · %s (80 %%)" % main._usd(divert_cost()), divert_peni, 13)
 		b.disabled = emp.men_at("libre").is_empty() or main.dirty_cash() < divert_cost()
 		r.add_child(b)
 	r.add_child(main._btn("Vendre pure" if peni_cut else "Couper les doses", toggle_cut, 13))

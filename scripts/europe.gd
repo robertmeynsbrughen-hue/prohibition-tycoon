@@ -995,7 +995,7 @@ func _exp_panel(c: VBoxContainer) -> void:
 	_watch_panel(c)
 	if exp_lvl < EXP_UP.size():
 		var up_txt: String = ["Agrandir l'entrepôt : caisses sur trois niveaux, un chariot élévateur (%d lots)", "Installer des racks de stockage verticaux jusqu'à la verrière (%d lots)"][exp_lvl] % EXP_CAPS[exp_lvl + 1]
-		var ub = main._btn("%s · %s" % [up_txt, main._usd(exp_up_price())], upgrade_exp, 13)
+		var ub = main._btn_m("%s · %s" % [up_txt, main._usd(exp_up_price())], upgrade_exp, 13)
 		ub.disabled = float(main.money) + float(main.dirty_cash()) < exp_up_price()
 		ub.tooltip_text = "Payé d'abord en argent sale, puis en argent propre."
 		c.add_child(ub)
@@ -1091,7 +1091,7 @@ func tab_europe(c: VBoxContainer) -> void:
 				val_txt = "%d RM" % int(parcel_value() * 10.0)
 			elif sel_mode == "chf":
 				val_txt = _chf(parcel_value() * rate())
-			var sb = main._btn("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), val_txt], func(): send(), 14)
+			var sb = main._btn_s("Expédier · coût %s · valeur ≈ %s" % [main._usd(cost), val_txt], func(): send(), 14)
 			sb.disabled = lots <= 0 or main.dirty_cash() < cost or not dest_open(sel_dest) or (sel_mode == "chf" and not swiss_open()) or (_route() == "clipper" and not clipper_free()) or (_route() == "cargo" and not ship_free())
 			if sel_mode == "chf" and not swiss_open():
 				sb.tooltip_text = "Ouvre d'abord un compte en Suisse (onglet Suisse)."
@@ -1108,7 +1108,7 @@ func tab_europe(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("🎖 Colis gratuits pour nos garçons", 18, GOLD))
 		c.add_child(main._wrap("Des caisses de chewing-gum et de Coca-Cola achetées en gros, envoyées gratuitement aux soldats alliés en Europe : les familles du quartier n'oublient pas. Réputation +5 %%, respectabilité +4 (jusqu'à +15, s'efface lentement), pression −5, et même les autres familles apprécient. Pendant la guerre uniquement. Gratitude actuelle : +%d." % int(minf(15.0, goodwill)), 12, MUTED))
 		if at_war():
-			var gb = main._btn("Envoyer 50 caisses de chewing-gum et de Coca-Cola · %s" % main._usd(goodwill_cost()), func(): send_goodwill(), 14)
+			var gb = main._btn_m("Envoyer 50 caisses de chewing-gum et de Coca-Cola · %s" % main._usd(goodwill_cost()), func(): send_goodwill(), 14)
 			gb.disabled = _day() < gw_cd or main.money + main.dirty_cash() < goodwill_cost()
 			if _day() < gw_cd:
 				gb.text = "Prochain envoi possible le jour %d" % gw_cd
@@ -1130,7 +1130,7 @@ func tab_suisse(c: VBoxContainer) -> void:
 	r.add_child(main._lbl("Envoyer une valise (argent sale, −6 %) :", 13, CREAM))
 	for v in [1000.0, 5000.0, 20000.0]:
 		var vv: float = v
-		var bd = main._btn(main._usd(v), func(): deposit(vv), 12)
+		var bd = main._btn_s(main._usd(v), func(): deposit(vv), 12)
 		bd.disabled = main.dirty_cash() < v
 		r.add_child(bd)
 	var rp := _row(c)
@@ -1165,7 +1165,7 @@ func tab_suisse(c: VBoxContainer) -> void:
 	var bs1 = main._btn("Tout (%d kg)" % gold_ch, func(): ship_gold(gold_ch, false), 12)
 	bs1.disabled = gold_ch <= 0
 	r4.add_child(bs1)
-	var bs2 = main._btn("Tout, en payant les douaniers (%s)" % main._usd(150.0 * gold_ch), func(): ship_gold(gold_ch, true), 12)
+	var bs2 = main._btn_s("Tout, en payant les douaniers (%s)" % main._usd(150.0 * gold_ch), func(): ship_gold(gold_ch, true), 12)
 	bs2.disabled = gold_ch <= 0 or main.dirty_cash() < 150.0 * gold_ch + 200.0
 	r4.add_child(bs2)
 	var risk := 0.18 * (0.5 if main.traf != null and String(main.traf.underworld) == "oui" else 1.0)

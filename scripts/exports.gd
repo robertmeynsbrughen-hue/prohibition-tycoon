@@ -231,7 +231,7 @@ func tab(c: VBoxContainer) -> void:
 	var lots := 0
 	for g3 in sel:
 		lots += int(sel[g3])
-	var sb = main._btn("Expédier · coût %s → ≈ %s" % [main._usd(cost()), main._usd(value())], func(): send(), 14)
+	var sb = main._btn_s("Expédier · coût %s → ≈ %s" % [main._usd(cost()), main._usd(value())], func(): send(), 14)
 	sb.disabled = lots <= 0 or not dest_ok(sel_dest) or main.dirty_cash() < cost()
 	r2.add_child(sb)
 	c.add_child(r2)

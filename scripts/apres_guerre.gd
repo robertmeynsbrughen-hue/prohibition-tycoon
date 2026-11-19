@@ -254,9 +254,9 @@ func buy_juke() -> void:
 	if juke_lvl >= JUKE_LEVELS.size() or _y() < 1947.0:
 		return
 	var cost := float(JUKE_LEVELS[juke_lvl][0])
-	if main.money < cost:
+	if main.dirty_cash() < cost:
 		return
-	main.money -= cost
+	main.pay_dirty(cost)                          # juke-box et machines à sous : le racket se paie en liquide
 	main.book("europe", -cost)
 	juke_lvl += 1
 	main.show_banner("Tes juke-box et machines à sous arrivent dans les bars de %s. Elvis et Sinatra dans chaque trattoria !" % JUKE_LEVELS[juke_lvl - 1][2])
@@ -444,8 +444,8 @@ func tab(c: VBoxContainer) -> void:
 	_sec(c, "🎵 Juke-box et machines à sous pour l'Europe (dès 1947)", "Les bars italiens, français et allemands veulent l'Amérique. Une société d'import-export place tes machines et encaisse une part de chaque pièce, en argent propre.")
 	if juke_lvl < JUKE_LEVELS.size():
 		var jl: Array = JUKE_LEVELS[juke_lvl]
-		var bj = main._btn("Étendre le réseau à %s · %s (+%s/jour)" % [jl[2], main._usd(float(jl[0])), main._usd(float(jl[1]))], func(): buy_juke(), 13)
-		bj.disabled = y < 1947.0 or main.money < float(jl[0])
+		var bj = main._btn_s("Étendre le réseau à %s · %s (+%s/jour)" % [jl[2], main._usd(float(jl[0])), main._usd(float(jl[1]))], func(): buy_juke(), 13)
+		bj.disabled = y < 1947.0 or main.dirty_cash() < float(jl[0])
 		c.add_child(bj)
 	if juke_lvl > 0:
 		c.add_child(main._lbl("✓ Réseau : %s (≈ %s/jour)" % [JUKE_LEVELS[juke_lvl - 1][2], main._usd(float(JUKE_LEVELS[juke_lvl - 1][1]))], 13, GREEN))

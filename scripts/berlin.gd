@@ -417,14 +417,14 @@ func tab(c: VBoxContainer) -> void:
 		var rb := _row(c)
 		for amt in [2000.0, 10000.0, 50000.0]:
 			var a: float = amt
-			var bx = main._btn("Changer %s → ≈ %d RM" % [main._usd(a), int(a * rm_rate())], func(): buy_rm(a), 12)
+			var bx = main._btn_m("Changer %s → ≈ %d RM" % [main._usd(a), int(a * rm_rate())], func(): buy_rm(a), 12)
 			bx.disabled = float(main.money) + float(main.dirty_cash()) < a
 			rb.add_child(bx)
 		var bpc = main._btn("📦 Envoyer un colis à Berlin, payé en Reichsmarks", func(): open_parcels(), 12)
 		bpc.disabled = e == null or not bool(e.dest_open("berlin"))
 		rb.add_child(bpc)
 		if not tip_known:
-			var bt = main._btn("Acheter un tuyau à un officier de l'OMGUS · 2 000 $", func(): buy_tip(), 12)
+			var bt = main._btn_m("Acheter un tuyau à un officier de l'OMGUS · 2 000 $", func(): buy_tip(), 12)
 			r.add_child(bt)
 		else:
 			r.add_child(main._lbl("Tuyau : la réforme tombera le 20 juin 1948.", 12, RED))
@@ -457,7 +457,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("Il faut le Clipper (onglet Suisse).", 12, RED))
 	else:
 		var r4 := _row(c)
-		var bf = main._btn("Faire un vol pour Berlin · 1 500 $", func(): fly_airlift(), 13)
+		var bf = main._btn_m("Faire un vol pour Berlin · 1 500 $", func(): fly_airlift(), 13)
 		bf.disabled = _day() < air_cd or _day() < grounded_until
 		r4.add_child(bf)
 		r4.add_child(main._btn(("✓ " if bribe_air else "") + "Payer les contrôleurs", func(): toggle("air"), 12))
@@ -474,7 +474,7 @@ func tab(c: VBoxContainer) -> void:
 				var gd: Dictionary = BORDER_GOODS[g]
 				var r5 := _row(c)
 				r5.add_child(main._fixed(main._lbl(String(gd["nom"]), 13, CREAM), 320))
-				var bb = main._btn("Coût %s → ≈ %s" % [main._usd(float(gd["cout"])), main._usd(float(gd["gain"]))], func(): border_run(gg), 12)
+				var bb = main._btn_m("Coût %s → ≈ %s" % [main._usd(float(gd["cout"])), main._usd(float(gd["gain"]))], func(): border_run(gg), 12)
 				bb.disabled = _day() < border_cd
 				r5.add_child(bb)
 			c.add_child(main._btn(("✓ " if bribe_vopo else "") + "Payer un garde-frontière (300 $ par passage)", func(): toggle("vopo"), 12))
@@ -497,7 +497,7 @@ func tab(c: VBoxContainer) -> void:
 	# tunnels
 	_sec(c, "⛏ Les tunnels sous le Mur (dès août 1961)", "La famille finance des tunnels creusés depuis des caves de Berlin-Ouest (25 000 $, 10 jours). Chaque tunnel réussi fait passer des dizaines de personnes, rapporte un peu (300 $ par personne) et beaucoup de respectabilité. La Stasi en découvre un sur cinq. Personnes passées à l'Ouest : %d." % saved)
 	if tunnel_on():
-		var bd = main._btn("Financer un tunnel · 25 000 $", func(): dig(), 13)
+		var bd = main._btn_m("Financer un tunnel · 25 000 $", func(): dig(), 13)
 		bd.disabled = _day() < tunnel_cd
 		c.add_child(bd)
 		for t in tunnels:

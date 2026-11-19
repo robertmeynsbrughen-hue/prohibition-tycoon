@@ -276,7 +276,7 @@ func _laws_panel(c: VBoxContainer) -> void:
 		if law(id):
 			r.add_child(main._lbl("✓ en vigueur", 13, GREEN))
 		else:
-			var b = main._btn("Faire voter · %s (%d %%)" % [main._usd(law_cost(id)), int(law_chance() * 100)], func(): propose_law(lid), 13)
+			var b = main._btn_s("Faire voter · %s (%d %%)" % [main._usd(law_cost(id)), int(law_chance() * 100)], func(): propose_law(lid), 13)
 			b.disabled = main.dirty_cash() < law_cost(id) or not law_vote.is_empty() or _day() < law_cd
 			r.add_child(b)
 		c.add_child(r)
@@ -909,7 +909,7 @@ func tab_network(c: VBoxContainer) -> void:
 			r.add_child(_fixed(main._lbl("%s / semaine\nprochain paiement : jour %d" % [main._usd(week), int(contacts[id]["next"])], 13, GREEN), 200))
 			r.add_child(main._btn("Ne plus payer", func(): drop_contact(cid), 13))
 		else:
-			var b = main._btn("Acheter · %s puis %s / semaine" % [main._usd(week * 2.0), main._usd(week)], func(): hire_contact(cid), 13)
+			var b = main._btn_s("Acheter · %s puis %s / semaine" % [main._usd(week * 2.0), main._usd(week)], func(): hire_contact(cid), 13)
 			b.disabled = main.dirty_cash() < week * 2.0
 			r.add_child(b)
 		c.add_child(r)
@@ -1008,7 +1008,7 @@ func tab_smuggle(c: VBoxContainer) -> void:
 	c.add_child(qh)
 	var qty := mini(sel_qty, cap)
 	var cost := run_cost(sel_route, qty)
-	var lb = main._btn("Lancer l'expédition : %d bouteilles · %s" % [qty, main._usd(cost)], launch_run, 16)
+	var lb = main._btn_s("Lancer l'expédition : %d bouteilles · %s" % [qty, main._usd(cost)], launch_run, 16)
 	lb.disabled = main.money < cost
 	c.add_child(lb)
 	if main.exports != null:
@@ -1053,7 +1053,7 @@ func tab_lieutenants(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Les lieutenants", 20, GOLD))
 	c.add_child(main._wrap("Des hommes de confiance aux postes clés, avec un bonus permanent. Chacun a son caractère. Plus leur ambition grandit, plus leur loyauté s'effrite : ils se servent dans la caisse (ton comptable peut le découvrir), réclament leur part, complotent (ton bras droit ou ton consigliere peut te prévenir)… ou font sécession avec tes quartiers.", 13, MUTED))
 	if main.org != null and (not lts.is_empty() or main.org.has_sotto()):
-		var pa = main._btn("Prime à tout l'état-major · %s" % main._usd(main.org.prime_all_cost()), func(): main.org.prime_all(), 13)
+		var pa = main._btn_m("Prime à tout l'état-major · %s" % main._usd(main.org.prime_all_cost()), func(): main.org.prime_all(), 13)
 		pa.tooltip_text = "Une enveloppe pour chaque lieutenant et le bras droit."
 		c.add_child(pa)
 	for role in E.LIEUTENANTS:
@@ -1076,7 +1076,7 @@ func tab_lieutenants(c: VBoxContainer) -> void:
 			var cd: Dictionary = lt_cands[role]
 			r.add_child(_fixed(main._lbl("   Candidat : " + String(cd["nom"]), 14, MUTED), 360))
 			r.add_child(_fixed(main._lbl("loyauté %d %% · ambition %d %% · %s / jour" % [int(cd["loyaute"]), int(cd["ambition"]), main._usd(float(cd["salaire"]))], 13, MUTED), 330))
-			var hb = main._btn("Engager · %s" % main._usd(lt_signing(role)), func(): hire_lt(ro), 13)
+			var hb = main._btn_s("Engager · %s" % main._usd(lt_signing(role)), func(): hire_lt(ro), 13)
 			hb.disabled = main.dirty_cash() < lt_signing(role)
 			r.add_child(hb)
 		c.add_child(r)
@@ -1107,12 +1107,12 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("Opinion : %+d · relation : %s%s" % [int(eo), names.get(st, st), until_txt], 14, GREEN if eo > 20.0 else (RED if eo < -20.0 else CREAM)))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)
-		var gb = main._btn("Cadeau · %s" % main._usd(_dip_price(r, 60.0)), func(): dip_gift(rr), 13)
+		var gb = main._btn_s("Cadeau · %s" % main._usd(_dip_price(r, 60.0)), func(): dip_gift(rr), 13)
 		h.add_child(gb)
-		var tb = main._btn("Trêve 10 j · %s" % main._usd(_dip_price(r, 150.0)), func(): dip_truce(rr), 13)
+		var tb = main._btn_s("Trêve 10 j · %s" % main._usd(_dip_price(r, 150.0)), func(): dip_truce(rr), 13)
 		tb.disabled = eo < -20.0 or at_peace(r)
 		h.add_child(tb)
-		var mb = main._btn("Mariage arrangé · %s" % main._usd(_dip_price(r, 600.0)), func(): dip_marriage(rr), 13)
+		var mb = main._btn_s("Mariage arrangé · %s" % main._usd(_dip_price(r, 600.0)), func(): dip_marriage(rr), 13)
 		mb.disabled = eo < 45.0 or st == "famille"
 		h.add_child(mb)
 		var wb = main._btn("Déclarer la guerre", func(): dip_war(rr), 13)
@@ -1125,7 +1125,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 			if t == r or not emp.rivals[t]["alive"] or emp.rival_city(t) != emp.rival_city(r):
 				continue
 			var tt: String = t
-			var ab = main._btn("Alliance contre %s · %s" % [E.RIVALS[t]["nom"], main._usd(_dip_price(r, 300.0))], func(): dip_alliance(rr, tt), 13)
+			var ab = main._btn_s("Alliance contre %s · %s" % [E.RIVALS[t]["nom"], main._usd(_dip_price(r, 300.0))], func(): dip_alliance(rr, tt), 13)
 			ab.disabled = eo < 20.0 or st == "alliance"
 			h2.add_child(ab)
 		for k in emp.districts:
@@ -1133,7 +1133,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 				continue
 			var kk: String = k
 			var price := _dip_price(r, float(E.DISTRICTS[k]["richesse"]) * 300.0)
-			var bb = main._btn("Racheter %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(price)], func(): dip_buy(rr, kk), 13)
+			var bb = main._btn_s("Racheter %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(price)], func(): dip_buy(rr, kk), 13)
 			bb.disabled = eo < 10.0 or main.dirty_cash() < price
 			h2.add_child(bb)
 		c.add_child(h2)
@@ -1155,7 +1155,7 @@ func tab_business(c: VBoxContainer) -> void:
 		else:
 			var why := biz_available(id)
 			var cost := float(bd["prix"]) * _era()
-			var b = main._btn("Acheter · %s" % main._usd(cost), func(): buy_biz(bid), 13)
+			var b = main._btn_s("Acheter · %s" % main._usd(cost), func(): buy_biz(bid), 13)
 			b.disabled = why != "" or main.money < cost
 			r.add_child(b)
 			if why != "":

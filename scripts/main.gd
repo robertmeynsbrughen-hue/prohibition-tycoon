@@ -6196,9 +6196,9 @@ func buy_annex() -> void:
 
 
 func buy_salon() -> void:
-	if annex_level != 1 or money < D.SALON_PRICE:
+	if annex_level != 1 or dirty_cash() < D.SALON_PRICE:
 		return
-	money -= D.SALON_PRICE
+	pay_dirty(D.SALON_PRICE)                 # une maison close ne se paie pas avec un chèque
 	xp_gain("investissement")
 	annex_level = 2
 	_build_annex()
@@ -11374,9 +11374,42 @@ func _btn(text: String, cb: Callable, size := 15) -> Button:
 	return b
 
 
+## un bouton payé en argent sale, ou « sale d'abord, puis propre » : la pastille suit le vrai mode de paiement
+func pay_tag(b: Button, kind: String) -> Button:
+	b.set_meta("pay", kind)
+	return b
+
+
+func _btn_s(text: String, cb: Callable, size := 15) -> Button:
+	return pay_tag(_btn(text, cb, size), "sale")
+
+
+func _btn_m(text: String, cb: Callable, size := 15) -> Button:
+	return pay_tag(_btn(text, cb, size), "mixte")
+
+
+func _btn_pay_kind(b: Button) -> String:
+	var k := String(b.get_meta("pay", ""))
+	if k != "":
+		return k
+	return "sale" if b.text.to_lower().find("sale") >= 0 else "propre"
+
+
+var _price_re: RegEx
+
+
 func _price_in(t: String) -> float:
 	var i := t.find("$")
-	if i < 0 or i + 1 >= t.length() or not (t[i + 1] >= "0" and t[i + 1] <= "9"):
+	if i >= 0 and i + 1 < t.length() and not (t[i + 1] >= "0" and t[i + 1] <= "9"):
+		# « 1 500 $ » : le montant avant le symbole
+		if _price_re == null:
+			_price_re = RegEx.new()
+			_price_re.compile("(\\d[\\d  ]*)\\s?\\$")
+		var m := _price_re.search(t)
+		if m != null:
+			return float(m.get_string(1).replace(" ", "").replace(" ", ""))
+		return -1.0
+	if i < 0 or i + 1 >= t.length():
 		return -1.0
 	var num := ""
 	var j := i + 1
@@ -11398,16 +11431,19 @@ func _dot(col: Color) -> Texture2D:
 	return _dot_tex[key]
 
 
+const PAY_TIPS := {"sale": "Payé en argent sale", "propre": "Payé en argent propre", "mixte": "Payé en argent sale d'abord, puis en propre s'il n'y en a pas assez", "partage": "En partie en argent propre, en partie en argent sale"}
+
+
 func _btn_dress(b: Button) -> void:
 	# une pastille verte (argent propre) ou rouge (argent sale) devant chaque bouton qui coûte quelque chose
 	if not is_instance_valid(b) or b.icon != null:
 		return
-	if _price_in(b.text) < 0.0:
+	if _price_in(b.text) < 0.0 and not b.has_meta("pay"):
 		return
-	var dirty := b.text.to_lower().find("sale") >= 0
-	b.icon = _dot(Color(1.0, 0.38, 0.32) if dirty else Color(0.45, 0.88, 0.45))
+	var kind := _btn_pay_kind(b)
+	b.icon = _dot(Color(1.0, 0.38, 0.32) if kind == "sale" else (Color(1.0, 0.68, 0.25) if kind == "mixte" or kind == "partage" else Color(0.45, 0.88, 0.45)))
 	if b.tooltip_text == "":
-		b.tooltip_text = "Payé en argent sale" if dirty else "Payé en argent propre"
+		b.tooltip_text = PAY_TIPS[kind]
 		b.set_meta("auto_tip", true)
 
 
@@ -11418,16 +11454,16 @@ func _btn_tip(b: Button) -> void:
 	if b.tooltip_text != "" and not b.has_meta("auto_tip"):
 		return
 	var price := _price_in(b.text)
-	var dirty := b.text.to_lower().find("sale") >= 0
+	var kind := _btn_pay_kind(b)
 	var base := ""
-	if price >= 0.0:
-		base = "Payé en argent sale" if dirty else "Payé en argent propre"
+	if price >= 0.0 or b.has_meta("pay"):
+		base = PAY_TIPS[kind]
 	if not b.disabled:
 		b.tooltip_text = base
 	elif price >= 0.0:
-		var have: float = dirty_cash() if dirty else money
+		var have: float = dirty_cash() if kind == "sale" else (money if kind == "propre" else dirty_cash() + maxf(0.0, money))
 		if price > have + 0.01:
-			b.tooltip_text = "Il manque %s d'argent %s." % [_usd(price - have), "sale" if dirty else "propre"]
+			b.tooltip_text = "Il manque %s d'argent %s." % [_usd(price - have), {"sale": "sale", "propre": "propre", "mixte": "(sale et propre)", "partage": "(sale et propre)"}[kind]]
 		else:
 			b.tooltip_text = "Pas disponible pour l'instant : une condition n'est pas remplie (voir le texte juste en dessous)."
 	else:
@@ -11782,8 +11818,8 @@ func _build_ui() -> void:
 	ui["heat"] = ui["g_heat"]
 	var bribe_row := HBoxContainer.new()
 	bribe_row.add_theme_constant_override("separation", 4)
-	bribe_row.add_child(_btn("Pot-de-vin (15 $)", bribe, 13))
-	ui["prot_btn"] = _btn("Protection policière 7 j (200 $)", buy_police_prot, 13)
+	bribe_row.add_child(_btn_s("Pot-de-vin (15 $)", bribe, 13))
+	ui["prot_btn"] = _btn_s("Protection policière 7 j (200 $)", buy_police_prot, 13)
 	ui["prot_btn"].tooltip_text = "Pendant 7 jours : la pression reste à 0 et deux agents défendent Joe's en cas d'attaque."
 	bribe_row.add_child(ui["prot_btn"])
 	vb.add_child(bribe_row)
@@ -12295,7 +12331,7 @@ func _toggle_menu() -> void:
 
 func _office_casino(box: VBoxContainer) -> void:
 	if not casino:
-		var cb := _btn("Transformer le sous-sol en casino clandestin · %s" % _usd(D.CASINO_PRICE), buy_casino, 16)
+		var cb := _btn_s("Transformer le sous-sol en casino clandestin · %s" % _usd(D.CASINO_PRICE), buy_casino, 16)
 		cb.disabled = dirty_cash() < D.CASINO_PRICE
 		box.add_child(cb)
 		box.add_child(_wrap("Maintenant que tu distilles à l'entrepôt, l'atelier du sous-sol peut devenir une salle de jeu : roulette, moquette rouge et lustres. Les appareils du sous-sol sont revendus à moitié prix, le stock et les distillateurs partent à l'entrepôt. Ouvert de 20 h à 4 h, rapporte gros (environ 25 $ de l'heure avec la seule roulette) mais attire la police. Croupiers %s / jour." % _usd(D.CASINO_RENT), 12, MUTED))
@@ -12306,7 +12342,7 @@ func _office_casino(box: VBoxContainer) -> void:
 		var t: Dictionary = D.CASINO_TABLES[k]
 		if key in casino_tables:
 			continue
-		var tb := _btn("Ajouter : %s · %s" % [t["nom"], _usd(float(t["prix"]))], func(): buy_casino_table(key), 15)
+		var tb := _btn_s("Ajouter : %s · %s" % [t["nom"], _usd(float(t["prix"]))], func(): buy_casino_table(key), 15)
 		var need_ext := bool(t.get("cave_ext", false)) and not cave_ext
 		tb.disabled = dirty_cash() < float(t["prix"]) or need_ext
 		box.add_child(tb)
@@ -12583,7 +12619,11 @@ func _office_catalogue(box: VBoxContainer) -> void:
 	var fee := shipping_fee(_cart_raw_units()) if not cart.is_empty() else 0.0
 	var tot := cart_total() + fee
 	var order := _btn("Passer commande · " + _usd(tot), place_order, 18)
-	order.disabled = cart.is_empty() or money < tot
+	var contra := item_price("whisky_ca") * int(cart.get("whisky_ca", 0)) if cart.has("whisky_ca") else 0.0
+	if contra > 0.0:
+		pay_tag(order, "partage")
+		order.tooltip_text = "Argent propre, sauf le whisky canadien (%s) : en liquide sale." % _usd(contra)
+	order.disabled = cart.is_empty() or money < tot - contra or dirty_cash() < contra
 	_row(box, [_lbl("Total : " + _usd(tot) + " · %d places utilisées" % _cart_raw_units(), 18, GOLD), order, _btn("Vider", _cart_clear)])
 	var pk := own_pickup()
 	if pk != "":
@@ -12654,8 +12694,8 @@ func _office_buildings(box: VBoxContainer) -> void:
 		s_cour.add_child(_wrap("Le terrain entre Joe's et la ruelle O'Leary : une cour, une porte de service et un local à aménager côté ruelle. Loyer %s / jour." % _usd(D.ANNEX_RENT), 12, MUTED))
 	elif annex_level == 1:
 		s_cour.add_child(_lbl("Arrière-cour : achetée (loyer %s / jour)." % _usd(D.ANNEX_RENT), 15))
-		var sb := _btn("Aménager une maison close, « Le Salon Rouge » · %s" % _usd(D.SALON_PRICE), buy_salon, 16)
-		sb.disabled = money < D.SALON_PRICE
+		var sb := _btn_s("Aménager une maison close, « Le Salon Rouge » · %s" % _usd(D.SALON_PRICE), buy_salon, 16)
+		sb.disabled = dirty_cash() < D.SALON_PRICE
 		s_cour.add_child(sb)
 		s_cour.add_child(_wrap("Ouverte de 20 h à 4 h. Les clients du bar (surtout les gangsters) y filent par la porte de service, les passants de la ruelle entrent par la façade. Chaque hôtesse reçoit un visiteur à la fois. Rapporte gros, mais chaque visite fait monter la pression. Charges %s / jour." % _usd(D.SALON_RENT), 12, MUTED))
 	else:
@@ -12664,7 +12704,7 @@ func _office_buildings(box: VBoxContainer) -> void:
 		if tripot:
 			s_cour.add_child(_lbl("Tripot clandestin : %s (21 h – 3 h, environ %s de l'heure)." % ["ouvert" if tripot_open() else "fermé", _usd(4.0 * D.TRIPOT_RAKE * era_price_mult())], 15))
 		else:
-			var tpb := _btn("Installer un tripot clandestin dans la cour · %s" % _usd(D.TRIPOT_PRICE), buy_tripot, 16)
+			var tpb := _btn_s("Installer un tripot clandestin dans la cour · %s" % _usd(D.TRIPOT_PRICE), buy_tripot, 16)
 			tpb.disabled = dirty_cash() < D.TRIPOT_PRICE
 			s_cour.add_child(tpb)
 			s_cour.add_child(_wrap("Une table de poker sous un auvent : quatre joueurs chaque nuit de 21 h à 3 h, la maison prélève sa part à chaque heure. Un peu de pression en plus.", 12, MUTED))

@@ -432,11 +432,11 @@ func tab_fetes(c: VBoxContainer) -> void:
 	_sec(c, "🎡 La fête de San Gennaro (12-22 septembre)", "Des arches lumineuses en travers de State Street, des stands de zeppole et de cannoli : les forains paient ta protection chaque jour de fête, et le bar gagne un peu de monde (+6 %%, +12 %% si tu finances la fête). Un clan sicilien réclamera peut-être sa part. Fêtes financées : %d (respectabilité +%d). Protection encaissée en tout : %s." % [sg_funded, int(minf(8.0, sg_funded * 2.0)), main._usd(sg_total)])
 	if san_gennaro():
 		c.add_child(main._lbl("🎉 La fête bat son plein : %s encaissés cette année%s." % [main._usd(sg_take), " (40 % partagés)" if sg_shared else ""], 13, GREEN))
-	var b1 = main._btn(("✓ Fête financée cette année" if sg_year == y else "Financer la fête (orchestre, procession, feux) · %s" % main._usd(2500.0 * _em())), func(): fund_sg(), 13)
+	var b1 = main._btn_m(("✓ Fête financée cette année" if sg_year == y else "Financer la fête (orchestre, procession, feux) · %s" % main._usd(2500.0 * _em())), func(): fund_sg(), 13)
 	b1.disabled = sg_year == y or float(main.money) < 2500.0 * _em()
 	c.add_child(b1)
 	_sec(c, "☘ Le défilé de la Saint-Patrick (14-18 mars)", "Banderoles vertes en travers de la rue. Payer le défilé ne fait pas venir plus de clients (la Saint-Patrick le fait déjà), mais les Irlandais s'en souviennent : opinion des Irlandais +15, et les policiers irlandais qui défilent desserrent un peu l'étau (pression −5).")
-	var b2 = main._btn(("✓ Défilé payé cette année" if pat_year == y else "Payer le défilé · %s" % main._usd(1500.0 * _em())), func(): fund_parade(), 13)
+	var b2 = main._btn_m(("✓ Défilé payé cette année" if pat_year == y else "Payer le défilé · %s" % main._usd(1500.0 * _em())), func(): fund_parade(), 13)
 	b2.disabled = pat_year == y or not st_patrick() or float(main.money) < 1500.0 * _em()
 	if not st_patrick() and pat_year != y:
 		b2.tooltip_text = "Seulement pendant la semaine de la Saint-Patrick."
@@ -446,7 +446,7 @@ func tab_fetes(c: VBoxContainer) -> void:
 	var b3 = main._btn(("✓ Enveloppes données" if xmas_env_year == y else "Tournée des enveloppes · %s sale" % main._usd(3000.0 * _em())), func(): xmas_envelopes(), 12)
 	b3.disabled = xmas_env_year == y or not christmas() or main.dirty_cash() < 3000.0 * _em()
 	r3.add_child(b3)
-	var b4 = main._btn(("✓ Dindes distribuées" if xmas_turkey_year == y else "Dindes pour le quartier · %s" % main._usd(1200.0 * _em())), func(): xmas_turkeys(), 12)
+	var b4 = main._btn_m(("✓ Dindes distribuées" if xmas_turkey_year == y else "Dindes pour le quartier · %s" % main._usd(1200.0 * _em())), func(): xmas_turkeys(), 12)
 	b4.disabled = xmas_turkey_year == y or not christmas() or float(main.money) < 1200.0 * _em()
 	r3.add_child(b4)
 

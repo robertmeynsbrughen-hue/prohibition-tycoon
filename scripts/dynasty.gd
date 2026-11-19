@@ -592,7 +592,7 @@ func tab(c: VBoxContainer) -> void:
 			if not emp.rivals[r]["alive"] or not emp.rival_known(r) or main.pol.at_war(r):
 				continue
 			var rr: String = r
-			var b2 = main._btn("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [main.empire.boss_of(r), E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
+			var b2 = main._btn_s("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [main.empire.boss_of(r), E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
 			b2.disabled = main.dirty_cash() < 1500.0 * _era()
 			c.add_child(b2)
 	else:
@@ -607,7 +607,7 @@ func tab(c: VBoxContainer) -> void:
 		if family_guard:
 			c.add_child(main._lbl("✓ Gardes du corps pour la famille (20 $ / jour) : aucun enlèvement possible.", 13, GREEN))
 		else:
-			var gb = main._btn("Engager des gardes du corps pour la famille · %s puis 20 $ / jour" % main._usd(400.0 * _era()), buy_family_guard, 13)
+			var gb = main._btn_s("Engager des gardes du corps pour la famille · %s puis 20 $ / jour" % main._usd(400.0 * _era()), buy_family_guard, 13)
 			gb.disabled = main.money < 400.0 * _era()
 			c.add_child(gb)
 			c.add_child(main._wrap("Sans protection, une famille rivale rancunière peut enlever ton épouse.", 12, RED))
@@ -621,7 +621,7 @@ func tab(c: VBoxContainer) -> void:
 			c.add_child(main._wrap("Les grands parrains songent à créer un conseil national. Tiens au moins 5 quartiers (à partir de 1931) et ils t'inviteront.", 13, MUTED))
 		"refus":
 			c.add_child(main._wrap("Tu as refusé de siéger. Tu restes libre… et seul.", 13, MUTED))
-			var rb = main._btn("Demander à rejoindre la Commission · %s" % main._usd(2000.0 * _era()), join_commission, 13)
+			var rb = main._btn_s("Demander à rejoindre la Commission · %s" % main._usd(2000.0 * _era()), join_commission, 13)
 			rb.disabled = main.money < 2000.0 * _era()
 			c.add_child(rb)
 		"exclu":

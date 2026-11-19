@@ -379,7 +379,7 @@ func tab(c: VBoxContainer) -> void:
 		if runners.has(k):
 			rg.add_child(main._lbl("✓ %s" % E.DISTRICTS[k]["nom"], 13, GREEN))
 		else:
-			var b = main._btn("Runners à %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(runner_cost(k))], func(): hire_runners(kk), 12)
+			var b = main._btn_s("Runners à %s · %s" % [E.DISTRICTS[k]["nom"], main._usd(runner_cost(k))], func(): hire_runners(kk), 12)
 			b.disabled = main.dirty_cash() < runner_cost(k)
 			rg.add_child(b)
 	c.add_child(rg)
@@ -390,7 +390,7 @@ func tab(c: VBoxContainer) -> void:
 	for i in borrowers.size():
 		var bi: int = i
 		var bd: Dictionary = borrowers[i]
-		var b2 = main._btn("Prêter %s à %s (risque %d %%)" % [main._usd(float(bd["montant"])), bd["nom"], int(float(bd["risque"]) * 100)], func(): lend(bi), 13)
+		var b2 = main._btn_s("Prêter %s à %s (risque %d %%)" % [main._usd(float(bd["montant"])), bd["nom"], int(float(bd["risque"]) * 100)], func(): lend(bi), 13)
 		b2.disabled = main.dirty_cash() < float(bd["montant"])
 		c.add_child(b2)
 	for j in loans.size():
@@ -411,7 +411,7 @@ func tab(c: VBoxContainer) -> void:
 		if unions.has(id):
 			c.add_child(main._lbl("✓ %s : +%s par jour" % [u["nom"], main._usd(float(u["jour"]) * _era() * (1.5 if id == "batiment" and at_war() else 1.0))], 14, GREEN))
 			continue
-		var ub = main._btn("Prendre le %s · %s (%d quartiers)" % [u["nom"], main._usd(float(u["prix"]) * _era()), int(u["quartiers"])], func(): buy_union(uid), 13)
+		var ub = main._btn_s("Prendre le %s · %s (%d quartiers)" % [u["nom"], main._usd(float(u["prix"]) * _era()), int(u["quartiers"])], func(): buy_union(uid), 13)
 		ub.disabled = main.dirty_cash() < float(u["prix"]) * _era() or emp.owned().size() < int(u["quartiers"]) or not _d(u["annee"])
 		c.add_child(ub)
 		c.add_child(main._wrap(String(u["info"]) + ("" if _d(u["annee"]) else " (à partir de %d)" % int(u["annee"][0])), 12, MUTED))
@@ -422,11 +422,11 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("Pas encore de rationnement : il commencera quand l'Amérique sera en guerre (janvier 1942)." if not _d(RATION_START) else "Le rationnement est terminé.", 12, MUTED))
 	else:
 		c.add_child(main._lbl("Soupçons de l'OPA (le bureau fédéral des prix) : %d / 100%s" % [int(opa), " · l'inspecteur est payé" if main.pol.has_contact("opa") else ""], 14, RED if opa > 70.0 else CREAM))
-		var pb = main._btn(("Ajouter une presse à faux tickets (%d / 3) · %s" % [press, main._usd(press_cost())]) if press < 3 else "Imprimerie au maximum (3 presses)", buy_press, 13)
+		var pb = main._btn_s(("Ajouter une presse à faux tickets (%d / 3) · %s" % [press, main._usd(press_cost())]) if press < 3 else "Imprimerie au maximum (3 presses)", buy_press, 13)
 		pb.disabled = press >= 3 or main.money < press_cost()
 		c.add_child(pb)
 		if not resale:
-			var rb = main._btn("Monter un réseau de revente (nylon, cigarettes, viande) · %s" % main._usd(900.0 * _era()), buy_resale, 13)
+			var rb = main._btn_s("Monter un réseau de revente (nylon, cigarettes, viande) · %s" % main._usd(900.0 * _era()), buy_resale, 13)
 			rb.disabled = main.money < 900.0 * _era()
 			c.add_child(rb)
 		else:
@@ -441,7 +441,7 @@ func tab(c: VBoxContainer) -> void:
 	if not at_war():
 		c.add_child(main._wrap("Seulement pendant la guerre.", 12, MUTED))
 	elif not army:
-		var ab = main._btn("Décrocher le contrat de transport de Fort Sheridan · %s de « commission »" % main._usd(1000.0 * _era()), sign_army, 13)
+		var ab = main._btn_s("Décrocher le contrat de transport de Fort Sheridan · %s de « commission »" % main._usd(1000.0 * _era()), sign_army, 13)
 		ab.disabled = main.money < 1000.0 * _era() or not main.warehouse_owned or int(main.fleet()) <= 0
 		c.add_child(ab)
 		c.add_child(main._wrap("Il faut l'entrepôt et au moins un camion. Rapporte 150 $ propres par jour, et des chargements à « égarer ».", 12, MUTED))

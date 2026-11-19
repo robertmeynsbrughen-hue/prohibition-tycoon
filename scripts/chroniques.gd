@@ -422,7 +422,7 @@ func tab(c: VBoxContainer) -> void:
 			var kd: Dictionary = t[0]
 			var kn: String = kd["nom"]
 			var kind: String = t[1]
-			var b = main._btn(("Baptiser %s" if kind == "bapteme" else "Marier %s") % kn + " · %s" % main._usd(feast_cost()), func(): hold_feast(kn, kind), 13)
+			var b = main._btn_m(("Baptiser %s" if kind == "bapteme" else "Marier %s") % kn + " · %s" % main._usd(feast_cost()), func(): hold_feast(kn, kind), 13)
 			b.disabled = float(main.money) < feast_cost() or _day() < feast_cd
 			c.add_child(b)
 	# prison
@@ -434,7 +434,7 @@ func tab(c: VBoxContainer) -> void:
 		c.add_child(main._lbl("Le boss est au pénitencier : ordres livrés en %d jour(s)%s." % [order_delay(), " · caisse gelée jusqu'au jour %d" % frozen_until if _day() < frozen_until else ""], 13, CREAM))
 		for id in ORDERS:
 			var oi: String = id
-			var bo = main._btn("%s · %s" % [ORDERS[id]["nom"], main._usd(float(ORDERS[id]["prix"]) * _em())], func(): give_order(oi), 12)
+			var bo = main._btn_m("%s · %s" % [ORDERS[id]["nom"], main._usd(float(ORDERS[id]["prix"]) * _em())], func(): give_order(oi), 12)
 			bo.disabled = float(main.money) < float(ORDERS[id]["prix"]) * _em() or (id == "recrue" and _day() < recruit_cd)
 			c.add_child(bo)
 	else:

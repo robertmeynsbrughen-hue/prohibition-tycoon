@@ -273,7 +273,7 @@ func _safe_section(c: VBoxContainer) -> void:
 		var avail: float = row[2]
 		for st in steps:
 			var amt := snappedf(float(st) * _era(), 100.0)
-			var b = main._btn(main._usd(amt), func(): deposit(src, amt), 12)
+			var b = main.pay_tag(main._btn(main._usd(amt), func(): deposit(src, amt), 12), "sale" if src == "sale" else "propre")
 			b.disabled = avail < amt
 			h.add_child(b)
 		var ball = main._btn("Tout", func(): deposit(src, avail), 12)

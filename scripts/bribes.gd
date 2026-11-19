@@ -339,7 +339,7 @@ func tab_gifts(c: VBoxContainer) -> void:
 		var gid: String = id
 		var why := gift_ok(gid)
 		var price_txt := ("%s sale" % main._usd(gift_price(gid))) if gift_price(gid) > 0.0 else (("la %s du stock" % String(RG.IMPORTS[_stock_car()]["nom"]).split(" (")[0]) if _stock_car() != "" else "une voiture du stock")
-		var b: Button = main._btn("%s · %s (%d %%)" % [GIFTS[gid]["titre"], price_txt, int((1.0 - (0.4 if gid == "maire" and main.civ != null and String(main.civ.mayor_type) == "reforme" else float(GIFTS[gid]["risque"]))) * 100.0)], func(): give(gid), 14)
+		var b: Button = main._btn_s("%s · %s (%d %%)" % [GIFTS[gid]["titre"], price_txt, int((1.0 - (0.4 if gid == "maire" and main.civ != null and String(main.civ.mayor_type) == "reforme" else float(GIFTS[gid]["risque"]))) * 100.0)], func(): give(gid), 14)
 		b.disabled = why != ""
 		if why != "":
 			b.tooltip_text = why

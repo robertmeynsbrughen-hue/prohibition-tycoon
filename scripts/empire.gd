@@ -1428,7 +1428,7 @@ func _prison_day() -> void:
 func _trial_panel(c: VBoxContainer) -> void:
 	if boss_in_prison():
 		c.add_child(main._lbl("Le boss est en prison : encore %d jour(s). Condamnations : %d / 3." % [prison_days_left(), convictions], 16, RED))
-		var rb = main._btn("Acheter le directeur de la prison (libération anticipée) · %s" % main._usd(release_cost()), buy_release, 14)
+		var rb = main._btn_s("Acheter le directeur de la prison (libération anticipée) · %s" % main._usd(release_cost()), buy_release, 14)
 		rb.disabled = main.money < release_cost()
 		c.add_child(rb)
 	if trial.is_empty():
@@ -1444,11 +1444,11 @@ func _trial_panel(c: VBoxContainer) -> void:
 		if float(ld["prix"]) <= 0.0:
 			continue
 		var cost := float(ld["prix"]) * float(main.era_price_mult())
-		var b = main._btn("%s · %s (+%d %%)" % [ld["nom"], main._usd(cost), int(float(ld["bonus"]) * 100)], func(): hire_lawyer(lid), 13)
+		var b = main._btn_s("%s · %s (+%d %%)" % [ld["nom"], main._usd(cost), int(float(ld["bonus"]) * 100)], func(): hire_lawyer(lid), 13)
 		b.disabled = main.dirty_cash() < cost or float(ld["bonus"]) <= float(LAWYERS[trial["avocat"]]["bonus"])
 		lh.add_child(b)
 	c.add_child(lh)
-	var jb = main._btn("Acheter un juré (%d / 6) · %s (+5 %%, 15 %% de risque qu'il parle)" % [int(trial["jures"]), main._usd(juror_cost())], bribe_juror, 13)
+	var jb = main._btn_s("Acheter un juré (%d / 6) · %s (+5 %%, 15 %% de risque qu'il parle)" % [int(trial["jures"]), main._usd(juror_cost())], bribe_juror, 13)
 	jb.disabled = int(trial["jures"]) >= 6 or main.dirty_cash() < juror_cost()
 	c.add_child(jb)
 	c.add_child(main._lbl("Témoins à charge", 15, GOLD))
@@ -1461,10 +1461,10 @@ func _trial_panel(c: VBoxContainer) -> void:
 		row.add_theme_constant_override("separation", 8)
 		row.add_child(_fixed(main._lbl("%s, %s — %s" % [w["nom"], w["role"], etats[w["etat"]]], 13, CREAM if w["etat"] == "libre" else MUTED), 560))
 		if String(w["etat"]) == "libre":
-			var ib = main._btn("Intimider · %s (65 %%)" % main._usd(80.0 * float(main.era_price_mult())), func(): witness_action(idx, "intimider"), 12)
+			var ib = main._btn_s("Intimider · %s (65 %%)" % main._usd(80.0 * float(main.era_price_mult())), func(): witness_action(idx, "intimider"), 12)
 			ib.disabled = no_men
 			row.add_child(ib)
-			var kb = main._btn("Faire disparaître · %s (75 %%, pression +10)" % main._usd(200.0 * float(main.era_price_mult())), func(): witness_action(idx, "disparaitre"), 12)
+			var kb = main._btn_s("Faire disparaître · %s (75 %%, pression +10)" % main._usd(200.0 * float(main.era_price_mult())), func(): witness_action(idx, "disparaitre"), 12)
 			kb.disabled = no_men
 			row.add_child(kb)
 		c.add_child(row)
@@ -1539,7 +1539,7 @@ func _press_panel(c: VBoxContainer) -> void:
 		var pid: String = id
 		var pd: Dictionary = PRESS[id]
 		var cost := float(pd["prix"]) * float(main.era_price_mult())
-		var b = main._btn("%s · %s" % [pd["nom"], main._usd(cost)], func(): press_campaign(pid), 14)
+		var b = main._btn_s("%s · %s" % [pd["nom"], main._usd(cost)], func(): press_campaign(pid), 14)
 		b.disabled = not press_ready() or main.dirty_cash() < cost or (id == "kompromat" and main.annex_level < 2)
 		c.add_child(b)
 		c.add_child(main._wrap(pd["info"], 12, MUTED))
@@ -2241,7 +2241,7 @@ func _speak_up_panel(side: VBoxContainer, k: String) -> void:
 			side.add_child(main._lbl("%s : niveau maximum ✓" % nm, 12, GREEN))
 			continue
 		var cost := float(SPEAK_UP[kind]["prix"][lv]) * float(main.era_price_mult())
-		var b = main._btn("%s (%d/2) · %s" % [nm, lv, main._usd(cost)], func(): speak_up(kk, kd), 12)
+		var b = main._btn_s("%s (%d/2) · %s" % [nm, lv, main._usd(cost)], func(): speak_up(kk, kd), 12)
 		b.disabled = main.dirty_cash() < cost
 		b.tooltip_text = SPEAK_UP[kind]["info"][lv]
 		side.add_child(b)
@@ -3720,7 +3720,7 @@ func _tab_market(c: VBoxContainer) -> void:
 		if not era_ok(ed):
 			r.add_child(main._lbl("🔒 arrive en %s" % era_text(ed), 13, MUTED))
 		else:
-			var b = main._btn("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
+			var b = main._btn_s("Acheter · %s" % main._usd(price), func(): buy_equip(iid), 14)
 			b.disabled = main.dirty_cash() < price
 			r.add_child(b)
 		r.add_child(main._lbl(ed["info"], 12, MUTED))
@@ -3947,8 +3947,9 @@ func _car_preview(c: VBoxContainer, id: String) -> void:
 				mr.add_child(main._lbl("✓ " + String(cd["nom"]), 13, GREEN))
 			else:
 				var cost := float(cd["prix"]) * float(main.era_price_mult())
-				var b = main._btn("%s · %s" % [cd["nom"], main._usd(cost)], func(): buy_car_mod(id, mid), 12)
-				b.disabled = main.money < cost
+				var shady_m := mid == "plaques" or mid == "double_fond"
+				var b = main.pay_tag(main._btn("%s · %s" % [cd["nom"], main._usd(cost)], func(): buy_car_mod(id, mid), 12), "sale" if shady_m else "propre")
+				b.disabled = (main.dirty_cash() if shady_m else main.money) < cost
 				b.tooltip_text = String(cd["info"])
 				mr.add_child(b)
 			info.add_child(mr)
@@ -4624,7 +4625,7 @@ func _brothel_ui(c: VBoxContainer) -> void:
 		c.add_child(main._btn("Fermer la maison close", func(): close_brothel(city), 12))
 		return
 	var full := city_full(city)
-	var b = main._btn("💋 Ouvrir une maison close\n(%d filles) · %s" % [BROTHEL_GIRLS, main._usd(brothel_cost())], func(): build_brothel(city), 13)
+	var b = main._btn_s("💋 Ouvrir une maison close\n(%d filles) · %s" % [BROTHEL_GIRLS, main._usd(brothel_cost())], func(): build_brothel(city), 13)
 	b.disabled = not full or main.dirty_cash() < brothel_cost()
 	c.add_child(b)
 	c.add_child(main._wrap(("Une seule par ville. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(brothel_gain() * BROTHEL_GIRLS), str(BROTHEL_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED, 260))
@@ -4644,7 +4645,7 @@ func _city_casino_ui(c: VBoxContainer) -> void:
 		c.add_child(main._wrap("🎰 Casinos clandestins : à partir de 1940.", 12, MUTED, 260))
 		return
 	var full := city_full(city)
-	var b = main._btn("🎰 Ouvrir un casino clandestin\n· %s" % main._usd(city_casino_cost()), func(): build_city_casino(city), 13)
+	var b = main._btn_s("🎰 Ouvrir un casino clandestin\n· %s" % main._usd(city_casino_cost()), func(): build_city_casino(city), 13)
 	b.disabled = not full or main.dirty_cash() < city_casino_cost()
 	c.add_child(b)
 	c.add_child(main._wrap(("Un étage de l'hôtel : roulette, baccara, bandits manchots. Environ %s par jour, mais +%s de pression policière chaque jour." % [main._usd(city_casino_gain()), str(CASINO_HEAT)]) if full else "Il faut tenir tous les quartiers de %s." % nm, 12, MUTED if full else RED, 260))
@@ -4663,7 +4664,7 @@ func _city_panel(side: VBoxContainer) -> void:
 	side.add_child(main._wrap("Armes : " + String(cd["armes"]), 12, Color(1.0, 0.7, 0.4), 260))
 	var reason := city_lock_reason(city)
 	var cc: String = city
-	var b = main._btn("S'installer à %s · %s" % [cd["nom"], main._usd(float(cd["prix"]) * float(main.era_price_mult()))], func(): open_city(cc), 15)
+	var b = main._btn_s("S'installer à %s · %s" % [cd["nom"], main._usd(float(cd["prix"]) * float(main.era_price_mult()))], func(): open_city(cc), 15)
 	b.disabled = reason != ""
 	side.add_child(b)
 	if reason != "":
@@ -4720,7 +4721,7 @@ func _district_panel(side: VBoxContainer) -> void:
 				_speak_up_panel(side, k)
 				_speak_stock_panel(side, k)
 			else:
-				var b4 = main._btn("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
+				var b4 = main._btn_s("Ouvrir un speakeasy · %s" % main._usd(E.SPEAKEASY_PRICE), func(): act_speakeasy(k), 14)
 				b4.disabled = main.dirty_cash() < E.SPEAKEASY_PRICE
 				side.add_child(b4)
 			side.add_child(main._wrap("Une garnison protège le quartier quand une famille rivale attaque, et chaque homme posté augmente le racket de 10 % (3 au maximum).", 12, MUTED, 260))
@@ -4745,7 +4746,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			if rivals.has(o) and rivals[o]["alive"]:
 				var ro: String = o
 				side.add_child(HSeparator.new())
-				var cb7 = main._btn("Contrat sur %s · %s (%d %%)" % [boss_of(o), main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
+				var cb7 = main._btn_s("Contrat sur %s · %s (%d %%)" % [boss_of(o), main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
 				cb7.disabled = idle_men.size() < 3 or main.dirty_cash() < contract_cost()
 				side.add_child(cb7)
 				side.add_child(main._wrap("Éliminer le chef : sa famille se disperse et TOUS ses quartiers passent sous ton contrôle. Il faut 3 hommes libres ; en cas d'échec, il jure de se venger. Rancune actuelle : %d %%." % int(rivals[o].get("rancune", 0.0)), 12, MUTED, 260))
@@ -4839,7 +4840,7 @@ func _tab_men(c: VBoxContainer) -> void:
 		r3.add_child(main._lbl("Protection :", 12, MUTED))
 		r3.add_child(_equip_menu(mid, "protection", String(m.get("protection", ""))))
 		c.add_child(r3)
-	var bb = main._btn("Une enveloppe pour chacun (+10 loyauté) · %s" % main._usd(5.0 * men.size()), bonus_all, 14)
+	var bb = main._btn_s("Une enveloppe pour chacun (+10 loyauté) · %s" % main._usd(5.0 * men.size()), bonus_all, 14)
 	bb.disabled = men.is_empty() or main.money < 5.0 * men.size()
 	c.add_child(bb)
 	c.add_child(HSeparator.new())
@@ -4853,7 +4854,7 @@ func _tab_men(c: VBoxContainer) -> void:
 		r2.add_child(_fixed(main._lbl("%s\n%s" % [m2["nom"], E.SPECS[sp2]["nom"] + " — " + E.SPECS[sp2]["info"] if E.SPECS.has(sp2) else "sans spécialité"], 13), 330))
 		r2.add_child(_fixed(main._lbl("Combat %d" % int(m2["combat"]), 14), 90))
 		r2.add_child(_fixed(main._lbl("%s / jour" % main._usd(salary(m2)), 14), 110))
-		var rb = main._btn("Recruter · prime %s" % main._usd(signing(m2)), func(): recruit(idx), 14)
+		var rb = main._btn_s("Recruter · prime %s" % main._usd(signing(m2)), func(): recruit(idx), 14)
 		rb.disabled = main.dirty_cash() < signing(m2)
 		r2.add_child(rb)
 		c.add_child(r2)
@@ -5005,7 +5006,7 @@ func _tab_finances(c: VBoxContainer) -> void:
 		eb.custom_minimum_size = Vector2(500, 16)
 		c.add_child(eb)
 		var cost := 250.0 * float(main.era_price_mult())
-		var db = main._btn("Faire disparaître des preuves (un homme libre, %s, −25 %%, risque d'arrestation)" % main._usd(cost), destroy_evidence, 14)
+		var db = main._btn_s("Faire disparaître des preuves (un homme libre, %s, −25 %%, risque d'arrestation)" % main._usd(cost), destroy_evidence, 14)
 		db.disabled = men_at("libre").is_empty() or main.money < cost
 		c.add_child(db)
 		c.add_child(main._wrap("Ce qui fait monter les preuves : l'argent sale, la pression policière, le nombre de quartiers, le Salon et le tripot. Les compétences Avocat et Juge acheté aident beaucoup.", 12, MUTED))

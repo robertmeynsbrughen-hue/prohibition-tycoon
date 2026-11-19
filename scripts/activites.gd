@@ -723,8 +723,8 @@ func _tab_race(c: VBoxContainer) -> void:
 		r.add_child(main._lbl("%s (vitesse %.1f)" % [E.VEHICLES[vk]["nom"], _car_speed(vk)], 13, CREAM))
 		for bi in 3:
 			var b_i: int = bi
-			r.add_child(main._btn("Miser %s" % main._usd([200.0, 600.0, 1500.0][bi] * _era()), func(): race(v, b_i, false), 12))
-		r.add_child(main._btn("Truquer + miser %s" % main._usd(600.0 * _era()), func(): race(v, 1, true), 12))
+			r.add_child(main._btn_s("Miser %s" % main._usd([200.0, 600.0, 1500.0][bi] * _era()), func(): race(v, b_i, false), 12))
+		r.add_child(main._btn_s("Truquer + miser %s" % main._usd(900.0 * _era()), func(): race(v, 1, true), 12))
 
 
 func _tab_heist(c: VBoxContainer) -> void:
@@ -753,7 +753,7 @@ func _tab_heist(c: VBoxContainer) -> void:
 		r2.add_child(main._lbl(("✓ " if done else "• ") + String(p[1]), 13, GREEN if done else CREAM))
 		if not done:
 			var cost: float = float({"perceur": 600.0, "plans": 900.0}.get(pid, 0.0)) * _era()
-			var b = main._btn(("Faire · %s" % main._usd(cost)) if cost > 0.0 else "Faire", func(): prep_step(pid), 12)
+			var b = main._btn_s(("Faire · %s" % main._usd(cost)) if cost > 0.0 else "Faire", func(): prep_step(pid), 12)
 			b.disabled = _day() < int(heist["pret_le"])
 			r2.add_child(b)
 	if _day() < int(heist["pret_le"]):
@@ -772,10 +772,10 @@ func _tab_juke(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("Tes machines : %d bars · concurrent : %d · libres : %d" % [juke_bars, juke_rival, JUKE_TOTAL - juke_bars - juke_rival], 14, CREAM))
 	var r := _row(c)
 	var full := juke_bars + juke_rival >= JUKE_TOTAL
-	var b1 = main._btn("Placer gentiment · %s" % main._usd(120.0 * _era()), func(): place_juke(false), 12)
+	var b1 = main._btn_s("Placer gentiment · %s" % main._usd(120.0 * _era()), func(): place_juke(false), 12)
 	b1.disabled = full
 	r.add_child(b1)
-	r.add_child(main._btn("Placer « avec insistance » · %s" % main._usd(40.0 * _era()) if not full else "Reprendre les bars du concurrent", func(): place_juke(true), 12))
+	r.add_child(main._btn_s("Placer « avec insistance » · %s" % main._usd(40.0 * _era()) if not full else "Reprendre les bars du concurrent", func(): place_juke(true), 12))
 
 
 func _tab_cig(c: VBoxContainer) -> void:

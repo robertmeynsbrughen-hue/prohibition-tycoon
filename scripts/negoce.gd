@@ -661,7 +661,7 @@ func tab_negoce(c: VBoxContainer) -> void:
 		rw.add_child(main._fixed(main._lbl(str(w_lots), 14, GOLD), 26))
 		rw.add_child(main._btn("+", func(): set_w("lots", 1), 12))
 		var fee := float(WATCH_ROUTES[w_route]["frais"]) * _em()
-		var bw = main._btn("Acheter et expédier · %s CHF + %s" % [e._chf(watch_cost_chf()), main._usd(fee)], func(): send_watches(), 13)
+		var bw = main._btn_s("Acheter et expédier · %s CHF + %s" % [e._chf(watch_cost_chf()), main._usd(fee)], func(): send_watches(), 13)
 		bw.disabled = float(e.chf) < watch_cost_chf() or main.dirty_cash() < fee
 		rw.add_child(bw)
 	# luxe
@@ -721,7 +721,7 @@ func tab_pegre(c: VBoxContainer) -> void:
 			var lv: int = i + 1
 			var already := 0.0 if dc_level == 0 else float(DC_LEVELS[dc_level - 1][0])
 			var price := float(DC_LEVELS[i][0]) - already
-			var b = main._btn(("✓ " if dc_level >= lv else "") + "%s · %s" % [_cap(String(DC_LEVELS[i][1])), main._usd(maxf(0.0, price))], func(): fund_dc(lv), 12)
+			var b = main._btn_s(("✓ " if dc_level >= lv else "") + "%s · %s" % [_cap(String(DC_LEVELS[i][1])), main._usd(maxf(0.0, price))], func(): fund_dc(lv), 12)
 			b.disabled = dc_level >= lv or main.dirty_cash() < price
 			rd.add_child(b)
 	else:

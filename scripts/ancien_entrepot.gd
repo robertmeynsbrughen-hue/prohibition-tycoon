@@ -89,9 +89,13 @@ func eu_open() -> bool:
 # ------------------------------------------------------------------ la transformation
 
 func convert_to(m: String) -> void:
-	if mode != "" or not available() or main.money < convert_price():
+	var dirty := m == "arm"                     # une armurerie se paie en liquide sale ; le QG passe par une société d'import
+	if mode != "" or not available() or (main.dirty_cash() if dirty else main.money) < convert_price():
 		return
-	main.money -= convert_price()
+	if dirty:
+		main.pay_dirty(convert_price())
+	else:
+		main.money -= convert_price()
 	main.book("achats", -convert_price())
 	mode = m
 	since = _day()
@@ -286,8 +290,8 @@ func office(box: VBoxContainer) -> void:
 		b1.disabled = main.money < convert_price()
 		box.add_child(b1)
 		box.add_child(main._wrap("Façade : Bellavista Olive Oil Import Co., qui vend chaque jour de l'huile d'olive importée (argent propre). Loyauté des hommes et des capos en hausse, ambitions des lieutenants en baisse. Réunions avec les autres familles (tous les %d jours) : opinion en hausse, rancune en baisse. Entretien : %s d'argent sale par mois." % [MEET_CD, main._usd(UPKEEP)], 12, MUTED))
-		var b2: Button = main._btn("🔫 En faire une armurerie · %s" % main._usd(convert_price()), func(): convert_to("arm"), 15)
-		b2.disabled = main.money < convert_price()
+		var b2: Button = main._btn_s("🔫 En faire une armurerie · %s" % main._usd(convert_price()), func(): convert_to("arm"), 15)
+		b2.disabled = main.dirty_cash() < convert_price()
 		box.add_child(b2)
 		box.add_child(main._wrap("Façade : Chicago Rod & Gun, articles de chasse et de pêche (un peu d'argent propre). Dans l'arrière-boutique, des armes volées à l'armée ou importées d'Europe, revendues contre de l'argent sale (%s pièce)." % main._usd(gun_price()), 12, MUTED))
 		return

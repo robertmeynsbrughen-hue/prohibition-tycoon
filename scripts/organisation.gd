@@ -231,7 +231,7 @@ func prime_all_cost() -> float:
 func prime_btn(role: String) -> Button:
 	var cost := prime_cost(role)
 	var f := prime_factor(role)
-	var b: Button = main._btn("Prime · %s%s" % [main._usd(cost), "" if f >= 1.0 else " (×%.1f)" % f], func(): give_prime(role), 12)
+	var b: Button = main._btn_m("Prime · %s%s" % [main._usd(cost), "" if f >= 1.0 else " (×%.1f)" % f], func(): give_prime(role), 12)
 	b.disabled = cost <= 0.0 or float(main.money) + float(main.dirty_cash()) < cost
 	b.tooltip_text = "Une enveloppe de 20 jours de salaire (argent sale d'abord) : ambition −25, loyauté +12. Plusieurs primes en moins de 15 jours font de moins en moins d'effet. Un vorace en profite moins, un fidèle davantage."
 	return b
@@ -991,11 +991,11 @@ func tab_poach(c: VBoxContainer) -> void:
 			row.add_child(main._fixed(main._lbl("   %s, %s" % [l["nom"], _role_name(String(l["role"]))], 13, CREAM), 380))
 			row.add_child(main._fixed(main._lbl("fidélité %d %% · réussite %d %%" % [int(l["loyaute"]), int(poach_chance(r, l) * 100)], 12, MUTED), 200))
 			var p1 := poach_price(r, l, false)
-			var b1 = main._btn("Scission · %s" % main._usd(p1), func(): poach(rr, ii, false), 12)
+			var b1 = main._btn_s("Scission · %s" % main._usd(p1), func(): poach(rr, ii, false), 12)
 			b1.disabled = main.dirty_cash() < p1
 			row.add_child(b1)
 			var p2 := poach_price(r, l, true)
-			var b2 = main._btn("Le recruter · %s" % main._usd(p2), func(): poach(rr, ii, true), 12)
+			var b2 = main._btn_s("Le recruter · %s" % main._usd(p2), func(): poach(rr, ii, true), 12)
 			b2.disabled = main.dirty_cash() < p2
 			row.add_child(b2)
 			c.add_child(row)

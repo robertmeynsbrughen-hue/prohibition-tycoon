@@ -486,14 +486,19 @@ func _give_envelope() -> void:
 # ------------------------------------------------------------------ les courses-poursuites
 
 func random_chase() -> void:
-	# parfois, c'est un homme d'une famille rivale qui fuit : arrêté, sa famille est affaiblie
+	# une course-poursuite mise en scène quelque part dans le quartier (poursuite.gd) ; parfois c'est un homme
+	# d'une famille rivale qui fuit. Si la scène ne peut pas se jouer, la police passe seulement devant Joe's.
 	var rs: Array = []
 	for r in emp._alive_rivals():
 		if emp.rival_known(r):
 			rs.append(r)
-	main._spawn_chase()
+	var r2 := ""
 	if not rs.is_empty() and randf() < 0.35:
-		var r2: String = rs[randi() % rs.size()]
+		r2 = String(rs[randi() % rs.size()])
+	if main.pursuit != null and main.pursuit.start("rival" if r2 != "" else "civil", r2):
+		return
+	main._spawn_chase()
+	if r2 != "":
 		var rn: String = E.RIVALS[r2]["nom"]
 		emp.rivals[r2]["men"] = maxf(1.0, float(emp.rivals[r2]["men"]) - 2.0)
 		pending_news.append(["COURSE-POURSUITE SUR STATE STREET", "Un homme de %s a été arrêté après une course folle devant un bar de la 12e rue. Ses complices se terrent : la bande est affaiblie." % rn])
@@ -503,8 +508,10 @@ func my_man_chase(m: Dictionary, where: String) -> void:
 	# un de tes hommes, pris en chasse après un coup raté : on lui ouvre le passage derrière Joe's, ou pas
 	if m.is_empty() or int(main.view_level) != 0:
 		return
-	main._spawn_chase()
 	var nm := String(m.get("nom", "ton homme"))
+	if main.pursuit != null and main.police_prot() and main.pursuit.start("mien", "", m):
+		return                                   # la protection : les agents le reconnaîtront au bout de la course
+	main._spawn_chase()
 	main._event_dialog("🚨 %s a la police aux trousses" % nm, "Après le coup raté à %s, %s arrive sur State Street à toute allure, deux voitures de police derrière lui.\n\nOn peut lui ouvrir le passage derrière Joe's et refermer la grille : il s'en sortira, mais la police saura où chercher (pression +8). Sinon, il se débrouille." % [where, nm],
 		[["Ouvrir le passage derrière Joe's", func(): _hide_man(m)], ["Le laisser filer", func(): _let_go(m)]])
 
@@ -516,6 +523,15 @@ func _hide_man(m: Dictionary) -> void:
 
 
 func _let_go(m: Dictionary) -> void:
+	# la scène décide : arrêté (PIT), semé, ou défendu par tes gardes s'il finit devant chez toi
+	if main.pursuit != null and not main.pursuit.busy():
+		for c in main.route_cars.duplicate():
+			if c.has("siren") or (is_instance_valid(c["node"]) and float(c.get("speed", 0.0)) >= 14.0):
+				if is_instance_valid(c["node"]):
+					(c["node"] as Node).queue_free()
+				main.route_cars.erase(c)
+		if main.pursuit.start("mien", "", m):
+			return
 	if randf() < 0.55:
 		var t: String = emp._arrest(m, "State Street")
 		main.show_banner("%s s'est fait coincer au bout de Maxwell Street. %s" % [String(m.get("nom", "")), t])

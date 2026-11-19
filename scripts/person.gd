@@ -32,6 +32,7 @@ var _fore: Node3D            # avant-bras droit (pour tenir une arme)
 var _fore2: Node3D
 var _gun: Node3D
 var gun_id := ""
+var pose := ""             # "" ou "mains" (mains en l'air : arrestation)
 var _sitting := false
 
 
@@ -366,12 +367,21 @@ func _process(delta: float) -> void:
 	elif not _sitting:
 		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
 		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
-	if kind == "pianiste" and main.pianist_playing():
+	if pose == "mains":
+		_arm.rotation.x = lerpf(_arm.rotation.x, -2.85, 0.2)
+		_arm2.rotation.x = lerpf(_arm2.rotation.x, -2.85, 0.2)
+		if _fore != null:
+			_fore.rotation.x = lerpf(_fore.rotation.x, -0.25, 0.2)
+		if _fore2 != null:
+			_fore2.rotation.x = lerpf(_fore2.rotation.x, -0.25, 0.2)
+	elif kind == "pianiste" and main.pianist_playing():
 		_arm.rotation.x = -1.2 + sin(Time.get_ticks_msec() * 0.02) * 0.25
 	elif kind == "serveuse" and state == "deliver":
 		_arm.rotation.x = -1.3
 	else:
 		_arm.rotation.x = lerpf(_arm.rotation.x, 0.0, 0.2)
+		if state == "scene" and path.is_empty():
+			_arm2.rotation.x = lerpf(_arm2.rotation.x, 0.0, 0.2)
 	match state:
 		"wait_order":
 			waited += gdt
@@ -410,4 +420,5 @@ func _walk(dt: float) -> void:
 	_phase += dt * speed * 6.0
 	_leg_l.rotation.x = sin(_phase) * 0.5
 	_leg_r.rotation.x = -sin(_phase) * 0.5
-	_arm2.rotation.x = sin(_phase) * 0.4
+	if pose == "":
+		_arm2.rotation.x = sin(_phase) * 0.4

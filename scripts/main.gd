@@ -59,6 +59,7 @@ const KINZIE := preload("res://scripts/kinzie.gd")
 const TRANSPORT := preload("res://scripts/transport.gd")
 const CIRC := preload("res://scripts/circulation.gd")
 const NOTIFS := preload("res://scripts/notifs.gd")
+const POURSUITE := preload("res://scripts/poursuite.gd")
 const ESCORTE := preload("res://scripts/escorte.gd")
 const PARC_VIE := preload("res://scripts/parc_vie.gd")
 const CIMETIERE := preload("res://scripts/cimetiere.gd")
@@ -234,6 +235,7 @@ var ambiance                         # toits, silhouettes, feuilles mortes, neig
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
 var kinzie                           # Kinzie Street, la rue industrielle derrière la ruelle (kinzie.gd)
+var pursuit                          # les courses-poursuites mises en scène (poursuite.gd)
 var notifs                           # les cartes de notification en bas à droite (notifs.gd)
 var circ                             # le code de la route : feux, STOP, carrefours (circulation.gd)
 var brake_mat: Material
@@ -541,6 +543,9 @@ func _ready() -> void:
 	kinzie = KINZIE.new()
 	add_child(kinzie)
 	kinzie.setup(self)
+	pursuit = POURSUITE.new()
+	add_child(pursuit)
+	pursuit.setup(self, empire)
 	notifs = NOTIFS.new()
 	add_child(notifs)
 	notifs.setup(self)
@@ -4069,6 +4074,9 @@ func _vehicle_nodes() -> Array:
 	if not mp_run.is_empty():
 		for v in mp_run.get("vehs", []):
 			out.append(v)
+	# la course-poursuite en cours (la circulation s'arrête derrière)
+	if pursuit != null and pursuit.active:
+		out.append_array(pursuit.vehicles())
 	return out
 
 
@@ -4095,6 +4103,8 @@ func _blocked(n: Node3D, gap := 6.0) -> bool:
 	if fwd.length() < 0.01:
 		return false
 	fwd = fwd.normalized()
+	if pursuit != null and pursuit.yield_near(n):
+		return true                                    # sirène toute proche : on se range et on attend
 	if circ != null and circ.stop_dist(n, fwd, _veh_ext(n).y) < 1.0:
 		return true                                    # feu rouge, STOP ou carrefour occupé
 	for m in _veh_cache:
@@ -4128,6 +4138,8 @@ func _free_dist(n: Node3D) -> float:
 	if fwd.length() < 0.01:
 		return INF
 	fwd = fwd.normalized()
+	if pursuit != null and pursuit.yield_near(n):
+		return 0.0                                     # sirène toute proche : on se range et on attend
 	var ext := _veh_ext(n)
 	var best := INF
 	for m in _veh_list():

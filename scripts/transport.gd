@@ -196,14 +196,14 @@ func on_day() -> String:
 		if int(c["reste"]) <= 0:
 			contracts.erase(c)
 			done_count += 1
-			main.show_banner("%s : contrat terminé avec %s." % [company, c["client"]])
+			main.notif("bon", "🚚", "Contrat terminé", "%s a fini le contrat avec %s." % [company, c["client"]], "Voir", func(): emp.open("transport"), "contrat_fin")
 	if pay > 0.0:
 		main.money += pay
 		main.book("transport", pay)
 		earned += pay
 	today = pay - cost
 	if breaks > 0:
-		main.show_banner("%s : %d panne(s) aujourd'hui%s." % [company, breaks, "" if mechanic else " (un mécanicien les éviterait)"])
+		main.notif("alerte", "🔧", "%d panne(s) chez %s" % [breaks, company], "" if mechanic else "Un mécanicien les éviterait.", "Voir", func(): emp.open("transport"), "pannes")
 	if int(main.day) - offers_day >= 5 or offers.is_empty():
 		_new_offers()
 	main._yard_refresh()

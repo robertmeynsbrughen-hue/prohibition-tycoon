@@ -58,6 +58,7 @@ const CHRONO := preload("res://scripts/chronologie.gd")
 const KINZIE := preload("res://scripts/kinzie.gd")
 const TRANSPORT := preload("res://scripts/transport.gd")
 const CIRC := preload("res://scripts/circulation.gd")
+const NOTIFS := preload("res://scripts/notifs.gd")
 const ESCORTE := preload("res://scripts/escorte.gd")
 const PARC_VIE := preload("res://scripts/parc_vie.gd")
 const CIMETIERE := preload("res://scripts/cimetiere.gd")
@@ -233,6 +234,7 @@ var ambiance                         # toits, silhouettes, feuilles mortes, neig
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
 var kinzie                           # Kinzie Street, la rue industrielle derrière la ruelle (kinzie.gd)
+var notifs                           # les cartes de notification en bas à droite (notifs.gd)
 var circ                             # le code de la route : feux, STOP, carrefours (circulation.gd)
 var brake_mat: Material
 var trans                            # la compagnie de transport et le grand hangar de Kinzie Street (transport.gd)
@@ -539,6 +541,10 @@ func _ready() -> void:
 	kinzie = KINZIE.new()
 	add_child(kinzie)
 	kinzie.setup(self)
+	notifs = NOTIFS.new()
+	add_child(notifs)
+	notifs.setup(self)
+	notifs.build(ui["bottom_right"])
 	circ = CIRC.new()
 	add_child(circ)
 	circ.setup(self)
@@ -10987,7 +10993,7 @@ func save_game() -> bool:
 		"version": 4, "money": money, "game_min": game_min, "day": day, "verres": verres, "prices": prices,
 		"staff": staff, "raw": raw, "wh_bottles": wh_bottles, "warehouse_owned": warehouse_owned, "own_trucks": own_trucks, "own_semis": own_semis,
 		"heat": heat, "satisfaction": satisfaction, "reputation": reputation, "is_open": is_open, "objects": objs, "wh_shift": WH_SHIFT,
-		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "transport": trans.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "unes_reportees": news_later, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
+		"cal_days": cal_days, "cal_step": cal_step, "events_seen": events_seen, "licensed": licensed, "weather": weather, "ads": ads_active, "annex_level": annex_level, "tripot": tripot, "stand_tir": stand_tir, "casino": casino, "casino_tables": casino_tables, "wh_ext": wh_ext, "brasserie": brewery, "aire_camions": truck_yard, "wh_targets": wh_targets, "ledger": ledger, "wh_auto": wh_auto, "wh_max": wh_max, "parking": parking, "parking_ext": parking_ext, "salon_up": salon_up, "vitres": _broken_list(), "empire": empire.save_data(), "campagne": story.save_data(), "politique": pol.save_data(), "trafics": traf.save_data(), "annees50": fif.save_data(), "annees40": f40.save_data(), "journal": jrn.save_data(), "annees60": s60.save_data(), "coups": coups.save_data(), "quartier": qrt.save_data(), "organisation": org.save_data(), "vegas_chantier": strip.save_data(), "bourse": bourse.save_data(), "menaces": menace.save_data(), "europe": eur.save_data(), "apres_guerre": apg.save_data(), "presidence": pres.save_data(), "zurich": zur.save_data(), "armes": armes.save_data(), "ancien_entrepot": hq.save_data(), "police_rue": flics.save_data(), "detective": det.save_data(), "affaires_speciales": spx.save_data(), "suivi": suivi.save_data(), "chronologie": chrono.save_data(), "transport": trans.save_data(), "notifications": notifs.save_data(), "escorte": escort.save_data(), "berlin": berlin.save_data(), "exports": exports.save_data(), "negoce": neg.save_data(), "chroniques": chr.save_data(), "fetes": fet.save_data(), "villa_garage": vg.save_data(), "garage_recel": rg.save_data(), "delegation": dlg.save_data(), "manoir": mnr.save_data(), "pots_de_vin": bribes.save_data(), "comptes": 2, "renovation": reno.save_data(), "commerces": com.save_data(), "marque": brand.save_data(), "mairie": civ.save_data(), "dynastie": dyn.save_data(), "mods": mods, "news_on": daily_news_on, "unes_reportees": news_later, "car_news": car_news_seen, "advisor_on": advisor_on, "stats": stats, "objectifs": objectives_done, "finances": finance_hist, "money_start": money_start, "staff_people": staff_people, "quality": quality, "bar_ext": bar_ext, "etage": etage, "cave_ext": cave_ext, "bar_target": bar_target, "decor": decor, "decor_owned": decor_owned, "salon_gift_day": salon_gift_day, "police_prot_until": police_prot_until, "cabaret": cabaret, "act": act,
 		"cargaisons": transit_save(),
 	}
 	return write_save_atomic(save_path, JSON.stringify(data, "  "))
@@ -11207,7 +11213,7 @@ func load_game() -> bool:
 	var tr_d = d.get("trafics", {})
 	if typeof(tr_d) == TYPE_DICTIONARY:
 		traf.load_data(tr_d)
-	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["chronologie", chrono], ["transport", trans], ["escorte", escort], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
+	for gk in [["organisation", org], ["vegas_chantier", strip], ["bourse", bourse], ["menaces", menace], ["europe", eur], ["apres_guerre", apg], ["presidence", pres], ["zurich", zur], ["armes", armes], ["ancien_entrepot", hq], ["police_rue", flics], ["detective", det], ["affaires_speciales", spx], ["suivi", suivi], ["chronologie", chrono], ["transport", trans], ["notifications", notifs], ["escorte", escort], ["berlin", berlin], ["exports", exports], ["negoce", neg], ["chroniques", chr], ["fetes", fet], ["villa_garage", vg], ["garage_recel", rg], ["delegation", dlg], ["manoir", mnr], ["pots_de_vin", bribes]]:
 		var gd = d.get(gk[0], {})
 		if typeof(gd) == TYPE_DICTIONARY:
 			gk[1].load_data(gd)
@@ -11842,15 +11848,23 @@ func _build_ui() -> void:
 
 	_collapsible(ov2, 1)
 	# ---------- alertes de production en bas à droite
-	var pa := _panel(layer)
-	pa.anchor_left = 1.0
-	pa.anchor_right = 1.0
-	pa.anchor_top = 1.0
-	pa.anchor_bottom = 1.0
-	pa.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	pa.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	pa.offset_right = -12
-	pa.offset_bottom = -12
+	# (les notifications s'empilent dans la même colonne, juste au-dessus)
+	var br := VBoxContainer.new()
+	br.add_theme_constant_override("separation", 6)
+	br.alignment = BoxContainer.ALIGNMENT_END
+	br.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	br.anchor_left = 1.0
+	br.anchor_right = 1.0
+	br.anchor_top = 1.0
+	br.anchor_bottom = 1.0
+	br.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	br.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	br.offset_right = -12
+	br.offset_bottom = -12
+	layer.add_child(br)
+	ui["bottom_right"] = br
+	var pa := _panel(br)
+	pa.size_flags_horizontal = Control.SIZE_SHRINK_END
 	pa.visible = false
 	ui["prod_alerts"] = pa
 	var pav := VBoxContainer.new()
@@ -13346,6 +13360,15 @@ func _jukebox_next() -> void:
 func _toggle_panel_details() -> void:
 	ui["details_box"].visible = not ui["details_box"].visible
 	ui["details_btn"].text = "Détails de la clientèle ▾" if ui["details_box"].visible else "Détails de la clientèle ▸"
+
+
+## une carte de notification en bas à droite (pour ce qui arrive sans qu'on vienne de cliquer) ;
+## repli sur la bannière si le module n'est pas prêt
+func notif(kind: String, icon: String, titre: String, texte := "", action_label := "", action := Callable(), group := "") -> void:
+	if notifs != null and notifs.stack != null:
+		notifs.notify(kind, icon, titre, texte, action_label, action, group)
+	else:
+		show_banner(titre + ((" : " + texte) if texte != "" else ""))
 
 
 func show_banner(t: String) -> void:

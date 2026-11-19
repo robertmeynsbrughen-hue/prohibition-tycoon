@@ -197,7 +197,7 @@ func on_day() -> String:
 		if is_open():
 			_grand_opening()
 		else:
-			main.show_banner("Mirage d'Or : « %s » est terminé. Étape suivante : %s." % [STAGES[stage - 1]["nom"], STAGES[stage]["nom"]])
+			main.notif("progres", "🏗", "Mirage d'Or : « %s » terminé" % STAGES[stage - 1]["nom"], "Étape suivante : %s." % STAGES[stage]["nom"], "Chantier", func(): emp.open("strip"))
 			if stage == 4 and permit != "ok":
 				_permit_dialog()
 		if main.c3d != null:
@@ -259,10 +259,10 @@ func bribe_mayor() -> void:
 func _permit_verdict() -> void:
 	if randf() < 0.25:
 		permit = ""
-		main.show_banner("La commission du comté de Clark refuse la licence de jeu du Mirage d'Or : « associations douteuses ». Il faut tout recommencer.")
+		main.notif("alerte", "🎲", "Licence de jeu refusée", "La commission du comté de Clark parle d'« associations douteuses ». Il faut tout recommencer.", "Chantier", func(): emp.open("strip"))
 	else:
 		permit = "ok"
-		main.show_banner("La commission du comté de Clark accorde la licence de jeu au Mirage d'Or.")
+		main.notif("bon", "🎲", "Licence de jeu accordée", "La commission du comté de Clark dit oui au Mirage d'Or.", "Chantier", func(): emp.open("strip"))
 
 
 func _event() -> void:
@@ -281,7 +281,7 @@ func _event() -> void:
 				main.show_banner("Grève des Teamsters sur le chantier ? Pas chez toi : le syndicat te doit tout.")
 				return
 			stage_end += 3
-			main.show_banner("Grève des Teamsters : plus un camion de ciment ne rentre au Mirage d'Or. Trois jours de retard.")
+			main.notif("alerte", "🏗", "Grève des Teamsters", "Plus un camion de ciment ne rentre au Mirage d'Or : trois jours de retard.", "", Callable(), "strip_retard")
 		2:
 			var cast := "castellano"
 			if emp.rivals.has(cast) and emp.rivals[cast]["alive"]:
@@ -291,7 +291,7 @@ func _event() -> void:
 					["Envoyer des hommes garder le chantier (risque)", func(): _guard_site(cast)]])
 			else:
 				stage_end += 2
-				main.show_banner("Tempête de sable sur le chantier du Mirage d'Or : deux jours de retard.")
+				main.notif("progres", "🏜", "Tempête de sable", "Le chantier du Mirage d'Or prend deux jours de retard.", "", Callable(), "strip_retard")
 		_:
 			var bm := snappedf(cost * 0.12, 100.0)
 			main._event_dialog("Pénurie d'après-guerre", "Il n'y a plus d'acier pour les poutres. Un marchand de Reno en a, « tombé d'un train militaire », pour %s." % main._usd(bm), [
@@ -301,7 +301,7 @@ func _event() -> void:
 
 func _halt() -> void:
 	paused = true
-	main.show_banner("Le chantier du Mirage d'Or est à l'arrêt : règle le dépassement dans l'onglet du chantier.")
+	main.notif("alerte", "🏗", "Mirage d'Or à l'arrêt", "Dépassement de budget à régler dans l'onglet du chantier.", "Régler", func(): emp.open("strip"))
 
 
 func _squeeze() -> void:
@@ -336,7 +336,7 @@ func _guard_site(r: String) -> void:
 		for m in idle:
 			if emp.dies(m, 0.15):
 				emp._casualty(m, "en gardant le chantier de Las Vegas")
-		main.show_banner("Sabotage : un incendie ravage le chantier du Mirage d'Or. Quatre jours de retard.")
+		main.notif("alerte", "🔥", "Sabotage au Mirage d'Or", "Un incendie ravage le chantier : quatre jours de retard.")
 
 
 func _blackmarket(v: float) -> void:
@@ -351,7 +351,7 @@ func _blackmarket(v: float) -> void:
 
 func _wait(d: int) -> void:
 	stage_end += d
-	main.show_banner("Le chantier attend ses livraisons : %d jours de retard." % d)
+	main.notif("progres", "🏗", "Mirage d'Or en retard", "Le chantier attend ses livraisons : %d jours de retard." % d, "", Callable(), "strip_retard")
 
 
 func _partner_check() -> void:

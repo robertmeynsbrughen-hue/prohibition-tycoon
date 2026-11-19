@@ -308,7 +308,7 @@ func _reward(part: float, why: String) -> void:
 	main.book("primes", r)
 	emp.add_xp("investissement", 1.0)
 	main.play_sfx("chime")
-	main.show_banner("%s : +%s." % [why, _usd(r)])
+	main.notif("bon", "🎯", why, "Prime : +%s." % _usd(r))
 
 
 func _waiting() -> bool:
@@ -431,7 +431,7 @@ func _check() -> void:
 			if met(p):
 				_reward(PREP_PART, "Préparé pour « %s »" % p["titre"])
 			else:
-				main.show_banner("« %s » : pas prêt à temps (%s)." % [p["titre"], String(p["txt"]).to_lower()])
+				main.notif("alerte", "⏳", "Pas prêt pour « %s »" % p["titre"], "Il manquait : %s." % String(p["txt"]).to_lower())
 	if _waiting():
 		if wait_act != _act():
 			wait_act = _act()

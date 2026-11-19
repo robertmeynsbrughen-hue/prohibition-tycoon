@@ -137,7 +137,7 @@ func on_day() -> String:
 				var cd: Dictionary = E.COLLECTION[id]
 				if cd.has("rep"):
 					main.reputation = minf(1.5, float(main.reputation) + float(cd["rep"]))
-				main.show_banner("%s est arrivée à Chicago : elle attend le Parrain dans son garage." % cd["nom"])
+				main.notif("bon", "🚢", "Livraison arrivée", "%s est arrivée à Chicago : elle attend le Parrain dans son garage." % cd["nom"], "Voir", func(): emp.open("parrain"))
 				if int(cd["prestige"]) >= 30:
 					main.headline("LE PATRON DE JOE'S S'OFFRE %s" % String(cd["une"]).to_upper(), String(cd["info"]))
 				out.append("arrivée %s" % String(cd["nom"]).split(" (")[0])

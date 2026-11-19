@@ -278,7 +278,7 @@ func _check_due() -> Array:
 			imports.erase(im)
 			for k in int(im["n"]):
 				showroom.append(String(im["id"]))
-			main.show_banner("Arrivage à la concession : %d %s en vitrine." % [int(im["n"]), IMPORTS[im["id"]]["nom"]])
+			main.notif("bon", "🚢", "Arrivage à la concession", "%d %s en vitrine." % [int(im["n"]), IMPORTS[im["id"]]["nom"]], "Voir", func(): main.empire.open("recel_garage"), "arrivage")
 	return out
 
 

@@ -20,14 +20,15 @@ const NODES := {
 	"R": Vector2(-17.0, -28.0), "K": Vector2(-17.0, -74.0),
 	"RD": Vector2(59.6, -28.0), "KD": Vector2(59.6, -74.0), "KE": Vector2(64.5, -74.0),
 }
-# [de, à, nom pour le titre, « où » dans l'article, demi-écart entre les deux files]
+# [de, à, nom pour le titre, « où » dans l'article, demi-écart entre les deux files, demi-largeur de la chaussée]
 const EDGES := [
-	["W", "L", "STATE STREET", "sur State Street", 0.8], ["L", "X", "STATE STREET", "sur State Street", 0.8], ["X", "E", "STATE STREET", "sur State Street", 0.8],
-	["L", "LL", "LA RUE DE LIAISON", "dans la rue de liaison, près du parc", 1.4], ["LL", "LW", "LAKESIDE AVENUE", "sur Lakeside Avenue, devant les pavillons", 1.5],
-	["X", "R", "MAXWELL STREET", "sur Maxwell Street", 1.5], ["R", "K", "MAXWELL STREET", "sur Maxwell Street, côté usines", 1.5],
-	["R", "RD", "LA RUELLE O'LEARY", "dans la ruelle O'Leary", 1.5], ["RD", "KD", "LA RUE DU DOCK", "dans la rue du Dock", 1.5],
-	["K", "KD", "KINZIE STREET", "sur Kinzie Street", 1.8], ["KD", "KE", "KINZIE STREET", "au fond du cul-de-sac de Kinzie Street", 1.8],
+	["W", "L", "STATE STREET", "sur State Street", 0.8, 3.8], ["L", "X", "STATE STREET", "sur State Street", 0.8, 3.8], ["X", "E", "STATE STREET", "sur State Street", 0.8, 3.8],
+	["L", "LL", "LA RUE DE LIAISON", "dans la rue de liaison, près du parc", 1.4, 2.9], ["LL", "LW", "LAKESIDE AVENUE", "sur Lakeside Avenue, devant les pavillons", 1.5, 3.0],
+	["X", "R", "MAXWELL STREET", "sur Maxwell Street", 1.5, 3.0], ["R", "K", "MAXWELL STREET", "sur Maxwell Street, côté usines", 1.5, 3.0],
+	["R", "RD", "LA RUELLE O'LEARY", "dans la ruelle O'Leary", 1.5, 3.0], ["RD", "KD", "LA RUE DU DOCK", "dans la rue du Dock", 1.5, 3.0],
+	["K", "KD", "KINZIE STREET", "sur Kinzie Street", 1.8, 4.0], ["KD", "KE", "KINZIE STREET", "au fond du cul-de-sac de Kinzie Street", 1.8, 4.0],
 ]
+const SIDEWALK := 1.4         # les gens peuvent aller jusque-là au-delà de la chaussée (le trottoir), pas plus loin
 const ENTRIES := ["W", "E", "LW"]
 const V_MAX := 15.0
 const COP_COAT := Color(0.12, 0.17, 0.3)
@@ -50,7 +51,10 @@ var acc := 0.0
 var pts: Array = []         # Vector2
 var cum: Array = []         # longueur cumulée
 var offs: Array = []        # demi-écart des files au point
-var total := 0.0
+var hws: Array = []         # demi-largeur de la chaussée au point
+var total := 0.0            # là où le fuyard s'arrête
+var path_len := 0.0         # le tracé continue un peu au-delà (pour repartir)
+var fleeing: Array = []     # piétons qui fuient : {node, pos, path, speed, dir, t}
 var end_edge: Array = []
 
 # les véhicules : {node, s, lat, v, cop, gap, free (hors tracé), pos (Vector2), vel, w, yaw_off}
@@ -279,7 +283,7 @@ func _route_to(a: String, b: String, f: float) -> bool:
 			names.append(_edge(path[i - 1], path[i]))
 		names.append(_edge(a, b))
 		end_edge = _edge(a, b)
-		_build_path(raw, names)
+		_build_path(raw, names, pb)
 		return true
 	return false
 
@@ -342,9 +346,10 @@ func _route_escape() -> bool:
 
 
 ## courbes de Bézier dans les virages, échantillonnées tous les ~1,5 m
-func _build_path(raw: Array, names: Array) -> void:
+func _build_path(raw: Array, names: Array, ext_to = null) -> void:
 	pts = []
 	offs = []
+	hws = []
 	var seg_names: Array = []
 	for i in raw.size() - 1:
 		var a: Vector2 = raw[i]
@@ -359,6 +364,7 @@ func _build_path(raw: Array, names: Array) -> void:
 			var q := a + d * (r_in + (ln - r_in - r_out) * float(k) / float(n))
 			pts.append(q)
 			offs.append(off)
+			hws.append(float(names[i][5]))
 			seg_names.append(names[i])
 		if r_out > 0.0:
 			var c: Vector2 = raw[i + 1]
@@ -371,16 +377,32 @@ func _build_path(raw: Array, names: Array) -> void:
 				var u := float(k) / 6.0
 				pts.append(s0.lerp(c, u).lerp(c.lerp(e0, u), u))
 				offs.append(lerpf(off, float(names[i + 1][4]), u))
+				hws.append(maxf(float(names[i][5]), float(names[i + 1][5])) + 1.5)
 				seg_names.append(names[i])
 	cum = [0.0]
 	for i in range(1, pts.size()):
 		cum.append(float(cum[i - 1]) + (pts[i] as Vector2).distance_to(pts[i - 1]))
 	total = float(cum[cum.size() - 1])
+	# le prolongement jusqu'au bout de la rue, pour repartir
+	if ext_to != null:
+		var last: Vector2 = pts[pts.size() - 1]
+		var tip: Vector2 = ext_to
+		var ln2 := last.distance_to(tip)
+		var lastname: Array = names[names.size() - 1]
+		var k2 := 1
+		while float(k2) * 1.5 < ln2 - 2.0:
+			pts.append(last.lerp(tip, float(k2) * 1.5 / ln2))
+			offs.append(float(lastname[4]))
+			hws.append(float(lastname[5]))
+			seg_names.append(lastname)
+			cum.append(float(cum[cum.size() - 1]) + 1.5)
+			k2 += 1
+	path_len = float(cum[cum.size() - 1])
 	set_meta("names", seg_names)
 
 
 func _idx(s: float) -> int:
-	s = clampf(s, 0.0, total)
+	s = clampf(s, 0.0, path_len)
 	var lo := 0
 	var hi := cum.size() - 1
 	while hi - lo > 1:
@@ -409,6 +431,39 @@ func _edge_at(s: float) -> Array:
 	if nm.is_empty():
 		return ["STATE STREET", "STATE STREET", "STATE STREET", "sur State Street", 0.8]
 	return nm[clampi(_idx(s), 0, nm.size() - 1)]
+
+
+## le point du tracé le plus proche : [indice, point, direction, décalage latéral, abscisse le long]
+func _nearest(p: Vector3) -> Array:
+	var q := Vector2(p.x, p.z)
+	var bi := 0
+	var bd := INF
+	for i in pts.size():
+		var d2 := q.distance_squared_to(pts[i])
+		if d2 < bd:
+			bd = d2
+			bi = i
+	var a: Vector2 = pts[maxi(0, bi - 1)]
+	var b: Vector2 = pts[mini(pts.size() - 1, bi + 1)]
+	var d := (b - a).normalized()
+	var right := Vector2(-d.y, d.x)
+	var rel := q - (pts[bi] as Vector2)
+	return [bi, pts[bi], d, rel.dot(right), rel.dot(d)]
+
+
+## ramène un point sur la chaussée (margin < 0 : en retrait des trottoirs, pour une voiture)
+## ou au plus sur le trottoir (margin = SIDEWALK, pour quelqu'un à pied) : jamais dans un bâtiment
+func _keep(p: Vector3, margin: float) -> Vector3:
+	if pts.is_empty():
+		return p
+	var n := _nearest(p)
+	var c: Vector2 = n[1]
+	var d: Vector2 = n[2]
+	var right := Vector2(-d.y, d.x)
+	var lim := maxf(0.3, float(hws[int(n[0])]) + margin)
+	var perp := clampf(float(n[3]), -lim, lim)
+	var q := c + d * float(n[4]) + right * perp
+	return Vector3(q.x, p.y, q.y)
 
 
 func _curvy(s: float) -> bool:
@@ -514,11 +569,20 @@ func _process(delta: float) -> void:
 		if clear_t <= 0.0:
 			clear_t = 0.4
 			_clear_traffic()
+			_scare_peds()
 	elif phase == "drive" and ending != "fuite" and float(thief.get("s", 0.0)) > total - 35.0:
 		clear_t -= dt
 		if clear_t <= 0.0:
 			clear_t = 0.4
 			_clear_traffic(18.0, true)
+			_scare_peds()
+	for f in fleeing:
+		var fn = f["node"]
+		if fn != null and is_instance_valid(fn) and (fn as Node3D).visible:
+			f["t"] = float(f["t"]) + dt
+			if float(f["t"]) > 2.6:
+				(fn as Node3D).visible = false          # hors de vue : il attend que ça se calme
+				fn.speed = 0.0
 	match phase:
 		"drive":
 			_drive(dt)
@@ -602,7 +666,12 @@ func _spin(dt: float) -> void:
 	var vel: Vector2 = thief["vel"]
 	vel = vel.move_toward(Vector2.ZERO, dt * 11.0)
 	thief["vel"] = vel
-	thief["pos"] = (thief["pos"] as Vector2) + vel * dt
+	var np: Vector2 = (thief["pos"] as Vector2) + vel * dt
+	var kp := _keep(Vector3(np.x, 0, np.y), -1.0)
+	if Vector2(kp.x, kp.z).distance_to(np) > 0.01:
+		thief["vel"] = vel * 0.4                    # il tape le trottoir : il s'arrête là
+		thief["w"] = float(thief["w"]) * 0.6
+	thief["pos"] = Vector2(kp.x, kp.z)
 	thief["w"] = move_toward(float(thief["w"]), 0.0, dt * 2.6)
 	_place(thief, dt)
 	# les policiers freinent derrière, la voiture de tête un peu en travers
@@ -665,7 +734,7 @@ func _face(g, to: Vector3) -> void:
 
 func _side(c: Dictionary, sgn: float, along := 0.3) -> Vector3:
 	var n: Node3D = c["node"]
-	return n.to_global(Vector3(along, 0, 1.35 * sgn))
+	return _keep(n.to_global(Vector3(along, 0, 1.35 * sgn)), SIDEWALK)
 
 
 func _spawn_people() -> void:
@@ -729,7 +798,7 @@ func _scene_hands(dt: float) -> void:
 		for i in police.size():
 			var cp = police[i]
 			var ang := PI * 0.6 + float(i) * 0.5
-			var dst := gp + Vector3(cos(ang), 0, sin(ang)) * (2.6 if i < 2 else 4.0)
+			var dst := _keep(gp + Vector3(cos(ang), 0, sin(ang)) * (2.6 if i < 2 else 4.0), SIDEWALK)
 			var from: Vector3 = (cp as Node3D).position
 			cp.go([from.lerp(dst, 0.5), dst])
 	for cp2 in police:
@@ -742,7 +811,7 @@ func _scene_hands(dt: float) -> void:
 			var dest := _side(cars[1], 1.0, -0.6)
 			g.go([dest])
 			if not police.is_empty():
-				police[0].go([dest + (dest - cc.position).normalized() * 0.8])
+				police[0].go([_keep(dest + (dest - cc.position).normalized() * 0.8, SIDEWALK)])
 		if t > 7.5:
 			_finish()
 	else:
@@ -770,23 +839,37 @@ func _scene_hands(dt: float) -> void:
 			_resolve()
 
 
+## une voiture arrêtée (en travers, après un tête-à-queue…) reprend la route en suivant la chaussée
+func _to_path(c: Dictionary) -> void:
+	if c.has("on_path"):
+		return
+	var n: Node3D = c["node"]
+	var nr := _nearest(n.position)
+	var i := int(nr[0])
+	c["s"] = float(cum[i]) + float(nr[4])
+	c["lat"] = clampf(float(nr[3]) / maxf(0.5, float(offs[i])), -1.4, 1.4)
+	c["free"] = false
+	c["on_path"] = true
+
+
+func _drive_on(c: Dictionary, vmax: float, lat: float, dt: float) -> void:
+	_to_path(c)
+	var room := path_len - 1.0 - float(c["s"])
+	c["v"] = minf(move_toward(float(c.get("v", 0.0)), vmax, dt * 4.0), sqrt(maxf(0.0, 2.0 * 8.0 * room)))
+	c["s"] = float(c["s"]) + float(c["v"]) * dt
+	c["lat"] = move_toward(float(c["lat"]), lat, dt * 1.2)
+	c["yaw_off"] = move_toward(float(c.get("yaw_off", 0.0)), 0.0, dt * 1.5)
+	_place(c, dt)
+
+
 func _leave(dt: float) -> void:
-	# les voitures de police repartent en marche avant, puis la berline de ton homme
+	# les voitures de police repartent par la voie d'en face (elles doublent), puis la berline de ton homme
 	for i in range(1, cars.size()):
-		var c: Dictionary = cars[i]
-		var n: Node3D = c["node"]
-		var fwd := n.global_transform.basis.x
-		c["v"] = move_toward(float(c.get("v", 0.0)), 8.0, dt * 4.0)
-		n.position += Vector3(fwd.x, 0, fwd.z).normalized() * float(c["v"]) * dt
-		P.spin_wheels(n, float(c["v"]) * dt)
+		_drive_on(cars[i], 8.0, -1.0, dt)
 	if t > 2.0 and not gang.is_empty() and is_instance_valid(gang[0]) and gang[0].visible:
 		gang[0].visible = false
 	if t > 2.5:
-		var tn: Node3D = thief["node"]
-		var f2 := tn.global_transform.basis.x
-		thief["v"] = move_toward(float(thief.get("v", 0.0)), 9.0, dt * 4.0)
-		tn.position += Vector3(f2.x, 0, f2.z).normalized() * float(thief["v"]) * dt
-		P.spin_wheels(tn, float(thief["v"]) * dt)
+		_drive_on(thief, 9.0, 1.0, dt)
 	if t > 5.0:
 		phase = "fade"
 		t = 0.0
@@ -925,11 +1008,7 @@ func _after(dt: float) -> void:
 	if not police_won and t > 1.6:
 		for g in _alive(gang):
 			g.visible = false
-		var tn: Node3D = thief["node"]
-		var f2 := tn.global_transform.basis.x
-		thief["v"] = move_toward(float(thief.get("v", 0.0)), 12.0, dt * 6.0)
-		tn.position += Vector3(f2.x, 0, f2.z).normalized() * float(thief["v"]) * dt
-		P.spin_wheels(tn, float(thief["v"]) * dt)
+		_drive_on(thief, 12.0, 1.0, dt)
 	if t > 5.5:
 		phase = "fade"
 		t = 0.0
@@ -979,6 +1058,53 @@ func _clear_traffic(r := 26.0, end_only := false) -> void:
 				hidden_veh.append(n3)
 
 
+## les passants autour de la fin s'enfuient le long du trottoir (jamais à travers un bâtiment), puis disparaissent
+## jusqu'à la fin de la scène ; ils reprennent ensuite là où ils en étaient
+func _scare_peds() -> void:
+	var a := _at(total)
+	var pe: Vector2 = a[0]
+	var center := Vector3(pe.x, 0, pe.y)
+	var skip: Array = people.duplicate()
+	for h in helpers:
+		skip.append(h[0])
+	skip.append_array(main.guards)
+	skip.append_array(main.extra_guards)
+	skip.append_array(main.police_guards)
+	for f in fleeing:
+		skip.append(f["node"])
+	for pn in get_tree().get_nodes_in_group("persons"):
+		var p3 := pn as Node3D
+		if p3 == null or not p3.is_visible_in_tree() or skip.has(pn) or String(pn.kind) == "garde" or bool(pn._sitting):
+			continue
+		var gp := p3.global_position
+		if gp.y > 0.6 or Vector2(gp.x - center.x, gp.z - center.z).length() > 26.0:
+			continue
+		var nr := _nearest(gp)
+		if absf(float(nr[3])) > float(hws[int(nr[0])]) + SIDEWALK + 0.6:
+			continue                                   # dans un bâtiment (le bar, une boutique) : il ne voit rien
+		var d: Vector2 = nr[2]
+		var away := signf(Vector2(gp.x - center.x, gp.z - center.z).dot(d))
+		if away == 0.0:
+			away = 1.0 if randf() < 0.5 else -1.0
+		var tgt := _keep(gp + Vector3(d.x, 0, d.y) * away * 14.0, SIDEWALK)
+		fleeing.append({"node": pn, "pos": p3.position, "path": pn.path.duplicate(), "speed": float(pn.speed), "t": 0.0})
+		pn.speed = 5.0
+		var par := p3.get_parent() as Node3D
+		pn.go([par.to_local(tgt) if par != null else tgt])
+
+
+func _restore_peds() -> void:
+	for f in fleeing:
+		var pn = f["node"]
+		if pn == null or not is_instance_valid(pn):
+			continue
+		(pn as Node3D).position = f["pos"]
+		pn.speed = float(f["speed"])
+		pn.go(f["path"])
+		(pn as Node3D).visible = true
+	fleeing = []
+
+
 func _cleanup() -> void:
 	for c in cars:
 		if is_instance_valid(c["node"]):
@@ -1003,6 +1129,7 @@ func _cleanup() -> void:
 		if hv != null and is_instance_valid(hv):
 			(hv as Node3D).visible = true
 	hidden_veh = []
+	_restore_peds()
 	cars = []
 	people = []
 	gang = []

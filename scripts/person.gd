@@ -39,6 +39,7 @@ var _sitting := false
 func setup(m, k: String, coat: Color, hat_color: Color, hat_style := "fedora") -> void:
 	main = m
 	kind = k
+	add_to_group("persons")
 	speed = randf_range(1.1, 1.6)
 	_build(coat, hat_color, hat_style)
 

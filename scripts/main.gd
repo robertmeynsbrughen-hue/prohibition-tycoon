@@ -57,6 +57,7 @@ const SUIVI := preload("res://scripts/suivi.gd")
 const CHRONO := preload("res://scripts/chronologie.gd")
 const KINZIE := preload("res://scripts/kinzie.gd")
 const TRANSPORT := preload("res://scripts/transport.gd")
+const CIRC := preload("res://scripts/circulation.gd")
 const ESCORTE := preload("res://scripts/escorte.gd")
 const PARC_VIE := preload("res://scripts/parc_vie.gd")
 const CIMETIERE := preload("res://scripts/cimetiere.gd")
@@ -232,6 +233,8 @@ var ambiance                         # toits, silhouettes, feuilles mortes, neig
 var det                              # le détective privé qui espionne les familles rivales (detective.gd)
 var suivi                            # courbes, chronique de la famille, statistiques, alertes (suivi.gd)
 var kinzie                           # Kinzie Street, la rue industrielle derrière la ruelle (kinzie.gd)
+var circ                             # le code de la route : feux, STOP, carrefours (circulation.gd)
+var brake_mat: Material
 var trans                            # la compagnie de transport et le grand hangar de Kinzie Street (transport.gd)
 var chrono                           # frise des événements, préparations, objectifs d'attente, avance rapide (chronologie.gd)
 var escort                           # les deux berlines de l'escorte du Parrain, à partir de 1947 (escorte.gd)
@@ -536,6 +539,9 @@ func _ready() -> void:
 	kinzie = KINZIE.new()
 	add_child(kinzie)
 	kinzie.setup(self)
+	circ = CIRC.new()
+	add_child(circ)
+	circ.setup(self)
 	trans = TRANSPORT.new()
 	add_child(trans)
 	trans.setup(self, empire)
@@ -3881,7 +3887,9 @@ func _spawn_car() -> void:
 		# les modèles suivent l'époque : les nouveautés arrivent, les vieilles voitures disparaissent peu à peu
 		c = street_car(street_model(), level0, pos, rot, rc)
 	car_lights(c, clen)
-	cars.append({"node": c, "dir": dir, "axis": axis, "speed": randf_range(6.0, 9.0)})
+	# vitesses variées : les camions sont plus lents, certains conducteurs sont pressés
+	var spd := randf_range(4.8, 6.3) if clen == TRUCK_LEN else randf_range(6.0, 9.5)
+	cars.append({"node": c, "dir": dir, "axis": axis, "speed": spd, "v": spd * 0.8})
 	if randf() < 0.05 and view_level == 0:
 		play_sfx("horn", -12.0)
 	elif randf() < 0.35 and view_level == 0:
@@ -4063,18 +4071,26 @@ var _veh_frame := -1
 
 
 ## un véhicule de même sens juste devant, dans la même file ? on attend (plus de voitures qui se traversent)
-func _blocked(n: Node3D, gap := 6.0) -> bool:
-	if n == null or not is_instance_valid(n):
-		return false
+## les véhicules de la scène, recalculés une fois par image
+func _veh_list() -> Array:
 	var f := Engine.get_process_frames()
 	if f != _veh_frame:
 		_veh_frame = f
 		_veh_cache = _vehicle_nodes()
+	return _veh_cache
+
+
+func _blocked(n: Node3D, gap := 6.0) -> bool:
+	if n == null or not is_instance_valid(n):
+		return false
+	_veh_list()
 	var fwd := n.global_transform.basis.x
 	fwd.y = 0.0
 	if fwd.length() < 0.01:
 		return false
 	fwd = fwd.normalized()
+	if circ != null and circ.stop_dist(n, fwd, _veh_ext(n).y) < 1.0:
+		return true                                    # feu rouge, STOP ou carrefour occupé
 	for m in _veh_cache:
 		if m == n or not is_instance_valid(m):
 			continue
@@ -4097,6 +4113,47 @@ func _blocked(n: Node3D, gap := 6.0) -> bool:
 		if mf.normalized().dot(fwd) > 0.3:
 			return true
 	return false
+
+
+## la place libre devant un véhicule (jusqu'au pare-chocs de celui de devant, ou jusqu'à la ligne d'arrêt) ; INF si rien
+func _free_dist(n: Node3D) -> float:
+	var fwd := n.global_transform.basis.x
+	fwd.y = 0.0
+	if fwd.length() < 0.01:
+		return INF
+	fwd = fwd.normalized()
+	var ext := _veh_ext(n)
+	var best := INF
+	for m in _veh_list():
+		if m == n or not is_instance_valid(m):
+			continue
+		var rel: Vector3 = (m as Node3D).position - n.position
+		rel.y = 0.0
+		var ahead := rel.dot(fwd)
+		if absf(ahead) <= 0.5 and rel.length() < 1.0 and m.get_instance_id() < n.get_instance_id():
+			return 0.0                                 # superposés : le plus récent laisse partir l'autre
+		if ahead <= 0.5 or ahead > 40.0 or (rel - fwd * ahead).length() > 1.3:
+			continue
+		var mf := (m as Node3D).global_transform.basis.x
+		mf.y = 0.0
+		if mf.normalized().dot(fwd) <= 0.3:
+			continue
+		best = minf(best, ahead - ext.y - _veh_ext(m as Node3D).x)
+	if circ != null:
+		best = minf(best, circ.stop_dist(n, fwd, ext.y))
+	return best
+
+
+## feux stop : les deux feux arrière s'allument franchement quand le véhicule freine ou attend
+func _brake_lights(n: Node3D, on: bool) -> void:
+	if bool(n.get_meta("braking", false)) == on:
+		return
+	n.set_meta("braking", on)
+	if brake_mat == null:
+		brake_mat = P.emissive(Color(1.0, 0.08, 0.04), 2.6)
+	for tl in n.get_meta("tails", []):
+		if is_instance_valid(tl):
+			(tl as MeshInstance3D).material_override = brake_mat if on else null
 
 
 ## porte-à-faux du véhicule le long de son axe : x = arrière (depuis le centre), y = avant ; calculé une fois
@@ -4205,9 +4262,11 @@ func car_lights(c: Node3D, length := 4.6) -> void:
 	if bb.size.x > 2.5:
 		hx = bb.end.x
 		bx = bb.position.x
+	var tails: Array = []
 	for sz in [-0.62, 0.62]:
 		P.sphere(c, 0.11, Vector3(hx - 0.05, 0.78, sz), head_mat)
-		P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(bx + 0.05, 0.85, sz), tail_mat)
+		tails.append(P.box(c, Vector3(0.05, 0.1, 0.16), Vector3(bx + 0.05, 0.85, sz), tail_mat))
+	c.set_meta("tails", tails)
 	# un faisceau par phare, qui part du pare-chocs et s'ouvre légèrement vers l'extérieur
 	for bz in [-0.62, 0.62]:
 		var beam := MeshInstance3D.new()
@@ -4276,7 +4335,25 @@ func _move_vehicles(dt: float) -> void:
 	_move_route_cars(dt)
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
-		var d: float = 0.0 if _blocked(n) else c["speed"] * dt
+		# conduite souple : on accélère doucement, on freine selon la place libre devant (voiture ou ligne d'arrêt)
+		var vmax: float = c["speed"]
+		var free := _free_dist(n)
+		var target := clampf((free - 1.2) * 1.6, 0.0, vmax)
+		var v: float = float(c.get("v", vmax))
+		var was := v
+		if target < v:
+			v = maxf(target, v - 10.0 * dt)
+		else:
+			v = minf(target, v + 3.0 * dt)
+		c["v"] = v
+		var d: float = v * dt
+		if dt > 0.0:
+			_brake_lights(n, v < was - 0.02 or (v < 0.3 and free < 4.0))
+			# coincé trop longtemps : un coup de klaxon
+			c["wait"] = (float(c.get("wait", 0.0)) + dt) if v < 0.1 else 0.0
+			if float(c["wait"]) > 7.0 and randf() < 0.004 and view_level == 0:
+				play_sfx("horn", -16.0)
+				c["wait"] = 0.0
 		if c["axis"] == "z":
 			n.position.z += c["dir"] * d
 		else:

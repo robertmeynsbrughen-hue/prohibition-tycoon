@@ -212,9 +212,9 @@ func hold_feast(kname: String, kind: String) -> void:
 			main.pol.rel[peace_with]["etat"] = "treve"
 			main.pol.rel[peace_with]["until"] = _day() + 30
 			_opinion(peace_with, 15.0)
-			lines.append("Entre deux danses, %s a accepté ta main tendue : trêve de 30 jours." % E.RIVALS[peace_with]["boss"])
+			lines.append("Entre deux danses, %s a accepté ta main tendue : trêve de 30 jours." % main.empire.boss_of(peace_with))
 		else:
-			lines.append("%s est venu, a mangé, et il est reparti sans rien promettre." % E.RIVALS[peace_with]["boss"])
+			lines.append("%s est venu, a mangé, et il est reparti sans rien promettre." % main.empire.boss_of(peace_with))
 		peace_with = ""
 	var ph := float(fd["photo"]) * (0.25 if guard_parking else 1.0)
 	emp.evidence = minf(100.0, float(emp.evidence) + ph)

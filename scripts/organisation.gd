@@ -979,7 +979,7 @@ func tab_poach(c: VBoxContainer) -> void:
 			continue
 		var rd: Dictionary = E.RIVALS[r]
 		var rcol: Color = rd["col"]
-		c.add_child(main._lbl("%s — %s (%d hommes)" % [rd["nom"], rd["boss"], int(emp.rivals[r]["men"])], 15, rcol.lightened(0.3)))
+		c.add_child(main._lbl("%s — %s (%d hommes)" % [rd["nom"], main.empire.boss_of(r), int(emp.rivals[r]["men"])], 15, rcol.lightened(0.3)))
 		if rlts[r].is_empty():
 			c.add_child(main._lbl("   personne à acheter pour l'instant", 12, MUTED))
 		for i in rlts[r].size():

@@ -286,7 +286,7 @@ func _event() -> void:
 			var cast := "castellano"
 			if emp.rivals.has(cast) and emp.rivals[cast]["alive"]:
 				var trib := snappedf(cost * 0.15, 100.0)
-				main._event_dialog("Le Strip a déjà des propriétaires", "%s fait savoir que « personne ne construit sur le Strip sans saluer la famille ». Un échafaudage s'est effondré cette nuit." % E.RIVALS[cast]["boss"], [
+				main._event_dialog("Le Strip a déjà des propriétaires", "%s fait savoir que « personne ne construit sur le Strip sans saluer la famille ». Un échafaudage s'est effondré cette nuit." % main.empire.boss_of(cast), [
 					["Payer le salut (%s sale)" % main._usd(trib), func(): _tribute(trib)],
 					["Envoyer des hommes garder le chantier (risque)", func(): _guard_site(cast)]])
 			else:

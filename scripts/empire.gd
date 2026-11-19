@@ -1881,7 +1881,7 @@ func _vendetta(r: String) -> void:
 	if main.dyn.try_kidnap(r):
 		return
 	var rn: String = E.RIVALS[r]["nom"]
-	var boss_name: String = E.RIVALS[r]["boss"]
+	var boss_name: String = boss_of(r)
 	var rc := rival_city(r)
 	var opts := []
 	for k in bars():
@@ -1958,7 +1958,7 @@ func act_contract(r: String) -> void:
 	main.dyn.attack_check(r)
 	var ch := contract_chance(r)
 	var rn: String = E.RIVALS[r]["nom"]
-	var bn: String = E.RIVALS[r]["boss"]
+	var bn: String = boss_of(r)
 	pol.offend(r, 40.0)
 	evidence = minf(100.0, evidence + 12.0)
 	main.heat = minf(100.0, float(main.heat) + 15.0)
@@ -2284,6 +2284,60 @@ func _rival_districts(r: String) -> Array:
 	return out
 
 
+## le chef actuel d'une famille rivale (il change quand la famille renaît)
+func boss_of(r) -> String:
+	if rivals.has(r) and String(rivals[r].get("boss_name", "")) != "":
+		return String(rivals[r]["boss_name"])
+	return String(E.RIVALS[r]["boss"]) if E.RIVALS.has(r) else "?"
+
+
+const BOSS_NAMES := {
+	"irl": [["Liam", "Patrick", "Declan", "Brendan", "Cormac", "Owen", "Kieran", "Sean", "Danny", "Frankie"], ["Maureen", "Bridget", "Siobhan", "Kathleen"], ["Callahan", "Murphy", "Flanagan", "Keane", "Brennan", "Gallagher"]],
+	"ita": [["Carmine", "Vito", "Luciano", "Sal", "Tommaso", "Gaetano", "Paolo", "Angelo", "Rocco", "Enzo"], ["Rosa", "Carmela", "Concetta", "Lucia"], ["Russo", "Esposito", "Ferraro", "Greco", "Caruso", "Barone"]],
+	"pol": [["Tadeusz", "Jerzy", "Kazimierz", "Walter", "Stefan", "Joe", "Eddie"], ["Halina", "Irena", "Zofia"], ["Kowalski", "Nowicki", "Zielinski", "Wozniak", "Mazur"]],
+	"jew": [["Sam", "Moe", "Izzy", "Louis", "Benny", "Harry", "Meyer", "Abe"], ["Esther", "Ruth", "Golda"], ["Weiss", "Rosen", "Shapiro", "Goldberg", "Feldman"]],
+	"fra": [["Émile", "Gaston", "Lucien", "René", "Marcel", "Armand"], ["Odette", "Yvonne", "Germaine"], ["Tremblay", "Gagnon", "Bouchard", "Pelletier", "Lavoie"]],
+	"chi": [["Henry", "Tom", "Wing", "Kwan", "Sam", "Eddie"], ["Mei", "Lin", "Rose"], ["Wong", "Chan", "Leung", "Chin", "Moy"]],
+	"gen": [["Frank", "Eddie", "Jack", "Charlie", "Frankie", "Mike", "Lou"], ["Ruth", "Dolores", "Mae"], ["Miller", "Brooks", "Carter", "Hayes", "Doyle"]],
+}
+const NICKNAMES := ["« le Jeune »", "« le Balafré »", "« Deux-Doigts »", "« le Prêtre »", "« Gueule d'Ange »", "« le Taiseux »", "« la Fouine »", "« le Comptable »"]
+
+
+func _origin_key(r) -> String:
+	var o := String(E.RIVALS[r].get("origine", "")).to_lower()
+	if o.contains("irland"):
+		return "irl"
+	if o.contains("sicil") or o.contains("ital"):
+		return "ita"
+	if o.contains("polon"):
+		return "pol"
+	if o.contains("detroit") or o.contains("bronx"):
+		return "jew"
+	if o.contains("canad") or o.contains("passeur"):
+		return "fra"
+	if o.contains("chinatown"):
+		return "chi"
+	return "gen"
+
+
+func _new_boss_name(r, kind: String) -> String:
+	var pools: Array = BOSS_NAMES[_origin_key(r)]
+	var cur := boss_of(r)
+	var surname: String = cur.split(" ")[cur.split(" ").size() - 1]
+	for _i in 8:
+		var first: String = pools[1][randi() % pools[1].size()] if kind == "veuve" else pools[0][randi() % pools[0].size()]
+		var sur := surname
+		if kind == "lieutenant":
+			sur = pools[2][randi() % pools[2].size()]
+		var nick := (" " + String(NICKNAMES[randi() % NICKNAMES.size()])) if randf() < 0.4 and kind != "veuve" else ""
+		if kind == "veuve":
+			first = "Mrs " + first if randf() < 0.5 else first
+		var nm := "%s%s %s" % [first, nick, sur]
+		if nm != cur and not cur.contains(first + " "):
+			return nm
+	return "%s %s Jr." % [pools[0][0], surname]
+
+
 func _resurgence_day() -> void:
 	# une famille tombée ne reste pas morte : un neveu, un ancien lieutenant ou une bande montante relève le nom,
 	# recrute (plus fort à chaque époque) et soulève les quartiers que tu tiens mal
@@ -2323,7 +2377,7 @@ func _resurgence_day() -> void:
 		rd2["exil"] = ex
 		rd2["exil_day"] = int(main.day)
 		rd2["exil_back"] = int(main.day) + randi_range(15, 30)
-		main.headline("%s CHASSÉE DE %s" % [String(E.RIVALS[r2]["nom"]).to_upper(), cn.to_upper()], "Les héritiers de %s ont tenté de relever la famille, mais les hommes de %s les attendaient. Ils seraient partis s'installer à %s pour s'y refaire." % [E.RIVALS[r2]["boss"], capo["nom"], E.CITIES[ex]["nom"]])
+		main.headline("%s CHASSÉE DE %s" % [String(E.RIVALS[r2]["nom"]).to_upper(), cn.to_upper()], "Les héritiers de %s ont tenté de relever la famille, mais les hommes de %s les attendaient. Ils seraient partis s'installer à %s pour s'y refaire." % [boss_of(r2), capo["nom"], E.CITIES[ex]["nom"]])
 		main.show_banner("Ton capo %s a chassé %s de %s. Ils se replient à %s… et reviendront plus forts." % [capo["nom"], E.RIVALS[r2]["nom"], cn, E.CITIES[ex]["nom"]])
 		return
 	var gen := int(rd2.get("gen", 0)) + 1
@@ -2362,8 +2416,14 @@ func _resurgence_day() -> void:
 	if taken.is_empty():
 		rd2["alive"] = false
 		return
-	var who: String = ["Le neveu de %s", "Un ancien lieutenant de %s", "Le fils de %s, sorti de prison,", "La veuve de %s"][randi() % 4] % E.RIVALS[r2]["boss"]
-	main.headline("%s RENAÎT DE SES CENDRES" % String(E.RIVALS[r2]["nom"]).to_upper(), "%s relève la famille avec %d hommes, mieux armés que jamais. %s passent sous son contrôle en une nuit." % [who, int(rd2["men"]), ", ".join(taken)])
+	var wk := randi() % 4
+	var who: String = ["Le neveu de %s", "Un ancien lieutenant de %s", "Le fils de %s, sorti de prison,", "La veuve de %s"][wk] % boss_of(r2)
+	# un nouveau chef, avec un nouveau nom : le neveu et le fils gardent le nom de famille, le lieutenant a le sien, la veuve prend la tête
+	var nb := _new_boss_name(r2, ["neveu", "lieutenant", "fils", "veuve"][wk])
+	rd2["boss_name"] = nb
+	if main.dyn != null:
+		main.dyn.buried.erase(r2)                 # le jour où il tombera, il aura droit à ses funérailles lui aussi
+	main.headline("%s RENAÎT DE SES CENDRES" % String(E.RIVALS[r2]["nom"]).to_upper(), "%s relève la famille avec %d hommes, mieux armés que jamais. %s passent sous son contrôle en une nuit. Le nouveau patron s'appelle %s." % [who, int(rd2["men"]), ", ".join(taken), nb])
 	_log("%s reprend %s." % [E.RIVALS[r2]["nom"], ", ".join(taken)])
 	var cname: String = E.CITIES[rival_city(r2)]["nom"]
 	main.show_banner("⚠ %s est de retour à %s !" % [E.RIVALS[r2]["nom"], cname])
@@ -2390,7 +2450,7 @@ func _rivals_day() -> void:
 			rd["men"] = 0.0
 			rd["dead_day"] = int(main.day)
 			_log("%s n'existe plus." % E.RIVALS[r]["nom"])
-			main.headline("%s EST TOMBÉE" % String(E.RIVALS[r]["nom"]).to_upper(), "Sans un seul quartier à elle, la famille de %s s'est effondrée : ses derniers hommes ont quitté la ville ou demandé à travailler pour toi." % E.RIVALS[r]["boss"])
+			main.headline("%s EST TOMBÉE" % String(E.RIVALS[r]["nom"]).to_upper(), "Sans un seul quartier à elle, la famille de %s s'est effondrée : ses derniers hommes ont quitté la ville ou demandé à travailler pour toi." % boss_of(r))
 			continue
 		rd["men"] = minf(base * 1.5, float(rd["men"]) + 0.35)
 		var rcity := rival_city(r)
@@ -4438,7 +4498,7 @@ func _tab_map(c: VBoxContainer) -> void:
 		if rival_city(r) != city:
 			continue
 		var rd: Dictionary = E.RIVALS[r]
-		var t2 := "%s — %s (%s)\n" % [rd["nom"], rd["boss"], rd["origine"]]
+		var t2 := "%s — %s (%s)\n" % [rd["nom"], boss_of(r), rd["origine"]]
 		if rivals[r]["alive"]:
 			t2 += "%d hommes · %d quartier(s)" % [int(rivals[r]["men"]), _rival_districts(r).size()]
 			var rg := int(rivals[r].get("rancune", 0))
@@ -4685,7 +4745,7 @@ func _district_panel(side: VBoxContainer) -> void:
 			if rivals.has(o) and rivals[o]["alive"]:
 				var ro: String = o
 				side.add_child(HSeparator.new())
-				var cb7 = main._btn("Contrat sur %s · %s (%d %%)" % [E.RIVALS[o]["boss"], main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
+				var cb7 = main._btn("Contrat sur %s · %s (%d %%)" % [boss_of(o), main._usd(contract_cost()), int(contract_chance(o) * 100)], func(): act_contract(ro), 14)
 				cb7.disabled = idle_men.size() < 3 or main.dirty_cash() < contract_cost()
 				side.add_child(cb7)
 				side.add_child(main._wrap("Éliminer le chef : sa famille se disperse et TOUS ses quartiers passent sous ton contrôle. Il faut 3 hommes libres ; en cas d'échec, il jure de se venger. Rancune actuelle : %d %%." % int(rivals[o].get("rancune", 0.0)), 12, MUTED, 260))

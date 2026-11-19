@@ -104,14 +104,14 @@ func marry_alliance(r: String) -> void:
 		return
 	main.pay_dirty(cost)
 	main.book("divers", -cost)
-	var surname: String = String(E.RIVALS[r]["boss"]).split(" ")[String(E.RIVALS[r]["boss"]).split(" ").size() - 1]
+	var surname: String = String(main.empire.boss_of(r)).split(" ")[String(main.empire.boss_of(r)).split(" ").size() - 1]
 	wife = "%s %s" % [["Gina", "Bridget", "Maria", "Sophie", "Irena"][randi() % 5], surname]
 	wife_from = r
 	next_birth = int(main.day) + randi_range(15, 30)
 	main.pol.rel[r]["etat"] = "famille"
 	main.pol.rel[r]["opinion"] = 80.0
 	emp.rivals[r]["rancune"] = 0.0
-	main.headline("LES DEUX FAMILLES S'UNISSENT", "Le mariage de %s avec %s, fille de %s, scelle une alliance que toute la pègre de %s commente à voix basse." % [emp.boss_name(), wife, E.RIVALS[r]["boss"], E.CITIES[emp.rival_city(r)]["nom"]])
+	main.headline("LES DEUX FAMILLES S'UNISSENT", "Le mariage de %s avec %s, fille de %s, scelle une alliance que toute la pègre de %s commente à voix basse." % [emp.boss_name(), wife, main.empire.boss_of(r), E.CITIES[emp.rival_city(r)]["nom"]])
 	emp.refresh()
 
 
@@ -281,7 +281,7 @@ func dinner_rival(r: String) -> void:
 	var op: float = main.pol.eff_opinion(r)
 	var chance := clampf(0.45 + op / 150.0 + (0.1 if chef else 0.0), 0.1, 0.95)
 	var rn: String = E.RIVALS[r]["nom"]
-	var boss_r: String = E.RIVALS[r]["boss"]
+	var boss_r: String = main.empire.boss_of(r)
 	if randf() < chance:
 		main.pol.rel[r]["etat"] = "treve"
 		main.pol.rel[r]["until"] = int(main.day) + 40
@@ -334,7 +334,7 @@ func tab_dinner(c: VBoxContainer) -> void:
 				nb += 1
 		var ch := int(clampf(0.45 + float(main.pol.eff_opinion(r)) / 150.0 + (0.1 if chef else 0.0), 0.1, 0.95) * 100)
 		var info := "%s%s" % [("en guerre avec toi" if main.pol.at_war(r) else "opinion %d" % int(main.pol.eff_opinion(r))), (", %d de tes bars dans ses quartiers" % nb) if nb > 0 else ""]
-		var rb = main._btn("Inviter %s (%s) : trêve de 40 jours (%d %%) · %s" % [E.RIVALS[r]["boss"], E.RIVALS[r]["nom"], ch, info], func(): dinner_rival(rr), 12)
+		var rb = main._btn("Inviter %s (%s) : trêve de 40 jours (%d %%) · %s" % [main.empire.boss_of(r), E.RIVALS[r]["nom"], ch, info], func(): dinner_rival(rr), 12)
 		rb.disabled = main.money < dinner_cost()
 		c.add_child(rb)
 
@@ -592,11 +592,11 @@ func tab(c: VBoxContainer) -> void:
 			if not emp.rivals[r]["alive"] or not emp.rival_known(r) or main.pol.at_war(r):
 				continue
 			var rr: String = r
-			var b2 = main._btn("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [E.RIVALS[r]["boss"], E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
+			var b2 = main._btn("Mariage arrangé avec la fille de %s (%s) · %s — alliance définitive" % [main.empire.boss_of(r), E.RIVALS[r]["nom"], main._usd(1500.0 * _era())], func(): marry_alliance(rr), 13)
 			b2.disabled = main.dirty_cash() < 1500.0 * _era()
 			c.add_child(b2)
 	else:
-		c.add_child(main._lbl("Épouse : %s%s" % [wife, (" (fille de %s : alliance avec %s)" % [E.RIVALS[wife_from]["boss"], E.RIVALS[wife_from]["nom"]]) if wife_from != "" else ""], 15, CREAM))
+		c.add_child(main._lbl("Épouse : %s%s" % [wife, (" (fille de %s : alliance avec %s)" % [main.empire.boss_of(wife_from), E.RIVALS[wife_from]["nom"]]) if wife_from != "" else ""], 15, CREAM))
 		if kids.is_empty():
 			c.add_child(main._lbl("Pas encore d'enfant.", 13, MUTED))
 		for k in kids:
@@ -940,20 +940,57 @@ func prestige() -> int:
 
 
 func _rival_funerals() -> void:
-	# un chef rival est tombé : si tu présides la Commission, c'est à toi d'organiser ses funérailles
+	# un chef rival est tombé : ses funérailles. Chef de la Commission, tu les présides ; sinon tu peux les payer
+	# (geste de respect envers les autres familles), envoyer une couronne, ou ne rien faire.
 	for r in emp.rivals:
 		if bool(emp.rivals[r].get("alive", true)) or buried.has(String(r)):
 			continue
 		buried.append(String(r))
-		if not chef:
-			continue
 		var rn := String(E.RIVALS[r]["nom"])
-		var bn := String(E.RIVALS[r]["boss"])
-		var cost := snappedf(6000.0 * float(main.era_price_mult()), 100.0)
+		var bn: String = main.empire.boss_of(r)
 		var rr := String(r)
-		main._event_dialog("⚰ Les funérailles de %s" % bn, "%s, le chef de %s, est tombé. Comme chef de la Commission, c'est à toi de présider ses funérailles : la tradition veut que toutes les familles s'inclinent ensemble devant le cercueil, même ceux qui l'ont fait tomber.\n\nDe grandes funérailles (cortège dans State Street, corbillard sous les fleurs, réception des familles à Joe's) font monter ton prestige, l'opinion du quartier et apaisent les autres familles." % [bn, rn],
-			[["Présider de grandes funérailles · %s" % main._usd(cost), func(): _hold_funeral(rr, bn, cost)],
-			["Envoyer une couronne et rester discret", func(): main.show_banner("Une couronne de roses blanches au nom de la Commission. Les familles notent ta discrétion… et ton absence.")]])
+		var era := float(main.era_price_mult())
+		if chef:
+			var cost := snappedf(6000.0 * era, 100.0)
+			main._event_dialog("⚰ Les funérailles de %s" % bn, "%s, le chef de %s, est tombé. Comme chef de la Commission, c'est à toi de présider ses funérailles : la tradition veut que toutes les familles s'inclinent ensemble devant le cercueil, même ceux qui l'ont fait tomber.\n\nDe grandes funérailles (cortège dans State Street, corbillard sous les fleurs, réception des familles à Joe's) font monter ton prestige, l'opinion du quartier et apaisent les autres familles." % [bn, rn],
+				[["Présider de grandes funérailles · %s" % main._usd(cost), func(): _hold_funeral(rr, bn, cost)],
+				["Envoyer une couronne et rester discret", func(): main.show_banner("Une couronne de roses blanches au nom de la Commission. Les familles notent ta discrétion… et ton absence.")]])
+		else:
+			var cost2 := snappedf(3000.0 * era, 100.0)
+			var wreath := snappedf(150.0 * era, 10.0)
+			main._event_dialog("⚰ Les funérailles de %s" % bn, "%s, le chef de %s, est tombé. Sa famille n'a plus les moyens de l'enterrer dignement.\n\nPayer ses funérailles (cortège dans State Street, corbillard sous les fleurs) est un geste que la pègre respecte, même venant de celui qui l'a fait tomber : les autres familles en garderont moins de rancune, et le quartier en parlera." % [bn, rn],
+				[["Payer les funérailles · %s" % main._usd(cost2), func(): _pay_funeral(rr, bn, cost2)],
+				["Envoyer une couronne · %s" % main._usd(wreath), func(): _send_wreath(rr, bn, wreath)],
+				["Ne rien faire", func(): main.show_banner("%s est enterré à la sauvette, au fond du cimetière." % bn)]])
+
+
+func _pay_funeral(r: String, bn: String, cost: float) -> void:
+	if main.money < cost:
+		main.show_banner("Il faut %s pour payer les funérailles." % main._usd(cost))
+		return
+	main.money -= cost
+	main.book("famille", -cost)
+	main.funeral_cortege([bn])
+	main.reputation = minf(1.5, float(main.reputation) + 0.02)
+	if main.qrt != null:
+		main.qrt.charity = minf(30.0, float(main.qrt.charity) + 3.0)
+	for o in emp._alive_rivals():
+		if main.pol != null and main.pol.rel.has(o):
+			main.pol.rel[o]["opinion"] = minf(100.0, float(main.pol.rel[o].get("opinion", 0.0)) + 4.0)
+		emp.rivals[o]["rancune"] = maxf(0.0, float(emp.rivals[o].get("rancune", 0.0)) - 8.0)
+	main.headline("DES FUNÉRAILLES DIGNES POUR %s" % bn.to_upper(), "Un corbillard sous les couronnes a descendu State Street. Le quartier murmure que c'est le patron de Joe's qui a tout payé, et toute la pègre a pris note du geste.")
+	emp.refresh()
+
+
+func _send_wreath(r: String, bn: String, cost: float) -> void:
+	if main.money < cost:
+		main.show_banner("Pas assez d'argent pour la couronne.")
+		return
+	main.money -= cost
+	main.book("famille", -cost)
+	for o in emp._alive_rivals():
+		emp.rivals[o]["rancune"] = maxf(0.0, float(emp.rivals[o].get("rancune", 0.0)) - 2.0)
+	main.show_banner("Une couronne de lys blancs pour %s, « avec le respect de Joe's ». Les familles l'ont remarquée." % bn)
 
 
 func _hold_funeral(r: String, bn: String, cost: float) -> void:

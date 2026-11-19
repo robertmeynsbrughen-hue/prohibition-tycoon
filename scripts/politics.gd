@@ -706,7 +706,7 @@ func dip_gift(r: String) -> void:
 		return
 	var g := 12.0 * float(E.PERSONALITIES[r]["cadeau"]) + (5.0 if has_lt("consigliere") else 0.0)
 	rel[r]["opinion"] = clampf(float(rel[r]["opinion"]) + g, -100.0, 100.0)
-	main.show_banner("%s accepte ta caisse de champagne. (opinion +%d)" % [E.RIVALS[r]["boss"], int(g)])
+	main.show_banner("%s accepte ta caisse de champagne. (opinion +%d)" % [main.empire.boss_of(r), int(g)])
 	emp.refresh()
 
 
@@ -738,7 +738,7 @@ func dip_buy(r: String, k: String) -> void:
 	emp.districts[k]["owner"] = "joueur"
 	emp.districts[k]["defense"] = 0
 	rel[r]["opinion"] = float(rel[r]["opinion"]) - 5.0
-	main.show_banner("%s te cède %s contre %s. Une poignée de main, pas un coup de feu." % [E.RIVALS[r]["boss"], E.DISTRICTS[k]["nom"], main._usd(price)])
+	main.show_banner("%s te cède %s contre %s. Une poignée de main, pas un coup de feu." % [main.empire.boss_of(r), E.DISTRICTS[k]["nom"], main._usd(price)])
 	emp._log("%s racheté à %s." % [E.DISTRICTS[k]["nom"], E.RIVALS[r]["nom"]])
 	emp.refresh()
 
@@ -748,7 +748,7 @@ func dip_marriage(r: String) -> void:
 		return
 	rel[r]["etat"] = "famille"
 	rel[r]["opinion"] = minf(100.0, float(rel[r]["opinion"]) + 30.0)
-	main.show_banner("Grand mariage à la cathédrale du Saint-Nom : ta nièce épouse le fils de %s. Vos familles sont liées." % E.RIVALS[r]["boss"])
+	main.show_banner("Grand mariage à la cathédrale du Saint-Nom : ta nièce épouse le fils de %s. Vos familles sont liées." % main.empire.boss_of(r))
 	emp._log("Mariage arrangé avec %s." % E.RIVALS[r]["nom"])
 	emp.refresh()
 
@@ -1101,7 +1101,7 @@ func tab_diplomacy(c: VBoxContainer) -> void:
 		if st == "alliance":
 			until_txt += " contre " + String(E.RIVALS[rel[r]["contre"]]["nom"]) if E.RIVALS.has(rel[r]["contre"]) else ""
 		var rcol: Color = rd["col"]
-		c.add_child(main._lbl("%s — %s, %s · %s" % [rd["nom"], rd["boss"], pers["type"].to_lower(), E.CITIES[emp.rival_city(r)]["nom"]], 17, rcol.lightened(0.3)))
+		c.add_child(main._lbl("%s — %s, %s · %s" % [rd["nom"], main.empire.boss_of(r), pers["type"].to_lower(), E.CITIES[emp.rival_city(r)]["nom"]], 17, rcol.lightened(0.3)))
 		c.add_child(main._wrap(pers["info"], 12, MUTED))
 		var eo := eff_opinion(r)
 		c.add_child(main._lbl("Opinion : %+d · relation : %s%s" % [int(eo), names.get(st, st), until_txt], 14, GREEN if eo > 20.0 else (RED if eo < -20.0 else CREAM)))

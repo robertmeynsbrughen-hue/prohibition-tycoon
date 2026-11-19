@@ -266,7 +266,7 @@ func vote_contract(target: String) -> void:
 	_op(target, -50.0)
 	main.heat = minf(100.0, float(main.heat) + 10.0)
 	emp.evidence = minf(100.0, float(emp.evidence) + 3.0)
-	main.headline("%s ABATTU DEVANT CHEZ LUI" % String(E.RIVALS[target]["boss"]).to_upper(), "Le patron de %s a été criblé de balles en sortant d'un restaurant. Personne n'a rien vu. Sa famille est en plein chaos et perd %s." % [_nm(target), ", ".join(lost) if not lost.is_empty() else "ses meilleurs hommes"])
+	main.headline("%s ABATTU DEVANT CHEZ LUI" % String(main.empire.boss_of(target)).to_upper(), "Le patron de %s a été criblé de balles en sortant d'un restaurant. Personne n'a rien vu. Sa famille est en plein chaos et perd %s." % [_nm(target), ", ".join(lost) if not lost.is_empty() else "ses meilleurs hommes"])
 	main._event_dialog("Le contrat est exécuté", "La Commission a voté (%d voix pour, sur %d). D'autres familles se sont chargées du travail : %s est décapitée, ses hommes réduits de moitié.\n\nUn neveu reprend le nom… et sait qui a fait voter le contrat." % [int(v[0]), int(v[1]), _nm(target)], [["La Commission a parlé", func(): pass]])
 	emp.refresh()
 

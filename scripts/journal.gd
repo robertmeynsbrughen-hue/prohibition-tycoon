@@ -109,7 +109,7 @@ func order_rival(r: String) -> void:
 	if main.pol.rel.has(r):
 		main.pol.rel[r]["opinion"] = maxf(-100.0, float(main.pol.rel[r]["opinion"]) - 10.0)
 	emp.add_rancune(r, 10.0)
-	main.headline("RÉVÉLATIONS SUR %s" % String(E.RIVALS[r]["nom"]).to_upper(), "Trafic, violence, corruption : notre enquête met au jour les méthodes de %s. Deux de ses hommes auraient déjà quitté la ville." % E.RIVALS[r]["boss"])
+	main.headline("RÉVÉLATIONS SUR %s" % String(E.RIVALS[r]["nom"]).to_upper(), "Trafic, violence, corruption : notre enquête met au jour les méthodes de %s. Deux de ses hommes auraient déjà quitté la ville." % main.empire.boss_of(r))
 	emp.refresh()
 
 
@@ -259,7 +259,7 @@ func _stars_day() -> String:
 	if not alive.is_empty() and randf() < 0.06 * star_fame(int(star["i"])) / 3.0 and not main.ui["dialog"].visible:
 		var r2: String = alive[randi() % alive.size()]
 		var cost := snappedf(night_fee() * 3.0, 10.0)
-		main._event_dialog("On veut te voler ta vedette", "%s propose à %s de quitter Joe's pour son club, avec un cachet doublé.\n\nTu peux surenchérir (%s, argent propre) ou la laisser partir." % [E.RIVALS[r2]["boss"], star_name(), main._usd(cost)], [
+		main._event_dialog("On veut te voler ta vedette", "%s propose à %s de quitter Joe's pour son club, avec un cachet doublé.\n\nTu peux surenchérir (%s, argent propre) ou la laisser partir." % [main.empire.boss_of(r2), star_name(), main._usd(cost)], [
 			["Surenchérir · %s" % main._usd(cost), _poach.bind(cost, true)],
 			["La laisser partir", _poach.bind(cost, false)]])
 	return ""

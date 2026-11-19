@@ -140,7 +140,7 @@ func check() -> void:
 	var y := int(main.cal_date()[0])
 	var w := float(main.money) + float(main.dirty_cash()) + float(emp.parrain)
 	if main.bourse != null:
-		w += float(main.bourse.value())
+		w += float(main.bourse.visible_value())
 	var tests := {
 		"premier_quartier": emp.owned().size() >= 1,
 		"dix_quartiers": emp.owned(false).size() >= 10,

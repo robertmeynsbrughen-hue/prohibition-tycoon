@@ -55,6 +55,13 @@ const CRASHES := [
 ]
 var alert_cd := {}              # action -> jour avant lequel on ne republie pas d'alerte
 var gains := 0.0                # plus-values réalisées
+# le prête-nom : ce qu'on achète en argent sale est à son nom (held[s]["pn"], pn_props) et n'entre pas dans la
+# fortune visible ; en échange, il peut devenir gourmand, « oublier » des titres, ou être convoqué par le FBI.
+var nominee := {}               # {nom, avidite (0-1), depuis, n (rang : 1er, 2e…)}
+var pn_props := {}              # immeuble -> true : au nom du prête-nom
+var pn_cd := 0                  # pas deux exigences à moins de quelques jours
+const PN_NAMES := ["Irving Feldman", "Walter Kowalski", "Leo Brennan", "Sid Rosenthal", "Harold Pike", "Morris Lipsky", "Frank Delaney", "Herman Voss", "Arthur Kane", "Milton Graves", "Eddie Sorensen", "Lou Marchetti", "Benny Adler", "Clarence Hatch"]
+const PN_JOBS := ["comptable à la retraite", "agent d'assurances", "petit avocat de LaSalle Street", "marchand de tissus", "beau-frère d'un de tes barmen", "employé de banque rangé", "cousin de Mamma Rosa", "ancien caissier de la Continental"]
 var today := 0.0
 
 
@@ -305,6 +312,7 @@ func on_day() -> String:
 		while h.size() > 30:
 			h.pop_front()
 	_stock_alerts()
+	_nominee_day()
 	today = 0.0
 	# dividendes (tous les 10 jours) et loyers (chaque jour), en argent propre déclaré
 	if _day() % 10 == 0:
@@ -378,6 +386,31 @@ func value() -> float:
 	return v
 
 
+## ce qui est au nom du prête-nom (titres et immeubles)
+func pn_value() -> float:
+	var v := 0.0
+	for s in held:
+		v += float(held[s].get("pn", 0)) * float(price[s])
+	for p in pn_props:
+		if props.has(p):
+			v += prop_value(p)
+	return v
+
+
+## la part du portefeuille à ton nom : la seule que voient le fisc, le FBI et les familles
+func visible_value() -> float:
+	return maxf(0.0, value() - pn_value())
+
+
+func _ensure_nominee() -> void:
+	if not nominee.is_empty():
+		return
+	var n := int(get_meta("pn_rank", 0)) + 1
+	set_meta("pn_rank", n)
+	nominee = {"nom": PN_NAMES[randi() % PN_NAMES.size()], "metier": PN_JOBS[randi() % PN_JOBS.size()], "avidite": randf_range(0.05, 0.25), "depuis": _day(), "n": n}
+	main.notif("histoire", "🕴", "Nouveau prête-nom", "%s, %s, signera les titres achetés en argent sale." % [nominee["nom"], nominee["metier"]])
+
+
 func buy(s: String, n: int, dirty: bool) -> void:
 	var cost := float(price[s]) * n
 	if dirty:
@@ -386,6 +419,7 @@ func buy(s: String, n: int, dirty: bool) -> void:
 			return
 		main.pay_dirty(cost)
 		emp.evidence = minf(100.0, float(emp.evidence) + cost / 40000.0)
+		_ensure_nominee()
 	else:
 		if main.money < cost:
 			return
@@ -394,6 +428,8 @@ func buy(s: String, n: int, dirty: bool) -> void:
 	var h: Dictionary = held.get(s, {"n": 0, "cout": 0.0})
 	h["n"] = int(h["n"]) + n
 	h["cout"] = float(h["cout"]) + cost
+	if dirty:
+		h["pn"] = int(h.get("pn", 0)) + n
 	held[s] = h
 	emp.refresh()
 
@@ -410,6 +446,7 @@ func sell(s: String, n: int) -> void:
 	gains += g - basis
 	h["cout"] = float(h["cout"]) - basis
 	h["n"] = int(h["n"]) - n
+	h["pn"] = mini(int(h.get("pn", 0)), int(h["n"]))          # on vend d'abord ce qui est à ton nom
 	if int(h["n"]) <= 0:
 		held.erase(s)
 	main.money += g
@@ -476,13 +513,15 @@ func buy_prop(p: String, dirty: bool) -> void:
 			return
 		main.pay_dirty(cost)
 		emp.evidence = minf(100.0, float(emp.evidence) + cost / 40000.0)
+		_ensure_nominee()
+		pn_props[p] = true
 	else:
 		if main.money < cost:
 			return
 		main.money -= cost
 	main.book("bourse", -cost)
 	props[p] = cost
-	main.show_banner("%s est à toi." % PROPS[p]["nom"])
+	main.show_banner(("%s est à toi (au nom de %s)." % [PROPS[p]["nom"], nominee.get("nom", "ton prête-nom")]) if dirty else ("%s est à toi." % PROPS[p]["nom"]))
 	if main.succ != null and props.size() >= 4:
 		main.succ.unlock("proprio")
 	emp.refresh()
@@ -494,10 +533,135 @@ func sell_prop(p: String) -> void:
 	var g := prop_value(p)
 	gains += g - float(props[p])
 	props.erase(p)
+	pn_props.erase(p)
 	main.money += g
 	main.book("bourse", g)
 	if main.succ != null and gains >= 50000.0:
 		main.succ.unlock("wallstreet")
+	emp.refresh()
+
+
+# ------------------------------------------------------------------ le prête-nom
+
+func _nominee_day() -> void:
+	if nominee.is_empty() or pn_value() <= 0.0 or _day() < pn_cd or bool(main.in_title):
+		return
+	var ev := float(emp.evidence)
+	# le FBI remonte jusqu'à lui quand le dossier est lourd
+	if bool(emp.fed_active) and ev >= 70.0 and randf() < 0.02:
+		pn_cd = _day() + 12
+		_fbi_summons()
+		return
+	# il devient gourmand : plus il l'est, plus il réclame souvent (et plus cher)
+	var g := float(nominee["avidite"])
+	if randf() < 0.015 + g * 0.05:
+		pn_cd = _day() + 8
+		_demand()
+
+
+func _demand() -> void:
+	var g := float(nominee["avidite"])
+	var amt := snappedf(pn_value() * (0.03 + g * 0.08), 50.0)
+	var nm := String(nominee["nom"])
+	var txt := "%s, ton prête-nom, passe à Joe's : « Mon nom est sur %s de titres et de murs, patron. Si le fisc tombe, c'est moi qui prends. Je veux %s de plus. »" % [nm, main._usd(pn_value()), main._usd(amt)]
+	if g >= 0.6:
+		txt += "\n\nC'est la %s fois. Il commence à se croire indispensable." % ("troisième" if g < 0.8 else "énième")
+	main.auto_pause("prête-nom")
+	main._event_dialog("🕴 Le prête-nom réclame", txt, [
+		["Payer · %s sale" % main._usd(amt), func(): _pay_demand(amt)],
+		["Refuser", func(): _refuse()],
+		["Lui coller une balle", func(): shoot_nominee("gourmand")],
+	])
+
+
+func _pay_demand(amt: float) -> void:
+	if main.dirty_cash() < amt:
+		main.show_banner("Pas assez d'argent sale : il repart les mains vides… et de mauvaise humeur.")
+		_refuse()
+		return
+	main.pay_dirty(amt)
+	main.book("corruption", -amt)
+	nominee["avidite"] = minf(1.0, float(nominee["avidite"]) + 0.15)
+	main.show_banner("%s empoche %s. Il reviendra." % [nominee["nom"], main._usd(amt)])
+
+
+## refusé, il « oublie » une partie de ce qui est à son nom
+func _refuse() -> void:
+	var lost := 0.0
+	var keys: Array = pn_props.keys()
+	if not keys.is_empty() and randf() < 0.4:
+		var p: String = keys[randi() % keys.size()]
+		lost = prop_value(p)
+		props.erase(p)
+		pn_props.erase(p)
+		main.notif("alerte", "🕴", "%s a revendu %s" % [nominee["nom"], PROPS[p]["nom"]], "C'était à son nom : impossible de porter plainte (%s perdus)." % main._usd(lost))
+	else:
+		var frac := randf_range(0.2, 0.35)
+		for s in held.keys():
+			var h: Dictionary = held[s]
+			var k := int(float(h.get("pn", 0)) * frac)
+			if k <= 0:
+				continue
+			lost += float(k) * float(price[s])
+			h["cout"] = float(h["cout"]) * float(int(h["n"]) - k) / float(int(h["n"]))
+			h["n"] = int(h["n"]) - k
+			h["pn"] = int(h["pn"]) - k
+			if int(h["n"]) <= 0:
+				held.erase(s)
+		main.notif("alerte", "🕴", "%s a « oublié » des titres" % nominee["nom"], "Il a vendu pour son compte %s d'actions à son nom." % main._usd(lost))
+	nominee["avidite"] = maxf(0.0, float(nominee["avidite"]) - 0.1)
+	emp.refresh()
+
+
+func _fbi_summons() -> void:
+	var nm := String(nominee["nom"])
+	var cost := snappedf(2500.0 * float(main.era_price_mult()), 50.0)
+	main.auto_pause("prête-nom convoqué")
+	main._event_dialog("🕴 Le FBI convoque ton prête-nom", "Les fédéraux ont remonté une piste : %s, %s, signe beaucoup de titres pour un homme de sa condition. Il est convoqué demain au Bureau.\n\nS'il parle, tout ce qui est à son nom (%s) devient ta fortune visible, et le dossier s'alourdit." % [nm, nominee["metier"], main._usd(pn_value())], [
+		["Le payer pour qu'il se taise · %s sale" % main._usd(cost), func(): _hush(cost)],
+		["Le laisser y aller", func(): _talks()],
+		["Lui coller une balle avant", func(): shoot_nominee("fbi")],
+	])
+
+
+func _hush(cost: float) -> void:
+	if main.dirty_cash() < cost:
+		_talks()
+		return
+	main.pay_dirty(cost)
+	main.book("corruption", -cost)
+	nominee["avidite"] = minf(1.0, float(nominee["avidite"]) + 0.1)
+	if randf() < 0.65:
+		main.notif("bon", "🕴", "%s n'a rien dit" % nominee["nom"], "« Je signe ce qu'on me donne à signer, monsieur l'agent. »")
+	else:
+		_talks()
+
+
+func _talks() -> void:
+	# tout repasse à ton nom
+	for s in held:
+		held[s]["pn"] = 0
+	pn_props.clear()
+	emp.evidence = minf(100.0, float(emp.evidence) + 4.0)
+	main.notif("alerte", "🕴", "%s a parlé" % nominee["nom"], "Les fédéraux savent à qui sont ses titres : ils comptent maintenant dans ta fortune visible. Preuves +4.")
+	nominee = {}
+	emp.refresh()
+
+
+## « trop gourmand » ou trop bavard : une balle, et un nouveau prête-nom signe un faux testament
+func shoot_nominee(why: String) -> void:
+	if nominee.is_empty():
+		return
+	var nm := String(nominee["nom"])
+	main.heat = minf(100.0, float(main.heat) + 6.0)
+	if bool(emp.fed_active):
+		emp.evidence = minf(100.0, float(emp.evidence) + (3.0 if why == "fbi" else 2.0))
+	var found := randf() < 0.25
+	if found:
+		main.headline("UN HOMME D'AFFAIRES REPÊCHÉ DANS LA CHICAGO RIVER", "Le corps de %s, %s, a été retrouvé hier près du pont de Wells Street, une balle dans la nuque. La police parle d'un « règlement de comptes ». Ses affaires étaient, dit-on, florissantes." % [nm, nominee["metier"]])
+	nominee = {}
+	_ensure_nominee()
+	main.notif("alerte", "🔫", "%s ne réclamera plus rien" % nm, "Un faux testament passe ses titres et ses immeubles à %s. Pression +6%s." % [nominee["nom"], ", le corps a été retrouvé" if found else ""])
 	emp.refresh()
 
 
@@ -530,6 +694,14 @@ func _draw_spark(ctl: Control, s: String) -> void:
 func tab(c: VBoxContainer) -> void:
 	c.add_child(main._lbl("📈 La Bourse de Chicago", 20, GOLD))
 	c.add_child(main._wrap("Les cours bougent chaque jour et suivent l'histoire : la guerre fait monter l'armement, la télévision fait exploser la radio, les autoroutes tuent le chemin de fer… Dividendes tous les 10 jours (1,2 %%). Payer via un prête-nom avec de l'argent sale coûte 10 %% de plus, mais la revente rapporte de l'argent propre. Portefeuille et immeubles : %s · plus-values réalisées : %s." % [main._usd(value()), main._usd(gains)], 12, MUTED))
+	if not nominee.is_empty():
+		var nr := HBoxContainer.new()
+		nr.add_theme_constant_override("separation", 10)
+		var g := float(nominee["avidite"])
+		nr.add_child(main._wrap("🕴 Prête-nom : %s, %s · à son nom : %s (invisible pour le fisc, le FBI et les familles) · avidité %d %%" % [nominee["nom"], nominee["metier"], main._usd(pn_value()), int(g * 100)], 13, RED if g >= 0.6 else GOLD, 700))
+		nr.add_child(main._btn("🔫 Lui coller une balle", func(): shoot_nominee("gourmand"), 12))
+		c.add_child(nr)
+		c.add_child(main._wrap("À ton nom (fortune visible) : %s. On vend d'abord ce qui est à ton nom. S'il devient trop gourmand, il réclame ; refusé, il « oublie » des titres ; et quand le dossier fédéral est lourd, le FBI peut le convoquer." % main._usd(visible_value()), 11, MUTED))
 	for s in STOCKS:
 		if not listed(s):
 			continue
@@ -543,7 +715,12 @@ func tab(c: VBoxContainer) -> void:
 		r.add_child(main._fixed(main._lbl("%s  %+.0f %%" % [main._usd(p), ch], 13, GREEN if ch >= 0.0 else RED), 120))
 		r.add_child(_spark(s))
 		var nh := int(held.get(s, {"n": 0})["n"])
-		r.add_child(main._fixed(main._lbl("%d act." % nh, 12, GOLD if nh > 0 else MUTED), 70))
+		var npn := int(held.get(s, {}).get("pn", 0))
+		var al = main._lbl("%d act." % nh + (" (%d p.-n.)" % npn if npn > 0 else ""), 12, GOLD if nh > 0 else MUTED)
+		if npn > 0:
+			al.tooltip_text = "%d au nom du prête-nom" % npn
+			al.mouse_filter = Control.MOUSE_FILTER_STOP
+		r.add_child(main._fixed(al, 120))
 		c.add_child(r)
 		r = HBoxContainer.new()
 		r.add_theme_constant_override("separation", 6)
@@ -554,7 +731,7 @@ func tab(c: VBoxContainer) -> void:
 			b.disabled = main.money < p * n
 			b.tooltip_text = "Acheter %d actions (argent propre) : %s" % [n, main._usd(p * n)]
 			r.add_child(b)
-		var bd = main._btn("+100 sale", func(): buy(ss, 100, true), 11)
+		var bd = main._btn("+100 prête-nom (sale)", func(): buy(ss, 100, true), 11)
 		bd.disabled = main.dirty_cash() < p * 110.0
 		r.add_child(bd)
 		var bs = main._btn("Tout vendre", func(): sell(ss, 1000000), 11)
@@ -579,7 +756,7 @@ func tab(c: VBoxContainer) -> void:
 			continue
 		var r2 := HBoxContainer.new()
 		r2.add_theme_constant_override("separation", 8)
-		r2.add_child(main._fixed(main._lbl(("✓ " if props.has(p2) else "") + String(d["nom"]), 13, GREEN if props.has(p2) else CREAM), 380))
+		r2.add_child(main._fixed(main._lbl(("✓ " if props.has(p2) else "") + String(d["nom"]) + ("  🕴" if pn_props.has(p2) else ""), 13, GREEN if props.has(p2) else CREAM), 380))
 		r2.add_child(main._fixed(main._lbl(("loyer %s/j" % main._usd(float(d["loyer"]) * main.era_price_mult())) if float(d["loyer"]) > 0.0 else "spéculatif", 12, MUTED), 120))
 		if props.has(p2):
 			r2.add_child(main._lbl("valeur %s (payé %s)" % [main._usd(prop_value(p2)), main._usd(float(props[p2]))], 12, GREEN if prop_value(p2) >= float(props[p2]) else RED))
@@ -599,7 +776,7 @@ func tab(c: VBoxContainer) -> void:
 
 
 func save_data() -> Dictionary:
-	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "suez": suez, "suez_until": suez_until, "fuel_runs": fuel_runs, "crisis_until": crisis_until, "crisis_name": crisis_name, "rescued": rescued, "gains": gains, "alert_cd": alert_cd}
+	return {"price": price, "hist": hist, "held": held, "props": props, "tips": tips, "pump": pump, "crashes": crashes, "suez": suez, "suez_until": suez_until, "fuel_runs": fuel_runs, "crisis_until": crisis_until, "crisis_name": crisis_name, "rescued": rescued, "gains": gains, "alert_cd": alert_cd, "prete_nom": nominee, "pn_props": pn_props.keys(), "pn_cd": pn_cd, "pn_rank": int(get_meta("pn_rank", 0))}
 
 
 func load_data(d: Dictionary) -> void:
@@ -618,7 +795,7 @@ func load_data(d: Dictionary) -> void:
 	if typeof(hd) == TYPE_DICTIONARY:
 		for s3 in hd:
 			if STOCKS.has(String(s3)):
-				held[String(s3)] = {"n": int(hd[s3].get("n", 0)), "cout": float(hd[s3].get("cout", 0.0))}
+				held[String(s3)] = {"n": int(hd[s3].get("n", 0)), "cout": float(hd[s3].get("cout", 0.0)), "pn": int(hd[s3].get("pn", 0))}
 	props = {}
 	var pp = d.get("props", {})
 	if typeof(pp) == TYPE_DICTIONARY:
@@ -645,3 +822,11 @@ func load_data(d: Dictionary) -> void:
 	for cy in d.get("crashes", []):
 		crashes.append(int(cy))
 	gains = float(d.get("gains", 0.0))
+	var nmn = d.get("prete_nom", {})
+	nominee = nmn if typeof(nmn) == TYPE_DICTIONARY and nmn.has("nom") else {}
+	pn_props = {}
+	for p4 in d.get("pn_props", []):
+		if props.has(String(p4)):
+			pn_props[String(p4)] = true
+	pn_cd = int(d.get("pn_cd", 0))
+	set_meta("pn_rank", int(d.get("pn_rank", 0)))

@@ -48,7 +48,7 @@ func _day() -> int:
 func wealth() -> float:
 	var w := float(main.money) + float(main.dirty_cash()) + float(emp.parrain)
 	if main.bourse != null:
-		w += float(main.bourse.value())
+		w += float(main.bourse.visible_value())
 	return w
 
 
@@ -431,7 +431,7 @@ func _coalition_strike() -> void:
 func tab(c: VBoxContainer) -> void:
 	var t := tier()
 	c.add_child(main._lbl("⚠ Ceux qui veulent ta fortune", 20, GOLD))
-	c.add_child(main._wrap("Fortune visible (caisse propre, argent sale, compte du Parrain, portefeuille) : %s." % main._usd(wealth()), 13, CREAM))
+	c.add_child(main._wrap("Fortune visible (caisse propre, argent sale, compte du Parrain, portefeuille à ton nom — pas le coffre, la Suisse ni ce qui est au nom du prête-nom) : %s." % main._usd(wealth()), 13, CREAM))
 	for i in TIERS.size():
 		var on := i == t
 		c.add_child(main._lbl(("▶ " if on else "   ") + "%s (dès %s) — %s" % [TIERS[i][1], main._usd(float(TIERS[i][0])), TIERS[i][2]], 14 if on else 12, RED if on and i >= 2 else (GOLD if on else MUTED)))

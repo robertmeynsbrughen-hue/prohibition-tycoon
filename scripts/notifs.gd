@@ -1,4 +1,5 @@
 extends Node
+const E := preload("res://scripts/empire_data.gd")
 ## Les notifications : des cartes en bas à droite, au-dessus des alertes de production, pour ce qui arrive
 ## sans qu'on vienne de cliquer (livraisons attendues, chantier du Mirage d'Or, contrats, objectifs,
 ## familles rivales, fisc, Histoire). Trois cartes au plus à l'écran, les autres attendent leur tour.
@@ -22,6 +23,8 @@ var shown: Array = []                   # {node, t, sticky, group, n, data}
 var pending: Array = []
 var history: Array = []                 # {date, h, icon, titre, texte, kind}
 var unread := 0
+var last_hour := -1
+var raised := {}                        # alertes de seuil déjà levées (clé -> true) : une seule carte tant que ça ne redescend pas
 
 
 func setup(m) -> void:
@@ -154,10 +157,59 @@ func _process(delta: float) -> void:
 		s["t"] = float(s["t"]) + delta
 		if float(s["t"]) > LIFE:
 			_dismiss(s)
+	if not bool(main.booting) and not bool(main.in_title):
+		var hr := int(float(main.game_min) / 60.0)
+		if hr != last_hour:
+			last_hour = hr
+			_watch()
 	if stack != null:
 		stack.visible = not bool(main.in_title)
 		if bell != null:
 			bell.get_parent().visible = not bool(main.in_title) and not history.is_empty()
+
+
+## les menaces surveillées toutes les heures de jeu : une carte rouge quand le seuil est franchi,
+## qui s'efface d'elle-même quand le danger retombe nettement (hystérésis pour éviter le clignotement)
+func _watch() -> void:
+	var emp = main.empire
+	if emp == null:
+		return
+	var heat: float = float(main.heat)
+	var prot: bool = bool(main.police_prot())
+	_threshold("police", heat >= 70.0 and not prot, heat < 60.0 or prot, "alerte", "🚓", "Pression policière trop élevée",
+		"La police est à %d : un pot-de-vin ou une protection, sinon c'est la descente." % int(heat), "Réseau", func(): emp.open("reseau"))
+	var ev: float = float(emp.evidence)
+	var fed: bool = bool(emp.fed_active) and emp.trial.is_empty()
+	_threshold("fbi", fed and ev >= 70.0, not fed or ev < 60.0, "alerte", "🕴", "Le FBI se rapproche",
+		"Dossier fédéral à %d / 100 : blanchis, détruis des preuves ou lance une campagne de presse." % int(ev), "Fédéraux", func(): emp.open("menaces"))
+	if main.mnr != null:
+		var fl: float = float(main.mnr.fisc_level())
+		_threshold("fisc", fl >= 0.7, fl < 0.5, "alerte", "🧾", "Le fisc s'intéresse à toi",
+			"Soupçons du fisc à %d %% (retraits bancaires) : une descente peut tomber à tout moment." % int(fl * 100.0), "Coffre", func(): emp.open("manoir"))
+	for r in emp._alive_rivals():
+		var rc: float = float(emp.rivals[r].get("rancune", 0.0))
+		var known: bool = bool(emp.rival_known(r))
+		_threshold("vendetta_" + String(r), known and rc >= 55.0, rc < 45.0, "alerte", "🔫", "Risque d'attaque : %s" % String(E.RIVALS[r]["nom"]),
+			"%s prépare une vendetta (rancune %d %%). Renforce tes quartiers ou négocie." % [String(emp.boss_of(r)), int(rc)], "Diplomatie", func(): emp.open("diplomatie"))
+
+
+func _threshold(key: String, on: bool, off: bool, kind: String, icon: String, titre: String, texte: String, label: String, action: Callable) -> void:
+	if on and not raised.has(key):
+		raised[key] = true
+		notify(kind, icon, titre, texte, label, action, "seuil_" + key)
+	elif off and raised.has(key):
+		raised.erase(key)
+		clear_group("seuil_" + key)
+
+
+## retire de l'écran (et de la file) les cartes d'un groupe : le danger est passé
+func clear_group(group: String) -> void:
+	for p in pending.duplicate():
+		if String(p["group"]) == group:
+			pending.erase(p)
+	for s in shown.duplicate():
+		if String(s["group"]) == group:
+			_dismiss(s)
 
 
 func _bell_text() -> void:

@@ -401,6 +401,10 @@ func _walk(dt: float) -> void:
 			main.on_person_arrived(self)
 		return
 	var dir := to / dist
+	if main.circ != null and main.circ.ped_wait(self, dir):
+		_leg_l.rotation.x = lerpf(_leg_l.rotation.x, 0.0, 0.2)
+		_leg_r.rotation.x = lerpf(_leg_r.rotation.x, 0.0, 0.2)
+		return                                       # il attend que le feu passe au rouge pour les voitures de Maxwell
 	position += dir * step
 	rotation.y = atan2(dir.x, dir.z)
 	_phase += dt * speed * 6.0

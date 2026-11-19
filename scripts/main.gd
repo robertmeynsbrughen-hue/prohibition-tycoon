@@ -4336,7 +4336,7 @@ func _move_vehicles(dt: float) -> void:
 	for c in cars.duplicate():
 		var n: Node3D = c["node"]
 		# conduite souple : on accélère doucement, on freine selon la place libre devant (voiture ou ligne d'arrêt)
-		var vmax: float = c["speed"]
+		var vmax: float = minf(float(c["speed"]), float(c.get("speed_cap", 99.0)))
 		var free := _free_dist(n)
 		var target := clampf((free - 1.2) * 1.6, 0.0, vmax)
 		var v: float = float(c.get("v", vmax))
@@ -4354,10 +4354,22 @@ func _move_vehicles(dt: float) -> void:
 			if float(c["wait"]) > 7.0 and randf() < 0.004 and view_level == 0:
 				play_sfx("horn", -16.0)
 				c["wait"] = 0.0
-		if c["axis"] == "z":
-			n.position.z += c["dir"] * d
+		# les virages : il suit sa courbe ; sinon il roule tout droit et regarde s'il doit tourner au prochain carrefour
+		if c.has("turn"):
+			circ.turn_step(c, d)
 		else:
-			n.position.x += c["dir"] * d
+			if c["axis"] == "z":
+				n.position.z += c["dir"] * d
+			else:
+				n.position.x += c["dir"] * d
+			if circ != null and d > 0.0:
+				var tr: Dictionary = circ.turn_for(c)
+				if not tr.is_empty():
+					c["turn"] = tr
+		if c.has("turn"):
+			c["speed_cap"] = 3.6
+		else:
+			c.erase("speed_cap")
 		P.spin_wheels(n, d)
 		var west: float = WEST_END - 1.0 if n.position.z > 1.0 and n.position.z < 10.0 else -58.0
 		# fondu près des bords : la voiture apparaît et disparaît en douceur au lieu de « poper »

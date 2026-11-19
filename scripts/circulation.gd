@@ -126,6 +126,8 @@ func stop_dist(n: Node3D, fwd: Vector3, front: float) -> float:
 			must = true
 		if must:
 			best = minf(best, maxf(0.0, d - 0.3))
+	# les piétons qui traversent devant lui
+	best = minf(best, maxf(0.0, ped_dist(n, fwd, front)))
 	return best
 
 
@@ -198,3 +200,126 @@ func _show_lamps() -> void:
 				var s: MeshInstance3D = hd[k]
 				if is_instance_valid(s):
 					s.material_override = lamp_on[k] if k == idx else lamp_off
+
+
+# ================================================================== les virages (voitures de la circulation)
+
+## la coordonnée de la file : z de la file pour un axe x, x de la file pour un axe z
+func lane(it: Dictionary, axis: String, dir: float) -> float:
+	if axis == "x":
+		if String(it["id"]) == "state":
+			return 7.0 if dir > 0.0 else 5.4
+		return float(D.BACK_Z) + (1.5 if dir > 0.0 else -1.5)
+	return float(D.CROSS_X) + (-1.5 if dir > 0.0 else 1.5)
+
+
+func _heading(axis: String, dir: float) -> Vector3:
+	return Vector3(dir, 0, 0) if axis == "x" else Vector3(0, 0, dir)
+
+
+## à l'approche d'un carrefour, la voiture choisit : tout droit (55 %), à droite ou à gauche ; renvoie le virage
+## à commencer maintenant (courbe de Bézier S → C → E), ou un dictionnaire vide
+func turn_for(c: Dictionary) -> Dictionary:
+	var n: Node3D = c["node"]
+	var axis := String(c["axis"])
+	var dir := float(c["dir"])
+	var p := n.position
+	var h := _heading(axis, dir)
+	for it in inters:
+		var key := "plan_" + String(it["id"])
+		var inside_lane := (p.z > float(it["z0"]) and p.z < float(it["z1"])) if axis == "x" else (p.x > float(it["x0"]) and p.x < float(it["x1"]))
+		if not inside_lane:
+			continue
+		var center := Vector3((float(it["x0"]) + float(it["x1"])) / 2.0, 0, (float(it["z0"]) + float(it["z1"])) / 2.0)
+		var to_c := (center - p).dot(h)
+		if to_c < -4.0 or to_c > 30.0:
+			continue
+		if not c.has(key):
+			var r := randf()
+			c[key] = "droit" if r < 0.55 else ("droite" if r < 0.78 else "gauche")
+		var plan := String(c[key])
+		if plan == "droit":
+			continue
+		var right := Vector3(-h.z, 0, h.x)
+		var nh := right if plan == "droite" else -right
+		var naxis := "x" if absf(nh.x) > 0.5 else "z"
+		var ndir := nh.x if naxis == "x" else nh.z
+		var corner := Vector3(lane(it, naxis, ndir), 0, p.z) if axis == "x" else Vector3(p.x, 0, lane(it, naxis, ndir))
+		# entrée du carrefour le long de l'ancien axe : le virage commence après la ligne d'arrêt
+		var edge_in := Vector3(float(it["x0"]) if dir > 0.0 else float(it["x1"]), 0, p.z) if axis == "x" else Vector3(p.x, 0, float(it["z0"]) if dir > 0.0 else float(it["z1"]))
+		var avail := (corner - edge_in).dot(h)
+		var r2 := clampf(avail - 0.2, 1.0, 1.5) if plan == "droite" else clampf(avail - 0.2, 1.2, 4.0)
+		var s0 := corner - h * r2
+		if (s0 - p).dot(h) > 0.05:
+			continue                                   # pas encore au point de braquage
+		c.erase(key)
+		var e0 := corner + nh * r2
+		var length := 0.0
+		var prev := s0
+		for k in range(1, 9):
+			var q := _bez(s0, corner, e0, float(k) / 8.0)
+			length += q.distance_to(prev)
+			prev = q
+		return {"s": s0, "c": corner, "e": e0, "len": maxf(0.5, length), "t": 0.0, "axis": naxis, "dir": ndir}
+	return {}
+
+
+func _bez(a: Vector3, b: Vector3, e: Vector3, t: float) -> Vector3:
+	return a * (1.0 - t) * (1.0 - t) + b * 2.0 * (1.0 - t) * t + e * t * t
+
+
+## avance une voiture de d mètres dans son virage ; vrai quand il est fini
+func turn_step(c: Dictionary, d: float) -> bool:
+	var tr: Dictionary = c["turn"]
+	var n: Node3D = c["node"]
+	var t := minf(1.0, float(tr["t"]) + d / float(tr["len"]))
+	tr["t"] = t
+	var pos := _bez(tr["s"], tr["c"], tr["e"], t)
+	var tan: Vector3 = (Vector3(tr["c"]) - Vector3(tr["s"])) * 2.0 * (1.0 - t) + (Vector3(tr["e"]) - Vector3(tr["c"])) * 2.0 * t
+	n.position = Vector3(pos.x, n.position.y, pos.z)
+	if tan.length() > 0.001:
+		n.rotation.y = atan2(-tan.z, tan.x)
+	if t >= 1.0:
+		c["axis"] = tr["axis"]
+		c["dir"] = tr["dir"]
+		n.rotation.y = 0.0 if String(c["axis"]) == "x" and float(c["dir"]) > 0.0 else (PI if String(c["axis"]) == "x" else (-PI / 2.0 if float(c["dir"]) > 0.0 else PI / 2.0))
+		c.erase("turn")
+		return true
+	return false
+
+
+# ================================================================== les piétons
+
+## la distance (avant du véhicule → piéton sur sa voie) ; INF si personne
+func ped_dist(n: Node3D, fwd: Vector3, front: float) -> float:
+	var best := INF
+	for p in main.people:
+		if not is_instance_valid(p) or not (p as Node3D).visible:
+			continue
+		var pp: Vector3 = (p as Node3D).global_position
+		if pp.y > 0.6:
+			continue
+		var rel := pp - n.position
+		rel.y = 0.0
+		var ahead := rel.dot(fwd)
+		if ahead < front - 0.5 or ahead > front + 9.0:
+			continue
+		if (rel - fwd * ahead).length() > 1.4:
+			continue
+		best = minf(best, ahead - front - 0.9)
+	return best
+
+
+## un passant qui va traverser Maxwell Street au grand carrefour attend que les voitures de Maxwell aient le rouge
+func ped_wait(p: Node3D, dir: Vector3) -> bool:
+	if absf(dir.x) < 0.6:
+		return false
+	var it: Dictionary = inters[0]
+	var z := p.position.z
+	if not ((z > 9.1 and z < 12.4) or (z > -1.2 and z < 1.9)):
+		return false
+	var x := p.position.x
+	var x0 := float(it["x0"])
+	var x1 := float(it["x1"])
+	var about := (dir.x > 0.0 and x < x0 and x > x0 - 0.9) or (dir.x < 0.0 and x > x1 and x < x1 + 0.9)
+	return about and light("z") != "rouge"

@@ -5215,7 +5215,7 @@ func _tab_dashboard(c: VBoxContainer) -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	c.add_child(grid)
 	var dirty_v: float = float(main.dirty_cash())
-	var clean_v: float = float(main.money) - dirty_v
+	var clean_v: float = float(main.money)
 	var net := 0.0
 	if not main.finance_hist.is_empty():
 		net = float(main.finance_hist[-1].get("net", 0.0))
